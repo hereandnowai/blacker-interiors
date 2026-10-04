@@ -32,7 +32,7 @@ Fill the Answer column; unanswered blocking items stop Phase 0 planning.
 | # | Question | Blocks | Proposed default |
 |---|---|---|---|
 | Q19 | Blacker's actual pipeline stages and lost reasons, or use the PRD defaults? | N | PRD defaults, editable per tenant. |
-| Q20 | Transactional email provider: Brevo (300/day) or Resend (100/day, 3,000/month)? Both need DNS records on `ruthranraghavan.com` (SPF/DKIM/DMARC). Who edits DNS? | B | Brevo behind the adapter; you add the DNS records from a checklist I produce. |
+| Q20 | Resolved 2026-10-04 (Phase 0 approval change 4): Brevo free tier via the email adapter, Gmail SMTP fallback, Mailpit dev-only; SPF/DKIM/DMARC managed by OpenTofu in S9. | Closed | n/a |
 | Q21 | Does Blacker already run Meta or Google lead ads? If not, lead-form webhooks move out of Phase 1. | N | Out of Phase 1; CSV import and web forms only. |
 | Q22 | Existing lead/client data to import (spreadsheet, WhatsApp, Tally)? Format? | N | None. |
 | Q23 | Duplicate detection rule: phone normalised to E.164 with tenant default country code, plus email. | N | As stated. |
@@ -93,7 +93,6 @@ Phase 0 can start now; the items below block specific steps, not the phase:
 - Q2 Oracle account status and region (blocks Node B slices 10 to 12).
 - Q7 GitHub account/org and repo name (blocks pushing and the self-hosted runner, slice 13).
 - Q9 legal entity (blocks consent and notice text in slice 7; placeholders used until then).
-- Phase 1: Q20 email provider (Brevo default) and DNS edits.
 - Phase 3: Q32 local models, Q33 Groq written answer. (Q38, Q40, Q41 closed 2026-10-04.)
 
 Still placeholders after the 2026-10-04 reply: Q1 upload Mbps `[X]`, Q2 Oracle status and region, Q7 GitHub `[account/org]/[repo-name]`, Q9 legal entity `[name], [address], [country]`. Node A work proceeds; Node B, GitHub push and legal text wait.

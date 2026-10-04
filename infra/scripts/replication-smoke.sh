@@ -25,7 +25,7 @@ psql_a() { $OWN designos-repl-a-postgres-1 psql -h 127.0.0.1 -U designos_owner -
 psql_b() { $OWN designos-repl-b-postgres-standby-1 psql -h 127.0.0.1 -U designos_owner -d designos -v ON_ERROR_STOP=1 -Atc "$1"; }
 
 docker network inspect designos-net >/dev/null 2>&1 || docker network create designos-net >/dev/null
-$A up -d --wait postgres seaweedfs >/dev/null 2>&1 || { bad "primary data stack starts"; $A logs --tail 40; exit 1; }
+out=$($A up -d --wait postgres seaweedfs 2>&1) || { bad "primary data stack starts"; echo "$out" | tail -30; $A ps -a; $A logs --tail 60 postgres seaweedfs; exit 1; }
 ok "primary data stack starts"
 psql_a "CREATE ROLE designos_monitor LOGIN PASSWORD 'dev-monitor-pw' NOSUPERUSER; GRANT pg_monitor TO designos_monitor; GRANT CONNECT ON DATABASE designos TO designos_monitor" >/dev/null && ok "monitoring role created on the primary"
 

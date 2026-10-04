@@ -19,7 +19,7 @@ function fakeKeycloak(opts: { failAuth?: boolean; failOn?: string } = {}) {
     new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
 
   const fetchImpl: typeof fetch = (input, init) => {
-    const url = String(input);
+    const url = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
     const method = init?.method ?? "GET";
     const body =
       typeof init?.body === "string"
@@ -72,7 +72,10 @@ function fakeKeycloak(opts: { failAuth?: boolean; failOn?: string } = {}) {
       roles.set(roleMap[1] ?? "", set);
       if (method === "GET") return Promise.resolve(json([...set].map((name) => ({ name }))));
       const list = JSON.parse(body ?? "[]") as { name: string }[];
-      for (const r of list) method === "POST" ? set.add(r.name) : set.delete(r.name);
+      for (const r of list) {
+        if (method === "POST") set.add(r.name);
+        else set.delete(r.name);
+      }
       return Promise.resolve(new Response(null, { status: 204 }));
     }
     const roleDef = /^\/roles\/(.+)$/.exec(path);

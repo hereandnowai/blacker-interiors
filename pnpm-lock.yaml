@@ -220,6 +220,9 @@ importers:
       '@designos/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@designos/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@nestjs/common':
         specifier: 12.1.2
         version: 12.1.2(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -296,6 +299,9 @@ importers:
       '@designos/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@designos/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@designos/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -345,12 +351,18 @@ importers:
       '@tailwindcss/postcss':
         specifier: 4.3.3
         version: 4.3.3
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
       '@types/react':
         specifier: 19.3.0
         version: 19.3.0
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.0)
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
       postcss:
         specifier: 8.5.28
         version: 8.5.28

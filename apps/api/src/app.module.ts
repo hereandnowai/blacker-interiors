@@ -4,6 +4,7 @@ import { LoggerModule } from "nestjs-pino";
 import { AuditInterceptor } from "./audit/audit.interceptor.js";
 import { AccessGuard } from "./auth/access.guard.js";
 import { AllExceptionsFilter } from "./common/http-exception.filter.js";
+import { ConsentController } from "./consent/consent.controller.js";
 import { CoreModule } from "./core.module.js";
 import { HealthController } from "./health/health.controller.js";
 import { MeController, PlatformController } from "./platform/platform.controller.js";
@@ -26,7 +27,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
       },
     }),
   ],
-  controllers: [HealthController, TenantController, MeController, PlatformController],
+  controllers: [HealthController, TenantController, MeController, PlatformController, ConsentController],
   providers: [
     { provide: APP_GUARD, useClass: AccessGuard },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },

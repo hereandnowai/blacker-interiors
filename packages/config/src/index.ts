@@ -18,3 +18,12 @@ export {
   type Permission,
   type RoleKey,
 } from "./permissions.js";
+export {
+  CONSENT_DECISIONS,
+  CONSENT_PURPOSES,
+  CONSENT_TEXT_VERSIONS,
+  isConsentCurrent,
+  isConsentPurpose,
+  type ConsentDecision,
+  type ConsentPurpose,
+} from "./consent.js";

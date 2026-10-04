@@ -96,7 +96,7 @@ describe("route policy (default-deny)", () => {
         if (!ok) missing.push(`${String(w.metatype?.name)}.${name}`);
       }
     }
-    expect(routes).toBeGreaterThanOrEqual(11);
+    expect(routes).toBeGreaterThanOrEqual(14);
     expect(missing).toEqual([]);
   });
 });
@@ -364,6 +364,125 @@ describe("tenant switcher and platform administration", () => {
       .set(superAdmin)
       .expect(404);
     await http().get("/t/blacker/platform/tenants").set("Host", PLATFORM).set(superAdmin).expect(404);
+  });
+});
+
+describe("consent records", () => {
+  const V = "2026-10-draft1";
+  const body = (over: Record<string, unknown> = {}) => ({
+    purpose: "privacy_notice",
+    decision: "granted",
+    textVersion: V,
+    locale: "en",
+    ...over,
+  });
+
+  it("records a decision, reports it as current, and audits the write", async () => {
+    const res = await http()
+      .post("/t/blacker/consents")
+      .set("Host", PLATFORM)
+      .set(designer)
+      .send(body())
+      .expect(201);
+    expect(res.body.id).toEqual(expect.any(String));
+    const mine = await http().get("/t/blacker/consents/mine").set("Host", PLATFORM).set(designer).expect(200);
+    expect(mine.body.currentVersions.privacy_notice).toBe(V);
+    expect(mine.body.items).toEqual([
+      expect.objectContaining({ purpose: "privacy_notice", decision: "granted", current: true }),
+    ]);
+    const audit = await platformPool.query(
+      "SELECT actor_user_id FROM app.audit_events WHERE entity_type='consent' AND entity_id=$1",
+      [res.body.id],
+    );
+    expect(audit.rows).toHaveLength(1);
+  });
+
+  it("keeps history and uses the latest decision (withdrawal makes it not current)", async () => {
+    await http()
+      .post("/t/blacker/consents")
+      .set("Host", PLATFORM)
+      .set(designer)
+      .send(body({ purpose: "marketing_email", decision: "granted" }))
+      .expect(201);
+    await http()
+      .post("/t/blacker/consents")
+      .set("Host", PLATFORM)
+      .set(designer)
+      .send(body({ purpose: "marketing_email", decision: "withdrawn" }))
+      .expect(201);
+    const mine = await http().get("/t/blacker/consents/mine").set("Host", PLATFORM).set(designer).expect(200);
+    const marketing = mine.body.items.find((i: { purpose: string }) => i.purpose === "marketing_email");
+    expect(marketing).toMatchObject({ decision: "withdrawn", current: false });
+    const rows = await platformPool.query(
+      "SELECT count(*)::int AS n FROM app.consents WHERE purpose='marketing_email' AND subject_ref=$1",
+      [users.get("designer@blacker.example")],
+    );
+    expect(rows.rows[0].n).toBe(2); // append-only history
+  });
+
+  it("rejects decisions about out-of-date text, unknown purposes, bad locales and misplaced providers", async () => {
+    const stale = await http()
+      .post("/t/blacker/consents")
+      .set("Host", PLATFORM)
+      .set(designer)
+      .send(body({ textVersion: "old" }))
+      .expect(400);
+    expect(stale.body.error).toMatchObject({ code: "stale_consent_text", details: { current: V } });
+    await http()
+      .post("/t/blacker/consents")
+      .set("Host", PLATFORM)
+      .set(designer)
+      .send(body({ purpose: "tracking" }))
+      .expect(400);
+    await http()
+      .post("/t/blacker/consents")
+      .set("Host", PLATFORM)
+      .set(designer)
+      .send(body({ locale: "fr" }))
+      .expect(400);
+    await http()
+      .post("/t/blacker/consents")
+      .set("Host", PLATFORM)
+      .set(designer)
+      .send(body({ providers: ["groq"] }))
+      .expect(400);
+    await http()
+      .post("/t/blacker/consents")
+      .set("Host", PLATFORM)
+      .set(designer)
+      .send(body({ extra: true }))
+      .expect(400);
+    await http()
+      .post("/t/blacker/consents")
+      .set("Host", PLATFORM)
+      .set(designer)
+      .send(body({ purpose: "ai_free_tier_data_use", providers: ["groq", "google-ai-studio"] }))
+      .expect(201);
+  });
+
+  it("limits the full list to consent.read and to the tenant", async () => {
+    await http().get("/t/blacker/consents").set("Host", PLATFORM).set(designer).expect(403);
+    const list = await http()
+      .get("/t/blacker/consents?limit=100")
+      .set("Host", PLATFORM)
+      .set(admin)
+      .expect(200);
+    expect(list.body.items.length).toBeGreaterThanOrEqual(3);
+    expect(list.body.items[0]).toMatchObject({ subjectKind: "user", locale: "en" });
+    const filtered = await http()
+      .get("/t/blacker/consents?purpose=privacy_notice")
+      .set("Host", PLATFORM)
+      .set(admin)
+      .expect(200);
+    expect(filtered.body.items.every((i: { purpose: string }) => i.purpose === "privacy_notice")).toBe(true);
+    const other = await http()
+      .get("/t/test-interiors/consents")
+      .set("Host", PLATFORM)
+      .set(uaeAdmin)
+      .expect(200);
+    expect(other.body.items).toEqual([]);
+    await http().get("/t/blacker/consents/mine").set("Host", PLATFORM).expect(401);
+    await http().post("/t/blacker/consents").set("Host", PLATFORM).set(uaeAdmin).send(body()).expect(403); // not a member of blacker
   });
 });
 

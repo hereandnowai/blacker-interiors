@@ -1,0 +1,142 @@
+{
+  "common": {
+    "appName": "DesignOS",
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "language": "Language",
+    "loading": "Loading",
+    "back": "Back",
+    "open": "Open",
+    "none": "None",
+    "yes": "Yes",
+    "no": "No",
+    "skipToContent": "Skip to main content",
+    "readOnly": "Read only"
+  },
+  "landing": {
+    "title": "Run your interior design business in one place",
+    "subtitle": "Leads, designs, estimates and projects for design firms.",
+    "signInPrompt": "Sign in to open your workspace.",
+    "loginExpired": "Your sign-in attempt expired. Please try again.",
+    "loginFailed": "We could not sign you in. Please try again."
+  },
+  "tenants": {
+    "title": "Your workspaces",
+    "empty": "Your account is not a member of any workspace yet. Ask your administrator for an invitation.",
+    "open": "Open workspace"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "welcome": "Welcome, {name}",
+    "yourRole": "Your role: {role}",
+    "quickLinks": "Quick links",
+    "settings": "Workspace settings",
+    "audit": "Audit log"
+  },
+  "settings": {
+    "title": "Workspace settings",
+    "subtitle": "Locale, currency, units and tax profile of this workspace.",
+    "name": "Name",
+    "region": "Region",
+    "currency": "Base currency",
+    "defaultLanguage": "Default language",
+    "languages": "Languages",
+    "lengthUnit": "Length unit",
+    "areaUnit": "Area unit",
+    "timezone": "Time zone",
+    "taxProfile": "Tax profile",
+    "ai": "AI features",
+    "aiPolicy": "AI policy",
+    "readOnlyNote": "These settings are read only in this version."
+  },
+  "audit": {
+    "title": "Audit log",
+    "subtitle": "Every change in this workspace is recorded here.",
+    "filterEntity": "Entity type",
+    "filterAction": "Action",
+    "apply": "Apply filters",
+    "reset": "Reset",
+    "time": "Time",
+    "actor": "Actor",
+    "action": "Action",
+    "entity": "Entity",
+    "request": "Request",
+    "empty": "No events match these filters.",
+    "older": "Older events",
+    "system": "System"
+  },
+  "admin": {
+    "title": "Platform administration",
+    "tenants": "Tenants",
+    "flags": "Feature flags",
+    "backups": "Backups",
+    "slug": "Slug",
+    "status": "Status",
+    "region": "Region",
+    "currency": "Currency",
+    "aiEnabled": "AI enabled",
+    "created": "Created",
+    "flagKey": "Flag",
+    "flagScope": "Scope",
+    "global": "Global",
+    "enabled": "Enabled",
+    "latestRestoreTest": "Latest successful restore test",
+    "never": "Never",
+    "kind": "Kind",
+    "started": "Started",
+    "finished": "Finished",
+    "result": "Result",
+    "noBackups": "No backup runs recorded yet.",
+    "noFlags": "No feature flags defined."
+  },
+  "errors": {
+    "forbiddenTitle": "You do not have access",
+    "forbiddenBody": "Your account is not a member of this workspace, or your role does not allow this page.",
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "This page does not exist or is not available to you.",
+    "genericTitle": "Something went wrong",
+    "genericBody": "Please try again. If the problem continues, contact support and quote this reference: {requestId}.",
+    "backHome": "Back to home"
+  },
+  "roles": {
+    "owner_admin": "Owner / Admin",
+    "sales_manager": "Sales Manager",
+    "sales_executive": "Sales Executive",
+    "designer": "Designer",
+    "estimator": "Estimator",
+    "project_manager": "Project Manager",
+    "site_supervisor": "Site Supervisor",
+    "procurement": "Procurement",
+    "accounts": "Accounts"
+  },
+  "status": {
+    "trial": "Trial",
+    "active": "Active",
+    "suspended": "Suspended",
+    "closed": "Closed",
+    "running": "Running",
+    "ok": "OK",
+    "failed": "Failed"
+  },
+  "aiPolicy": {
+    "on": "All approved providers",
+    "groq_only": "Groq only",
+    "off": "Off (manual only)",
+    "local_only": "Local only"
+  },
+  "units": {
+    "mm": "Millimetre",
+    "cm": "Centimetre",
+    "m": "Metre",
+    "in": "Inch",
+    "ft": "Foot",
+    "sqm": "Square metre",
+    "sqft": "Square foot"
+  },
+  "languages": {
+    "en": "English",
+    "ta": "தமிழ்",
+    "hi": "हिन्दी",
+    "ar": "العربية"
+  }
+}

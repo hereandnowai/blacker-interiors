@@ -1,0 +1,14 @@
+{
+  "common": {
+    "signIn": "साइन इन करें",
+    "signOut": "साइन आउट करें",
+    "language": "भाषा",
+    "back": "वापस",
+    "open": "खोलें"
+  },
+  "roles": {
+    "owner_admin": "मालिक / व्यवस्थापक",
+    "designer": "डिज़ाइनर"
+  },
+  "languages": { "en": "English", "ta": "தமிழ்", "hi": "हिन्दी", "ar": "العربية" }
+}

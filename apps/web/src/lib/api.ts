@@ -50,43 +50,69 @@ export interface RawResult<T> {
  * Server-to-server GET with an explicit Host header. The API resolves the tenant from Host, and Node's fetch (undici)
  * silently ignores a Host override, so this uses node:http(s) directly.
  */
-function getJson(url: URL, headers: Record<string, string>): Promise<{ status: number; body: unknown }> {
+function requestJson(
+  method: "GET" | "POST",
+  url: URL,
+  headers: Record<string, string>,
+  payload?: unknown,
+): Promise<{ status: number; body: unknown }> {
   const send = url.protocol === "https:" ? httpsRequest : httpRequest;
+  const data = payload === undefined ? undefined : JSON.stringify(payload);
   return new Promise((resolve, reject) => {
-    const req = send(url, { method: "GET", headers, timeout: 10_000 }, (res) => {
-      const chunks: Buffer[] = [];
-      res.on("data", (c: Buffer) => chunks.push(c));
-      res.on("end", () => {
-        const text = Buffer.concat(chunks).toString("utf8");
-        let body: unknown = {};
-        try {
-          body = text ? JSON.parse(text) : {};
-        } catch {
-          // non-JSON error body: leave empty
-        }
-        resolve({ status: res.statusCode ?? 0, body });
-      });
-    });
+    const req = send(
+      url,
+      {
+        method,
+        headers: data
+          ? {
+              ...headers,
+              "Content-Type": "application/json",
+              "Content-Length": String(Buffer.byteLength(data)),
+            }
+          : headers,
+        timeout: 10_000,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => {
+          const text = Buffer.concat(chunks).toString("utf8");
+          let body: unknown = {};
+          try {
+            body = text ? JSON.parse(text) : {};
+          } catch {
+            // non-JSON error body: leave empty
+          }
+          resolve({ status: res.statusCode ?? 0, body });
+        });
+      },
+    );
     req.on("timeout", () => {
       req.destroy(new Error("API request timed out"));
     });
     req.on("error", reject);
+    if (data) req.write(data);
     req.end();
   });
 }
 
 /** Never redirects or throws control flow. Used where a failure must not abort rendering (e.g. choosing a language). */
-export async function rawApi<T>(path: string, tenant?: string): Promise<RawResult<T> | null> {
+export async function rawApi<T>(
+  path: string,
+  tenant?: string,
+  init?: { method: "POST"; body: unknown },
+): Promise<RawResult<T> | null> {
   const token = await accessToken();
   if (!token) return null;
   const e = env();
   const prefix = tenant ? `/t/${encodeURIComponent(tenant)}` : "";
   try {
-    const res = await getJson(new URL(`${prefix}${path}`, e.API_INTERNAL_URL), {
-      Authorization: `Bearer ${token}`,
-      Host: e.platformHost,
-      Accept: "application/json",
-    });
+    const res = await requestJson(
+      init?.method ?? "GET",
+      new URL(`${prefix}${path}`, e.API_INTERNAL_URL),
+      { Authorization: `Bearer ${token}`, Host: e.platformHost, Accept: "application/json" },
+      init?.body,
+    );
     return { status: res.status, body: res.body as RawResult<T>["body"] };
   } catch {
     return null;
@@ -94,8 +120,15 @@ export async function rawApi<T>(path: string, tenant?: string): Promise<RawResul
 }
 
 /** Page-level API access: 401 sends the user to sign in, 403 and 404 render the matching Next.js pages. */
-export async function apiFetch<T>(path: string, options: { tenant?: string; returnTo: string }): Promise<T> {
-  const result = await rawApi<T>(path, options.tenant);
+export async function apiFetch<T>(
+  path: string,
+  options: { tenant?: string; returnTo: string; method?: "POST"; body?: unknown },
+): Promise<T> {
+  const result = await rawApi<T>(
+    path,
+    options.tenant,
+    options.method ? { method: options.method, body: options.body } : undefined,
+  );
   const login = `/auth/login?returnTo=${encodeURIComponent(options.returnTo)}`;
   if (!result || result.status === 401) redirect(login);
   if (result.status >= 200 && result.status < 300) return result.body as T;

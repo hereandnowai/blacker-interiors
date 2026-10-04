@@ -1,6 +1,7 @@
 import { buttonClass, Card, PageHeader } from "@designos/ui";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { PrivacyConsentBanner } from "@/components/consent-banner";
 import { apiFetch } from "@/lib/api";
 import { getSession } from "@/lib/session";
 import type { Me } from "./layout";
@@ -19,6 +20,7 @@ export default async function Dashboard({ params }: { params: Promise<{ slug: st
         })}
         description={t("dashboard.yourRole", { role: roleLabel })}
       />
+      <PrivacyConsentBanner slug={slug} />
       <h2 className="mb-3 text-lg font-semibold">{t("dashboard.quickLinks")}</h2>
       <ul className="grid gap-4 sm:grid-cols-2">
         {me.permissions.includes("tenant.settings.read") ? (

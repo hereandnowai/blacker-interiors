@@ -1,3 +1,5 @@
+import pg from "pg";
+
 const KC = process.env.KEYCLOAK_URL ?? "http://127.0.0.1:58080";
 const ADMIN_USER = process.env.KC_BOOTSTRAP_ADMIN_USERNAME ?? "kcadmin";
 const ADMIN_PASS = process.env.KC_BOOTSTRAP_ADMIN_PASSWORD ?? "dev-kcadmin-pw";
@@ -36,6 +38,20 @@ export default async function globalSetup(): Promise<void> {
         method: "DELETE",
         headers,
       });
+    }
+  }
+
+  // Consent records are append-only in the product; the test database is reset here so the banner starts from a known state.
+  const dbUrl = process.env.DATABASE_URL_PLATFORM;
+  if (dbUrl) {
+    const client = new pg.Client({ connectionString: dbUrl });
+    await client.connect();
+    try {
+      await client.query(
+        "DELETE FROM app.consents WHERE subject_kind = 'user' AND subject_ref IN (SELECT id::text FROM platform.users WHERE email = 'designer@blacker.example')",
+      );
+    } finally {
+      await client.end();
     }
   }
 }

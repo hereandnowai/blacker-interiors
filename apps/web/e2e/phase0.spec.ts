@@ -39,6 +39,32 @@ test("designer signs in, lands in the Blacker workspace in English, and sees onl
   await expectNoA11yViolations(page, "settings (en)");
 });
 
+test("the privacy notice is public, draft-labelled, translated, and the consent banner records the choice", async ({
+  page,
+}) => {
+  await page.goto("/legal/privacy");
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy notice" })).toBeVisible();
+  await expect(page.getByRole("note")).toContainText("Draft for review");
+  await expect(page.getByText("[legal entity name to be confirmed]").first()).toBeVisible();
+  await expectNoA11yViolations(page, "privacy (en)");
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("heading", { level: 1, name: "إشعار الخصوصية" })).toBeVisible();
+  await expectNoA11yViolations(page, "privacy (ar)");
+  await page.getByRole("button", { name: "English" }).click();
+
+  await signIn(page, USERS.designer);
+  await page.waitForURL(/\/t\/blacker$/);
+  const banner = page.getByRole("heading", { name: "Please review our privacy notice" });
+  await expect(banner).toBeVisible();
+  await expectNoA11yViolations(page, "dashboard with consent banner");
+  await page.getByRole("button", { name: "I have read the privacy notice" }).click();
+  await expect(banner).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Welcome");
+  await expect(banner).toHaveCount(0);
+});
+
 test("language switching changes text, lang and direction, and is remembered", async ({ page }) => {
   await signIn(page, USERS.designer);
   await page.waitForURL(/\/t\/blacker$/);

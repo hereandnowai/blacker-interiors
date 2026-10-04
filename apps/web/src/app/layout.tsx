@@ -21,6 +21,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const locale = (await getLocale()) as Locale;
   const messages = await getMessages();
   const t = await getTranslations("common");
+  const tl = await getTranslations("legal");
   return (
     <html lang={locale} dir={directionOf(locale)}>
       <body>
@@ -35,6 +36,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <main id="main" className="mx-auto max-w-6xl px-4 py-8">
             {children}
           </main>
+          <footer className="mx-auto max-w-6xl px-4 pb-10 text-sm">
+            <a href="/legal/privacy" className="text-slate-700 underline underline-offset-4">
+              {tl("privacyTitle")}
+            </a>
+          </footer>
         </NextIntlClientProvider>
       </body>
     </html>

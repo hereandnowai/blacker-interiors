@@ -138,5 +138,35 @@
     "ta": "தமிழ்",
     "hi": "हिन्दी",
     "ar": "العربية"
+  },
+  "legal": {
+    "privacyTitle": "Privacy notice",
+    "draftBanner": "Draft for review. This notice has not yet been reviewed by a lawyer and may change before it is final.",
+    "version": "Version {version}",
+    "controllerTitle": "Who we are",
+    "controllerBody": "{entity} operates DesignOS. For the workspace of your design firm, the firm decides why and how your data is used and we process it on the firm's behalf. For your sign-in account and security logs, we decide and are responsible.",
+    "dataTitle": "What we process",
+    "dataBody": "Your name and email address, sign-in and security records, the content you or your firm add to a workspace, your language preference, and a record of the privacy choices you make here.",
+    "purposeTitle": "Why we process it",
+    "purposeBody": "To provide and secure the service, to keep an audit trail of changes, and to meet legal duties. We send marketing email only if you agree.",
+    "aiTitle": "Optional AI features",
+    "aiBody": "AI features are off unless your firm turns them on and you agree. If used, a floor plan image with personal text removed may be sent to Groq (does not train on your data, may keep troubleshooting logs for up to 30 days, stored in the United States) and, for firm staff only, to Google AI Studio (free-tier content may be used to improve Google products and may be read by human reviewers). If you decline, everything works manually. AI is never used for prices, quantities or tax.",
+    "locationTitle": "Where data is kept",
+    "locationBody": "On servers operated for us, with encrypted backups. Data sent to AI providers, if you agree, is processed in the United States.",
+    "retentionTitle": "How long we keep it",
+    "retentionBody": "Audit records for as long as your firm's workspace exists and the law requires. Backups are kept for a few weeks and then deleted.",
+    "rightsTitle": "Your rights",
+    "rightsBody": "You may ask to see, correct, export or delete your data, withdraw any consent at any time, and complain to us or to the data protection authority. These rights are recognised under India's Digital Personal Data Protection Act 2023, the UAE Personal Data Protection Law and the GDPR where they apply.",
+    "cookiesTitle": "Cookies",
+    "cookiesBody": "Only strictly necessary cookies: your sign-in session, your language choice and a short-lived value used while signing in. No advertising or analytics cookies.",
+    "contactTitle": "Contact",
+    "contactBody": "{entity}, {address}. Email: {email}."
+  },
+  "consent": {
+    "bannerTitle": "Please review our privacy notice",
+    "bannerBody": "We keep a record that you have read the current privacy notice.",
+    "read": "Read the privacy notice",
+    "accept": "I have read the privacy notice",
+    "saved": "Thank you. Your choice has been recorded."
   }
 }

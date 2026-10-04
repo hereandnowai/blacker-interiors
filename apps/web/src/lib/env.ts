@@ -9,6 +9,9 @@ const schema = z.object({
   KEYCLOAK_CLIENT_ID: z.string().min(1).default("designos-web"),
   KEYCLOAK_CLIENT_SECRET: z.string().min(1),
   SESSION_SECRET: z.string().min(40),
+  LEGAL_ENTITY_NAME: z.string().min(1).default("[legal entity name to be confirmed]"),
+  LEGAL_ENTITY_ADDRESS: z.string().min(1).default("[address to be confirmed]"),
+  LEGAL_CONTACT_EMAIL: z.string().min(1).default("[contact email to be confirmed]"),
   SESSION_IDLE_SECONDS: z.coerce.number().int().min(60).default(1800),
   SESSION_MAX_SECONDS: z.coerce.number().int().min(300).default(36000),
 });

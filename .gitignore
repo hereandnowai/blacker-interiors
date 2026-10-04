@@ -10,3 +10,10 @@ reference/*.png
 # OS / editor
 .DS_Store
 node_modules/
+
+# build and tool artifacts
+.turbo/
+coverage/
+dist/
+.next/
+*.tsbuildinfo

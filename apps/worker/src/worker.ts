@@ -1,0 +1,47 @@
+import { Queue, UnrecoverableError, Worker, type ConnectionOptions, type Job } from "bullmq";
+import { Redis } from "ioredis";
+import { isJobName, jobSchemas, QUEUES } from "./jobs.js";
+import { auditExport, noop, type Deps } from "./processors.js";
+
+/** Malformed jobs never succeed on retry, so BullMQ must fail them immediately. */
+export class InvalidJobError extends UnrecoverableError {}
+
+/** Validates the payload with the job's schema, then dispatches. Unknown names and bad payloads fail permanently. */
+export async function dispatch(deps: Deps, name: string, rawData: unknown): Promise<unknown> {
+  if (!isJobName(name)) throw new InvalidJobError(`Unknown job: ${name}`);
+  const parsed = jobSchemas[name].safeParse(rawData);
+  if (!parsed.success) {
+    throw new InvalidJobError(
+      `Invalid payload for ${name}: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`,
+    );
+  }
+  switch (name) {
+    case "noop":
+      return noop(parsed.data);
+    case "audit-export":
+      return auditExport(deps, parsed.data as never);
+  }
+}
+
+export function createConnection(url: string): Redis {
+  return new Redis(url, { maxRetriesPerRequest: null }); // required by BullMQ workers
+}
+
+export function createQueue(connection: ConnectionOptions, name: string = QUEUES.default): Queue {
+  return new Queue(name, {
+    connection,
+    defaultJobOptions: {
+      attempts: 3,
+      backoff: { type: "exponential", delay: 2_000 },
+      removeOnComplete: { age: 3_600, count: 1_000 },
+      removeOnFail: { age: 7 * 24 * 3_600 },
+    },
+  });
+}
+
+export function createWorker(connection: ConnectionOptions, deps: Deps, concurrency = 4): Worker {
+  return new Worker(QUEUES.default, (job: Job) => dispatch(deps, job.name, job.data), {
+    connection,
+    concurrency,
+  });
+}

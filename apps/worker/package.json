@@ -1,0 +1,32 @@
+{
+  "name": "@designos/worker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "BullMQ workers (TypeScript): pdf, notifications, imports, backups-check. Never calls AI models.",
+  "type": "module",
+  "scripts": {
+    "generate": "node -e \"\"",
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/src/main.js",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "test:integration": "vitest run --config vitest.int.config.ts"
+  },
+  "dependencies": {
+    "@designos/config": "workspace:*",
+    "@designos/db": "workspace:*",
+    "bullmq": "6.3.11",
+    "ioredis": "6.0.0",
+    "pino": "10.4.0",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "vitest": "5.0.3"
+  }
+}

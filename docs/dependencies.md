@@ -43,6 +43,9 @@ Latest stable at pin time; versions live here and in lockfiles, never in plans. 
 | pgBackRest | 2.59.2 | |
 | cloudflared | 2026.9.3 | |
 | OpenTofu | 1.13.1 | |
+| OpenTofu provider cloudflare/cloudflare | 5.27.0 | MPL-2.0 |
+| OpenTofu provider oracle/oci | 9.8.0 | MPL-2.0 |
+| OpenTofu provider hashicorp/random | 3.8.1 | MPL-2.0 |
 | zot (OCI registry) | 2.1.21 | Apache-2.0; replaces GHCR |
 | docker-socket-proxy (Tecnativa) | 0.5.0 | Apache-2.0 |
 | Grafana / Prometheus / Loki / Alloy | 13.2.3 / 3.15.0 / 3.7.8 / 1.20.1 | |
@@ -112,6 +115,8 @@ Build scripts: `esbuild`, `lefthook`, `prisma`, `@prisma/engines`, `msgpackr-ext
 | Cloudflare R2 | T | Cloudflare ToS | Yes | 10 GB storage, 1M Class A / 10M Class B ops per month free; payment method required |
 | Cloudflare Turnstile | T | Cloudflare ToS | Yes | optional; ALTCHA is the self-hosted default |
 | OpenTofu | S | MPL-2.0 | Yes | file-level copyleft only if we modify OpenTofu itself |
+| OpenTofu providers (Cloudflare, Oracle OCI, random) | S | MPL-2.0 | Yes | downloaded from the OpenTofu registry at `tofu init`; versions pinned in each module |
+| WireGuard tools | S | GPL-2.0 | Yes | installed from Ubuntu; unmodified |
 | sops | L | MPL-2.0 | Yes | |
 | age | L | BSD-3-Clause | Yes | |
 | GitHub Free + Actions self-hosted runner | T + S | GitHub ToS; runner MIT | Yes | unlimited minutes on own runner; 2,000 hosted minutes/month if ever used |

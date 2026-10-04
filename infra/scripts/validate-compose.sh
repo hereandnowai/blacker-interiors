@@ -23,8 +23,9 @@ check() { # file env-example
 }
 check edge.yml prod.env.example
 check app.yml prod.env.example
+check runner-proxy.yml prod.env.example
 check staging.yml staging.env.example
-../../scripts/compose-policy.sh edge.yml app.yml staging.yml ../node-b/standby.yml ../node-b/failover.yml ../node-b/backup.yml || fail=1
+../../scripts/compose-policy.sh edge.yml app.yml staging.yml runner-proxy.yml ../node-b/standby.yml ../node-b/failover.yml ../node-b/backup.yml || fail=1
 # Staging must never share a service name with production, or the shared network would alias them together.
 python3 - <<'PY' || fail=1
 import json, subprocess, sys

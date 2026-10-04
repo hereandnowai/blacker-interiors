@@ -5,6 +5,7 @@
 #   staging.sh up [IMAGE_TAG]   start staging with the given image tag (default: tag in the env file, else HEAD)
 #   staging.sh down             stop containers, keep data
 #   staging.sh reset            stop and delete staging data volumes (never touches production)
+#   staging.sh url              print the staging URL derived from the configuration
 #   staging.sh status
 #
 # Configuration comes from an env file, never from this script: STAGING_ENV_FILE (plaintext, dev) or
@@ -68,11 +69,15 @@ case "$cmd" in
     dc down --remove-orphans --volumes
     echo "staging data deleted"
     ;;
+  url)
+    load_env
+    echo "$STAGING_URL"
+    ;;
   status)
     docker ps --filter "label=com.docker.compose.project=designos-staging" --format 'table {{.Names}}\t{{.Status}}' || true
     ;;
   *)
-    echo "usage: staging.sh up [IMAGE_TAG] | down | reset | status" >&2
+    echo "usage: staging.sh up [IMAGE_TAG] | down | reset | url | status" >&2
     exit 64
     ;;
 esac

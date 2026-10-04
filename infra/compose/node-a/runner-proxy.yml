@@ -1,0 +1,40 @@
+# S13: the only way the self-hosted runner talks to Docker (ADR-0007 socket policy). The runner's DOCKER_HOST points here.
+# Builds use the legacy builder (DOCKER_BUILDKIT=0) because it honours `docker build --memory=3g`, which BuildKit does not;
+# that is how "builds get at most 3 GiB" (owner change 2) is actually enforced. So BUILD is on and SESSION/GRPC (BuildKit) are off.
+# Allowed: containers, images (build, push, pull), networks, volumes, exec, and POST for them. Everything else (swarm,
+# secrets, plugins, system, nodes, configs, services, tasks) stays off. Reachable on localhost only.
+name: designos-runner-proxy
+services:
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    restart: unless-stopped
+    environment:
+      CONTAINERS: "1"
+      IMAGES: "1"
+      BUILD: "1"
+      NETWORKS: "1"
+      VOLUMES: "1"
+      EXEC: "1"
+      AUTH: "1"
+      INFO: "1"
+      VERSION: "1"
+      PING: "1"
+      POST: "1"
+      SESSION: "0"
+      GRPC: "0"
+      SERVICES: "0"
+      TASKS: "0"
+      SWARM: "0"
+      SECRETS: "0"
+      CONFIGS: "0"
+      PLUGINS: "0"
+      NODES: "0"
+      SYSTEM: "0"
+      DISTRIBUTION: "0"
+    ports: ["127.0.0.1:2375:2375"]
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    read_only: true
+    tmpfs: [/run]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m

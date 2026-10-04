@@ -13,6 +13,7 @@ function originOf(value: string | undefined): string {
 export function securityHeaders(env: {
   NODE_ENV?: string | undefined;
   KEYCLOAK_ISSUER?: string | undefined;
+  PUBLIC_URL?: string | undefined;
 }): [string, string][] {
   const production = env.NODE_ENV === "production";
   // Next's development client evaluates strings (react-refresh, source maps); production builds never do.
@@ -20,7 +21,14 @@ export function securityHeaders(env: {
   // Chrome applies form-action to the redirects that follow a form POST: sign-out redirects to Keycloak's end-session endpoint.
   const keycloakOrigin = originOf(env.KEYCLOAK_ISSUER);
   const formAction = keycloakOrigin ? `'self' ${keycloakOrigin}` : "'self'";
+  // Six months of HSTS (ADR-0009), only where the site really is served over HTTPS: browsers ignore it on http, and sending it
+  // from a plain-http local run would only add noise.
+  const https = originOf(env.PUBLIC_URL).startsWith("https://");
+  const hsts: [string, string][] = https
+    ? [["Strict-Transport-Security", "max-age=15552000; includeSubDomains"]]
+    : [];
   return [
+    ...hsts,
     ["X-Content-Type-Options", "nosniff"],
     ["Referrer-Policy", "strict-origin-when-cross-origin"],
     ["X-Frame-Options", "DENY"],

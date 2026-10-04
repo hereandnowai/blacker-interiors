@@ -68,6 +68,13 @@ jobs:
               tofu validate
               tofu test )
           done
+  workflows:
+    runs-on: ubuntu-latest
+    needs: guards
+    steps:
+      - uses: actions/checkout@v4
+      - name: Workflow files are valid (actionlint)
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color -shellcheck= -pyflakes=
   compose:
     runs-on: ubuntu-latest
     needs: guards

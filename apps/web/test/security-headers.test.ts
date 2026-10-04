@@ -25,4 +25,15 @@ describe("security headers", () => {
     expect(h["X-Content-Type-Options"]).toBe("nosniff");
     expect(h["Permissions-Policy"]).toContain("camera=()");
   });
+
+  it("sends HSTS only when the public URL is https", () => {
+    const names = (env: Parameters<typeof securityHeaders>[0]) => securityHeaders(env).map(([k]) => k);
+    expect(names({ NODE_ENV: "production", PUBLIC_URL: "https://designos.example.test" })).toContain(
+      "Strict-Transport-Security",
+    );
+    expect(names({ NODE_ENV: "production", PUBLIC_URL: "http://localhost:3400" })).not.toContain(
+      "Strict-Transport-Security",
+    );
+    expect(names({ NODE_ENV: "production" })).not.toContain("Strict-Transport-Security");
+  });
 });

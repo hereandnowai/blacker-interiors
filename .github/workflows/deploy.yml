@@ -1,0 +1,148 @@
+# S13: build, stage and deploy on our own hardware. Runs only on the self-hosted runners (Node A builds amd64 and deploys,
+# Node B builds the arm64 images failover needs). Triggered by a passing CI run on main, or by hand. Never runs pull request code.
+#
+# Switch on (repository Settings, Secrets and variables, Actions):
+#   variables NODE_A_RUNNER=true once the Node A runner exists; NODE_B_RUNNER=true once the Node B runner exists
+#   secrets   ZOT_USER, ZOT_PASSWORD  (the registry's htpasswd login)
+# Production deploys are manual: run this workflow with target=production and confirm=deploy-production.
+# (GitHub Free private repositories cannot require environment reviewers, so the typed confirmation is the gate.)
+name: deploy
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: staging or production
+        type: choice
+        options: [staging, production]
+        default: staging
+      sha:
+        description: Commit to deploy (default is the newest main commit whose CI passed)
+        required: false
+      confirm:
+        description: Type deploy-production to deploy to production
+        required: false
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+permissions:
+  contents: read
+env:
+  REGISTRY: 127.0.0.1:5000
+  DOCKER_BUILDKIT: "0" # the legacy builder honours --memory; BuildKit does not (infra/compose/node-a/runner-proxy.yml)
+jobs:
+  plan:
+    if: ${{ vars.NODE_A_RUNNER == 'true' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') }}
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.pick.outputs.sha }}
+      tag: ${{ steps.pick.outputs.tag }}
+      target: ${{ steps.pick.outputs.target }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          WR_SHA: ${{ github.event.workflow_run.head_sha }}
+          IN_SHA: ${{ inputs.sha }}
+          IN_TARGET: ${{ inputs.target }}
+          IN_CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          target=staging
+          if [ "$EVENT" = workflow_dispatch ]; then
+            target="$IN_TARGET"
+            sha="${IN_SHA:-$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)}"
+            if [ "$target" = production ] && [ "$IN_CONFIRM" != deploy-production ]; then
+              echo "::error::Production needs confirm=deploy-production"; exit 1
+            fi
+          else
+            sha="$WR_SHA"
+          fi
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" --jq .sha)
+          ok=$(gh run list --repo "$GITHUB_REPOSITORY" --commit "$sha" --workflow ci --json conclusion --jq '[.[] | select(.conclusion=="success")] | length')
+          [ "$ok" -ge 1 ] || { echo "::error::CI has not passed for $sha"; exit 1; }
+          echo "sha=$sha" >>"$GITHUB_OUTPUT"; echo "tag=${sha:0:12}" >>"$GITHUB_OUTPUT"; echo "target=$target" >>"$GITHUB_OUTPUT"
+          echo "Deploying ${sha:0:12} to $target" >>"$GITHUB_STEP_SUMMARY"
+  build-amd64:
+    needs: plan
+    runs-on: [self-hosted, linux, node-a]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.plan.outputs.sha }}" }
+      - name: Registry login
+        env: { ZOT_USER: "${{ secrets.ZOT_USER }}", ZOT_PASSWORD: "${{ secrets.ZOT_PASSWORD }}" }
+        run: printf '%s' "$ZOT_PASSWORD" | docker login "$REGISTRY" -u "$ZOT_USER" --password-stdin
+      - name: Build images (3 GiB memory cap per build step) and push
+        env: { TAG: "${{ needs.plan.outputs.tag }}" }
+        run: |
+          set -euo pipefail
+          for t in api worker web; do
+            docker build --memory=3g --memory-swap=3g --target "$t" -f infra/docker/Dockerfile -t "$REGISTRY/designos-$t:$TAG" .
+            docker push "$REGISTRY/designos-$t:$TAG"
+          done
+          pgv=$(sed -n 's/^| PostgreSQL | \([0-9.]*\) |.*/\1/p' docs/dependencies.md | head -1)
+          docker build --memory=3g --memory-swap=3g --build-arg "POSTGRES_VERSION=$pgv-bookworm" -f infra/docker/postgres.Dockerfile -t "$REGISTRY/designos-postgres:$pgv" infra/docker
+          docker push "$REGISTRY/designos-postgres:$pgv"
+      - name: Prune old images (keep the last 5 tags per image)
+        if: always()
+        run: docker image prune -f >/dev/null 2>&1 || true
+  build-arm64:
+    needs: plan
+    if: ${{ vars.NODE_B_RUNNER == 'true' }}
+    runs-on: [self-hosted, linux, node-b]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.plan.outputs.sha }}" }
+      - name: Build natively on Node B (kept in its local image store for failover, pushed to the registry as a copy)
+        env:
+          TAG: "${{ needs.plan.outputs.tag }}-arm64"
+          NODE_A_REGISTRY: "${{ vars.NODE_A_REGISTRY_ADDR }}"
+          ZOT_USER: "${{ secrets.ZOT_USER }}"
+          ZOT_PASSWORD: "${{ secrets.ZOT_PASSWORD }}"
+        run: |
+          set -euo pipefail
+          for t in api worker web; do
+            docker build --memory=3g --memory-swap=3g --target "$t" -f infra/docker/Dockerfile -t "$REGISTRY/designos-$t:$TAG" .
+          done
+          pgv=$(sed -n 's/^| PostgreSQL | \([0-9.]*\) |.*/\1/p' docs/dependencies.md | head -1)
+          docker build --memory=3g --memory-swap=3g --build-arg "POSTGRES_VERSION=$pgv-bookworm" -f infra/docker/postgres.Dockerfile -t "$REGISTRY/designos-postgres:$pgv-arm64" infra/docker
+          if [ -n "$NODE_A_REGISTRY" ]; then
+            printf '%s' "$ZOT_PASSWORD" | docker login "$NODE_A_REGISTRY" -u "$ZOT_USER" --password-stdin
+            for t in api worker web; do docker tag "$REGISTRY/designos-$t:$TAG" "$NODE_A_REGISTRY/designos-$t:$TAG"; docker push "$NODE_A_REGISTRY/designos-$t:$TAG"; done
+          fi
+  staging:
+    needs: [plan, build-amd64]
+    if: ${{ needs.plan.outputs.target == 'staging' }}
+    runs-on: [self-hosted, linux, node-a]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.plan.outputs.sha }}" }
+      - name: Start staging, migrate, smoke test through the public URL
+        env: { TAG: "${{ needs.plan.outputs.tag }}" }
+        run: |
+          set -euo pipefail
+          infra/scripts/staging.sh up "$TAG"
+          url=$(infra/scripts/staging.sh url)
+          infra/scripts/staging-smoke.sh "$url"
+      - name: Stop staging (it stays off unless a deploy or the owner starts it)
+        if: always()
+        run: infra/scripts/staging.sh down
+  production:
+    needs: [plan, build-amd64]
+    if: ${{ needs.plan.outputs.target == 'production' }}
+    runs-on: [self-hosted, linux, node-a]
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.plan.outputs.sha }}" }
+      - name: Migrate, start, health gate, roll back on failure
+        env: { TAG: "${{ needs.plan.outputs.tag }}" }
+        run: infra/scripts/deploy-prod.sh "$TAG"

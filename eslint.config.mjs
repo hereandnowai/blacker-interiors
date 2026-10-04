@@ -39,7 +39,8 @@ export default tseslint.config(
     },
     rules: {
       "@typescript-eslint/no-explicit-any": ["error"], // CLAUDE.md: no `any` without a justifying comment (use eslint-disable-next-line with reason)
-      "@typescript-eslint/consistent-type-imports": ["error", { prefer: "type-imports" }],
+      "@typescript-eslint/consistent-type-imports": ["off"], // NestJS DI needs value imports for provider tokens
+      "@typescript-eslint/no-extraneous-class": ["error", { allowWithDecorator: true }], // Nest modules are decorated empty classes
       "no-restricted-imports": [
         "error",
         {

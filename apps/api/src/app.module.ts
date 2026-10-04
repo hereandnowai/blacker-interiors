@@ -1,0 +1,35 @@
+import { Module } from "@nestjs/common";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
+import { LoggerModule } from "nestjs-pino";
+import { AuditInterceptor } from "./audit/audit.interceptor.js";
+import { AccessGuard } from "./auth/access.guard.js";
+import { AllExceptionsFilter } from "./common/http-exception.filter.js";
+import { CoreModule } from "./core.module.js";
+import { HealthController } from "./health/health.controller.js";
+import { TenantController } from "./tenant/tenant.controller.js";
+import { requestContext } from "./tenancy/tenant-context.js";
+
+@Module({
+  imports: [
+    CoreModule,
+    LoggerModule.forRoot({
+      pinoHttp: {
+        level: process.env.LOG_LEVEL ?? "info",
+        redact: ["req.headers.authorization", "req.headers.cookie", "res.headers['set-cookie']"],
+        genReqId: (req) => (req.headers["x-request-id"] as string | undefined) ?? crypto.randomUUID(),
+        customProps: () => {
+          const ctx = requestContext.get();
+          return { tenant: ctx?.tenant?.slug, requestId: ctx?.requestId };
+        },
+        autoLogging: { ignore: (req) => req.url === "/healthz" || req.url === "/readyz" },
+      },
+    }),
+  ],
+  controllers: [HealthController, TenantController],
+  providers: [
+    { provide: APP_GUARD, useClass: AccessGuard },
+    { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+  ],
+})
+export class AppModule {}

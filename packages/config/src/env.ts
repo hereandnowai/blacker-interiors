@@ -43,6 +43,19 @@ export const envSchema = z
     OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
     GLITCHTIP_DSN: z.url().optional(),
 
+    API_PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+    /** Comma-separated extra hosts treated as the platform domain (local development only, e.g. localhost:3001). */
+    EXTRA_PLATFORM_HOSTS: z
+      .string()
+      .default("")
+      .transform((s) =>
+        s
+          .split(",")
+          .map((h) => h.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    TENANT_CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
+
     AI_ENABLED: bool,
     AI_STUDIO_EXCLUDED_COUNTRIES: z
       .string()

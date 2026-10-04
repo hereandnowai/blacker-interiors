@@ -44,6 +44,8 @@ jobs:
       - run: pnpm run format:check
       - run: pnpm --filter @designos/db run generate
       - run: pnpm run lint
+      - name: OpenAPI spec is current
+        run: pnpm --filter @designos/api run openapi:check
       - run: pnpm run typecheck
       - run: pnpm run test
   integration:

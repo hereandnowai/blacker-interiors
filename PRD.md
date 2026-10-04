@@ -38,7 +38,7 @@ Platform: Super Admin, Support Agent (read-only, audited, time-boxed access).
 - `apps/ai-worker`: Python 3.12 service, the only place that calls AI models. LangChain Python is the only AI framework (Rule 4, ADR-0012): `langchain-core`, `langchain-groq`, `langchain-google-genai` (v4+, consolidated `google-genai` SDK), exact versions pinned. Consumes the `ai` queue from Valkey with the BullMQ Python client; writes results and `AiJob`/`AiUsage` records through the NestJS API. NestJS never calls models. LangGraph and LangChain agents are not used in v1 (owner approval required). LangSmith is forbidden; tracing goes through a custom callback handler to OpenTelemetry.
 - Client portal and embeddable self-serve widget (route group in `web` or separate app; justify in plan).
 - `packages/`: `db` (Prisma + PostgreSQL), `calc` (pricing/tax engine), `floorplan` (JSON Schema source of truth + generated Zod and Pydantic + geometry), `ai` (job contracts, versioned prompt files `prompts/*.v1`, enqueue client, TS mocks; no model calls), `integrations` (adapters), `pdf-templates`, `ui`, `i18n`, `config` (including `config/ai-models.allowlist.json`).
-- Data: PostgreSQL 16 with Row-Level Security; Valkey (BullMQ, cache, token buckets); SeaweedFS (S3 API) for files; Postgres full-text search (Meilisearch optional).
+- Data: PostgreSQL (version pinned in `docs/dependencies.md`, 18.x at S0) with Row-Level Security; Valkey (BullMQ, cache, token buckets); SeaweedFS (S3 API) for files; Postgres full-text search (Meilisearch optional).
 - PDF: Playwright (headless Chromium) in the worker.
 - Floor plan editor: Konva (2D). 3D view: Three.js.
 - Auth: Keycloak (OIDC, SAML SSO, MFA); magic links for clients.
@@ -48,7 +48,7 @@ Platform: Super Admin, Support Agent (read-only, audited, time-boxed access).
 - Local models (optional, decision pending, see docs/open-questions.md Q32): Mac-local Ollama during build/pilot and Stable Diffusion 1.5 via diffusers on Node A for images. If dropped, the cloud chains in 7.3 are complete on their own. No other AI provider is permitted (4.5).
 
 ### 3.1 Topology
-- Node A (Ubuntu, primary): all app services, Postgres primary, Valkey, SeaweedFS, workers, optional local models (Q32).
+- Node A (Ubuntu, primary): all app services, Postgres primary, Valkey, SeaweedFS, workers, self-hosted OCI registry, optional local models (Q32).
 - Node B (Oracle Always Free): Postgres streaming replica, standby app containers, backup target, external uptime checks of Node A.
 - Backups: pgBackRest continuous WAL archiving + nightly full backup to Node B; encrypted copy to Cloudflare R2 free tier; SeaweedFS replication to Node B. Monthly automated restore test.
 - Failover: scripted runbook promotes the Node B replica and starts cloudflared on Node B. Node B's tunnel connector stays stopped in normal operation.
@@ -322,7 +322,7 @@ Tenant, CustomHostname, User, Role, Permission, Team, Lead, Activity, Client, Co
 | Maps | Leaflet + OpenStreetMap | Address text only |
 | Calendar | Google / Microsoft calendar APIs | ICS file attachments |
 | Lead ads | Meta / Google lead-form webhooks | CSV import |
-| Code hosting and CI | GitHub free + self-hosted runner | n/a |
+| Code hosting and CI | GitHub free (hosted runners for tests within 2,000 min/month) + self-hosted runner on Node A for builds and deploys; images in a self-hosted zot registry | n/a |
 
 ## 11. Roadmap and exit criteria
 - Phase 0, Foundation and infrastructure: monorepo, Docker Compose, Node A + Node B, Cloudflare Tunnel, domains from section 5, Keycloak, tenancy + RLS, RBAC, i18n/RTL, audit log, observability, backups + restore test, failover runbook, CI with self-hosted runner. Exit: tenant isolation tests pass; Blacker user signs in at `designos.ruthranraghavan.com` in English, Tamil and Arabic; restore test passes.

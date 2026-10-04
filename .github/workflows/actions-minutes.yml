@@ -1,0 +1,24 @@
+name: actions-minutes
+# Zero-cost rule: track GitHub Actions minutes against the 2,000 min/month free quota; alert at 80%.
+on:
+  schedule:
+    - cron: "0 3 * * 1" # weekly, Monday 08:30 IST
+  workflow_dispatch:
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    permissions: { actions: read, issues: write, contents: read }
+    env: { GH_TOKEN: "${{ github.token }}", QUOTA_MIN: "2000" }
+    steps:
+      - name: Sum run minutes for the current calendar month
+        run: |
+          since=$(date -u +%Y-%m-01T00:00:00Z)
+          total_ms=0
+          for id in $(gh api -X GET "repos/${GITHUB_REPOSITORY}/actions/runs?created=>=${since}&per_page=100" --paginate -q '.workflow_runs[].id'); do
+            ms=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/timing" -q '.run_duration_ms // 0'); total_ms=$((total_ms + ms))
+          done
+          mins=$((total_ms / 60000)); pct=$((mins * 100 / QUOTA_MIN))
+          echo "Actions minutes this month: ${mins} / ${QUOTA_MIN} (${pct}%)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$pct" -ge 80 ]; then
+            gh issue create --title "GitHub Actions minutes at ${pct}% of free quota" --body "Used ${mins} of ${QUOTA_MIN} minutes this month. Move more jobs to the Node A runner or reduce E2E frequency." --label ci-failure --assignee ruthranraghavan || true
+          fi

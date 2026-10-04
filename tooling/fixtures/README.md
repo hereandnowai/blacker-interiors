@@ -1,0 +1,1 @@
+Negative fixtures for the rule guards. Each file must make exactly one guard fail. `tooling/test-guards.sh` copies them into a throwaway git repo and asserts the failure, so this directory is excluded from the real scans.

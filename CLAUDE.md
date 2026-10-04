@@ -77,10 +77,10 @@
 ## Commands
 (Fill in during Phase 0.)
 - Hooks (required on every clone): `brew install lefthook gitleaks && lefthook install`; guards: `bash tooling/run-guards.sh`
-- Install:
-- Dev:
-- Test:
-- Lint/typecheck:
+- Install: `nvm use` (Node 24.21.0), `npm i -g pnpm@12.9.1`, `pnpm install`, `pnpm run hooks`
+- Dev: `pnpm run dev` (nothing yet before S4)
+- Test: `pnpm run test`; guards `pnpm run guards`; guard self-tests `pnpm run test:guards`; E2E `pnpm run test:e2e` (main and nightly in CI)
+- Lint/typecheck: `pnpm run lint`, `pnpm run typecheck`, `pnpm run format:check`
 - DB migrate/seed:
 - Backup / restore test:
 - Failover drill:

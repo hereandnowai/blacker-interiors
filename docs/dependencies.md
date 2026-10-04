@@ -4,6 +4,55 @@ Maintained per CLAUDE.md: record every dependency here before adding it. Re-audi
 
 Legend: S = self-hosted service (container), L = library, T = free tier/service with a documented limit, M = model weights. "Commercial OK" means the licence permits commercial use without payment; copyleft notes say what that obliges us to do. Versions are to be pinned at Phase 0; licences are to be re-checked at each phase's zero-cost audit (licences can change, as Redis showed).
 
+### Pinned versions (S0, 2026-10-04)
+
+Latest stable at pin time; versions live here and in lockfiles, never in plans. Upgrades are reviewed changes. "Latest stable" was overridden only where a peer dependency forced it (noted).
+
+| Component | Pinned | Note |
+|---|---|---|
+| Node.js | 24.21.0 (LTS Krypton) | `.nvmrc`, `engines` |
+| pnpm | 12.9.1 | `packageManager` |
+| TypeScript | 6.0.3 | TypeScript 7.0.2 is the npm `latest`, but typescript-eslint 8.71 supports `<6.1`; 6.0.3 is the newest compatible stable |
+| typescript-eslint | 8.71.0 | |
+| ESLint / @eslint/js | 10.12.0 / 10.0.1 | |
+| Prettier / eslint-config-prettier | 3.9.9 / 10.1.8 | |
+| commitlint cli + config-conventional | 21.2.3 | run by lefthook on `commit-msg` |
+| lefthook | 2.1.16 | npm dev dependency and Homebrew binary |
+| Turborepo | 2.11.7 | |
+| Vitest | 5.0.3 | |
+| tsx | 4.23.15 | |
+| @types/node | 26.6.4 | types track Node 26 headers; runtime stays 24 LTS |
+| gitleaks | 8.30.1 | CI download pinned; Homebrew locally |
+| Next.js / React | 16.3.8 / 19.3.0 | pinned when `apps/web` is created (S6) |
+| NestJS core/common/cli | 12.1.2 / 12.1.2 / 12.0.8 | S4 |
+| Prisma CLI + client | 7.10.0 | npm `latest` tag for the CLI points at 8.0.0-rc; 7.10.0 is the newest stable |
+| Zod | 4.6.5 | S1 |
+| Tailwind CSS | 4.3.3 | S6 |
+| next-intl | 4.14.9 | S6 |
+| TanStack Query | 5.104.1 | S6 |
+| BullMQ / ioredis | 6.3.11 / 6.0.0 | S4 |
+| pino | 10.4.0 | S4 |
+| jose | 6.2.12 | S5 |
+| openid-client | 6.8.8 | S5. Replaces Auth.js in ADR-0002: next-auth v5 is still beta (5.0.0-beta.32) and v4 is maintenance-only, so the BFF uses the stable `openid-client` directly |
+| Playwright | 1.63.0 | S6 E2E; PDF rendering in Phase 2 |
+| sharp | 0.35.5 | Phase 2 |
+| PostgreSQL | 18.6 | latest stable; PRD text "PostgreSQL 16" now reads "PostgreSQL (pinned here)"; pgBackRest 2.59 supports 18 |
+| Valkey | 9.1.2 | |
+| SeaweedFS | 4.48 | |
+| Keycloak | 26.8.0 | |
+| pgBackRest | 2.59.2 | |
+| cloudflared | 2026.9.3 | |
+| OpenTofu | 1.13.1 | |
+| zot (OCI registry) | 2.1.21 | Apache-2.0; replaces GHCR |
+| docker-socket-proxy (Tecnativa) | 0.5.0 | Apache-2.0 |
+| Grafana / Prometheus / Loki / Alloy | 13.2.3 / 3.15.0 / 3.7.8 / 1.20.1 | |
+| OpenTelemetry Collector | 0.162.0 | |
+| GlitchTip | 6.2.6 | |
+| ntfy | 2.28.0 | |
+| Uptime Kuma | 2.5.5 | |
+| Mailpit | 1.31.4 | dev only |
+| sops / age | 3.13.3 / 1.3.2 | |
+
 ### Runtime platforms and infrastructure
 
 | Dependency | Kind | Licence | Commercial OK | Notes / obligations |
@@ -39,8 +88,11 @@ Legend: S = self-hosted service (container), L = library, T = free tier/service 
 | Meilisearch (optional) | S | MIT | Yes | only if Postgres FTS proves insufficient |
 | Mailpit (dev only) | S | MIT | Yes | local SMTP sink |
 | rclone | S | MIT | Yes | R2 file sync |
+| zot | S | Apache-2.0 | Yes | self-hosted OCI registry on Node A, WireGuard and localhost only; replaces GHCR |
+| docker-socket-proxy (Tecnativa) | S | Apache-2.0 | Yes | filtered Docker API for the CI runner and deploy jobs; policy in ADR-0007 |
+| ufw, unattended-upgrades, chrony, fail2ban, smartmontools | OS | GPL-2.0/3.0 (OS packages, unmodified) | Yes | host hardening on both nodes |
+| Brevo free tier (transactional SMTP) | T | Brevo ToS | Yes | 300 emails/day; behind the email adapter; Gmail SMTP fallback; chosen over Resend (Q20) |
 | gitleaks | L | MIT | Yes | secret scanning pre-commit and CI |
-| GitHub Container Registry (GHCR) | T | GitHub ToS | Yes | private image storage 500 MB and 1 GB/month transfer on Free plan; metered; fallback: local registry on Node A (`registry:2`, Apache-2.0) |
 | Tailscale client (admin SSH only) | T + L | Client BSD-3-Clause; coordination service free Personal plan (proprietary) | Yes | owner's admin access to both nodes only; never application traffic; fallback SSH over WireGuard |
 
 ### Application libraries (TypeScript)
@@ -67,7 +119,7 @@ Legend: S = self-hosted service (container), L = library, T = free tier/service 
 | decimal.js | MIT | Yes | calc internals only |
 | n2words | MIT | Yes | amount in words for ar/ta/hi; en-IN implemented in-house |
 | date-fns, `@date-fns/tz` | MIT | Yes | formatting via `Intl` where possible |
-| Auth.js (`next-auth` v5) with Keycloak provider | ISC | Yes | BFF OIDC |
+| openid-client | MIT | Yes | BFF OIDC against Keycloak (replaces Auth.js: v5 still beta, v4 maintenance-only) |
 | jose | MIT | Yes | JWT/JWKS verification in API |
 | `@aws-sdk/client-s3` | Apache-2.0 | Yes | SeaweedFS S3 and R2 |
 | `@tus/server`, `@uppy/*` | MIT | Yes | chunked uploads |

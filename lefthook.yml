@@ -1,10 +1,17 @@
 # Local enforcement of the non-negotiable rules (GitHub Free does not enforce branch protection on private repos).
-# Install: brew install lefthook && lefthook install
+# Install: brew install lefthook gitleaks && lefthook install
 pre-commit:
   parallel: false
   commands:
     guards:
       run: bash tooling/run-guards.sh
+    format:
+      glob: "*.{ts,tsx,js,mjs,cjs,json,yml,yaml}"
+      run: pnpm exec prettier --check {staged_files}
+commit-msg:
+  commands:
+    commitlint:
+      run: pnpm exec commitlint --edit {1}
 pre-push:
   commands:
     guards:

@@ -1,0 +1,7 @@
+$ bash test-guards.sh
+ok: scan-model-ids fails on bad-model-id.py
+ok: scan-ai-imports fails on bad-ai-import.py
+ok: check-langsmith fails on bad-langsmith.env.example
+ok: check-hostnames fails on bad-hostname.ts
+ok: check-allowlist fails on drift
+GUARD SELF-TESTS PASSED

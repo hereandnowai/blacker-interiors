@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "noEmit": true, "allowJs": true, "checkJs": false, "types": ["node"] },
+  "include": ["eslint.config.mjs", "commitlint.config.mjs"],
+  "exclude": ["node_modules", "apps", "packages"]
+}

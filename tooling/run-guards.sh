@@ -3,7 +3,7 @@
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)"
 rc=0
-for s in check-allowlist scan-model-ids scan-ai-imports check-langsmith check-hostnames; do
+for s in check-allowlist scan-model-ids scan-ai-imports check-langsmith check-hostnames check-licences check-schema-freshness; do
   echo "== $s"; bash "tooling/$s.sh" || rc=1
 done
 echo "== gitleaks"

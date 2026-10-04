@@ -6,58 +6,29 @@
   "changeLog": "docs/model-changes.md",
   "providers": {
     "groq": {
-      "models": [
-        "openai/gpt-oss-120b",
-        "qwen/qwen3.8-27b"
-      ]
+      "models": ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
     },
     "google-ai-studio": {
-      "models": [
-        "gemma-4-26b-a4b-it"
-      ]
+      "models": ["gemma-4-26b-a4b-it"]
     }
   },
   "chains": {
     "floorplan.read": {
-      "staff": [
-        "groq:qwen/qwen3.8-27b",
-        "google-ai-studio:gemma-4-26b-a4b-it"
-      ],
-      "visitor": [
-        "groq:qwen/qwen3.8-27b"
-      ],
-      "client": [
-        "groq:qwen/qwen3.8-27b"
-      ],
+      "staff": ["groq:qwen/qwen3.8-27b", "google-ai-studio:gemma-4-26b-a4b-it"],
+      "visitor": ["groq:qwen/qwen3.8-27b"],
+      "client": ["groq:qwen/qwen3.8-27b"],
       "final": "manual"
     },
     "text.generate": {
-      "staff": [
-        "groq:openai/gpt-oss-120b",
-        "groq:qwen/qwen3.8-27b",
-        "google-ai-studio:gemma-4-26b-a4b-it"
-      ],
-      "visitor": [
-        "groq:openai/gpt-oss-120b",
-        "groq:qwen/qwen3.8-27b"
-      ],
-      "client": [
-        "groq:openai/gpt-oss-120b",
-        "groq:qwen/qwen3.8-27b"
-      ],
+      "staff": ["groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b", "google-ai-studio:gemma-4-26b-a4b-it"],
+      "visitor": ["groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b"],
+      "client": ["groq:openai/gpt-oss-120b", "groq:qwen/qwen3.8-27b"],
       "final": "feature_hidden"
     },
     "moderation.check": {
-      "staff": [
-        "groq:qwen/qwen3.8-27b",
-        "google-ai-studio:gemma-4-26b-a4b-it"
-      ],
-      "visitor": [
-        "groq:qwen/qwen3.8-27b"
-      ],
-      "client": [
-        "groq:qwen/qwen3.8-27b"
-      ],
+      "staff": ["groq:qwen/qwen3.8-27b", "google-ai-studio:gemma-4-26b-a4b-it"],
+      "visitor": ["groq:qwen/qwen3.8-27b"],
+      "client": ["groq:qwen/qwen3.8-27b"],
       "final": "staff_review"
     },
     "image.concept": {

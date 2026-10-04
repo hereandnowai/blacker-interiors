@@ -1,0 +1,41 @@
+{
+  "name": "designos",
+  "private": true,
+  "version": "0.0.0",
+  "description": "DesignOS: interior design business platform (multi-tenant, zero recurring cost)",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@12.9.1",
+  "engines": {
+    "node": ">=24.21.0 <25",
+    "pnpm": ">=12.9.1"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint --continue && eslint .",
+    "typecheck": "turbo run typecheck --continue",
+    "test": "turbo run test --continue",
+    "test:e2e": "turbo run test:e2e --continue",
+    "test:guards": "bash tooling/test-guards.sh",
+    "guards": "bash tooling/run-guards.sh",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "hooks": "lefthook install"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.2.3",
+    "@commitlint/config-conventional": "21.2.3",
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.4",
+    "eslint": "10.12.0",
+    "eslint-config-prettier": "10.1.8",
+    "globals": "17.13.0",
+    "lefthook": "2.1.16",
+    "prettier": "3.9.9",
+    "tsx": "4.23.15",
+    "turbo": "2.11.7",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.71.0",
+    "vitest": "5.0.3"
+  }
+}

@@ -1,0 +1,20 @@
+name: e2e
+# Owner change 2: E2E runs on pushes to main and nightly, never on every commit.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "30 21 * * *" # 03:00 IST nightly
+  workflow_dispatch:
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    if: github.repository == 'hnai-research/designos'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: E2E (no apps yet; becomes real in S4 to S6)
+        run: pnpm run test:e2e

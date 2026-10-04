@@ -32,7 +32,7 @@ WORKDIR /repo
 COPY --from=services-deps /repo/node_modules ./node_modules
 COPY --from=services-deps /repo/packages ./packages
 COPY --from=services-deps /repo/apps/api ./apps/api
-COPY --from=services-deps /repo/package.json /repo/pnpm-workspace.yaml ./
+COPY --from=services-deps /repo/package.json /repo/pnpm-workspace.yaml /repo/tsconfig.base.json ./
 COPY config ./config
 USER node
 WORKDIR /repo/apps/api
@@ -47,7 +47,7 @@ WORKDIR /repo
 COPY --from=services-deps /repo/node_modules ./node_modules
 COPY --from=services-deps /repo/packages ./packages
 COPY --from=services-deps /repo/apps/worker ./apps/worker
-COPY --from=services-deps /repo/package.json /repo/pnpm-workspace.yaml ./
+COPY --from=services-deps /repo/package.json /repo/pnpm-workspace.yaml /repo/tsconfig.base.json ./
 COPY config ./config
 USER node
 WORKDIR /repo/apps/worker

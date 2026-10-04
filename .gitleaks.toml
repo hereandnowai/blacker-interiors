@@ -1,0 +1,28 @@
+# Secret scanning config. Extends the default ruleset; only skips generated or vendored output that is never committed.
+title = "designos gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "build output, caches and dependencies (all gitignored)"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)\.next/''',
+  '''(^|/)\.turbo/''',
+  '''(^|/)\.dev-logs/''',
+  '''(^|/)test-results/''',
+  '''(^|/)playwright-report/''',
+  '''(^|/)coverage/''',
+  '''(^|/)dist/''',
+  '''(^|/)src/generated/''',
+]
+
+# Exact public values that look like secrets but are not: the documented development-only session key
+# (base64 of "dev-only-session-secret-32-bytes") and the RFC 6238 appendix B test vector. Production keys come from sops.
+[[allowlists]]
+description = "known public development and test-vector values"
+regexes = [
+  '''ZGV2LW9ubHktc2Vzc2lvbi1zZWNyZXQtMzItYnl0ZXM=''',
+  '''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''',
+]

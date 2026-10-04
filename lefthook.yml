@@ -4,7 +4,7 @@ pre-commit:
   parallel: false
   commands:
     guards:
-      run: bash tooling/run-guards.sh
+      run: GUARD_MODE=staged bash tooling/run-guards.sh
     format:
       glob: "*.{ts,tsx,js,mjs,cjs,json,yml,yaml}"
       run: pnpm exec prettier --check {staged_files}

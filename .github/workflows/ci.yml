@@ -49,6 +49,8 @@ jobs:
         run: pnpm --filter @designos/api run openapi:check
       - run: pnpm run typecheck
       - run: pnpm run test
+      - name: Production build (api, worker, web)
+        run: set -a && . apps/web/.env.example && set +a && pnpm run build
   integration:
     runs-on: ubuntu-latest
     needs: guards

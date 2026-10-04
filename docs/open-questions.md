@@ -96,3 +96,10 @@ Phase 0 can start now; the items below block specific steps, not the phase:
 - Phase 3: Q32 local models, Q33 Groq written answer. (Q38, Q40, Q41 closed 2026-10-04.)
 
 Still placeholders after the 2026-10-04 reply: Q1 upload Mbps `[X]`, Q2 Oracle status and region, Q7 GitHub `[account/org]/[repo-name]`, Q9 legal entity `[name], [address], [country]`. Node A work proceeds; Node B, GitHub push and legal text wait.
+
+
+## Translation review (follow-up to Q12)
+
+| # | Item | Blocks | Note |
+|---|---|---|---|
+| Q42 | Tamil and Arabic UI strings (`packages/i18n/messages`) and the Tamil Keycloak login strings (`infra/keycloak/themes/designos/login/messages/messages_ta.properties`) are first-pass translations written by the assistant. Who reviews them (a native speaker at Blacker, or a paid translator)? Hindi is scaffolded only. | N for Phase 0 demo; B before any customer sees the product | Review before the first external demo. |

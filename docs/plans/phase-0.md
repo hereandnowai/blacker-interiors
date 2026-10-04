@@ -127,9 +127,15 @@ CRM, catalogue, quotes, PDF rendering, AI worker and providers (only CI guards a
 
 ## 10. Progress log
 
-- 2026-10-04 S0 done: `300e5f0` monorepo bootstrap and guards; `c1305ba` artifact ignores. Guards, lint, typecheck, tests and guard self-tests green locally; CI on GitHub-hosted runners.
-- 2026-10-04 S1 partly done: `767eab9` `packages/config` (env schema, hostname rules, allow-list loader, 12 tests, 100% lines) and `infra/scripts/runner-install.sh`. **Blocked:** runner installation needs shell access to Node A (Tailscale SSH as the deploy user) or the owner running the script; nothing further in S1.
-- Next: S1 runner install on Node A, then S2.
+- 2026-10-04 **S0 done**: monorepo, guards with self-tests, CI.
+- 2026-10-04 **S1 partly done**: `packages/config` (env schema, hostname rules, allow-list loader). Runner install script written; **runner not installed** (needs shell access to Node A).
+- 2026-10-04 **S2 done locally**: Postgres 18.6, Valkey, SeaweedFS compose with the three database roles and smoke test; hardening script, zot registry config and compose policy check written. **Hardening and registry not yet applied on Node A.**
+- 2026-10-04 **S3 done**: migrations 0001 to 0007, RLS with FORCE on every tenant table, tenant-scoped client, seeds, isolation suite (one generated test set per table, meta-test requires a fixture per table), schema drift check.
+- 2026-10-04 **S4 done** except OpenTelemetry (moved to S8): API with host and path tenant resolution, default-deny guard, audit in the mutation transaction, OpenAPI 3.1; queue worker skeleton.
+- 2026-10-04 **S5 done**: Keycloak 26.8 (container, realm generator, Tamil login theme), token verification, magic links, sessions, tenant provisioning with Organizations, identity functions. MFA is enforced by a conditional OTP step keyed on the `mfa-required` role and verified end to end by the browser suite.
+- 2026-10-04 **S6 done**: Next.js app (sign-in, tenant switcher, dashboard, read-only settings, audit viewer, super admin), en/ta/ar with RTL, 9 Playwright tests including axe accessibility checks.
+- Not started: S7 (legal and consent scaffolding), S8 (observability, OpenTelemetry), S9 (Cloudflare edge, DNS, R2, staging), S10 to S12 (Node B, backups, failover), S13 (deploy pipelines), S14 (close-out).
+- Blocked on the owner: Node A access (S1 runner, S2 hardening and registry, S9 tunnel, S10 onward), Cloudflare API token and card (S9), Oracle account and region (S10), legal entity name (S7 text).
 
 ## 9. Approval
 

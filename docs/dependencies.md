@@ -53,6 +53,31 @@ Latest stable at pin time; versions live here and in lockfiles, never in plans. 
 | Mailpit | 1.31.4 | dev only |
 | sops / age | 3.13.3 / 1.3.2 | |
 
+### Web, API and shared packages added in S3 to S6 (versions pinned in lockfiles)
+
+| Package | Licence | Commercial OK | Notes |
+|---|---|---|---|
+| next, react, react-dom (16.3.8, 19.3.0) | MIT | Yes | built with webpack (`next dev --webpack`) because Turbopack cannot map `.js` specifiers to TypeScript sources |
+| next-intl | MIT | Yes | request-scoped locale, messages from `@designos/i18n` |
+| tailwindcss, @tailwindcss/postcss, postcss | MIT | Yes | logical CSS properties only (RTL) |
+| @fontsource/noto-sans, noto-sans-tamil, noto-sans-arabic | OFL-1.1 | Yes | self-hosted fonts, no Google Fonts requests |
+| openid-client | MIT | Yes | Authorization Code + PKCE against Keycloak (replaces Auth.js, ADR-0002) |
+| jose | MIT | Yes | JWT verification, sealed sessions (A256GCM) |
+| ioredis | MIT | Yes | Valkey client for sessions, tenant cache, BullMQ |
+| bullmq | MIT | Yes | TypeScript worker queues |
+| @nestjs/* (common, core, platform-express, swagger, testing), reflect-metadata, rxjs | MIT | Yes | API |
+| helmet | MIT | Yes | API security headers |
+| nestjs-pino, pino, pino-http | MIT | Yes | structured logs with redaction |
+| @prisma/client, prisma, @prisma/adapter-pg, pg | Apache-2.0, Apache-2.0, Apache-2.0, MIT | Yes | tenant-scoped client only; bare client import banned by lint |
+| zod | MIT | Yes | validation; OpenAPI schemas generated from the same definitions |
+| clsx | MIT | Yes | |
+| server-only | MIT | Yes | prevents server modules reaching client bundles |
+| @playwright/test, @axe-core/playwright | Apache-2.0, MPL-2.0 | Yes | end-to-end and accessibility tests (dev only). axe-core is MPL-2.0, file-level copyleft, used unmodified |
+| supertest, vitest, @vitest/coverage-v8 | MIT | Yes | tests |
+| Keycloak distribution (native, local development fallback only) | Apache-2.0 | Yes | `infra/scripts/keycloak-native-dev.sh`; production runs the pinned container |
+
+Build scripts: `esbuild`, `lefthook`, `prisma`, `@prisma/engines`, `msgpackr-extract` are allowed to run install scripts; `@scarf/scarf` (telemetry) is explicitly denied in `pnpm-workspace.yaml`.
+
 ### Runtime platforms and infrastructure
 
 | Dependency | Kind | Licence | Commercial OK | Notes / obligations |

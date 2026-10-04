@@ -9,6 +9,7 @@ on:
 jobs:
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     if: github.repository == 'hnai-research/designos'
     steps:
       - uses: actions/checkout@v4
@@ -16,5 +17,19 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - name: E2E (no apps yet; becomes real in S4 to S6)
-        run: pnpm run test:e2e
+      - name: Install Chromium
+        run: pnpm --filter @designos/web exec playwright install --with-deps chromium
+      - name: Stack, production build of the web app, and the Playwright suite
+        env:
+          WEB_MODE: start
+          CI: "true"
+        run: bash infra/scripts/e2e.sh
+      - name: Upload traces and logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-diagnostics
+          path: |
+            apps/web/test-results
+            .dev-logs
+          retention-days: 7

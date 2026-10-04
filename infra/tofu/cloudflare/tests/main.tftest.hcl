@@ -34,20 +34,29 @@ run "tunnel_ingress_ends_with_a_404_catch_all_and_exposes_no_other_hosts" {
   command = plan
 
   assert {
-    condition     = length(cloudflare_zero_trust_tunnel_cloudflared_config.main.config.ingress) == 5
-    error_message = "four hostnames plus the catch-all"
+    condition     = length(cloudflare_zero_trust_tunnel_cloudflared_config.main.config.ingress) == 6
+    error_message = "four hostnames, the staging identity path, and the catch-all"
   }
   assert {
-    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.main.config.ingress[4].service == "http_status:404"
+    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.main.config.ingress[5].service == "http_status:404"
     error_message = "the last ingress rule must answer 404 so unknown hosts learn nothing"
   }
   assert {
-    condition     = alltrue([for r in slice(cloudflare_zero_trust_tunnel_cloudflared_config.main.config.ingress, 0, 4) : can(regex("^http://", r.service))])
+    condition     = alltrue([for r in slice(cloudflare_zero_trust_tunnel_cloudflared_config.main.config.ingress, 0, 5) : can(regex("^http://", r.service))])
     error_message = "origins are plain http inside the tunnel and never an external address"
   }
   assert {
     condition     = cloudflare_zero_trust_tunnel_cloudflared.main.config_src == "cloudflare"
     error_message = "ingress is managed by OpenTofu, not by a local file on the node"
+  }
+}
+
+run "staging_identity_provider_is_routed_by_path_before_the_staging_app" {
+  command = plan
+
+  assert {
+    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.main.config.ingress[1].path == "^/kc(/|$)" && cloudflare_zero_trust_tunnel_cloudflared_config.main.config.ingress[1].hostname == cloudflare_zero_trust_tunnel_cloudflared_config.main.config.ingress[2].hostname
+    error_message = "the /kc rule must precede the staging catch-all for the same host, or Cloudflare would never reach it"
   }
 }
 

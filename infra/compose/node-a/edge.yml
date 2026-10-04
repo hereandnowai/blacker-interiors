@@ -1,0 +1,25 @@
+# S9: the only public ingress. cloudflared dials out to Cloudflare; nothing listens on a public interface (ADR-0007).
+# The tunnel's ingress rules live in infra/tofu/cloudflare, so this file holds no hostnames.
+# Start: docker compose -f edge.yml up -d   (TUNNEL_TOKEN comes from .env.sops: `tofu output -raw tunnel_token`)
+name: designos-edge
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:2026.9.3
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:2000", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set in .env.sops (tofu output -raw tunnel_token)}
+    networks: [designos-net]
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+networks:
+  designos-net:
+    external: true
+    name: designos-net

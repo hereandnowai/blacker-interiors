@@ -40,9 +40,10 @@ variable "tunnel_name" {
 variable "origins" {
   description = "Service URLs reachable from cloudflared on Node A (compose service names on the shared network)."
   type = object({
-    web         = optional(string, "http://web:3000")
-    staging_web = optional(string, "http://staging-web:3000")
-    auth        = optional(string, "http://keycloak:8080")
+    web          = optional(string, "http://web:3000")
+    staging_web  = optional(string, "http://staging-web:3000")
+    staging_auth = optional(string, "http://staging-keycloak:8080")
+    auth         = optional(string, "http://keycloak:8080")
   })
   default = {}
 }

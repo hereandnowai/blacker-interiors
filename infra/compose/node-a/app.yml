@@ -1,0 +1,86 @@
+# S9: production application containers. Images come from the zot registry (built by deploy.yml on Node A).
+# Start: IMAGE_TAG=<git sha> docker compose -f data.yml -f auth.yml -f app.yml up -d   (data and auth first)
+# Reaches Postgres, Valkey, SeaweedFS and Keycloak by service name on the shared designos-net network.
+name: designos-app
+x-service: &service
+  restart: unless-stopped
+  networks: [designos-net]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: [/tmp]
+x-backend-env: &backend-env
+  NODE_ENV: production
+  DEPLOY_STAGE: ${DEPLOY_STAGE:-pilot}
+  PLATFORM_BASE_DOMAIN: ${PLATFORM_BASE_DOMAIN:?base domain, from .env.sops}
+  DATABASE_URL_APP: postgresql://designos_app:${POSTGRES_APP_PASSWORD:?}@postgres:5432/designos
+  DATABASE_URL_PLATFORM: postgresql://designos_platform:${POSTGRES_PLATFORM_PASSWORD:?}@postgres:5432/designos
+  VALKEY_URL: redis://valkey:6379
+  S3_ENDPOINT: http://seaweedfs:8333
+  S3_BUCKET: ${S3_BUCKET:-designos}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?}
+  KEYCLOAK_ISSUER: ${AUTH_PUBLIC_URL:?}/realms/designos
+  KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/designos/protocol/openid-connect/certs
+  METRICS_TOKEN: ${METRICS_TOKEN:-}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+services:
+  api:
+    <<: *service
+    image: ${REGISTRY:-127.0.0.1:5000}/designos-api:${IMAGE_TAG:?image tag, normally the git sha}
+    environment:
+      <<: *backend-env
+      API_PORT: "3001"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+      start_period: 30s
+    mem_limit: 768m
+  worker:
+    <<: *service
+    image: ${REGISTRY:-127.0.0.1:5000}/designos-worker:${IMAGE_TAG:?}
+    environment:
+      <<: *backend-env
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 768m
+  web:
+    <<: *service
+    image: ${REGISTRY:-127.0.0.1:5000}/designos-web:${IMAGE_TAG:?}
+    environment:
+      NODE_ENV: production
+      PUBLIC_URL: ${PLATFORM_URL:?}
+      API_INTERNAL_URL: http://api:3001
+      VALKEY_URL: redis://valkey:6379
+      KEYCLOAK_ISSUER: ${AUTH_PUBLIC_URL:?}/realms/designos
+      KEYCLOAK_CLIENT_SECRET: ${DESIGNOS_WEB_CLIENT_SECRET:?}
+      SESSION_SECRET: ${SESSION_SECRET:?base64, at least 32 bytes}
+      LEGAL_ENTITY_NAME: ${LEGAL_ENTITY_NAME:-[legal entity name to be confirmed]}
+      LEGAL_ENTITY_ADDRESS: ${LEGAL_ENTITY_ADDRESS:-[address to be confirmed]}
+      LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:-[contact email to be confirmed]}
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 768m
+  # One-shot, run by deploy.yml before the new containers start: docker compose run --rm migrate
+  migrate:
+    <<: *service
+    image: ${REGISTRY:-127.0.0.1:5000}/designos-api:${IMAGE_TAG:?}
+    profiles: [tools]
+    restart: "no"
+    working_dir: /repo/packages/db
+    command: ["node", "--import", "tsx", "src/migrate.ts"]
+    environment:
+      DATABASE_URL_OWNER: postgresql://designos_owner:${POSTGRES_OWNER_PASSWORD:?}@postgres:5432/designos
+    mem_limit: 256m
+networks:
+  designos-net:
+    external: true
+    name: designos-net

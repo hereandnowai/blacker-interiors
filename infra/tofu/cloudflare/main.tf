@@ -26,6 +26,8 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "main" {
   config = {
     ingress = [
       { hostname = local.hosts.platform, service = var.origins.web },
+      # Staging has its own Keycloak under /kc on the staging hostname, so no extra hostname or certificate is needed.
+      { hostname = local.hosts.staging, path = "^/kc(/|$)", service = var.origins.staging_auth },
       { hostname = local.hosts.staging, service = var.origins.staging_web },
       { hostname = local.hosts.auth, service = var.origins.auth },
       # Cloudflare for SaaS sends tenant custom hostnames to this origin with the original Host header preserved.

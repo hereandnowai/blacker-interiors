@@ -1,0 +1,158 @@
+# S9: staging on Node A. Stopped by default; infra/scripts/staging.sh up|down starts and stops it (owner change 3).
+# Fully separate from production: its own Postgres, Valkey, Keycloak, object store and a private network.
+# Only staging-web joins the shared designos-net so cloudflared can reach it. Service names are prefixed
+# with `staging-` because every project shares that network and aliases must not collide with production.
+# Staging uses the path-based tenant URL (/t/<slug>) and its own Keycloak under /kc on the staging hostname.
+name: designos-staging
+x-service: &service
+  restart: unless-stopped
+  networks: [internal]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+x-backend-env: &backend-env
+  NODE_ENV: staging
+  DEPLOY_STAGE: pilot
+  PLATFORM_BASE_DOMAIN: ${PLATFORM_BASE_DOMAIN:?}
+  EXTRA_PLATFORM_HOSTS: ${STAGING_HOST:?staging hostname, derived from config by staging.sh}
+  DATABASE_URL_APP: postgresql://designos_app:${STAGING_APP_PASSWORD:?}@staging-postgres:5432/designos
+  DATABASE_URL_PLATFORM: postgresql://designos_platform:${STAGING_PLATFORM_PASSWORD:?}@staging-postgres:5432/designos
+  VALKEY_URL: redis://staging-valkey:6379
+  S3_ENDPOINT: http://staging-seaweedfs:8333
+  S3_BUCKET: designos-staging
+  S3_ACCESS_KEY_ID: ${STAGING_S3_ACCESS_KEY_ID:?}
+  S3_SECRET_ACCESS_KEY: ${STAGING_S3_SECRET_ACCESS_KEY:?}
+  KEYCLOAK_ISSUER: ${STAGING_URL:?}/kc/realms/designos
+  KEYCLOAK_JWKS_URI: http://staging-keycloak:8080/kc/realms/designos/protocol/openid-connect/certs
+services:
+  staging-postgres:
+    <<: *service
+    image: postgres:18.6-bookworm
+    environment:
+      POSTGRES_USER: designos_owner
+      POSTGRES_PASSWORD: ${STAGING_OWNER_PASSWORD:?}
+      POSTGRES_DB: designos
+      DESIGNOS_APP_PASSWORD: ${STAGING_APP_PASSWORD:?}
+      DESIGNOS_PLATFORM_PASSWORD: ${STAGING_PLATFORM_PASSWORD:?}
+      KEYCLOAK_DB_PASSWORD: ${STAGING_KEYCLOAK_DB_PASSWORD:?}
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "password_encryption=scram-sha-256"]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U designos_owner -d designos"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 1g
+  staging-valkey:
+    <<: *service
+    image: valkey/valkey:9.1.2
+    command: ["valkey-server", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 256m
+  staging-seaweedfs:
+    <<: *service
+    image: chrislusf/seaweedfs:4.48
+    command:
+      [
+        "server",
+        "-dir=/data",
+        "-s3",
+        "-s3.port=8333",
+        "-filer",
+        "-master.volumeSizeLimitMB=256",
+        "-ip.bind=0.0.0.0",
+      ]
+    volumes: [seaweedfs:/data]
+    mem_limit: 512m
+  staging-keycloak:
+    <<: *service
+    image: quay.io/keycloak/keycloak:26.8.0
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://staging-postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${STAGING_KEYCLOAK_DB_PASSWORD:?}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${STAGING_KC_ADMIN_USERNAME:?}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${STAGING_KC_ADMIN_PASSWORD:?}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /kc
+      KC_HEALTH_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME: ${STAGING_URL:?}/kc
+      KC_HOSTNAME_STRICT: "false"
+      JAVA_OPTS_KC_HEAP: "-Xms256m -Xmx768m"
+      PLATFORM_URL: ${STAGING_URL:?}
+      DESIGNOS_WEB_CLIENT_SECRET: ${STAGING_WEB_CLIENT_SECRET:?}
+    volumes:
+      - ../../keycloak/realm-designos.json:/opt/keycloak/data/import/realm.json:ro
+      - ../../keycloak/themes/designos:/opt/keycloak/themes/designos:ro
+    depends_on:
+      staging-postgres: { condition: service_healthy }
+    mem_limit: 1g
+    networks: [internal, designos-net]
+  staging-api:
+    <<: *service
+    image: ${REGISTRY:-127.0.0.1:5000}/designos-api:${IMAGE_TAG:?}
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      <<: *backend-env
+      API_PORT: "3001"
+    depends_on:
+      staging-postgres: { condition: service_healthy }
+      staging-valkey: { condition: service_healthy }
+    mem_limit: 512m
+  staging-worker:
+    <<: *service
+    image: ${REGISTRY:-127.0.0.1:5000}/designos-worker:${IMAGE_TAG:?}
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      <<: *backend-env
+    depends_on:
+      staging-api: { condition: service_started }
+    mem_limit: 512m
+  staging-web:
+    <<: *service
+    image: ${REGISTRY:-127.0.0.1:5000}/designos-web:${IMAGE_TAG:?}
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [internal, designos-net]
+    environment:
+      NODE_ENV: production
+      PUBLIC_URL: ${STAGING_URL:?}
+      API_INTERNAL_URL: http://staging-api:3001
+      VALKEY_URL: redis://staging-valkey:6379
+      KEYCLOAK_ISSUER: ${STAGING_URL:?}/kc/realms/designos
+      KEYCLOAK_CLIENT_SECRET: ${STAGING_WEB_CLIENT_SECRET:?}
+      SESSION_SECRET: ${STAGING_SESSION_SECRET:?}
+    depends_on:
+      staging-api: { condition: service_started }
+    mem_limit: 512m
+  staging-migrate:
+    <<: *service
+    image: ${REGISTRY:-127.0.0.1:5000}/designos-api:${IMAGE_TAG:?}
+    profiles: [tools]
+    restart: "no"
+    working_dir: /repo/packages/db
+    command: ["node", "--import", "tsx", "src/migrate.ts"]
+    environment:
+      DATABASE_URL_OWNER: postgresql://designos_owner:${STAGING_OWNER_PASSWORD:?}@staging-postgres:5432/designos
+    depends_on:
+      staging-postgres: { condition: service_healthy }
+    mem_limit: 256m
+volumes:
+  pgdata:
+  seaweedfs:
+networks:
+  internal:
+    internal: true
+  designos-net:
+    external: true
+    name: designos-net

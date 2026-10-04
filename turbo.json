@@ -3,17 +3,17 @@
   "ui": "stream",
   "tasks": {
     "build": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "^generate", "generate"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
     },
     "lint": {
-      "dependsOn": ["^build", "generate"]
+      "dependsOn": ["^build", "^generate", "generate"]
     },
     "typecheck": {
-      "dependsOn": ["^build", "generate"]
+      "dependsOn": ["^build", "^generate", "generate"]
     },
     "test": {
-      "dependsOn": ["^build", "generate"],
+      "dependsOn": ["^build", "^generate", "generate"],
       "outputs": ["coverage/**"]
     },
     "test:e2e": {
@@ -29,7 +29,7 @@
       "cache": true
     },
     "test:integration": {
-      "dependsOn": ["generate"],
+      "dependsOn": ["^generate", "generate"],
       "cache": false
     }
   }

@@ -9,8 +9,8 @@ OTEL_IMAGE="${OTEL_IMAGE:-otel/opentelemetry-collector-contrib:0.161.0}"
 LOKI_IMAGE="${LOKI_IMAGE:-grafana/loki:3.7.8}"
 ALLOY_IMAGE="${ALLOY_IMAGE:-grafana/alloy:v1.20.1}"
 rc=0; step() { echo "== $1"; }; fail() { echo "FAILED: $1"; rc=1; }
-tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-echo "dummy-token-for-validation" > "$tmp/metrics_token"; cp "$tmp/metrics_token" "$tmp/ntfy_token"
+tmp="$(mktemp -d)"; chmod 755 "$tmp"; trap 'rm -rf "$tmp"' EXIT # containers run as an unprivileged user and must be able to read it
+echo "dummy-token-for-validation" > "$tmp/metrics_token"; cp "$tmp/metrics_token" "$tmp/ntfy_token"; chmod 644 "$tmp/metrics_token" "$tmp/ntfy_token"
 
 step "prometheus config"
 docker run --rm -v "$obs/prometheus:/etc/prometheus:ro" -v "$tmp/metrics_token:/run/secrets/metrics_token:ro" \
@@ -45,6 +45,7 @@ for f in glob.glob(root + "/dashboards/*.json"):
 # Grafana substitutes these before querying; use plausible values so promtool can parse the rest.
 rules = {"groups": [{"name": "dash", "rules": [{"record": f"dash:q{i}", "expr": re.sub(r"\$__rate_interval|\$__interval", "5m", e)} for i, e in enumerate(exprs)]}]}
 json.dump(rules, open(tmp + "/dashboard-queries.yml", "w"))
+import os; os.chmod(tmp + "/dashboard-queries.yml", 0o644)
 PY
 docker run --rm -v "$tmp:/work:ro" --entrypoint promtool "$PROM_IMAGE" check rules /work/dashboard-queries.yml || fail "dashboard promql"
 [ $rc -eq 0 ] && echo "OBSERVABILITY CONFIGS VALID" || echo "OBSERVABILITY CONFIG CHECKS FAILED"

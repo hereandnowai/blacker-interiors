@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Builds the api, worker and web images and proves each one starts and does its job against the dev data stack.
+# Used by CI and runnable locally. KEEP=1 leaves the containers.
+set -uo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root"
+pass=0; failn=0
+ok() { echo "ok:   $1"; pass=$((pass + 1)); }
+bad() { echo "FAIL: $1"; failn=$((failn + 1)); }
+cleanup() { [ "${KEEP:-0}" = 1 ] || docker rm -f designos-smoke-api designos-smoke-worker designos-smoke-web >/dev/null 2>&1; }
+trap cleanup EXIT
+bash "$root/infra/scripts/dev-up.sh" | tail -1
+for t in api worker web; do
+  if DOCKER_BUILDKIT=1 docker build -q -f infra/docker/Dockerfile --target "$t" -t "designos-$t:smoke" . >/dev/null; then ok "image $t builds"; else bad "image $t builds"; fi
+done
+common=(--network designos-net -e PLATFORM_BASE_DOMAIN=example.test -e EXTRA_PLATFORM_HOSTS=localhost
+  -e DATABASE_URL_APP=postgresql://designos_app:dev-app-pw@postgres:5432/designos
+  -e DATABASE_URL_PLATFORM=postgresql://designos_platform:dev-platform-pw@postgres:5432/designos
+  -e VALKEY_URL=redis://valkey:6379 -e S3_ENDPOINT=http://seaweedfs:8333 -e S3_BUCKET=x -e S3_ACCESS_KEY_ID=x -e S3_SECRET_ACCESS_KEY=x
+  -e KEYCLOAK_ISSUER=http://localhost:58080/realms/designos)
+docker rm -f designos-smoke-api designos-smoke-worker designos-smoke-web >/dev/null 2>&1
+
+docker run -d --name designos-smoke-api "${common[@]}" -p 127.0.0.1:3777:3001 designos-api:smoke >/dev/null
+for _ in $(seq 1 40); do curl -fsS -o /dev/null http://127.0.0.1:3777/readyz 2>/dev/null && break; sleep 1; done
+ready=$(curl -sS http://127.0.0.1:3777/readyz 2>/dev/null)
+echo "$ready" | grep -q '"status":"ready"' && ok "api is ready (database and valkey reachable)" || bad "api is ready: $ready"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: nope.invalid' http://127.0.0.1:3777/me)" = 404 ] && ok "api rejects an unknown host with 404" || bad "api unknown host"
+[ "$(docker exec designos-smoke-api id -un)" = node ] && ok "api runs as an unprivileged user" || bad "api user"
+docker exec designos-smoke-api test -f /repo/config/ai-models.allowlist.json && ok "api image carries the model allow-list" || bad "allow-list present"
+docker exec designos-smoke-api sh -c 'test ! -d /repo/reference && test ! -d /repo/docs' && ok "api image carries no client reference files or docs" || bad "image contents"
+
+docker run -d --name designos-smoke-worker "${common[@]}" designos-worker:smoke >/dev/null
+for _ in $(seq 1 30); do docker logs designos-smoke-worker 2>&1 | grep -q "worker started" && break; sleep 1; done
+docker logs designos-smoke-worker 2>&1 | grep -q "worker started" && ok "worker starts and connects" || bad "worker starts: $(docker logs designos-smoke-worker 2>&1 | tail -3)"
+
+docker run -d --name designos-smoke-web --network designos-net -p 127.0.0.1:3778:3000 \
+  -e PUBLIC_URL=http://localhost:3778 -e API_INTERNAL_URL=http://designos-smoke-api:3001 -e VALKEY_URL=redis://valkey:6379 \
+  -e KEYCLOAK_ISSUER=http://localhost:58080/realms/designos -e KEYCLOAK_CLIENT_SECRET=x -e SESSION_SECRET=ZGV2LW9ubHktc2Vzc2lvbi1zZWNyZXQtMzItYnl0ZXM= designos-web:smoke >/dev/null
+for _ in $(seq 1 40); do curl -fsS -o /dev/null http://127.0.0.1:3778/ 2>/dev/null && break; sleep 1; done
+body=$(curl -sS http://127.0.0.1:3778/ 2>/dev/null)
+echo "$body" | grep -q "Run your interior design business" && ok "web serves the landing page" || bad "web landing page"
+curl -sSI http://127.0.0.1:3778/ | grep -qi "content-security-policy" && ok "web sets security headers" || bad "web security headers"
+[ "$(docker exec designos-smoke-web id -un)" = node ] && ok "web runs as an unprivileged user" || bad "web user"
+
+echo "---- $pass passed, $failn failed"
+if [ "$failn" -gt 0 ]; then for c in api worker web; do echo "--- $c logs"; docker logs "designos-smoke-$c" 2>&1 | tail -15; done; exit 1; fi

@@ -1,0 +1,19 @@
+# Keep the build context small and keep client data and local state out of every image.
+.git
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/.turbo
+**/test-results
+**/playwright-report
+.dev-logs
+.dev-secrets
+reference
+docs
+infra/keycloak/themes/designos/.DS_Store
+**/.DS_Store
+**/*.log
+.env*
+!**/.env.example
+packages/db/src/generated

@@ -1,0 +1,122 @@
+# Phase 0 plan: foundation and infrastructure
+
+Status: awaiting owner approval (2026-10-04). Scope from PRD section 11 Phase 0 and PROMPTS.md Phase 0. No application features beyond sign-in, tenant switching and the super-admin shell.
+
+## 1. Outcome and exit criteria
+
+Exit criteria (PRD 11, amended by D8):
+1. Tenant isolation tests pass for every business table (ADR-0001).
+2. A Blacker Interiors user signs in at `designos.ruthranraghavan.com` in English, Tamil and Arabic (RTL), via Keycloak at `designos-auth.ruthranraghavan.com`, with MFA enforced for the Admin role.
+3. The monthly restore test passes on Node B from pgBackRest (ADR-0008), and a PITR drill recovers a dropped table.
+4. Added by this plan: failover drill promotes Node B and serves the login page through the tunnel within 1 hour, then failback; CI on the self-hosted runner is green including all rule guards from `docs/non-negotiables.md`; two seeded tenants (Blacker INR en/ta GST sq.ft; test UAE tenant AED ar/en VAT 5% metric) resolve by `/t/<slug>`.
+
+## 2. Inputs already decided
+
+Node A: Ubuntu 24.04.5, i9-11900 8C/16T, 31 GiB RAM, 1.9 TB NVMe single disk, GTX 1660 Ti unused, headless. Node B: Oracle Always Free A1 (account and region pending, Q2). Networking: plain WireGuard A to B; Tailscale for owner SSH only. Hostnames: `designos`, `designos-staging`, `designos-auth`, `customers` on `ruthranraghavan.com`. Keycloak single realm + Organizations. Valkey. mm with 3 decimals. Languages en, ta, ar (hi scaffolded). Secrets: sops + age, owner master key, per-node keys. Local models removed. All AI work is out of Phase 0 except the CI guards and config schema.
+
+Placeholders used until answered: `[ORACLE_REGION]`, `[GITHUB_OWNER]/designos`, `[LEGAL_ENTITY]`, `[UPLOAD_MBPS]`.
+
+## 3. Memory and disk budget (Node A, 31 GiB)
+
+| Stack | Containers | RAM limit |
+|---|---|---|
+| data | postgres 16, valkey, seaweedfs master/volume/filer/s3 | 6 + 1 + 1 GiB |
+| auth | keycloak | 1.5 GiB |
+| app | web, api, worker x2 | 3 GiB |
+| obs | otel-collector, prometheus, grafana, loki, alloy, glitchtip (+postgres db shared), ntfy | 4 GiB |
+| staging | web, api, worker, postgres, valkey, keycloak (small) | 4 GiB |
+| ci | github runner | 2 GiB |
+| edge | cloudflared | 0.2 GiB |
+| OS, page cache, headroom | | about 8 GiB |
+
+Disk: Postgres data, SeaweedFS volumes and Docker images on the single NVMe; nightly backups leave the disk (Node B + R2); SMART and disk-usage alerts at 80%. A second disk is a recommended one-time purchase, not a blocker.
+
+## 4. Slices (each: DB > API > UI > tests, commit, conventional commit prefix)
+
+**S0. Repo bootstrap and guards.** `git init` done; pnpm workspace, Turborepo, TypeScript strict configs, ESLint/Prettier, commitlint + husky, gitleaks pre-commit, `CODEOWNERS` (owner on `config/ai-models.allowlist.json`, `docs/model-changes.md`, `docs/non-negotiables.md`, `docs/adr/`). `tooling/` scripts: hostname grep, forbidden AI providers grep, banned AI imports (Python + TS), LangSmith lock-out, allow-list schema validation, allow-list versus last `docs/model-changes.md` entry comparison, model-id-outside-allow-list grep (including `gemini-`, `imagen-`, `veo-`), schema-freshness (no-op until Phase 3), dependency licence allow-list. GitHub Actions `ci.yml` running all of it. Files: root configs, `tooling/*`, `.github/workflows/ci.yml`. Test: each guard has a fixture that makes it fail. Commit `chore: bootstrap monorepo and rule guards`.
+
+**S1. Config package.** `packages/config`: Zod env schema (`PLATFORM_BASE_DOMAIN`, `STAGING_BASE_DOMAIN`, `AUTH_HOST`, `CUSTOMER_FALLBACK_HOST`, DB URLs per role, Valkey, S3, Keycloak, OTEL, feature flags), `config/ai-models.allowlist.json` (already written with the approved 2026-10-04 list and chains) validated against `config/ai-models.allowlist.schema.json`; loader in `packages/config`. Test: invalid env fails fast; hostname depth test. Commit `feat(config): typed env and allow-list schemas`.
+
+**S2. Node A data stack.** `infra/compose/node-a/data.yml`: Postgres 16 with roles `designos_owner`, `designos_app`, `designos_platform`, `archive_mode` on with pgBackRest hooks (repo config in S10), Valkey, SeaweedFS (master, volume, filer, S3 gateway) with bucket bootstrap, Mailpit for dev. `infra/compose/node-a/.sops.yaml`, encrypted `.env.sops` templates, `infra/scripts/age-keys.md`. Test: `docker compose config`, smoke script connects with each role. Commit `chore(infra): node A data stack`.
+
+**S3. Database package and tenancy.** `packages/db`: Prisma schema for `platform` (tenants, custom_hostnames, platform_users, feature_flags, quota_counters, backup_runs) and `app` core (users, memberships, roles, role_permissions, teams, audit_events, tenant_settings) with `tenant_id`, timestamps and `created_by`; SQL migrations adding RLS + FORCE + policies; `ref` schema for currencies, countries, units; tenant-scoped client with per-transaction `set_config`; ESLint rule banning bare `@prisma/client` imports outside the package; migration introspection test; generated isolation test per table; seeds: Blacker Interiors (INR, en default + ta, GST profile placeholder GSTIN, sq.ft, Asia/Kolkata, region IN) and "Test Interiors LLC" (AED, ar default + en, VAT 5%, metric, Asia/Dubai, region AE), roles and permission sets. Commit `feat(db): tenancy, RLS, RBAC tables, seeds`.
+
+**S4. API skeleton.** `apps/api` NestJS 11: tenant middleware (Host, then `/t/<slug>`, 404 otherwise; cache in Valkey), AsyncLocalStorage context, Zod validation pipe, RBAC guard with permission strings, audit interceptor writing `audit_events` for every mutation, health and readiness endpoints, OpenAPI 3.1 generation checked into `apps/api/openapi.json` with a CI diff check, pino logging with tenant and request ids, OTEL SDK. `apps/worker` BullMQ skeleton on Valkey with a `noop` and `audit-export` job and tenant context re-establishment. Tests: PRD 12.3 host resolution (with mock hostnames), 404 on unknown host, audit event per mutation. Commit `feat(api): tenant context, RBAC, audit, openapi`.
+
+**S5. Keycloak and sessions.** `infra/compose/node-a/auth.yml` Keycloak 26 behind the tunnel at `designos-auth`, realm export `designos` with Organizations enabled, two organisations (Blacker, Test Interiors), TOTP required for Admin and Super Admin, password policy, email via Mailpit in dev; `packages/auth`: JWKS verification, permission catalogue, magic-link token service (hashed, 15 min, single use, host-bound) with tests; `apps/web` Auth.js BFF with Keycloak provider, HttpOnly session, refresh; API validates Keycloak JWTs; onboarding script creates an Organization per tenant via the admin API. Tests: login flow E2E against the compose stack; cross-tenant role grant refused. Commit `feat(auth): keycloak realm, BFF sessions, magic links`.
+
+**S6. Web skeleton and i18n.** `apps/web` Next.js 15 App Router: route groups `(platform)`, `(portal)` placeholder, `(admin)`; Tailwind + shadcn/ui; `packages/i18n` with `messages/{en,ta,ar}.json` complete for Phase 0 screens and `hi.json` scaffolded with fallback; RTL-aware layout primitives in `packages/ui`; locale and direction from user preference then tenant default; login, tenant switcher at `/t/<slug>`, settings page showing tenant locale, currency, units, tax profile (read-only); super-admin shell with tenants list, feature flags, backup status (from `backup_runs`), audit viewer (filterable). Fonts: Noto Sans, Noto Sans Tamil, Noto Sans Arabic self-hosted. Tests: Playwright E2E sign in as Blacker in en, ta, ar and check `dir="rtl"`; axe accessibility checks on each page. Commit `feat(web): shell, i18n en/ta/ar, RTL, admin pages`.
+
+**S7. Legal and consent scaffolding.** Tenant and platform legal texts as i18n keys with `[LEGAL_ENTITY]` from config; privacy notice pages (DPDP, GDPR, UAE PDPL placeholders reviewed by the owner later); consent record table and API (used by Phase 3 AI consent and Phase 1 marketing consent). Commit `feat(legal): notices and consent records`.
+
+**S8. Observability.** `infra/compose/node-a/obs.yml`: otel-collector, Prometheus, Grafana (provisioned dashboards: API latency, queue depth, Postgres, replication lag, tunnel connector status, disk and SMART, quota counters), Loki + Alloy, GlitchTip with Sentry SDKs in web/api/worker, ntfy with topics for alerts; alert rules (replication lag over 5 min, backup missing, disk 80%, tunnel down, restore test failed, 5xx rate). Commit `chore(obs): metrics, logs, errors, alerts`.
+
+**S9. Edge, DNS and staging.** `infra/tofu/cloudflare`: zone records (CNAMEs to the tunnel for `designos`, `designos-staging`, `designos-auth`, `customers`), named tunnel and ingress, Cloudflare for SaaS fallback origin, R2 bucket with lifecycle rules (WAL 14 days, fulls 21 days, abort multipart 1 day), WAF managed rules, rate limiting on auth paths, cache rules for static assets; `infra/compose/node-a/edge.yml` cloudflared; `staging` compose project on Node A bound to the staging hostname with its own Postgres and Keycloak. Asset-size and caching settings parametrised by `[UPLOAD_MBPS]`. Tests: `tofu plan` in CI with a read-only token; curl through the tunnel for all four hostnames; unknown host returns 404. Commit `chore(edge): tunnel, dns, r2, staging`.
+
+**S10. Node B and replication.** `infra/tofu/oracle`: VCN, security list (UDP 51820 only), A1 instance in `[ORACLE_REGION]`, block volume; `infra/scripts/wireguard-setup.sh`; `infra/compose/node-b/`: Postgres 16 hot standby via streaming replication over WireGuard with pgBackRest `restore_command` safety net, pgBackRest TLS server (repo1), SeaweedFS replica with `filer.sync` from A, uptime-kuma probing the public hostnames and the tunnel, Alloy shipping Node B metrics to Node A, standby app images pulled and stopped, cloudflared installed and disabled. Tests: replication lag metric visible on Node A; failing Node A Postgres write stops at B read-only. Commit `chore(infra): node B standby and replication`.
+
+**S11. Backups and restore test.** pgBackRest on Node A with repo1 (Node B) and repo2 (R2, `aes-256-cbc`), `archive_timeout=60s`, schedules (full weekly, diff nightly, incr 6-hourly), retention; `infra/scripts/restore-test.sh` on Node B (monthly cron, first Saturday) restoring into a scratch instance, `pg_amcheck`, row-count and audit-timestamp checks, isolation smoke test, `backup_runs` row and ntfy; R2 bytes `QuotaCounter` with 8 GB alert; `docs/runbooks/restore-test.md`. Drill: drop a table on staging, PITR to one minute earlier. Commit `chore(backup): pgbackrest repos, schedules, restore test`.
+
+**S12. Failover drill.** `infra/scripts/failover.sh` and `failback.sh` (promote, start app/auth/valkey on B, start cloudflared on B, rotate tunnel token via API to fence A, notify), `docs/runbooks/failover.md` with decision criteria and escalation; execute a timed drill against production hostnames during a planned window (expected under 15 minutes operator time) and a failback; record timings in the runbook. Commit `docs(runbook): failover drill results`.
+
+**S13. CI/CD on the self-hosted runner.** Runner container on Node A (ephemeral, 2 GiB), `ci.yml` (lint, typecheck, unit, integration against compose services, E2E, OpenAPI diff, rule guards, licence check, gitleaks), `deploy.yml` (build images, push to GHCR free, deploy to staging automatically, to production on manual approval, with migration step and health gate). Commit `chore(ci): self-hosted runner pipelines`.
+
+**S14. Docs, audit, demo.** Fill CLAUDE.md commands; update `docs/dependencies.md` with every package actually added and its licence; zero-cost audit per PROMPTS.md; `docs/runbooks/onboarding-manual-steps.md`; demo script: sign in as Blacker in en/ta/ar, switch to the UAE tenant, show isolation test output, show backup status green, show failover timing. Commit `docs: phase 0 close-out`.
+
+## 5. Manual steps for the owner (checklist)
+
+Cloudflare
+- [ ] Add a payment method; enable Cloudflare for SaaS on the zone; set billing notifications (email at any charge).
+- [ ] Create an API token scoped to: Zone DNS edit, Cloudflare Tunnel edit, SSL and Certificates edit (for custom hostnames), R2 edit, Account settings read. Give it to me as a sops-encrypted value, never in chat.
+- [ ] Create the R2 bucket `designos-backups` (or let OpenTofu do it) and confirm the lifecycle rules after S9.
+- [ ] Confirm the four hostnames are acceptable: `designos`, `designos-staging`, `designos-auth`, `customers`.
+
+Oracle Cloud
+- [ ] Create or confirm the account; pick `ap-mumbai-1` or `ap-hyderabad-1` (Q2); obtain an A1.Flex 4 OCPU / 24 GB instance (retry script provided if capacity is unavailable); note the public IP.
+- [ ] Open UDP 51820 in the security list (OpenTofu does it if the account allows API access; otherwise manual).
+
+Node A
+- [ ] Confirm upload bandwidth in Mbps (Q1).
+- [ ] Install Docker Engine + Compose plugin, Tailscale (admin SSH only), WireGuard tools, smartmontools; create a non-root deploy user; disable password SSH.
+- [ ] Generate the age master key (store in password manager + offline); generate per-node keys on Node A, Node B and the CI runner; send me only public keys.
+
+GitHub
+- [ ] Create the private repo `[GITHUB_OWNER]/designos`; enable branch protection on `main` requiring CI and CODEOWNERS review; create a self-hosted runner registration token.
+
+Groq and Google (no Phase 0 work, but start the clock)
+- [ ] Create the single GroqCloud organisation, enable Zero Data Retention in Data Controls, send `docs/legal/groq-support-ticket.md`.
+- [ ] Create the single Google AI Studio project; do not enable Cloud Billing, ever.
+
+Other
+- [ ] Provide the legal entity name, address and country (Q9) and Blacker's GSTIN, address and logo files (Q15) when available; placeholders are used until then.
+
+## 6. Verification matrix
+
+| Exit criterion | How verified |
+|---|---|
+| Isolation tests pass | `pnpm test:isolation` generates and runs one test per `app.*` table against the compose Postgres; CI gate |
+| Sign-in in en/ta/ar | Playwright E2E through the tunnel on staging, then once on production; screenshots attached to the demo |
+| MFA for Admin | E2E: Admin login without TOTP is blocked |
+| Restore test passes | `restore-test.sh` run on Node B, `backup_runs` row with `ok`, visible on super-admin health page |
+| PITR drill | Table dropped on staging, recovered to T-1 min, documented |
+| Failover drill | Timed run recorded in `docs/runbooks/failover.md`; login page served from Node B through the tunnel |
+| CI green on self-hosted runner | `ci.yml` run link; all rule guards present with failing fixtures proven |
+| Two tenants resolve | `/t/blacker` and `/t/test-interiors` show different locale, currency, units, tax profile |
+| No hardcoded hostnames | Hostname grep guard |
+| Dependencies recorded | `docs/dependencies.md` diff reviewed in S14 |
+
+## 7. Out of scope for Phase 0
+
+CRM, catalogue, quotes, PDF rendering, AI worker and providers (only CI guards and config schema), custom hostname onboarding flow (only the fallback origin and DNS), DocuSeal, ClamAV scanning (added in Phase 1 with uploads), client portal UI, Hindi translations.
+
+## 8. Risks and mitigations
+
+- Oracle A1 capacity unavailable: proceed with Node A slices S0 to S9 and S13; Node B slices wait; "second local machine" runbook as fallback.
+- Single NVMe on Node A: backups offsite nightly; disk alerts; recommend a second disk.
+- Home upload bandwidth: parametrised asset limits; Cloudflare caching for static and public assets.
+- Keycloak Organizations maturity: realm export tested in CI; fallback is per-tenant groups in one realm with the same API surface.
+- Prisma + RLS footgun: bare client import banned by lint; isolation tests per table.
+
+## 9. Approval
+
+Reply "approved" or list changes. On approval I start at S0 and commit after each slice, stopping if any manual step blocks progress.

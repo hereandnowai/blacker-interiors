@@ -1,0 +1,137 @@
+# Dependencies and licences
+
+Maintained per CLAUDE.md: record every dependency here before adding it. Re-audit at the end of every phase.
+
+Legend: S = self-hosted service (container), L = library, T = free tier/service with a documented limit, M = model weights. "Commercial OK" means the licence permits commercial use without payment; copyleft notes say what that obliges us to do. Versions are to be pinned at Phase 0; licences are to be re-checked at each phase's zero-cost audit (licences can change, as Redis showed).
+
+### Runtime platforms and infrastructure
+
+| Dependency | Kind | Licence | Commercial OK | Notes / obligations |
+|---|---|---|---|---|
+| Ubuntu Server LTS | OS | Mostly GPL/various, free | Yes | Node A |
+| Oracle Linux / Ubuntu on Oracle Always Free | OS + T | Oracle Always Free terms | Yes | Idle reclaim and capacity caveats (disagreement #2) |
+| Docker Engine + Compose plugin | S | Apache-2.0 | Yes | Engine, not Docker Desktop |
+| PostgreSQL 16 | S | PostgreSQL Licence | Yes | permissive |
+| Valkey | S | BSD-3-Clause | Yes | replaces Redis (Q11) |
+| SeaweedFS | S | Apache-2.0 | Yes | S3 gateway; MinIO avoided (AGPL + licence churn) |
+| Keycloak 26 | S | Apache-2.0 | Yes | |
+| pgBackRest | S | MIT | Yes | |
+| WireGuard (kernel module + tools) | S | GPL-2.0 | Yes | OS component, unmodified |
+| cloudflared | S | Apache-2.0 | Yes | Cloudflare Tunnel connector |
+| Cloudflare Free plan: DNS, proxy, Universal SSL, WAF, DDoS, Tunnel | T | Cloudflare ToS | Yes | 100 MB request body limit; one-level hostnames |
+| Cloudflare for SaaS | T | Cloudflare ToS | Yes | 100 custom hostnames free, $0.10/mo each after; payment method required |
+| Cloudflare R2 | T | Cloudflare ToS | Yes | 10 GB storage, 1M Class A / 10M Class B ops per month free; payment method required |
+| Cloudflare Turnstile | T | Cloudflare ToS | Yes | optional; ALTCHA is the self-hosted default |
+| OpenTofu | S | MPL-2.0 | Yes | file-level copyleft only if we modify OpenTofu itself |
+| sops | L | MPL-2.0 | Yes | |
+| age | L | BSD-3-Clause | Yes | |
+| GitHub Free + Actions self-hosted runner | T + S | GitHub ToS; runner MIT | Yes | unlimited minutes on own runner; 2,000 hosted minutes/month if ever used |
+| OpenTelemetry Collector + JS SDK | S + L | Apache-2.0 | Yes | |
+| Prometheus | S | Apache-2.0 | Yes | |
+| Grafana OSS | S | AGPL-3.0 | Yes | run unmodified in its own container; publish any modification |
+| Loki | S | AGPL-3.0 | Yes | same as Grafana |
+| Grafana Alloy | S | Apache-2.0 | Yes | log/metric shipping |
+| GlitchTip | S | MIT | Yes | Sentry-compatible SDK (`@sentry/*` is MIT) |
+| Uptime Kuma | S | MIT | Yes | on Node B |
+| ntfy | S | Apache-2.0 / GPL-2.0 dual | Yes | self-hosted push alerts; unmodified container |
+| ClamAV | S | GPL-2.0 | Yes | separate container via `clamd` TCP; app not derived |
+| DocuSeal | S | AGPL-3.0 | Yes | unmodified container; API adapter; publish any modification |
+| Meilisearch (optional) | S | MIT | Yes | only if Postgres FTS proves insufficient |
+| Mailpit (dev only) | S | MIT | Yes | local SMTP sink |
+| rclone | S | MIT | Yes | R2 file sync |
+| gitleaks | L | MIT | Yes | secret scanning pre-commit and CI |
+| GitHub Container Registry (GHCR) | T | GitHub ToS | Yes | private image storage 500 MB and 1 GB/month transfer on Free plan; metered; fallback: local registry on Node A (`registry:2`, Apache-2.0) |
+| Tailscale client (admin SSH only) | T + L | Client BSD-3-Clause; coordination service free Personal plan (proprietary) | Yes | owner's admin access to both nodes only; never application traffic; fallback SSH over WireGuard |
+
+### Application libraries (TypeScript)
+
+| Dependency | Licence | Commercial OK | Notes |
+|---|---|---|---|
+| Node.js 22 LTS | MIT (+ bundled licences) | Yes | |
+| pnpm, Turborepo | MIT | Yes | |
+| TypeScript | Apache-2.0 | Yes | |
+| Next.js 15, React 19 | MIT | Yes | |
+| NestJS 11, `@nestjs/swagger` | MIT | Yes | |
+| Prisma ORM | Apache-2.0 | Yes | Prisma Accelerate/Pulse (paid) not used |
+| Zod | MIT | Yes | validation; AI output schemas are generated from JSON Schema, not the reverse (ADR-0012) |
+| Tailwind CSS, shadcn/ui, Radix UI, lucide-react | MIT, MIT, MIT, ISC | Yes | |
+| next-intl | MIT | Yes | |
+| TanStack Query, TanStack Table | MIT | Yes | |
+| BullMQ, ioredis | MIT | Yes | |
+| Playwright (Chromium) | Apache-2.0 (Chromium BSD-3) | Yes | |
+| sharp (libvips) | Apache-2.0 (libvips LGPL-3.0, dynamically linked) | Yes | |
+| Konva, react-konva | MIT | Yes | |
+| Three.js, `@react-three/fiber`, `@react-three/drei` | MIT | Yes | |
+| dxf-parser | MIT | Yes | |
+| pdfjs-dist (floor plan PDF rasterising) | Apache-2.0 | Yes | |
+| decimal.js | MIT | Yes | calc internals only |
+| n2words | MIT | Yes | amount in words for ar/ta/hi; en-IN implemented in-house |
+| date-fns, `@date-fns/tz` | MIT | Yes | formatting via `Intl` where possible |
+| Auth.js (`next-auth` v5) with Keycloak provider | ISC | Yes | BFF OIDC |
+| jose | MIT | Yes | JWT/JWKS verification in API |
+| `@aws-sdk/client-s3` | Apache-2.0 | Yes | SeaweedFS S3 and R2 |
+| `@tus/server`, `@uppy/*` | MIT | Yes | chunked uploads |
+| nodemailer | MIT | Yes | SMTP fallback |
+| `@getbrevo/brevo` or Resend SDK | MIT | Yes | behind email adapter; free tiers: Brevo 300 emails/day, Resend 100/day and 3,000/month |
+| web-push | MIT | Yes | VAPID |
+| ics | ISC | Yes | calendar attachments |
+| Leaflet, react-leaflet | BSD-2-Clause | Yes | tiles from OpenStreetMap: ODbL data; tile usage policy requires attribution and low volume (self-host tiles or switch providers if volume grows) |
+| altcha, `altcha-lib` | MIT | Yes | self-hosted captcha |
+| tesseract.js + Tesseract OCR engine + tessdata (eng, tam, hin, ara) | Apache-2.0 (all three) | Yes | local, non-AI redaction of personal text before cloud AI calls (ADR-0011); runs in `apps/worker`; not an AI provider under Rule 1 (Q40 confirmation pending) |
+| papaparse | MIT | Yes | CSV import |
+| exceljs | MIT | Yes | XLSX export (SheetJS avoided due to distribution terms) |
+| fast-xml-parser | MIT | Yes | Tally XML export |
+| frappe-gantt or `@svar-ui/react-gantt` | MIT / GPL-3.0 | Prefer frappe-gantt (MIT) | Phase 5 decision |
+| Recharts | MIT | Yes | analytics |
+| pino, nestjs-pino | MIT | Yes | logging |
+| `@sentry/node`, `@sentry/nextjs` | MIT | Yes | pointed at GlitchTip |
+| Vitest, Playwright Test, Testing Library, MSW | MIT | Yes | |
+| ESLint, Prettier, commitlint, husky, lint-staged | MIT | Yes | |
+| OpenAPI tooling: `openapi-typescript`, `@redocly/cli` (docs) | MIT | Yes | |
+| Vite, Preact (widget) | MIT | Yes | |
+| Fonts: Noto Sans, Noto Sans Tamil, Noto Sans Devanagari, Noto Sans Arabic, Noto Naskh Arabic | SIL OFL 1.1 | Yes | embedding in PDFs permitted |
+
+### AI worker (Python, LangChain only, ADR-0012)
+
+Exact pins as of 2026-10-04 from PyPI; re-pin only through a reviewed lockfile change. Licences read from package metadata.
+
+| Package | Pinned version | Licence | Commercial OK | Notes |
+|---|---|---|---|---|
+| Python | 3.12.x | PSF-2.0 | Yes | `apps/ai-worker` runtime |
+| uv (lockfile and installs) | latest at Phase 3 | MIT / Apache-2.0 | Yes | dev tooling |
+| langchain-core | 1.6.6 | MIT | Yes | runnables, prompts, parsers, callbacks |
+| langchain-groq | 1.1.3 | MIT | Yes | `ChatGroq`; pulls the `groq` SDK (Apache-2.0) transitively; direct import of `groq` is banned in our code |
+| langchain-google-genai | 4.4.0 | MIT | Yes | `ChatGoogleGenerativeAI`; requires `google-genai>=2.20,<3` (Apache-2.0) transitively; direct import banned |
+| langchain (meta-package) | not installed | MIT | n/a | only `langchain-core` plus integrations; add only if a spike shows a need |
+| pydantic | 2.13.5 | MIT | Yes | validation of generated models |
+| bullmq (Python client) | 3.3.0 | MIT (per repository; PyPI metadata field empty, verify at install) | Yes | consumes the `ai` queue from Valkey |
+| opentelemetry-sdk, opentelemetry-exporter-otlp | 1.45.0 | Apache-2.0 | Yes | custom callback handler exports spans |
+| httpx | latest at Phase 3 | BSD-3-Clause | Yes | calls to the internal API |
+| datamodel-code-generator | 0.83.0 | MIT | Yes | JSON Schema to Pydantic in CI |
+| json-schema-to-zod (npm) | latest at Phase 3 | MIT | Yes | JSON Schema to Zod in CI |
+| pytest, pytest-cov, ruff | latest at Phase 3 | MIT | Yes | tests, lint, banned-import rule |
+| Forbidden | n/a | n/a | n/a | LangSmith (service and SDK tracing), LangGraph and `create_agent` in v1 without approval, LlamaIndex, Vercel AI SDK, Genkit, Haystack, direct `groq` / `google-genai` / `openai` / `anthropic` SDK usage |
+
+### Local models (ONLY if open question Q32 keeps them; otherwise none of this section is installed)
+
+| Dependency | Kind | Licence | Commercial OK | Notes |
+|---|---|---|---|---|
+| Ollama (macOS pilot machine, Node A) | S | MIT | Yes | `ollama` provider class |
+| Qwen vision model weights for Mac-local pilot (e.g. Qwen2.5-VL / Qwen3 family) | M | Apache-2.0 (verify the exact checkpoint's card) | Yes | sized to the pilot Mac's memory (Q29) |
+| Hugging Face diffusers + PyTorch | L | Apache-2.0 / BSD-3 | Yes | `diffusers-sd15` provider on Node A |
+| Stable Diffusion 1.5 weights | M | CreativeML Open RAIL-M | Yes, with use restrictions (not OSI) | pass restrictions into tenant terms; concept visuals only |
+| NVIDIA Container Toolkit + driver | S | Apache-2.0 (toolkit); proprietary driver, free | Yes | Node A only, if a GPU exists (Q1) |
+| pgvector + bge-m3 (later) | S + M | PostgreSQL Licence; MIT | Yes | embeddings only if local models are kept |
+
+### Cloud AI: the only permitted providers (ADR-0011, non-negotiable)
+
+No OpenRouter, no paid AI service, no other cloud AI provider, ever. One platform account per provider. Terms below were checked on 2026-10-04 against the providers' published pages (Gemini API Additional Terms, Google AI developer forum answer, Groq "Your data" page, Groq privacy policy and Terms of Use, Groq community); re-check at every zero-cost audit.
+
+| Provider | Tier | Commercial use | Data use | Regional limits | Notes / obligations |
+|---|---|---|---|---|---|
+| Groq (GroqCloud free tier): `qwen/qwen3.8-27b` (Preview), `openai/gpt-oss-120b` | Free, no card | Governed by the Groq Services Agreement (the website Terms of Use explicitly exclude cloud services). Community guidance says the free tier may be used in applications; the agreement text does not single out commercial use. **Unclear: Q33.** | "Your data" page: no retention of inference inputs/outputs by default; temporary logging up to 30 days for reliability or abuse investigation; retained data in US GCP buckets; Zero Data Retention can be enabled by all customers in Data Controls (we enable it). DPA: training on customer data prohibited. | None stated beyond US export law. EEA/UK transfers rely on Groq's DPA/SCCs (Q34). | Limits per model (order of 30 RPM, 1k RPD, 8k TPM, 200k TPD on text models; vision/preview differ) apply per organisation, so extra keys add nothing; one free account per person. Preview model may be withdrawn: hourly model-list check. |
+| Google AI Studio / Gemini API unpaid services: `gemma-4-26b-a4b-it` only (Rule 2: no Gemini, Imagen or Veo models, ever) | Free; billing never enabled | Terms: use is "for developers building with Google AI models for professional or business purposes, not for consumer use"; clients must not be directed at or likely accessed by under-18s. Staff use is business use; the public self-serve generator is used by tenants' prospects, **unclear whether that is consumer use: Q35.** | Unpaid services: Google uses content and responses to "provide, improve, and develop Google products and services and machine learning technologies"; human reviewers may read, annotate and process input and output (disconnected from the account); "Do not submit sensitive, confidential, or personal information to the Unpaid Services". Hence consent screen and personal-data stripping. | "You may use only Paid Services when making API Clients available to users in the EEA, Switzerland or the UK"; Google's forum answer: end-user location, IP geolocation as primary signal. Enforced by tenant region + `CF-IPCountry` (ADR-0011). | Free-tier limits per model from the pricing page, loaded into config; users 18+. Gemma weights remain under the Gemma Terms of Use (prohibited-use policy) even when served by Google. |
+
+### Confirmation
+
+Every item above is free for commercial use or, for the two cloud AI providers, is a free tier whose commercial-use position is recorded above with its open points (Q33, Q35). No paid dependency exists anywhere, and no paid AI provider is permitted under any circumstances (ADR-0011). Obligations rather than costs: copyleft services (Grafana, Loki, DocuSeal under AGPL; ClamAV GPL; ntfy) run unmodified as separate containers and talk to our code over network APIs only; Stable Diffusion 1.5 (only if Q32) carries OpenRAIL-M use restrictions that must flow into tenant terms; free tiers (Cloudflare for SaaS, R2, Groq, Google AI Studio, Brevo/Resend, OpenStreetMap tiles) have quotas that `QuotaCounter` meters, with a fallback behind each adapter. Two items need a payment method on file at $0 usage (Cloudflare for SaaS, R2): see Q3. Google Cloud billing is never enabled, because that would turn Gemini API use into a Paid Service.

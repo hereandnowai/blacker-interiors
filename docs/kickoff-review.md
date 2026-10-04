@@ -1,0 +1,37 @@
+# Kickoff review (2026-10-04)
+
+##  Product summary (10 lines)
+
+1. DesignOS is a multi-tenant SaaS for interior design firms; Blacker Interiors (Chennai, K. Kulasekaran) is tenant #1 and the source of all reference artefacts.
+2. It covers the whole firm lifecycle: lead, design, estimate, contract, payment, procurement, production, site execution, handover, after-sales.
+3. The signature flow: upload a floor plan, digitise it (manual trace or AI with mandatory human verification), style rooms, auto-draft a BOQ from the tenant rate card, and render a branded design deck PDF.
+4. Both staff and anonymous prospects (self-serve widget on the tenant's own hostname) can generate decks; a prospect download creates a CRM lead.
+5. The quote engine must reproduce the Blacker estimate exactly (sections, W x H areas, rates, 18,03,362.50 rounded to 18,03,363, Indian words, 60/30/10) and flag its real defects (area mismatches, numbering gaps, zero line, term conflicts, 213/4 vs 216/4).
+6. Everything is international by design: per-tenant currency in integer minor units, 0/2/3-decimal currencies, own tax engine (GST split, GCC/UK/EU VAT, US rates), mm storage with ft-in display, en/ta/hi/ar with RTL.
+7. AI is optional and never touches money: a provider router (Groq, Google AI Studio, self-hosted) with fallback, circuit breakers, per-tenant caps, file-hash caching, and a manual path for every feature.
+8. Zero recurring cost: self-hosted open source on the owner's Ubuntu box (Node A) plus an Oracle Always Free ARM VM (Node B) as replica, backup target and scripted failover; public ingress only through Cloudflare Tunnel.
+9. Tenants white-label via Cloudflare for SaaS custom hostnames (one level deep, 100 free); platform lives on `designos.ruthranraghavan.com`, Blacker's portal on `design.blackerinteriors.com`.
+10. Delivery is phased (0 infra, 1 CRM, 2 quotes, 3 AI/floor plan/deck/portal, 4 contracts/billing, 5 procurement/execution, 6 after-sales/analytics/admin), each ending with tests, a zero-cost audit and a demo, with Keycloak auth, Postgres RLS tenancy, Playwright PDFs and pgBackRest backups as the foundation.
+
+---
+
+##  Disagreements with PRD section 1 (and adjacent decisions they depend on)
+
+| # | Item | Disagreement | Recommendation |
+|---|---|---|---|
+| 1 | D6 + 7.5 + 8.10 | Contradiction: 7.5 says AI floor plans are unusable until a human verifies them in the editor, but 8.10 lets a prospect download a deck immediately after upload. A prospect cannot use the staff editor. | Choose one: (a) prospect gets a simplified "confirm your rooms" step (room list with stated dimensions, editable) that counts as verification for an *indicative* deck watermarked "Indicative, pending designer review", and staff verify before any BOQ; or (b) prospect receives "your deck will be emailed" and staff verify first. I recommend (a). |
+| 2 | D3 | Oracle Always Free ARM capacity is frequently unavailable in Indian regions, and Oracle reclaims idle Always Free instances (low CPU for 7 days). A standby that is idle by design is exactly what gets reclaimed. | Keep D3 but: (i) run real load on Node B (uptime checks, restore tests, Grafana for Node A, the replica itself) so it is never idle; (ii) accept the "second local machine" fallback as a first-class runbook; (iii) do not block Phase 0 on Oracle capacity. |
+| 3 | D3 / 4.4 | p95 read latency under 300 ms is not achievable for UAE/UK/US users from a residential Chennai origin behind a tunnel (RTT alone is 150-250 ms). | Define the target as measured at origin (tunnel edge in Chennai) plus a separate end-user budget per region; cache static and portal assets at Cloudflare edge. |
+| 4 | D4 | A personal-name platform domain and `noreply@ruthranraghavan.com` sender undermine "international, enterprise-grade" positioning and will hurt tenant onboarding email deliverability/trust. | Keep for now (zero cost, already owned) but make the base domain a config value from day one (already required) so a product domain can be swapped in later for one domain renewal, which the PRD already accepts as a fixed cost. |
+| 5 | A1 | Five launch markets means five tax regimes with fixtures. Only India and UAE have acceptance fixtures (12.1). EU VAT and US sales tax with untested rules are a liability in a quoting product. | Launch markets = India + UAE (the two seeded tenants). Saudi/UK/EU/US rules are implemented in `packages/calc` as pure functions with unit tests, but marked "beta" in the tenant tax-profile picker until a real tenant provides fixtures. |
+| 6 | A2 | Four languages at launch (ta, hi, ar need professional translation; ar needs RTL QA on every screen and PDF) multiplies UI work in every phase. The Phase 0 exit criterion only needs en + ar. | Phase 0: en + ar fully, ta + hi key files scaffolded with English fallback and a visible "translation pending" marker. Decide who translates (staff, AI draft with review, or paid translator) before Phase 1. |
+| 7 | CLAUDE.md "integer millimetres" (supports D1 international units) | Integer mm cannot round-trip the reference quote. 2.75 ft = 838.2 mm; stored as 838 mm it becomes 2.7493 ft and the Kitchen loft area is 71.48 not 71.5. Fixture 12.1 would fail. | Store lengths as mm with 3 decimals (micrometres; `numeric(14,3)` in Postgres, integer µm `bigint` in TS). 1 ft = 304.800 mm and 1 in = 25.400 mm are exact, so any ft/in/cm input round-trips. Still "millimetres", still no floats. This needs your sign-off because it amends CLAUDE.md. |
+| 8 | 3 "Redis (or Valkey)" | Redis 7.4+ is RSALv2/SSPL (not open source); Redis 8 adds AGPLv3. Valkey is BSD-3 and wire-compatible with BullMQ. | Decide Valkey. |
+| 9 | 3 "Prisma + PostgreSQL" | Prisma works with RLS only if every query runs inside a transaction that first calls `set_config('app.tenant_id', ..., true)`; this is doable with a client extension but it is a footgun (any raw `prisma.x.findMany` outside the wrapper runs as the app role and returns zero rows silently, or everything if someone uses the owner role). Drizzle or Kysely make the per-request transaction explicit and are lighter. | I will keep Prisma as the PRD says, with a lint rule banning the bare client outside `packages/db`, and the ADR records the pattern. Say if you prefer Drizzle; it is a Phase 0 switch only. |
+| 10 | 0 "reference files" | PRD names `sample-quote.pdf`, `design-views.pdf`, `floor-plan.jpeg`; the files are named differently and contain the client's name and address. | Rename to the PRD names (keep originals outside the repo) and treat `reference/` as containing personal data: do not commit it to GitHub; keep a redacted copy or git-crypt/sops it. |
+| 11 | 3.1 "nightly full backup" | Nightly fulls plus WAL will blow the 10 GB R2 free tier within weeks once design images exist. | pgBackRest full weekly + differential nightly on Node B; R2 keeps the latest full + WAL only, metered under QuotaCounter. SeaweedFS files go to R2 only within quota (see ADR-0008). |
+| 12 | 3 "self-hosted AI: Qwen3.8-27B" | A 27B vision model needs about 24 GB VRAM in 4-bit. Node A GPU is unknown (A3). | Treat self-hosted as Fallback 2 exactly as the sheet says, with the provider disabled by config until a GPU exists; no Phase 3 dependency on it. |
+
+Agreed without reservation: D1 (multi-tenant from day one), D2 (zero recurring cost), D5 (AI optional, never for money), the single-level hostname rule, path-based tenant URLs, Keycloak, Playwright, pgBackRest, Cloudflare for SaaS.
+
+---

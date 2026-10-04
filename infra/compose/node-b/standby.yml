@@ -19,6 +19,8 @@ services:
       PRIMARY_PORT: ${NODE_A_PG_PORT:-5433}
       REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:?set in node-b.env.sops}
       PGDATA: /var/lib/postgresql/18/docker
+      # A warm cache speeds up failover, and a standby that really uses its memory is not mistaken for idle by Oracle (see audit).
+      STANDBY_SHARED_BUFFERS: ${STANDBY_SHARED_BUFFERS:-4GB}
     volumes:
       - pgdata:/var/lib/postgresql
       - ./postgres/standby-entrypoint.sh:/standby-entrypoint.sh:ro

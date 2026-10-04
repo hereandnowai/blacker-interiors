@@ -26,14 +26,14 @@ bash "$root/infra/scripts/pgbackrest-certs.sh" "$TMP/certs" pgbackrest-repo >/de
 chmod -R a+rX "$TMP/certs"; chmod 644 "$TMP"/certs/server/server.key "$TMP"/certs/client/client.key
 printf 'PGBACKREST_REPO1_HOST=%s\nPGBACKREST_REPO1_CIPHER_PASS=%s\n' "$PGBACKREST_REPO1_HOST" "$PGBACKREST_REPO1_CIPHER_PASS" >"$TMP/pgbackrest.env"
 
-docker network inspect designos-net >/dev/null 2>&1 || docker network create designos-net >/dev/null
-PGBACKREST_TLS_DIR="$TMP/certs/server" $B up -d >/dev/null 2>&1 || { bad "repository server starts"; $B logs --tail 30; exit 1; }
-ok "repository server started"
-
-export PGBACKREST_ENV_FILE="$TMP/pgbackrest.env" PGBACKREST_TLS_DIR="$TMP/certs/client"
-export PG_ARCHIVE_COMMAND="pgbackrest --stanza=designos archive-push %p"
-$A up -d --wait postgres >/dev/null 2>&1 || { bad "primary starts"; $A logs --tail 40 postgres; exit 1; }
+# The primary goes first because data.yml creates designos-net; archiving fails (and retries) until the repository is up.
+CLIENT_TLS="$TMP/certs/client"; SERVER_TLS="$TMP/certs/server"
+export PGBACKREST_ENV_FILE="$TMP/pgbackrest.env" PG_ARCHIVE_COMMAND="pgbackrest --stanza=designos archive-push %p"
+out=$(PGBACKREST_TLS_DIR="$CLIENT_TLS" $A up -d --wait postgres 2>&1) || { bad "primary starts"; echo "$out" | tail -20; $A logs --tail 40 postgres; exit 1; }
 ok "primary started with pgBackRest archiving"
+out=$(PGBACKREST_TLS_DIR="$SERVER_TLS" $B up -d 2>&1) || { bad "repository server starts"; echo "$out" | tail -20; $B logs --tail 30; exit 1; }
+ok "repository server started"
+export PGBACKREST_TLS_DIR="$CLIENT_TLS"
 
 # apply the real migrations so platform.backup_runs and the audit table exist exactly as in production
 for f in "$root"/packages/db/migrations/*.sql; do psql_a <"$f" >/dev/null 2>&1 || { bad "migration $(basename "$f")"; break; }; done

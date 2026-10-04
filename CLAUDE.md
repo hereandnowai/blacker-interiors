@@ -75,7 +75,6 @@
 - Fixtures: `packages/calc/test/fixtures/blacker-216-4.ts` (PRD 12.1); AI router and domain tests per PRD 12.2 and 12.3.
 
 ## Commands
-(Fill in during Phase 0.)
 - Hooks (required on every clone): `brew install lefthook gitleaks && lefthook install`; guards: `bash tooling/run-guards.sh`
 - Install: `nvm use` (Node 24.21.0), `npm i -g pnpm@12.9.1`, `pnpm install`, `pnpm run hooks`
 - Dev stack: `bash infra/scripts/dev-stack.sh` (Docker, Postgres, Valkey, Keycloak; set `KC_HOME` to run Keycloak natively), then `bash infra/scripts/dev-run.sh` (API on 3401, web on 3400; `dev-run.sh stop` to stop)
@@ -83,9 +82,13 @@
 - Integration tests: `bash infra/scripts/dev-up.sh && pnpm run test:integration`
 - Test: `pnpm run test`; guards `pnpm run guards`; guard self-tests `pnpm run test:guards`; E2E `pnpm run test:e2e` (main and nightly in CI)
 - Lint/typecheck: `pnpm run lint`, `pnpm run typecheck`, `pnpm run format:check`
-- DB migrate/seed:
-- Backup / restore test:
-- Failover drill:
+- DB migrate/seed: `DATABASE_URL_OWNER=... pnpm --filter @designos/db run migrate`, then `pnpm --filter @designos/db run seed`; schema drift check `pnpm --filter @designos/db run schema:check`
+- Infrastructure checks (no cloud account needed): `bash infra/scripts/validate-compose.sh`, `bash infra/scripts/validate-obs.sh`, `bash infra/scripts/test-wireguard-config.sh`, `bash infra/scripts/test-systemd-units.sh`, and in `infra/tofu/cloudflare` or `infra/tofu/oracle`: `tofu init -backend=false && tofu validate && tofu test`
+- Proof scripts (Docker; CI runs all of them): `bash infra/scripts/replication-smoke.sh`, `backup-smoke.sh`, `failover-drill-smoke.sh`, `obs-smoke.sh`, `images-smoke.sh`
+- Backup / restore test: `infra/scripts/backup-run.sh <full|diff|incr>` (timers installed by `install-backup-timers.sh a`), `infra/scripts/restore-test.sh` (monthly on Node B); runbook `docs/runbooks/restore-test.md`
+- Failover drill: `infra/scripts/failover.sh` on Node B, `infra/scripts/failback.sh --wipe-node-a-data` on Node A; runbook `docs/runbooks/failover.md`; rehearsal `bash infra/scripts/failover-drill-smoke.sh`
+- Staging (off by default): `infra/scripts/staging.sh up|down|reset|url|status`; deploys: `docs/runbooks/deploy.md`
+- Bring-up order for the real hardware: `docs/runbooks/onboarding-manual-steps.md`
 
 ## Definition of done
 Works for 2 tenants with different locale, currency and tax profile; works with AI policy "off"; tests pass; audit events written; i18n keys added (en, ta, ar; hi scaffolded); no hardcoded hostnames; dependencies and licences recorded; docs and demo steps updated.

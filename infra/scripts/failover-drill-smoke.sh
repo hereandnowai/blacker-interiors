@@ -23,6 +23,7 @@ SEAWEED_ALIAS=seaweedfs-b-alias
 WIREGUARD_ADDR=127.0.0.1
 PGBACKREST_CONF=/dev/null
 STANDBY_PG_PORT=55434
+STANDBY_SHARED_BUFFERS=128MB
 FILER_B_PORT=58889
 FILER_PORT=8888
 FILER_GRPC_PORT=18888
@@ -56,7 +57,7 @@ common_env() {
 }
 
 # ---------- build the starting position: A primary with data, B streaming standby ----------
-docker network inspect designos-net >/dev/null 2>&1 || docker network create designos-net >/dev/null
+# data.yml creates designos-net; every other project joins it as an external network
 out=$($A up -d --wait postgres seaweedfs 2>&1) || { bad "primary starts"; echo "$out" | tail -20; exit 1; }
 for f in "$root"/packages/db/migrations/*.sql; do docker exec -i -e PGPASSWORD=dev-owner-pw $PA psql -h 127.0.0.1 -U designos_owner -d designos -v ON_ERROR_STOP=1 -q <"$f" >/dev/null 2>&1 || { bad "migration $(basename "$f")"; break; }; done
 pa "CREATE ROLE designos_monitor LOGIN PASSWORD 'dev-monitor-pw'; GRANT pg_monitor TO designos_monitor" >/dev/null

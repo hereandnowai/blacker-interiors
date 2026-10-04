@@ -10,7 +10,7 @@ export POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:18.6-bookworm}"
 export NODE_A_WG_ADDR=postgres NODE_A_PG_PORT=5432 NODE_A_FILER_HOST=seaweedfs NODE_A_FILER_PORT=8888
 export PGBACKREST_CONF=/dev/null POSTGRES_ALIAS=postgres-b SEAWEED_ALIAS=seaweedfs-b-alias WIREGUARD_ADDR=127.0.0.1
 export REPLICATION_PASSWORD=dev-replication-pw POSTGRES_MONITOR_PASSWORD=dev-monitor-pw
-export STANDBY_PG_PORT=55434 FILER_B_PORT=58889 KUMA_PORT=53001
+export STANDBY_SHARED_BUFFERS=128MB STANDBY_PG_PORT=55434 FILER_B_PORT=58889 KUMA_PORT=53001
 B="docker compose -p designos-repl-b -f node-b/standby.yml"
 pass=0; failn=0
 ok()   { echo "ok:   $1"; pass=$((pass+1)); }
@@ -24,7 +24,7 @@ OWN="docker exec -e PGPASSWORD=dev-owner-pw"
 psql_a() { $OWN designos-repl-a-postgres-1 psql -h 127.0.0.1 -U designos_owner -d designos -v ON_ERROR_STOP=1 -Atc "$1"; }
 psql_b() { $OWN designos-repl-b-postgres-standby-1 psql -h 127.0.0.1 -U designos_owner -d designos -v ON_ERROR_STOP=1 -Atc "$1"; }
 
-docker network inspect designos-net >/dev/null 2>&1 || docker network create designos-net >/dev/null
+# data.yml creates designos-net; every other project joins it as an external network
 out=$($A up -d --wait postgres seaweedfs 2>&1) || { bad "primary data stack starts"; echo "$out" | tail -30; $A ps -a; $A logs --tail 60 postgres seaweedfs; exit 1; }
 ok "primary data stack starts"
 psql_a "CREATE ROLE designos_monitor LOGIN PASSWORD 'dev-monitor-pw' NOSUPERUSER; GRANT pg_monitor TO designos_monitor; GRANT CONNECT ON DATABASE designos TO designos_monitor" >/dev/null && ok "monitoring role created on the primary"

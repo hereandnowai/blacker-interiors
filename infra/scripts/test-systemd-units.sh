@@ -8,10 +8,21 @@ next() { systemd-analyze calendar --iterations="$2" "$1" | awk '/Next elapse|Ite
 for t in designos-backup-full designos-backup-diff designos-backup-incr designos-restore-test; do
   c="$(cal $t.timer)"; if systemd-analyze calendar "$c" >/dev/null 2>&1; then echo "ok: $t schedule parses ($c)"; else echo "FAIL: $t schedule: $c"; fail=1; fi
 done
-# the monthly restore test only ever lands on a Saturday between the 1st and the 7th
-out="$(systemd-analyze calendar --iterations=24 "$(cal designos-restore-test.timer)")"
-bad=$(echo "$out" | grep -E "(Next elapse|Iteration #[0-9]+):" | grep -vE "^\s*(Next elapse|Iteration #[0-9]+): Sat [0-9]{4}-[0-9]{2}-0[1-7] " || true)
-[ -z "$bad" ] && echo "ok: restore test always falls on the first Saturday" || { echo "FAIL: unexpected dates:"; echo "$bad"; fail=1; }
+# the monthly restore test only ever lands on a Saturday between the 1st and the 7th, local time in Kolkata
+python3 - "$(systemd-analyze calendar --iterations=24 "$(cal designos-restore-test.timer)")" <<'PY' || fail=1
+import re, sys
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+dates = re.findall(r"(?:Next elapse|Iteration #\d+):\s+\w{3} (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) UTC", sys.argv[1])
+bad = []
+for d in dates:
+    k = datetime.strptime(d, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).astimezone(ZoneInfo("Asia/Kolkata"))
+    if not (k.weekday() == 5 and k.day <= 7 and k.hour == 4):
+        bad.append(str(k))
+if not dates or bad:
+    print("FAIL: restore test dates are wrong:", bad or "none parsed"); sys.exit(1)
+print(f"ok: restore test always falls on the first Saturday at 04:00 IST ({len(dates)} dates checked)")
+PY
 for f in "$dir"/*.service; do grep -q '^ExecStart=@REPO@/infra/scripts/' "$f" && echo "ok: $(basename "$f") calls a script in the repo" || { echo "FAIL: $f"; fail=1; }; done
 [ "$fail" -eq 0 ] && echo "SYSTEMD CHECKS PASSED"
 exit "$fail"

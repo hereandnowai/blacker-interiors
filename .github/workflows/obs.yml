@@ -1,0 +1,36 @@
+name: observability
+# Heavy (about 10 minutes): validates every config with its official checker and proves the pipeline end to end.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/observability/**"
+      - "infra/compose/node-a/obs*.yml"
+      - "infra/scripts/*obs*.sh"
+      - "packages/observability/**"
+      - ".github/workflows/obs.yml"
+  schedule:
+    - cron: "0 22 * * 0" # weekly, Monday 03:30 IST: catches upstream image or config drift
+  workflow_dispatch:
+jobs:
+  observability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.repository == 'hnai-research/designos'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Validate configs (promtool, amtool, collector, Loki, Alloy) and run alert-rule unit tests
+        run: bash infra/scripts/validate-obs.sh
+      - name: Pipeline smoke test (scrape, rules, alert to ntfy, logs, traces, Grafana)
+        run: bash infra/scripts/obs-smoke.sh
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: obs-diagnostics
+          path: .dev-logs
+          retention-days: 7

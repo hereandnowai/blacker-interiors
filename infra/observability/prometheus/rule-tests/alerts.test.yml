@@ -1,0 +1,101 @@
+# Unit tests for the alert rules (run by infra/scripts/validate-obs.sh): promtool test rules rule-tests/alerts.test.yml
+rule_files:
+  - ../rules/alerts.yml
+evaluation_interval: 1m
+tests:
+  - name: api down fires after two minutes
+    interval: 1m
+    input_series:
+      - series: 'up{job="api"}'
+        values: "1 1 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ApiDown
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: ApiDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: api }
+            exp_annotations: { summary: "The API has not answered scrapes for 2 minutes" }
+
+  - name: server error ratio above five percent
+    interval: 1m
+    input_series:
+      - series: 'designos_api_http_requests_total{status_class="5xx",method="GET",route="/me"}'
+        values: "0+10x15"
+      - series: 'designos_api_http_requests_total{status_class="2xx",method="GET",route="/me"}'
+        values: "0+90x15"
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: Api5xxRateHigh
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              { summary: "More than 5% of API requests failed with a server error over 5 minutes" }
+
+  - name: a healthy error ratio does not alert
+    interval: 1m
+    input_series:
+      - series: 'designos_api_http_requests_total{status_class="5xx"}'
+        values: "0+1x15"
+      - series: 'designos_api_http_requests_total{status_class="2xx"}'
+        values: "0+99x15"
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: Api5xxRateHigh
+        exp_alerts: []
+
+  - name: replication lag over five minutes
+    interval: 1m
+    input_series:
+      - series: 'pg_replication_lag_seconds{job="postgres-standby"}'
+        values: "10 10 400 400 400 400"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ReplicationLagHigh
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: ReplicationLagHigh
+        exp_alerts:
+          - exp_labels: { severity: critical, job: postgres-standby }
+            exp_annotations:
+              {
+                summary: "The standby is more than 5 minutes behind the primary (recovery point objective at risk)",
+              }
+
+  - name: backup staleness and failed restore test
+    interval: 1d
+    input_series:
+      - series: 'designos_backup_last_success_timestamp_seconds{kind="full"}'
+        values: "86400 86400 86400 86400 86400 86400 86400 86400 86400 86400 86400"
+      - series: 'designos_backup_last_success_timestamp_seconds{kind="restore_test"}'
+        values: "86400 86400 86400 86400 86400 86400 86400 86400 86400 86400 86400"
+      - series: 'designos_backup_last_failure_timestamp_seconds{kind="restore_test"}'
+        values: "0 0 0 0 0 0 0 0 0 0 950000"
+    alert_rule_test:
+      - eval_time: 5d
+        alertname: BackupMissing
+        exp_alerts: []
+      - eval_time: 10d
+        alertname: BackupMissing
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: "No successful full backup in the last 8 days" }
+      - eval_time: 10d
+        alertname: RestoreTestFailed
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: "The most recent restore test failed" }
+
+  - name: tunnel with no connections
+    interval: 1m
+    input_series:
+      - series: "cloudflared_tunnel_ha_connections"
+        values: "4 4 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TunnelDown
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              { summary: "The Cloudflare tunnel has no connections: the site is unreachable from outside" }

@@ -1,0 +1,9 @@
+# Self-hosted push notifications for operators. Reachable only over Tailscale or the compose network.
+base-url: "${NTFY_BASE_URL}"
+listen-http: ":80"
+cache-file: "/var/cache/ntfy/cache.db"
+auth-file: "/var/lib/ntfy/user.db"
+auth-default-access: "deny-all"
+behind-proxy: false
+enable-metrics: true
+log-level: warn

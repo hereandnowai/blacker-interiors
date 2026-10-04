@@ -46,7 +46,7 @@ Latest stable at pin time; versions live here and in lockfiles, never in plans. 
 | zot (OCI registry) | 2.1.21 | Apache-2.0; replaces GHCR |
 | docker-socket-proxy (Tecnativa) | 0.5.0 | Apache-2.0 |
 | Grafana / Prometheus / Loki / Alloy | 13.2.3 / 3.15.0 / 3.7.8 / 1.20.1 | |
-| OpenTelemetry Collector | 0.162.0 | |
+| OpenTelemetry Collector | 0.161.0 (0.162.0 has a release but no published image) | |
 | GlitchTip | 6.2.6 | |
 | ntfy | 2.28.0 | |
 | Uptime Kuma | 2.5.5 | |
@@ -77,6 +77,21 @@ Latest stable at pin time; versions live here and in lockfiles, never in plans. 
 | Keycloak distribution (native, local development fallback only) | Apache-2.0 | Yes | `infra/scripts/keycloak-native-dev.sh`; production runs the pinned container |
 
 Build scripts: `esbuild`, `lefthook`, `prisma`, `@prisma/engines`, `msgpackr-extract` are allowed to run install scripts; `@scarf/scarf` (telemetry) is explicitly denied in `pnpm-workspace.yaml`.
+
+### Observability added in S8 (pins; images verified to exist when pinned)
+
+| Component | Pin | Licence | Notes |
+|---|---|---|---|
+| Alertmanager | v0.34.1 | Apache-2.0 | alerts to ntfy through its built-in Alertmanager template |
+| node-exporter | v1.12.1 | Apache-2.0 | host disk and memory, no host PID namespace |
+| postgres-exporter | v0.20.1 | Apache-2.0 | read-only role `designos_monitor`; custom backup-status query (deprecated feature, still supported) |
+| OpenTelemetry Collector (contrib) | 0.161.0 | Apache-2.0 | 0.162.0 has a GitHub release but no published container image |
+| GlitchTip | 6.2.6 | MIT | single all-in-one container; registration disabled |
+| tecnativa/docker-socket-proxy | v0.5.0 | Apache-2.0 | read-only containers endpoint for Alloy |
+| prom-client | 15.1.3 | Apache-2.0 | npm |
+| @sentry/node | 11.4.0 | MIT | Sentry protocol client for GlitchTip; default integrations off, request data scrubbed |
+| @opentelemetry/api, sdk-trace-base, sdk-trace-node, resources | 1.9.1, 2.11.0, 2.11.0, 2.11.0 | Apache-2.0 | manual request spans |
+| @opentelemetry/exporter-trace-otlp-http, semantic-conventions | 0.222.0, 1.43.0 | Apache-2.0 | |
 
 ### Runtime platforms and infrastructure
 

@@ -1,0 +1,27 @@
+# Alerts go to the self-hosted ntfy server using its built-in Alertmanager template (no bridge service needed).
+route:
+  receiver: ntfy
+  group_by: [alertname, job]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: ntfy
+      repeat_interval: 1h
+
+receivers:
+  - name: ntfy
+    webhook_configs:
+      - url: "http://ntfy:80/designos-alerts?template=alertmanager"
+        send_resolved: true
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /run/secrets/ntfy_token
+
+inhibit_rules:
+  # A dead API also makes latency and error-rate alerts meaningless.
+  - source_matchers: [alertname="ApiDown"]
+    target_matchers: [alertname=~"Api5xxRateHigh|ApiLatencyHigh"]
+    equal: []

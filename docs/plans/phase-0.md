@@ -133,8 +133,10 @@ CRM, catalogue, quotes, PDF rendering, AI worker and providers (only CI guards a
 - 2026-10-04 **S3 done**: migrations 0001 to 0007, RLS with FORCE on every tenant table, tenant-scoped client, seeds, isolation suite (one generated test set per table, meta-test requires a fixture per table), schema drift check.
 - 2026-10-04 **S4 done** except OpenTelemetry (moved to S8): API with host and path tenant resolution, default-deny guard, audit in the mutation transaction, OpenAPI 3.1; queue worker skeleton.
 - 2026-10-04 **S5 done**: Keycloak 26.8 (container, realm generator, Tamil login theme), token verification, magic links, sessions, tenant provisioning with Organizations, identity functions. MFA is enforced by a conditional OTP step keyed on the `mfa-required` role and verified end to end by the browser suite.
+- 2026-10-04 **S7 done**: consent records API (text versions, append-only history, audited), public draft privacy notice in en/ta/ar, dashboard consent banner.
+- 2026-10-04 **S8 done in code and config**: metrics, request spans, error reporting in API and worker; Prometheus, Alertmanager, Loki, Alloy, collector, Grafana, ntfy, GlitchTip configs validated with the official checkers; 15 alert rules unit-tested; the end-to-end smoke test runs in CI because the local Docker VM (8 GB, shared) cannot host the whole stack reliably.
 - 2026-10-04 **S6 done**: Next.js app (sign-in, tenant switcher, dashboard, read-only settings, audit viewer, super admin), en/ta/ar with RTL, 9 Playwright tests including axe accessibility checks.
-- Not started: S7 (legal and consent scaffolding), S8 (observability, OpenTelemetry), S9 (Cloudflare edge, DNS, R2, staging), S10 to S12 (Node B, backups, failover), S13 (deploy pipelines), S14 (close-out).
+- Not started: S9 (Cloudflare edge, DNS, R2, staging), S10 to S12 (Node B, backups, failover), S13 (deploy pipelines), S14 (close-out).
 - Blocked on the owner: Node A access (S1 runner, S2 hardening and registry, S9 tunnel, S10 onward), Cloudflare API token and card (S9), Oracle account and region (S10), legal entity name (S7 text).
 
 ## 9. Approval

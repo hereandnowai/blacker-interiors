@@ -70,3 +70,6 @@ volumes:
   pgdata:
   valkeydata:
   seaweedfs:
+networks:
+  default:
+    name: designos-net # shared by every Node A compose project so services reach each other by name

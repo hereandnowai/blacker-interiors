@@ -1,0 +1,98 @@
+# Alert rules (Phase 0 plan S8). Every rule has a summary a person can act on and a severity that routes to ntfy.
+groups:
+  - name: availability
+    rules:
+      - alert: ApiDown
+        expr: up{job="api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "The API has not answered scrapes for 2 minutes" }
+      - alert: WorkerDown
+        expr: up{job="worker"} == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "The queue worker has not answered scrapes for 5 minutes" }
+      - alert: TunnelDown
+        expr: cloudflared_tunnel_ha_connections < 1 or up{job="cloudflared"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          { summary: "The Cloudflare tunnel has no connections: the site is unreachable from outside" }
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "PostgreSQL is not answering" }
+
+  - name: api-health
+    rules:
+      - alert: Api5xxRateHigh
+        expr: |
+          sum(rate(designos_api_http_requests_total{status_class="5xx"}[5m]))
+            / clamp_min(sum(rate(designos_api_http_requests_total[5m])), 1) > 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "More than 5% of API requests failed with a server error over 5 minutes" }
+      - alert: ApiLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(designos_api_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "API p95 latency has been above 1 second for 10 minutes" }
+
+  - name: queues
+    rules:
+      - alert: QueueBacklog
+        expr: designos_worker_queue_jobs{state="waiting"} > 100
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "More than 100 jobs have been waiting in a queue for 15 minutes" }
+      - alert: JobsFailing
+        expr: sum(increase(designos_worker_jobs_total{outcome="failed"}[15m])) > 5
+        labels: { severity: warning }
+        annotations: { summary: "More than 5 worker jobs failed in the last 15 minutes" }
+
+  - name: replication-and-backups
+    rules:
+      - alert: ReplicationLagHigh
+        expr: pg_replication_lag_seconds{job="postgres-standby"} > 300
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          {
+            summary: "The standby is more than 5 minutes behind the primary (recovery point objective at risk)",
+          }
+      - alert: StandbyMissing
+        expr: up{job="postgres-standby"} == 0
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "The standby database is not reachable from Node A" }
+      - alert: BackupMissing
+        expr: time() - max by () (designos_backup_last_success_timestamp_seconds{kind="full"}) > 8 * 24 * 3600
+        labels: { severity: critical }
+        annotations: { summary: "No successful full backup in the last 8 days" }
+      - alert: BackupNeverRecorded
+        expr: absent(designos_backup_last_success_timestamp_seconds{kind="full"})
+        for: 2d
+        labels: { severity: warning }
+        annotations: { summary: "No full backup has ever been recorded" }
+      - alert: RestoreTestStale
+        expr: time() - max by () (designos_backup_last_success_timestamp_seconds{kind="restore_test"}) > 35 * 24 * 3600
+        labels: { severity: warning }
+        annotations: { summary: "No successful restore test in the last 35 days" }
+      - alert: RestoreTestFailed
+        expr: |
+          max by () (designos_backup_last_failure_timestamp_seconds{kind="restore_test"})
+            > max by () (designos_backup_last_success_timestamp_seconds{kind="restore_test"})
+        labels: { severity: critical }
+        annotations: { summary: "The most recent restore test failed" }
+
+  - name: host
+    rules:
+      - alert: DiskUsageHigh
+        expr: |
+          (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs",mountpoint="/rootfs"}
+                / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs",mountpoint="/rootfs"}) > 0.8
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "A disk is more than 80% full" }

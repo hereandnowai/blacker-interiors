@@ -1,0 +1,18 @@
+# Backup status from the application's own bookkeeping (platform.backup_runs). The monitoring role can read only this table.
+designos_backup:
+  query: |
+    SELECT kind,
+           COALESCE(EXTRACT(EPOCH FROM max(finished_at) FILTER (WHERE result = 'ok')), 0)     AS last_success_timestamp_seconds,
+           COALESCE(EXTRACT(EPOCH FROM max(finished_at) FILTER (WHERE result = 'failed')), 0) AS last_failure_timestamp_seconds
+      FROM platform.backup_runs
+     GROUP BY kind
+  metrics:
+    - kind:
+        usage: LABEL
+        description: "full, diff, incr, restore_test or failover_drill"
+    - last_success_timestamp_seconds:
+        usage: GAUGE
+        description: "Unix time of the latest successful run of this kind"
+    - last_failure_timestamp_seconds:
+        usage: GAUGE
+        description: "Unix time of the latest failed run of this kind"

@@ -1,0 +1,66 @@
+# Prometheus for Node A. All targets are on the private compose network; nothing here is published to the internet.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    node: node-a
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: api
+    metrics_path: /metrics
+    # The API gates /metrics by bearer token (METRICS_TOKEN) or private network; both are satisfied from this network.
+    authorization:
+      credentials_file: /run/secrets/metrics_token
+    static_configs:
+      - targets: ["api:3001"]
+
+  - job_name: worker
+    authorization:
+      credentials_file: /run/secrets/metrics_token
+    static_configs:
+      - targets: ["worker:9465"]
+
+  - job_name: cloudflared
+    static_configs:
+      - targets: ["cloudflared:2000"]
+
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+
+  # Node B's exporter, scraped over WireGuard. The file is empty until Node B exists (Phase 0, S10).
+  - job_name: postgres-standby
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/postgres-standby.json"]
+
+  - job_name: otel-collector
+    static_configs:
+      - targets: ["otel-collector:8888", "otel-collector:8889"]
+
+  - job_name: loki
+    static_configs:
+      - targets: ["loki:3100"]
+
+  - job_name: alloy
+    static_configs:
+      - targets: ["alloy:12345"]
+
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]

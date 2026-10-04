@@ -1,0 +1,45 @@
+// Container logs to Loki. Docker is reached through docker-socket-proxy (read-only, containers endpoint only).
+discovery.docker "containers" {
+  host             = "tcp://docker-socket-proxy:2375"
+  refresh_interval = "10s"
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "compose_project"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "containers" {
+  host       = "tcp://docker-socket-proxy:2375"
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.process.scrub.receiver]
+}
+
+// Defence in depth: application code never logs credentials, but if a header or token ever lands in a log line it is
+// masked before it reaches storage.
+loki.process "scrub" {
+  stage.replace {
+    expression = "(?i)(authorization|cookie|set-cookie|password|secret|token)([\"']?\\s*[:=]\\s*[\"']?)[^\\s\"',;]+"
+    replace    = "${1}${2}<redacted>"
+  }
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

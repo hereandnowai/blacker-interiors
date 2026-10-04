@@ -27,3 +27,14 @@ Source: PRD.md, CLAUDE.md, reference/
 **Alternatives.** Both connectors active with Cloudflare load balancing (needs paid Load Balancing for health-based steering, and would route writes to a standby); Tailscale (free tier is a third-party service with account limits; WireGuard keeps it self-hosted); Patroni/etcd automatic failover (overkill and risky on two nodes without a witness); Kubernetes (k3s) (more moving parts than value on two nodes).
 
 **Verification.** Phase 0 exit: failover drill promotes Node B and serves the login page via the tunnel within 1 h, then failback; replication lag alert fires in a test; tunnel token rotation blocks the old connector.
+
+
+## Addendum 2026-10-04: observability as built (S8)
+
+- Metrics: API and worker expose `/metrics` (token or private network only; hidden from OpenAPI). Labels are route template and status class only.
+- Traces: manual request spans over OTLP to the collector, which derives RED metrics (`span_metrics`) and logs a 10% sample; no trace backend in v1.
+- Logs: Alloy ships container logs to Loki through a read-only docker-socket-proxy and masks credential-like strings first. Retention 14 days.
+- Errors: GlitchTip (Sentry protocol), scrubbed of request data, cookies and user.
+- Alerts: 15 Prometheus rules with unit tests, delivered to a self-hosted ntfy through Alertmanager.
+- Proof: `infra/scripts/validate-obs.sh` (official checkers) and `infra/scripts/obs-smoke.sh` (end to end) run in CI on every relevant change and weekly.
+- Runbook: `docs/runbooks/observability.md`.

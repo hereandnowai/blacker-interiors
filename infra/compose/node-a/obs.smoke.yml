@@ -1,0 +1,5 @@
+# Overlay for infra/scripts/obs-smoke.sh: the API and worker run as host processes, so Prometheus reaches them through the
+# host gateway under the same names it uses in production (api, worker).
+services:
+  prometheus:
+    extra_hosts: ["api:host-gateway", "worker:host-gateway"]

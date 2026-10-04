@@ -101,17 +101,17 @@ tests:
               { summary: "The Cloudflare tunnel has no connections: the site is unreachable from outside" }
 
   - name: r2 backup storage near the free tier
-    interval: 1h
+    interval: 1m
     input_series:
       - series: "designos_r2_backup_bytes"
-        values: "5e9 5e9 8.6e9 8.6e9 8.6e9"
+        values: "5e9x10 8.6e9x100"
       - series: "designos_r2_backup_cap_bytes"
-        values: "10737418240x4"
+        values: "10737418240x110"
     alert_rule_test:
-      - eval_time: 2h
+      - eval_time: 30m
         alertname: R2BackupStorageHigh
         exp_alerts: []
-      - eval_time: 4h
+      - eval_time: 90m
         alertname: R2BackupStorageHigh
         exp_alerts:
           - exp_labels: { severity: warning }

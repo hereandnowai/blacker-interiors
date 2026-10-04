@@ -7,8 +7,8 @@ cd "$(dirname "$0")/../compose"
 ENVF="$PWD/node-a/dev.env.example"
 A="docker compose --env-file $ENVF -p designos-repl-a -f node-a/data.yml"
 export POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:18.6-bookworm}"
-export NODE_A_WG_ADDR=postgres PRIMARY_PORT=5432 NODE_A_FILER_PORT=8888
-export POSTGRES_ALIAS=postgres-b SEAWEED_ALIAS=seaweedfs-b-alias WIREGUARD_ADDR=127.0.0.1
+export NODE_A_WG_ADDR=postgres NODE_A_PG_PORT=5432 NODE_A_FILER_HOST=seaweedfs NODE_A_FILER_PORT=8888
+export PGBACKREST_CONF=/dev/null POSTGRES_ALIAS=postgres-b SEAWEED_ALIAS=seaweedfs-b-alias WIREGUARD_ADDR=127.0.0.1
 export REPLICATION_PASSWORD=dev-replication-pw POSTGRES_MONITOR_PASSWORD=dev-monitor-pw
 export STANDBY_PG_PORT=55434 FILER_B_PORT=58889 KUMA_PORT=53001
 B="docker compose -p designos-repl-b -f node-b/standby.yml"

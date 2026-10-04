@@ -10,16 +10,24 @@ services:
     image: ${POSTGRES_IMAGE:?registry image from infra/docker/postgres.Dockerfile}
     restart: unless-stopped
     entrypoint: ["/standby-entrypoint.sh"]
+    # pgBackRest settings for local archiving and restore_command (cipher passphrase etc.); optional until backups exist.
+    env_file:
+      - path: ${PGBACKREST_ENV_FILE:-/dev/null}
+        required: false
     environment:
       PRIMARY_HOST: ${NODE_A_WG_ADDR:?WireGuard address of Node A}
-      PRIMARY_PORT: ${PG_REPL_PORT:-5433}
+      PRIMARY_PORT: ${NODE_A_PG_PORT:-5433}
       REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:?set in node-b.env.sops}
       PGDATA: /var/lib/postgresql/18/docker
     volumes:
       - pgdata:/var/lib/postgresql
       - ./postgres/standby-entrypoint.sh:/standby-entrypoint.sh:ro
-      - ${PGBACKREST_CONF:-/dev/null}:/etc/pgbackrest/pgbackrest.conf:ro
-    ports: ["127.0.0.1:${STANDBY_PG_PORT:-5432}:5432"]
+      - ${PGBACKREST_CONF:-./pgbackrest/local.conf}:/etc/pgbackrest/pgbackrest.conf:ro
+      - repo:/var/lib/pgbackrest
+    ports:
+      - "127.0.0.1:${STANDBY_PG_PORT:-5432}:5432"
+      # After failover, Node A rebuilds itself as a standby of this server over WireGuard (failback.sh).
+      - "${WIREGUARD_ADDR:-127.0.0.1}:${PG_REPL_PORT:-5433}:5432"
     networks:
       default:
         # Same name the app containers use for the database, so promoting this node needs no config change.
@@ -70,7 +78,11 @@ services:
         "-ip.bind=0.0.0.0",
       ]
     volumes: [seaweed:/data]
-    ports: ["127.0.0.1:${FILER_B_PORT:-8888}:8888"]
+    ports:
+      - "127.0.0.1:${FILER_B_PORT:-8888}:8888"
+      # Reverse file sync back to Node A during failback.
+      - "${WIREGUARD_ADDR:-127.0.0.1}:${FILER_PORT:-8888}:8888"
+      - "${WIREGUARD_ADDR:-127.0.0.1}:${FILER_GRPC_PORT:-18888}:18888"
     networks:
       default:
         # The app containers expect the object store at `seaweedfs`, so a promoted Node B needs no config change.
@@ -83,7 +95,7 @@ services:
     # One direction only (A to B). Failover reverses it; failback.sh handles that explicitly.
     command:
       - filer.sync
-      - -a=${NODE_A_WG_ADDR:?}:${NODE_A_FILER_PORT:-8888}
+      - -a=${NODE_A_FILER_HOST:-${NODE_A_WG_ADDR:?}}:${NODE_A_FILER_PORT:-8888}
       - -b=seaweedfs-b:8888
       - -a.filerProxy
       - -isActivePassive
@@ -102,6 +114,7 @@ volumes:
   pgdata:
   seaweed:
   kuma:
+  repo: # shared with backup.yml when both files are used in one project
 networks:
   default:
     external: true

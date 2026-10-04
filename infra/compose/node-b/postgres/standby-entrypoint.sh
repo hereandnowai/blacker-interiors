@@ -26,7 +26,9 @@ extra=()
 if [ -f /etc/pgbackrest/pgbackrest.conf ]; then
   extra+=(-c "restore_command=pgbackrest --stanza=${PGBACKREST_STANZA:-designos} archive-get %f \"%p\"")
 fi
+# archive_command stays a no-op while this server is a standby; failover.sh points it at the local repository on promotion.
 exec docker-entrypoint.sh postgres \
+  -c archive_mode=on -c archive_command=/bin/true -c archive_timeout=60s \
   -c hot_standby=on -c hot_standby_feedback=on -c max_standby_streaming_delay=30s \
   -c wal_receiver_status_interval=5s \
   "${extra[@]}" "$@"

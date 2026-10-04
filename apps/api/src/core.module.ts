@@ -2,7 +2,8 @@ import { Global, Module } from "@nestjs/common";
 import { loadEnv, type Env } from "@designos/config";
 import { createDb, type Db } from "@designos/db";
 import { Redis } from "ioredis";
-import { NullPrincipalResolver } from "./auth/access.js";
+import { createAccessTokenVerifier, createRemoteKeys } from "@designos/auth";
+import { KeycloakPrincipalResolver } from "./auth/keycloak-principal.resolver.js";
 import { TenantDb } from "./tenancy/tenant-db.service.js";
 import { TenantResolver } from "./tenancy/tenant-resolver.js";
 import { DB, ENV, PRINCIPAL_RESOLVER, VALKEY } from "./tokens.js";
@@ -40,7 +41,20 @@ import { DB, ENV, PRINCIPAL_RESOLVER, VALKEY } from "./tokens.js";
           env.TENANT_CACHE_TTL_SECONDS,
         ),
     },
-    { provide: PRINCIPAL_RESOLVER, useClass: NullPrincipalResolver },
+    {
+      provide: PRINCIPAL_RESOLVER,
+      inject: [ENV, DB],
+      useFactory: (env: Env, db: Db): KeycloakPrincipalResolver =>
+        new KeycloakPrincipalResolver(
+          createAccessTokenVerifier({
+            issuer: env.keycloak.issuer,
+            audience: env.keycloak.audience,
+            keys: createRemoteKeys(env.keycloak.jwksUri),
+            allowedAuthorizedParties: env.keycloak.allowedAuthorizedParties,
+          }),
+          db,
+        ),
+    },
     TenantDb,
   ],
   exports: [ENV, DB, VALKEY, TenantResolver, PRINCIPAL_RESOLVER, TenantDb],

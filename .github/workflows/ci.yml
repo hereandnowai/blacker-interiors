@@ -43,6 +43,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run format:check
       - run: pnpm run lint
+      - name: Keycloak realm export is current
+        run: node infra/keycloak/generate-realm.mjs --check
       - name: OpenAPI spec is current
         run: pnpm --filter @designos/api run openapi:check
       - run: pnpm run typecheck
@@ -56,9 +58,15 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - name: Start data stack (Postgres, Valkey, SeaweedFS)
-        run: bash infra/scripts/dev-up.sh
+      - name: Start data stack and Keycloak (Postgres, Valkey, SeaweedFS, Keycloak with the dev realm)
+        run: WITH_AUTH=1 bash infra/scripts/dev-up.sh
+      - name: Prisma schema matches the migrations
+        run: pnpm --filter @designos/db run schema:check
+        env:
+          DATABASE_URL_OWNER: postgresql://designos_owner:dev-owner-pw@127.0.0.1:55432/designos
       - run: pnpm run test:integration
+        env:
+          REQUIRE_KEYCLOAK: "1"
       - name: Stack logs on failure
         if: failure()
-        run: docker compose --env-file infra/compose/node-a/dev.env.example -f infra/compose/node-a/data.yml logs --tail 80
+        run: docker compose --env-file infra/compose/node-a/dev.env.example -f infra/compose/node-a/data.yml -f infra/compose/node-a/auth.yml logs --tail 80

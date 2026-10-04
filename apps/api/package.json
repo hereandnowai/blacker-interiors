@@ -17,6 +17,7 @@
     "openapi:check": "tsx scripts/gen-openapi.ts --check"
   },
   "dependencies": {
+    "@designos/auth": "workspace:*",
     "@designos/config": "workspace:*",
     "@designos/db": "workspace:*",
     "@nestjs/common": "12.1.2",
@@ -38,6 +39,7 @@
     "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",
     "@vitest/coverage-v8": "5.0.3",
+    "jose": "6.2.12",
     "pg": "8.23.1",
     "supertest": "7.3.1",
     "tsx": "4.23.15",

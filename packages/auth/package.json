@@ -1,0 +1,24 @@
+{
+  "name": "@designos/auth",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Access token verification (Keycloak JWKS), magic links and encrypted session cookies. No framework or database dependency.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "node -e \"\"",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "jose": "6.2.12"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "5.0.3",
+    "typescript": "6.0.3",
+    "vitest": "5.0.3"
+  }
+}

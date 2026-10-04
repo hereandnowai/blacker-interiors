@@ -51,6 +51,12 @@ export const FIXTURES: Record<string, Builder> = {
       "INSERT INTO app.consents(tenant_id,subject_kind,subject_ref,purpose,decision,text_version,locale) VALUES ($1,'visitor',$2,'ai_free_tier_data_use','granted','v1','en')",
       [t, `hash-${tag}`],
     ),
+  magic_links: (ctx, t, tag) =>
+    one(
+      ctx,
+      "INSERT INTO app.magic_links(tenant_id,token_hash,subject,purpose,host,expires_at) VALUES ($1,encode(sha256($2::bytea),'hex'),'client-1','portal_login','design.iso.example', now() + interval '15 minutes')",
+      [t, `tok-${tag}`],
+    ),
   audit_events: (ctx, t, tag) =>
     one(
       ctx,

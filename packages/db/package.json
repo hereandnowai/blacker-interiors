@@ -16,7 +16,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.int.config.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "schema:check": "tsx src/migrate.ts && prisma db pull --force && git diff --exit-code -- prisma/schema.prisma"
   },
   "dependencies": {
     "@designos/config": "workspace:*",

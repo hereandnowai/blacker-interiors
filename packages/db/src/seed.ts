@@ -1,5 +1,5 @@
 import { DEFAULT_ROLE_PERMISSIONS, ROLE_KEYS } from "@designos/config";
-import { createDb } from "./client.js";
+import { createDb, type TenantTx } from "./client.js";
 
 /** Dev and pilot seeds (idempotent). Emails use the reserved .example TLD; real users arrive through Keycloak. */
 export const SEED_TENANTS = [
@@ -40,19 +40,20 @@ export const SEED_TENANTS = [
   },
 ] as const;
 
+/** Users are keyed by email; `keycloak_sub` stays NULL until the first verified login links it (see 0004). */
+async function upsertUser(tx: TenantTx, email: string, name: string): Promise<{ id: string }> {
+  const existing = await tx.users.findFirst({
+    where: { email: { equals: email, mode: "insensitive" } },
+    select: { id: true },
+  });
+  return existing ?? tx.users.create({ data: { email, display_name: name }, select: { id: true } });
+}
+
 export async function seed(platformUrl: string): Promise<void> {
   const db = createDb({ appUrl: platformUrl, platformUrl });
   try {
     await db.asPlatform("seed dev and pilot tenants", async (tx) => {
-      const superAdmin = await tx.users.upsert({
-        where: { keycloak_sub: "seed-super-admin" },
-        update: {},
-        create: {
-          keycloak_sub: "seed-super-admin",
-          email: "super@designos.example",
-          display_name: "Platform Super Admin",
-        },
-      });
+      const superAdmin = await upsertUser(tx, "super@designos.example", "Platform Super Admin");
       await tx.platform_users.upsert({
         where: { user_id: superAdmin.id },
         update: {},
@@ -95,11 +96,7 @@ export async function seed(platformUrl: string): Promise<void> {
           }
         }
         for (const u of t.users) {
-          const user = await tx.users.upsert({
-            where: { keycloak_sub: `seed-${u.email}` },
-            update: {},
-            create: { keycloak_sub: `seed-${u.email}`, email: u.email, display_name: u.name },
-          });
+          const user = await upsertUser(tx, u.email, u.name);
           const roleId = roleIds.get(u.role);
           if (!roleId) throw new Error(`Unknown role ${u.role}`);
           await tx.memberships.upsert({

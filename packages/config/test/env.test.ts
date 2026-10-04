@@ -26,6 +26,24 @@ describe("loadEnv", () => {
     expect(env.AI_STUDIO_EXCLUDED_COUNTRIES).toContain("XX");
   });
 
+  it("derives Keycloak settings from the auth host unless overridden", () => {
+    expect(loadEnv(base).keycloak).toEqual({
+      issuer: "https://designos-auth.example.test/realms/designos",
+      jwksUri: "https://designos-auth.example.test/realms/designos/protocol/openid-connect/certs",
+      audience: "designos-api",
+      allowedAuthorizedParties: ["designos-web"],
+    });
+    const dev = loadEnv({
+      ...base,
+      KEYCLOAK_ISSUER: "http://localhost:58080/realms/designos",
+      KEYCLOAK_JWKS_URI: "http://keycloak:8080/realms/designos/protocol/openid-connect/certs",
+      KEYCLOAK_ALLOWED_AZP: "designos-web, designos-cli",
+    });
+    expect(dev.keycloak.issuer).toBe("http://localhost:58080/realms/designos");
+    expect(dev.keycloak.jwksUri).toContain("keycloak:8080");
+    expect(dev.keycloak.allowedAuthorizedParties).toEqual(["designos-web", "designos-cli"]);
+  });
+
   it("fails fast with a readable message when required values are missing", () => {
     expect(() => loadEnv({})).toThrow(/PLATFORM_BASE_DOMAIN/);
   });

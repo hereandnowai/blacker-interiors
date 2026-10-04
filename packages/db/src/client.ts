@@ -22,6 +22,12 @@ export interface ResolvedTenant {
   slug: string;
 }
 
+export interface ResolvedUser {
+  id: string;
+  email: string;
+  platformRole: "super_admin" | "support_agent" | null;
+}
+
 /**
  * The only way application code reaches the database (ADR-0001). The bare PrismaClient is never exported;
  * ESLint bans importing @prisma/client outside this package.
@@ -62,6 +68,30 @@ export function createDb(options: DbOptions) {
     return rows[0] ?? null;
   }
 
+  /**
+   * Maps a verified token subject to a user (linking by verified email on first login). Returns null for unknown users:
+   * accounts are provisioned by invitation, never created implicitly by logging in.
+   */
+  async function resolveUserForLogin(
+    sub: string,
+    email: string,
+    emailVerified: boolean,
+  ): Promise<ResolvedUser | null> {
+    const rows = await app.$queryRaw<{ id: string; email: string }[]>`
+      SELECT id, email FROM platform.resolve_user_for_login(${sub}, ${email}, ${emailVerified})`;
+    const user = rows[0];
+    if (!user) return null;
+    const role = await app.$queryRaw<
+      { role: string | null }[]
+    >`SELECT platform.platform_role_of(${user.id}::uuid) AS role`;
+    const r = role[0]?.role ?? null;
+    return {
+      id: user.id,
+      email: user.email,
+      platformRole: r === "super_admin" || r === "support_agent" ? r : null,
+    };
+  }
+
   async function ping(): Promise<boolean> {
     const rows = await app.$queryRaw<{ ok: number }[]>`SELECT 1 AS ok`;
     return rows[0]?.ok === 1;
@@ -71,7 +101,15 @@ export function createDb(options: DbOptions) {
     await Promise.all([app.$disconnect(), platformClient.$disconnect()]);
   }
 
-  return { withTenant, asPlatform, resolveTenantByHost, resolveTenantBySlug, ping, close };
+  return {
+    withTenant,
+    asPlatform,
+    resolveTenantByHost,
+    resolveTenantBySlug,
+    resolveUserForLogin,
+    ping,
+    close,
+  };
 }
 
 export type Db = ReturnType<typeof createDb>;

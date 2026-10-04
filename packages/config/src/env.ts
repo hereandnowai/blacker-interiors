@@ -39,6 +39,21 @@ export const envSchema = z
     KEYCLOAK_REALM: z.string().default("designos"),
     KEYCLOAK_CLIENT_ID: z.string().default("designos-web"),
     KEYCLOAK_CLIENT_SECRET: z.string().min(1).optional(),
+    /** Public realm URL used as the expected `iss`. Defaults to https://<auth host>/realms/<realm>. */
+    KEYCLOAK_ISSUER: z.url().optional(),
+    /** Where the API fetches signing keys (internal URL in production). Defaults to <issuer>/protocol/openid-connect/certs. */
+    KEYCLOAK_JWKS_URI: z.url().optional(),
+    KEYCLOAK_AUDIENCE: z.string().default("designos-api"),
+    /** Clients allowed to obtain tokens for the API. Production: designos-web only. */
+    KEYCLOAK_ALLOWED_AZP: z
+      .string()
+      .default("designos-web")
+      .transform((s) =>
+        s
+          .split(",")
+          .map((c) => c.trim())
+          .filter(Boolean),
+      ),
 
     OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
     GLITCHTIP_DSN: z.url().optional(),
@@ -79,7 +94,14 @@ export const envSchema = z
       customerFallback: `${e.CUSTOMER_FALLBACK_HOST_LABEL}.${base}`,
     } as const;
     assertOneLevelHostnames(base, Object.values(hosts));
-    return { ...e, hosts };
+    const issuer = e.KEYCLOAK_ISSUER ?? `https://${hosts.auth}/realms/${e.KEYCLOAK_REALM}`;
+    const keycloak = {
+      issuer,
+      jwksUri: e.KEYCLOAK_JWKS_URI ?? `${issuer}/protocol/openid-connect/certs`,
+      audience: e.KEYCLOAK_AUDIENCE,
+      allowedAuthorizedParties: e.KEYCLOAK_ALLOWED_AZP,
+    } as const;
+    return { ...e, hosts, keycloak };
   });
 
 export type Env = z.infer<typeof envSchema>;

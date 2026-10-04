@@ -9,3 +9,5 @@ allowBuilds:
   "@prisma/engines": true
   msgpackr-extract: true
   "@scarf/scarf": false # telemetry package: install script explicitly denied
+  "@parcel/watcher": false # optional native watcher pulled in by next-intl; not needed at runtime
+  "@swc/core": false # optional message extractor pulled in by next-intl; not used

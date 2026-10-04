@@ -1,0 +1,71 @@
+# S2: Node A data stack. Images pinned per docs/dependencies.md. No ports published beyond localhost.
+name: designos-data
+services:
+  postgres:
+    image: postgres:18.6-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: designos_owner
+      POSTGRES_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?set in .env.sops}
+      POSTGRES_DB: designos
+      DESIGNOS_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set in .env.sops}
+      DESIGNOS_PLATFORM_PASSWORD: ${POSTGRES_PLATFORM_PASSWORD:?set in .env.sops}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-1GB}
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=${PG_ARCHIVE_COMMAND:-/bin/true}
+      - -c
+      - archive_timeout=60s
+      - -c
+      - max_wal_senders=10
+      - -c
+      - password_encryption=scram-sha-256
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U designos_owner -d designos"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: ${PG_MEM_LIMIT:-6g}
+  valkey:
+    image: valkey/valkey:9.1.2
+    restart: unless-stopped
+    command:
+      ["valkey-server", "--appendonly", "yes", "--maxmemory", "768mb", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:${VALKEY_PORT:-6379}:6379"]
+    volumes: [valkeydata:/data]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 1g
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.48
+    restart: unless-stopped
+    command:
+      [
+        "server",
+        "-dir=/data",
+        "-s3",
+        "-s3.port=8333",
+        "-filer",
+        "-master.volumeSizeLimitMB=1024",
+        "-ip.bind=0.0.0.0",
+      ]
+    ports: ["127.0.0.1:${S3_PORT:-8333}:8333"]
+    volumes: [seaweedfs:/data]
+    mem_limit: 1g
+volumes:
+  pgdata:
+  valkeydata:
+  seaweedfs:

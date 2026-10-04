@@ -1,0 +1,9 @@
+# Secrets are encrypted to the owner's age master key and one key per node (Q8). Replace the placeholders with public keys (age1...).
+# Only encrypted *.env.sops / *.sops.yaml files may be committed. Create with: sops --encrypt --in-place <file>
+creation_rules:
+  - path_regex: .*\.sops\.(env|yaml|json)$
+    age: >-
+      AGE_PUBKEY_OWNER_MASTER,
+      AGE_PUBKEY_NODE_A,
+      AGE_PUBKEY_NODE_B,
+      AGE_PUBKEY_CI_RUNNER

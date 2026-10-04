@@ -1,0 +1,16 @@
+# S2: self-hosted OCI registry (zot, Apache-2.0). Reachable only on localhost and the WireGuard address; never on a public interface.
+name: designos-registry
+services:
+  zot:
+    image: ghcr.io/project-zot/zot-linux-amd64:v2.1.21
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5000:5000"
+      - "${WIREGUARD_ADDR:-127.0.0.1}:5000:5000"
+    volumes:
+      - ./registry/config.json:/etc/zot/config.json:ro
+      - ${ZOT_HTPASSWD_FILE:?path to htpasswd file}:/etc/zot/htpasswd:ro
+      - zotdata:/var/lib/registry
+    mem_limit: 512m
+volumes:
+  zotdata:

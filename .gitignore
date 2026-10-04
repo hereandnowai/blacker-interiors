@@ -17,3 +17,6 @@ coverage/
 dist/
 .next/
 *.tsbuildinfo
+
+# dev compose env example is committed intentionally (no real secrets)
+!infra/compose/node-a/dev.env.example

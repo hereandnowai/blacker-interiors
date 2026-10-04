@@ -37,7 +37,8 @@ wait_for "standby becomes healthy after a base backup" "[ \"\$(docker inspect -f
 
 psql_a "CREATE TABLE public.repl_smoke(id int primary key, note text); INSERT INTO public.repl_smoke VALUES (1,'from primary')" >/dev/null
 wait_for "a committed row appears on the standby" "[ \"\$(docker exec -e PGPASSWORD=dev-owner-pw designos-repl-b-postgres-standby-1 psql -h 127.0.0.1 -U designos_owner -d designos -Atc \"select note from public.repl_smoke where id=1\")\" = 'from primary' ]" 30
-if psql_b "INSERT INTO public.repl_smoke VALUES (2,'must fail')" 2>&1 | grep -qi "read-only"; then ok "writes to the standby are refused"; else bad "writes to the standby are refused"; fi
+refused=$(psql_b "INSERT INTO public.repl_smoke VALUES (2,'must fail')" 2>&1 || true)
+if echo "$refused" | grep -qi "read-only"; then ok "writes to the standby are refused"; else bad "writes to the standby are refused"; fi
 
 wait_for "lag metric is exported and near zero" "curl -fsS http://127.0.0.1:9187/metrics | grep -E '^pg_replication_lag_seconds [0-9.e+-]+' | awk '{exit !(\$2 < 5)}'" 60
 wait_for "standby flag metric is 1" "curl -fsS http://127.0.0.1:9187/metrics | grep -qE '^pg_replication_is_standby 1'" 30
@@ -55,6 +56,7 @@ wait_for "standby flag metric drops to 0 after promotion" "curl -fsS http://127.
 echo "---- $pass passed, $failn failed"
 if [ "$failn" -gt 0 ]; then
   echo "---- diagnostics"; docker ps -a --format '{{.Names}} {{.Status}}'
+  echo "--- exporter metrics"; curl -sS --max-time 5 http://127.0.0.1:9187/metrics 2>&1 | grep -E "^pg_(replication|up)|error|^# HELP pg_replication" | head -20
   for c in designos-repl-b-postgres-standby-1 designos-repl-b-filer-sync-1 designos-repl-b-postgres-exporter-1 designos-repl-a-postgres-1; do echo "--- $c"; docker logs --tail 40 $c 2>&1; done
   exit 1
 fi

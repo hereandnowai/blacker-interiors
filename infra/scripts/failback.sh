@@ -76,7 +76,7 @@ if [ "${SKIP_FILES:-0}" != 1 ]; then
   log "copying files written on Node B back to Node A for ${FILER_SYNC_SECONDS:-60} s"
   docker rm -f designos-filer-reverse >/dev/null 2>&1
   docker run -d --name designos-filer-reverse --network "$NET" "${SEAWEED_IMAGE:-chrislusf/seaweedfs:4.48}" filer.sync -a="$B_FILER" -b="$A_FILER" -a.filerProxy -isActivePassive >/dev/null \
-    && { sleep "${FILER_SYNC_SECONDS:-60}"; docker rm -f designos-filer-reverse >/dev/null 2>&1; } || log "WARNING: reverse file sync could not start; files written during the outage may be missing on Node A"
+    && { sleep "${FILER_SYNC_SECONDS:-60}"; log "reverse file sync output:"; docker logs --tail 15 designos-filer-reverse 2>&1 | while read -r l; do log "  $l"; done; docker rm -f designos-filer-reverse >/dev/null 2>&1; } || log "WARNING: reverse file sync could not start; files written during the outage may be missing on Node A"
 fi
 
 step "5. fence Node B and let Node A catch up completely"

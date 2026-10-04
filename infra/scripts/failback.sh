@@ -75,8 +75,12 @@ on_b "$bfailover stop keycloak" >/dev/null 2>&1 || true
 if [ "${SKIP_FILES:-0}" != 1 ]; then
   log "copying files written on Node B back to Node A for ${FILER_SYNC_SECONDS:-60} s"
   docker rm -f designos-filer-reverse >/dev/null 2>&1
+  # Node A's object store may have just been started: wait until its HTTP and gRPC ports accept connections.
+  a_host="${A_FILER%%:*}"
+  a_filer_up() { docker run --rm --network "$NET" --entrypoint bash "$POSTGRES_IMAGE" -c "exec 3<>/dev/tcp/$a_host/8888 && exec 4<>/dev/tcp/$a_host/18888"; }
+  wait_until "Node A's object store accepts connections" 120 a_filer_up || log "WARNING: Node A's object store is not reachable; files written during the outage may be missing on Node A"
   docker run -d --name designos-filer-reverse --network "$NET" "${SEAWEED_IMAGE:-chrislusf/seaweedfs:4.48}" filer.sync -a="$B_FILER" -b="$A_FILER" -a.filerProxy -isActivePassive >/dev/null \
-    && { sleep "${FILER_SYNC_SECONDS:-60}"; log "reverse file sync output:"; docker logs --tail 15 designos-filer-reverse 2>&1 | while read -r l; do log "  $l"; done; docker rm -f designos-filer-reverse >/dev/null 2>&1; } || log "WARNING: reverse file sync could not start; files written during the outage may be missing on Node A"
+    && { sleep "${FILER_SYNC_SECONDS:-60}"; log "reverse file sync output:"; docker logs --tail 40 designos-filer-reverse 2>&1 | while read -r l; do log "  $l"; done; docker rm -f designos-filer-reverse >/dev/null 2>&1; } || log "WARNING: reverse file sync could not start; files written during the outage may be missing on Node A"
 fi
 
 step "5. fence Node B and let Node A catch up completely"

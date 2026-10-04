@@ -302,6 +302,14 @@ describe("tenant switcher and platform administration", () => {
     await http().get("/me/tenants").set("Host", PLATFORM).expect(401);
   });
 
+  it("returns the caller's profile including the platform role", async () => {
+    const sa = await http().get("/me/profile").set("Host", PLATFORM).set(superAdmin).expect(200);
+    expect(sa.body).toMatchObject({ email: "super@designos.example", platformRole: "super_admin" });
+    const d = await http().get("/me/profile").set("Host", PLATFORM).set(designer).expect(200);
+    expect(d.body.platformRole).toBeNull();
+    await http().get("/me/profile").set("Host", PLATFORM).expect(401);
+  });
+
   it("serves platform data to the super admin only", async () => {
     const res = await http().get("/platform/tenants").set("Host", PLATFORM).set(superAdmin).expect(200);
     expect(res.body.items.map((t: { slug: string }) => t.slug)).toEqual(

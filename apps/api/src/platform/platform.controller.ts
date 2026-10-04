@@ -30,11 +30,25 @@ const tenantsList = z.object({
 });
 const backupQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) });
 
+const profile = z.object({
+  userId: z.uuid(),
+  email: z.string(),
+  platformRole: z.enum(["super_admin", "support_agent"]).nullable(),
+});
+
 /** Tenant switcher: only the signed-in user's own memberships. Works on the platform host without a tenant. */
 @ApiTags("platform")
 @Controller()
 export class MeController {
   constructor(@Inject(DB) private readonly db: Db) {}
+
+  @Authenticated()
+  @Get("me/profile")
+  @ApiZodResponse(200, profile)
+  profile(): z.infer<typeof profile> {
+    const p = requestContext.require().principal;
+    return { userId: p?.userId ?? "", email: p?.email ?? "", platformRole: p?.platformRole ?? null };
+  }
 
   @Authenticated()
   @Get("me/tenants")

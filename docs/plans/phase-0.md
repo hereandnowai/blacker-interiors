@@ -125,6 +125,12 @@ CRM, catalogue, quotes, PDF rendering, AI worker and providers (only CI guards a
 - Keycloak Organizations maturity: realm export tested in CI; fallback is per-tenant groups in one realm with the same API surface.
 - Prisma + RLS footgun: bare client import banned by lint; isolation tests per table.
 
+## 10. Progress log
+
+- 2026-10-04 S0 done: `300e5f0` monorepo bootstrap and guards; `c1305ba` artifact ignores. Guards, lint, typecheck, tests and guard self-tests green locally; CI on GitHub-hosted runners.
+- 2026-10-04 S1 partly done: `767eab9` `packages/config` (env schema, hostname rules, allow-list loader, 12 tests, 100% lines) and `infra/scripts/runner-install.sh`. **Blocked:** runner installation needs shell access to Node A (Tailscale SSH as the deploy user) or the owner running the script; nothing further in S1.
+- Next: S1 runner install on Node A, then S2.
+
 ## 9. Approval
 
 Reply "approved" or list changes. On approval I start at S0 and commit after each slice, stopping if any manual step blocks progress.

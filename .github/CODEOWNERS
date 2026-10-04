@@ -1,0 +1,9 @@
+# Rule 3: model governance files require the owner's review.
+# GitHub CODEOWNERS entries must be users or teams; an organisation handle (@hnai-research) is not valid,
+# so the owner's user account is listed. Replace with @hnai-research/<team> once a team exists.
+# Note: GitHub Free does not enforce CODEOWNERS reviews on private repos; lefthook hooks and CI are the real guards.
+/config/ai-models.allowlist.json        @ruthranraghavan
+/config/ai-models.allowlist.schema.json @ruthranraghavan
+/docs/model-changes.md                  @ruthranraghavan
+/docs/non-negotiables.md                @ruthranraghavan
+/docs/adr/                              @ruthranraghavan

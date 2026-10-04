@@ -21,7 +21,7 @@ Source: PRD 4.5, 7, M10, M18, 12.2, 12.4; extends ADR-0006 (AI provider router)
   3. When a new model appears (e.g. Gemma 5) or an approved model is deprecated, change nothing. Write a proposal in docs/model-proposals/YYYY-MM-DD-<model>.md (what changed, why, impact, eval plan, rollback) and stop.
   4. After I approve, record the approval in docs/model-changes.md (date, change, approved by Ruthran Raghavan, proposal link), then implement.
   Enforcement: config/ai-models.allowlist.json is the single source of truth; CI fails if it differs from the last entry in docs/model-changes.md or if any model ID in the repo is outside it; CODEOWNERS on both files; the runtime router never auto-discovers or auto-switches models, and the hourly model-list check only alerts.
-- Consequence applied immediately: `gemma-4-31b-it` removed everywhere (approved change, see `docs/model-changes.md`); the former Gemini image step is removed; image generation has no cloud provider.
+- Consequence applied immediately: the 31B Gemma 4 variant was removed everywhere (approved change, see `docs/model-changes.md`); the former Gemini image step is removed; image generation has no cloud provider.
 
 *Chains (config, not code; PRD 7.3)*
 - Floor plan reading: Groq `qwen/qwen3.8-27b` (primary) → AI Studio `gemma-4-26b-a4b-it` (fallback) → manual.
@@ -58,6 +58,9 @@ Source: PRD 4.5, 7, M10, M18, 12.2, 12.4; extends ADR-0006 (AI provider router)
 
 *Eval harness (Phase 3)*
 - `packages/ai/eval`: manifest of floor plan images with human-verified `FloorPlanDraft` ground truth from consenting sources with personal data removed; CLI `pnpm ai:eval --task floorplan.read --models all|<list>` runs each configured model through the real provider classes, within the shared pool limits and a per-run request cap, and reports room recall and precision, name match rate, stated-dimension exact-match rate, area MAPE, schema-valid rate, p50/p95 latency and tokens per read. Results are stored in `AiEvalRun` and in `docs/evals/`, and chain order changes cite the latest run.
+
+*Enforcement on GitHub Free (2026-10-04)*
+- GitHub Free does not enforce branch protection, required checks or CODEOWNERS reviews on private repos. The rules in this ADR and ADR-0012 are therefore enforced locally by lefthook `pre-commit` and `pre-push` hooks running `tooling/run-guards.sh` (allow-list check against `docs/model-changes.md`, model-ID scan, AI-SDK import and hostname scan, LangSmith check, hostname check, gitleaks), and again by the `guards` GitHub Actions workflow on every push; a failure on `main` opens a `ci-failure` issue assigned to the owner. See `docs/non-negotiables.md` section D.
 
 **Consequences.** Zero AI spend by construction; the product is usable in every market because the manual path is always present; EEA/CH/UK users get a reduced AI experience (no image generation); throughput is bounded by two free tiers, so self-serve generation is explicitly queued and emailed rather than instant. The design is unchanged if Q32 drops local models.
 

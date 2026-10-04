@@ -53,7 +53,7 @@ Fill the Answer column; unanswered blocking items stop Phase 0 planning.
 | Q35 | Google AI Studio unpaid terms say "not for consumer use". The self-serve generator is used by a tenant's prospects (consumers). Keep AI Studio out of the public generator (Groq-only + manual for visitors) or seek clarity from Google? | B for Phase 3 self-serve design | Visitors get Groq-only chains; AI Studio only for authenticated staff. |
 | Q36 | Exclusion country list for the EEA/CH/UK rule, and treatment of unknown geolocation (`XX`, `T1`). | N | 27 EU + IS, LI, NO, CH, GB and dependencies; unknown excluded. |
 | Q37 | Personal-data stripping before cloud calls: automatic title-block crop plus blur of text outside room labels, or staff-only manual crop? | N | Automatic with staff override. |
-| Q38 | Resolved 2026-10-04: `gemma-4-31b-it` removed by owner decision (slower than `gemma-4-26b-a4b-it`); chains fixed in PRD 7.3; recorded in `docs/model-changes.md`. | Closed | n/a |
+| Q38 | Resolved 2026-10-04: the 31B Gemma 4 variant removed by owner decision (slower than `gemma-4-26b-a4b-it`); chains fixed in PRD 7.3; recorded in `docs/model-changes.md`. | Closed | n/a |
 | Q39 | Spikes that gate Phase 3: Gemma thinking-level parameter name in `langchain-google-genai` 4.4.0, Groq reasoning params per model, `with_structured_output` per model, BullMQ Python client compatibility with the TypeScript producer. Run as the first Phase 3 task, or earlier as a standalone spike session? | N | First Phase 3 task; results in `docs/evals/spikes.md`. |
 
 ## Answers received 2026-10-04

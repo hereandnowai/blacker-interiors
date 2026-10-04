@@ -58,6 +58,7 @@
 - Every mutation writes an audit event.
 - Long work (PDF, AI, imports, notifications) runs in the worker, never in request handlers.
 - Secrets never in git; encrypted with sops + age where they must be committed.
+- Rule guards run locally via lefthook (pre-commit, pre-push) and in CI (`guards` workflow); GitHub Free cannot enforce branch protection on this private repo, so never bypass hooks (`--no-verify` is forbidden).
 - Accessibility: semantic HTML, keyboard navigation, WCAG 2.2 AA.
 
 ## Infrastructure
@@ -75,6 +76,7 @@
 
 ## Commands
 (Fill in during Phase 0.)
+- Hooks (required on every clone): `brew install lefthook gitleaks && lefthook install`; guards: `bash tooling/run-guards.sh`
 - Install:
 - Dev:
 - Test:

@@ -14,7 +14,7 @@ Exit criteria (PRD 11, amended by D8):
 
 Node A: Ubuntu 24.04.5, i9-11900 8C/16T, 31 GiB RAM, 1.9 TB NVMe single disk, GTX 1660 Ti unused, headless. Node B: Oracle Always Free A1 (account and region pending, Q2). Networking: plain WireGuard A to B; Tailscale for owner SSH only. Hostnames: `designos`, `designos-staging`, `designos-auth`, `customers` on `ruthranraghavan.com`. Keycloak single realm + Organizations. Valkey. mm with 3 decimals. Languages en, ta, ar (hi scaffolded). Secrets: sops + age, owner master key, per-node keys. Local models removed. All AI work is out of Phase 0 except the CI guards and config schema.
 
-Placeholders used until answered: `[ORACLE_REGION]`, `[GITHUB_OWNER]/designos`, `[LEGAL_ENTITY]`, `[UPLOAD_MBPS]`.
+Placeholders used until answered: `[ORACLE_REGION]`, `[LEGAL_ENTITY]`, `[UPLOAD_MBPS]`. GitHub: `hnai-research/designos` (answered).
 
 ## 3. Memory and disk budget (Node A, 31 GiB)
 
@@ -33,9 +33,9 @@ Disk: Postgres data, SeaweedFS volumes and Docker images on the single NVMe; nig
 
 ## 4. Slices (each: DB > API > UI > tests, commit, conventional commit prefix)
 
-**S0. Repo bootstrap and guards.** `git init` done; pnpm workspace, Turborepo, TypeScript strict configs, ESLint/Prettier, commitlint + husky, gitleaks pre-commit, `CODEOWNERS` (owner on `config/ai-models.allowlist.json`, `docs/model-changes.md`, `docs/non-negotiables.md`, `docs/adr/`). `tooling/` scripts: hostname grep, forbidden AI providers grep, banned AI imports (Python + TS), LangSmith lock-out, allow-list schema validation, allow-list versus last `docs/model-changes.md` entry comparison, model-id-outside-allow-list grep (including `gemini-`, `imagen-`, `veo-`), schema-freshness (no-op until Phase 3), dependency licence allow-list. GitHub Actions `ci.yml` running all of it. Files: root configs, `tooling/*`, `.github/workflows/ci.yml`. Test: each guard has a fixture that makes it fail. Commit `chore: bootstrap monorepo and rule guards`.
+**S0. Repo bootstrap and guards.** Repo `hnai-research/designos` created and pushed (2026-10-04); lefthook hooks, guard scripts and the `guards` workflow already committed; pnpm workspace, Turborepo, TypeScript strict configs, ESLint/Prettier, commitlint + husky, gitleaks pre-commit, `CODEOWNERS` (owner on `config/ai-models.allowlist.json`, `docs/model-changes.md`, `docs/non-negotiables.md`, `docs/adr/`). `tooling/` scripts: hostname grep, forbidden AI providers grep, banned AI imports (Python + TS), LangSmith lock-out, allow-list schema validation, allow-list versus last `docs/model-changes.md` entry comparison, model-id-outside-allow-list grep (including `gemini-`, `imagen-`, `veo-`), schema-freshness (no-op until Phase 3), dependency licence allow-list. GitHub Actions `ci.yml` running all of it. Files: root configs, `tooling/*`, `.github/workflows/ci.yml`. Test: each guard has a fixture that makes it fail. Commit `chore: bootstrap monorepo and rule guards`.
 
-**S1. Config package.** `packages/config`: Zod env schema (`PLATFORM_BASE_DOMAIN`, `STAGING_BASE_DOMAIN`, `AUTH_HOST`, `CUSTOMER_FALLBACK_HOST`, DB URLs per role, Valkey, S3, Keycloak, OTEL, feature flags), `config/ai-models.allowlist.json` (already written with the approved 2026-10-04 list and chains) validated against `config/ai-models.allowlist.schema.json`; loader in `packages/config`. Test: invalid env fails fast; hostname depth test. Commit `feat(config): typed env and allow-list schemas`.
+**S1. Config package and self-hosted runner.** Self-hosted GitHub Actions runner on Node A (ephemeral container, 2 GiB, labelled `node-a`, registered to `hnai-research/designos` with a token you generate), used by the heavier CI jobs from S4 onward while the lightweight `guards` workflow stays on GitHub-hosted runners (free minutes). Then `packages/config`: Zod env schema (`PLATFORM_BASE_DOMAIN`, `STAGING_BASE_DOMAIN`, `AUTH_HOST`, `CUSTOMER_FALLBACK_HOST`, DB URLs per role, Valkey, S3, Keycloak, OTEL, feature flags), `config/ai-models.allowlist.json` (already written with the approved 2026-10-04 list and chains) validated against `config/ai-models.allowlist.schema.json`; loader in `packages/config`. Test: invalid env fails fast; hostname depth test. Commit `feat(config): typed env and allow-list schemas`.
 
 **S2. Node A data stack.** `infra/compose/node-a/data.yml`: Postgres 16 with roles `designos_owner`, `designos_app`, `designos_platform`, `archive_mode` on with pgBackRest hooks (repo config in S10), Valkey, SeaweedFS (master, volume, filer, S3 gateway) with bucket bootstrap, Mailpit for dev. `infra/compose/node-a/.sops.yaml`, encrypted `.env.sops` templates, `infra/scripts/age-keys.md`. Test: `docker compose config`, smoke script connects with each role. Commit `chore(infra): node A data stack`.
 
@@ -59,7 +59,7 @@ Disk: Postgres data, SeaweedFS volumes and Docker images on the single NVMe; nig
 
 **S12. Failover drill.** `infra/scripts/failover.sh` and `failback.sh` (promote, start app/auth/valkey on B, start cloudflared on B, rotate tunnel token via API to fence A, notify), `docs/runbooks/failover.md` with decision criteria and escalation; execute a timed drill against production hostnames during a planned window (expected under 15 minutes operator time) and a failback; record timings in the runbook. Commit `docs(runbook): failover drill results`.
 
-**S13. CI/CD on the self-hosted runner.** Runner container on Node A (ephemeral, 2 GiB), `ci.yml` (lint, typecheck, unit, integration against compose services, E2E, OpenAPI diff, rule guards, licence check, gitleaks), `deploy.yml` (build images, push to GHCR free, deploy to staging automatically, to production on manual approval, with migration step and health gate). Commit `chore(ci): self-hosted runner pipelines`.
+**S13. CI/CD pipelines.** Using the runner from S1, `ci.yml` (lint, typecheck, unit, integration against compose services, E2E, OpenAPI diff, rule guards, licence check, gitleaks), `deploy.yml` (build images, push to GHCR free, deploy to staging automatically, to production on manual approval, with migration step and health gate). Commit `chore(ci): self-hosted runner pipelines`.
 
 **S14. Docs, audit, demo.** Fill CLAUDE.md commands; update `docs/dependencies.md` with every package actually added and its licence; zero-cost audit per PROMPTS.md; `docs/runbooks/onboarding-manual-steps.md`; demo script: sign in as Blacker in en/ta/ar, switch to the UAE tenant, show isolation test output, show backup status green, show failover timing. Commit `docs: phase 0 close-out`.
 
@@ -81,7 +81,9 @@ Node A
 - [ ] Generate the age master key (store in password manager + offline); generate per-node keys on Node A, Node B and the CI runner; send me only public keys.
 
 GitHub
-- [ ] Create the private repo `[GITHUB_OWNER]/designos`; enable branch protection on `main` requiring CI and CODEOWNERS review; create a self-hosted runner registration token.
+- [x] Private repo `hnai-research/designos` created (2026-10-04). Branch protection is not available on GitHub Free for private repos; lefthook + CI guards are the mitigation (docs/non-negotiables.md D).
+- [ ] Generate a self-hosted runner registration token for S1 (Settings > Actions > Runners) and pass it sops-encrypted.
+- [ ] Run `brew install lefthook && lefthook install` on any other machine that clones the repo.
 
 Groq and Google (no Phase 0 work, but start the clock)
 - [ ] Create the single GroqCloud organisation, enable Zero Data Retention in Data Controls, send `docs/legal/groq-support-ticket.md`.

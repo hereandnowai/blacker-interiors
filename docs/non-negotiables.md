@@ -28,6 +28,14 @@ Last updated 2026-10-04. Owner: Ruthran Raghavan. A rule here can only be change
 | AGPL services (Grafana, Loki, DocuSeal) and GPL tools (ClamAV) run unmodified as separate containers | PRD 4.5 | `docs/dependencies.md` | Image digests pinned to upstream releases; no Dockerfile may `FROM` an AGPL image and modify it (review checklist) | Network-API integration only |
 | LangGraph and LangChain agents not used in v1 without owner approval | Rule 4 | ADR-0012 | `langgraph` and `langchain.agents` in the banned-import list until approval | n/a |
 
+## D. Enforcement limitation on GitHub Free and its mitigation
+
+GitHub Free does not enforce branch protection, required status checks or CODEOWNERS reviews on private repositories, so nothing on the server side blocks a direct push to `main`. Mitigation (zero cost), decided 2026-10-04:
+- **Local gate:** `lefthook.yml` runs `tooling/run-guards.sh` on `pre-commit` and `pre-push`: allow-list validation and comparison with the last `docs/model-changes.md` entry, model-ID scan, AI-SDK import and provider-hostname scan, LangSmith check, hostname check and gitleaks. Every clone must run `lefthook install` (documented in CLAUDE.md commands); CI re-runs the same script, so a skipped hook is caught on push.
+- **Server signal:** `.github/workflows/guards.yml` runs the same guards on every push and pull request. On failure on `main` it opens or updates a `ci-failure` issue assigned to the owner (GitHub also emails the pusher). A red guard on `main` is treated as an incident: fix forward or revert, never disable the guard.
+- **Ownership marker:** `.github/CODEOWNERS` lists the owner for the allow-list, the change log, the non-negotiables and the ADRs as documentation of intent, even though it is not enforced on this plan.
+- **If a paid plan is ever adopted** (not planned), enable branch protection with required `guards` status and CODEOWNERS review; the files already exist.
+
 ## C. Decided items that are fixed for v1 (change needs an ADR amendment)
 
 - Launch markets India and UAE (D7); languages en, ta, ar complete, hi later (D8).

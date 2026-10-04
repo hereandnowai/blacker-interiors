@@ -2,6 +2,14 @@
  * Security headers computed per request from runtime configuration, never at build time: the image must not carry
  * deployment-specific values (the Keycloak origin differs per environment).
  */
+function originOf(value: string | undefined): string {
+  try {
+    return value ? new URL(value).origin : "";
+  } catch {
+    return "";
+  }
+}
+
 export function securityHeaders(env: {
   NODE_ENV?: string | undefined;
   KEYCLOAK_ISSUER?: string | undefined;
@@ -10,12 +18,7 @@ export function securityHeaders(env: {
   // Next's development client evaluates strings (react-refresh, source maps); production builds never do.
   const scriptSrc = production ? "'self' 'unsafe-inline'" : "'self' 'unsafe-inline' 'unsafe-eval'";
   // Chrome applies form-action to the redirects that follow a form POST: sign-out redirects to Keycloak's end-session endpoint.
-  let keycloakOrigin = "";
-  try {
-    keycloakOrigin = env.KEYCLOAK_ISSUER ? new URL(env.KEYCLOAK_ISSUER).origin : "";
-  } catch {
-    keycloakOrigin = "";
-  }
+  const keycloakOrigin = originOf(env.KEYCLOAK_ISSUER);
   const formAction = keycloakOrigin ? `'self' ${keycloakOrigin}` : "'self'";
   return [
     ["X-Content-Type-Options", "nosniff"],

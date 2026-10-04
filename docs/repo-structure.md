@@ -28,13 +28,23 @@ designos/
     auth/           Keycloak OIDC helpers, JWT verification, magic-link token service, RBAC permission catalogue.
     testing/        Fixtures (blacker-216-4.ts), test tenants, provider scripts, Playwright helpers.
   infra/
-    compose/node-a/ docker-compose.*.yml split: edge, app, data, auth, obs, ai, ci  + .env.sops
-    compose/node-b/ postgres-standby, pgbackrest, seaweedfs-replica, uptime-kuma, cloudflared (disabled), standby app
-    tofu/           OpenTofu: Cloudflare zone records, tunnel, for-SaaS fallback origin, R2 bucket; Oracle VCN + instance
-    scripts/        failover.sh, failback.sh, restore-test.sh, wireguard-setup.sh, runner-install.sh
+    compose/node-a/ data, auth, obs, registry, runner-proxy, edge (cloudflared), app, staging (off by default),
+                    pgbackrest/ (config and TLS mount point), initdb/, *.env.example (names only; real values in sops files)
+    compose/node-b/ standby (database standby, object-store replica, probes), backup (pgBackRest TLS repository),
+                    failover (valkey, keycloak; started only by failover.sh), pgbackrest/, postgres/standby-entrypoint.sh
+    docker/         Dockerfile (api, worker, web targets), postgres.Dockerfile (PostgreSQL plus pgBackRest)
+    keycloak/       realm generator and exports, designos login theme (en, ta)
+    observability/  prometheus (rules and their unit tests), alertmanager, loki, alloy, otel, grafana, ntfy, exporters
+    systemd/        backup and restore-test timers (installed by install-backup-timers.sh)
+    tofu/cloudflare Tunnel and ingress, DNS, for-SaaS fallback origin, R2 bucket guardrails, email records, rate limit
+    tofu/oracle     Node B network, security list, A1 instance, data volume
+    scripts/        failover.sh, failback.sh, restore-test.sh, backup-run.sh, wireguard-setup.sh, runner-install.sh,
+                    staging.sh, deploy-prod.sh, harden-node.sh, and the *-smoke.sh proofs that CI runs
   docs/
     adr/            0001-tenancy ... 0009-custom-hostnames
-    runbooks/       failover.md, restore-test.md, onboarding-manual-steps.md
+    runbooks/       failover.md, restore-test.md, node-b-bringup.md, deploy.md, observability.md, onboarding-manual-steps.md
+    audits/         phase-N-zero-cost-audit.md
+    demo/           phase-N-demo.md
     plans/          phase-N.md
     evals/          spikes.md (Gemma thinking param, Groq params, structured output), eval run reports
     dependencies.md
@@ -46,7 +56,8 @@ designos/
     open-questions.md
   tooling/          eslint-config, tsconfig, prettier, commitlint, ruff config, forbidden-ai-providers.txt,
                     banned-ai-imports check (Python + TS), langsmith-lockout check, schema-freshness check
-  .github/workflows/ ci.yml (lint, typecheck, test, openapi check, hostname grep), deploy.yml (self-hosted runner)
+  .github/workflows/ ci.yml (guards, quality, integration, images, replication, backup, failover drill, tofu, compose),
+                    e2e.yml, obs.yml, actions-minutes.yml, deploy.yml (self-hosted runners only)
   turbo.json  pnpm-workspace.yaml  package.json  CLAUDE.md  PRD.md
 ```
 

@@ -103,3 +103,12 @@ Still placeholders after the 2026-10-04 reply: Q1 upload Mbps `[X]`, Q2 Oracle s
 | # | Item | Blocks | Note |
 |---|---|---|---|
 | Q42 | Tamil and Arabic UI strings (`packages/i18n/messages`) and the Tamil Keycloak login strings (`infra/keycloak/themes/designos/login/messages/messages_ta.properties`) are first-pass translations written by the assistant. Who reviews them (a native speaker at Blacker, or a paid translator)? Hindi is scaffolded only. | N for Phase 0 demo; B before any customer sees the product | Review before the first external demo. |
+
+## Raised during Phase 0 (2026-10-04)
+
+| # | Item | Blocks | Note |
+|---|---|---|---|
+| Q43 | x86-64 primary (Node A) replicating to an ARM64 standby (Node B). PostgreSQL does not officially support physical replication or restore across CPU architectures. A CI guard bans the index types known to break. The drill on the real pair decides. Fallbacks: logical replication, or a second x86 node. | Failover acceptance (S12 drill on hardware) | See ADR-0007 addendum and `docs/audits/phase-0-zero-cost-audit.md` |
+| Q44 | Oracle may reclaim an Always Free instance it deems idle. The standby is configured to use real memory; watch the first two weeks. | Node B confidence | Fallback is a second local machine (runbook) |
+| Q45 | GitHub Free private repositories cannot require deployment approvals. Production deploys use a typed confirmation. Acceptable, or move to a paid plan later? | none | No change recommended |
+

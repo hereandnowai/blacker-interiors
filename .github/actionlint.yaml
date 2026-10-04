@@ -1,0 +1,5 @@
+# Labels of our own runners (infra/scripts/runner-install.sh): node-a builds amd64 and deploys, node-b builds arm64.
+self-hosted-runner:
+  labels:
+    - node-a
+    - node-b

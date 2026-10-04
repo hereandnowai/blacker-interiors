@@ -9,6 +9,7 @@ fail=0
   set -a; . ./node-b.env.example; set +a
   docker compose -f standby.yml config -q && echo "ok: node-b/standby.yml parses"
   docker compose -f failover.yml config -q && echo "ok: node-b/failover.yml parses"
+  docker compose -f backup.yml config -q && echo "ok: node-b/backup.yml parses"
 ) || fail=1
 check() { # file env-example
   (
@@ -23,7 +24,7 @@ check() { # file env-example
 check edge.yml prod.env.example
 check app.yml prod.env.example
 check staging.yml staging.env.example
-../../scripts/compose-policy.sh edge.yml app.yml staging.yml ../node-b/standby.yml ../node-b/failover.yml || fail=1
+../../scripts/compose-policy.sh edge.yml app.yml staging.yml ../node-b/standby.yml ../node-b/failover.yml ../node-b/backup.yml || fail=1
 # Staging must never share a service name with production, or the shared network would alias them together.
 python3 - <<'PY' || fail=1
 import json, subprocess, sys

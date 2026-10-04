@@ -40,9 +40,16 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
       # Replication and backup traffic from Node B arrives on the WireGuard address only (ADR-0007).
       - "${WIREGUARD_ADDR:-127.0.0.1}:${PG_REPL_PORT:-5433}:5432"
+    # pgBackRest: structure is in git; addresses, keys and passphrases come from an env file (sops-decrypted at deploy).
+    env_file:
+      - path: ${PGBACKREST_ENV_FILE:-/dev/null}
+        required: false
     volumes:
       - pgdata:/var/lib/postgresql
       - ./initdb:/docker-entrypoint-initdb.d:ro
+      - ./pgbackrest/pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro
+      - ${PGBACKREST_R2_CONF:-./pgbackrest/empty.conf}:/etc/pgbackrest/conf.d/r2.conf:ro
+      - ${PGBACKREST_TLS_DIR:-./pgbackrest/tls}:/etc/pgbackrest/tls:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U designos_owner -d designos"]
       interval: 5s

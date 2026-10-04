@@ -57,7 +57,9 @@ services:
     command:
       - --path.rootfs=/rootfs
       - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($$|/)
-    volumes: ["/:/rootfs:ro"]
+      - --collector.textfile.directory=/textfile
+    # backup-run.sh drops the R2 usage metric here (designos_r2_backup_bytes)
+    volumes: ["/:/rootfs:ro", "${NODE_EXPORTER_TEXTFILE_DIR:-/var/lib/node_exporter/textfile}:/textfile:ro"]
     mem_limit: 64m
     logging: *logging
   postgres-exporter:

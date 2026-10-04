@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly full backup (repo1 and, when configured, R2)
+
+[Timer]
+OnCalendar=Sun *-*-* 02:00:00 Asia/Kolkata
+Persistent=true
+Unit=designos-backup@full.service
+
+[Install]
+WantedBy=timers.target

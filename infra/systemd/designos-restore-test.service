@@ -1,0 +1,11 @@
+[Unit]
+Description=DesignOS monthly restore test (Node B)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/designos/restore-test.env
+ExecStart=@REPO@/infra/scripts/restore-test.sh
+TimeoutStartSec=3h
+Nice=10

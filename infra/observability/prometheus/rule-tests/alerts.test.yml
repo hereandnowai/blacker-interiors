@@ -99,3 +99,23 @@ tests:
           - exp_labels: { severity: critical }
             exp_annotations:
               { summary: "The Cloudflare tunnel has no connections: the site is unreachable from outside" }
+
+  - name: r2 backup storage near the free tier
+    interval: 1h
+    input_series:
+      - series: "designos_r2_backup_bytes"
+        values: "5e9 5e9 8.6e9 8.6e9 8.6e9"
+      - series: "designos_r2_backup_cap_bytes"
+        values: "10737418240x4"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: R2BackupStorageHigh
+        exp_alerts: []
+      - eval_time: 4h
+        alertname: R2BackupStorageHigh
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              {
+                summary: "Backups in R2 are above 80% of the 10 GB free tier: shorten retention or stop the R2 copy before Cloudflare bills",
+              }

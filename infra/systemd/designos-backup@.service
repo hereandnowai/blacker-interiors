@@ -1,0 +1,13 @@
+[Unit]
+Description=DesignOS pgBackRest %i backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/designos/backup.env
+Environment=TEXTFILE_DIR=/var/lib/node_exporter/textfile
+ExecStart=@REPO@/infra/scripts/backup-run.sh %i
+# A full backup of a small database takes minutes; a hung one must not block the next timer.
+TimeoutStartSec=4h
+Nice=10

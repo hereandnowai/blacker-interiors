@@ -1,0 +1,32 @@
+# S11: the backup repository on Node B (repo1). Always running; Node A pushes WAL and backups to it over TLS.
+# Start: docker compose --env-file node-b.env -f backup.yml up -d
+name: designos-backup
+services:
+  pgbackrest-repo:
+    image: ${POSTGRES_IMAGE:?registry image from infra/docker/postgres.Dockerfile}
+    restart: unless-stopped
+    user: postgres
+    entrypoint: ["pgbackrest", "server", "--config=/etc/pgbackrest/pgbackrest.conf"]
+    environment:
+      PGBACKREST_REPO1_CIPHER_PASS: ${PGBACKREST_REPO1_CIPHER_PASS:?set in node-b.env.sops}
+    volumes:
+      - ./pgbackrest/server.conf:/etc/pgbackrest/pgbackrest.conf:ro
+      - ${PGBACKREST_TLS_DIR:?directory with ca.crt, server.crt, server.key}:/etc/pgbackrest/tls:ro
+      - repo:/var/lib/pgbackrest
+    ports: ["${WIREGUARD_ADDR:-127.0.0.1}:${PGBACKREST_PORT:-8432}:8432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pgbackrest server-ping --tls-server-address=127.0.0.1 || true"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    read_only: true
+    tmpfs: [/tmp, /var/log/pgbackrest]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+volumes:
+  repo:
+networks:
+  default:
+    external: true
+    name: designos-net

@@ -1,0 +1,10 @@
+[Unit]
+Description=Incremental backup every six hours (between the 02:00 runs)
+
+[Timer]
+OnCalendar=*-*-* 08,14,20:00:00 Asia/Kolkata
+Persistent=true
+Unit=designos-backup@incr.service
+
+[Install]
+WantedBy=timers.target

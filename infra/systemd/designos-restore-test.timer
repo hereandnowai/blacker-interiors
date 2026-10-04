@@ -1,0 +1,10 @@
+[Unit]
+Description=Restore test on the first Saturday of every month
+
+[Timer]
+# systemd has no "first Saturday"; Saturdays whose day-of-month is 1 to 7 are exactly that.
+OnCalendar=Sat *-*-1..7 04:00:00 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

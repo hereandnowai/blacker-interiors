@@ -76,6 +76,14 @@ groups:
         for: 2d
         labels: { severity: warning }
         annotations: { summary: "No full backup has ever been recorded" }
+      - alert: R2BackupStorageHigh
+        expr: designos_r2_backup_bytes / designos_r2_backup_cap_bytes > 0.8
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          {
+            summary: "Backups in R2 are above 80% of the 10 GB free tier: shorten retention or stop the R2 copy before Cloudflare bills",
+          }
       - alert: RestoreTestStale
         expr: time() - max by () (designos_backup_last_success_timestamp_seconds{kind="restore_test"}) > 35 * 24 * 3600
         labels: { severity: warning }

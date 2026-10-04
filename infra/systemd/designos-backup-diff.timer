@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly differential backup
+
+[Timer]
+OnCalendar=Mon..Sat *-*-* 02:00:00 Asia/Kolkata
+Persistent=true
+Unit=designos-backup@diff.service
+
+[Install]
+WantedBy=timers.target

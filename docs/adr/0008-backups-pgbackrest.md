@@ -21,3 +21,12 @@ Source: PRD.md, CLAUDE.md, reference/
 **Alternatives.** `pg_dump` nightly (no PITR, RPO hours); Barman (fine, but pgBackRest has native S3 + encryption + parallelism); WAL-G (good, less mature restore tooling); Postgres logical replication for backups (not a backup).
 
 **Verification.** Phase 0 exit: restore test passes on Node B; `pgbackrest check` green for both repos; a deliberate table drop recovered via PITR in the drill.
+
+## Addendum 2026-10-04: as built (S11)
+
+- **Topology.** Node A drives everything. Node B runs only the pgBackRest TLS server (repo 1); a client certificate with common name `node-a` is the sole credential it accepts, and only for the `designos` stanza. Archiving and backups are pushed from the database container, so Node B holds no database credentials.
+- **Configuration.** Structure is in git (`infra/compose/node-a/pgbackrest/`); addresses, keys and passphrases come from a sops-decrypted environment file. The R2 repository is a separate mounted file so a deployment without a Cloudflare account still runs repo 1.
+- **R2 usage** is approximate: the sum of each backup's own size plus a 25% allowance for WAL, which pgBackRest does not report. It is exported to Prometheus through the node-exporter textfile collector and stored in `platform.quota_counters`; the alert fires at 80% of 10 GB.
+- **Restore test** runs against Node B's local repository inside a container with no network, and also asserts that row-level security holds after a restore. A failed or unrecorded run is visible through `RestoreTestFailed` and `RestoreTestStale`.
+- **Proof in CI** (`infra/scripts/backup-smoke.sh`): point-in-time recovery excludes a row written after the target, a wrong passphrase makes the test fail, and a wrong certificate is refused.
+- **Open risk, unchanged:** restoring an x86 backup on ARM is covered by the S12 drill on the real pair (ADR-0007 addendum).

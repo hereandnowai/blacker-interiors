@@ -6,6 +6,6 @@ FROM postgres:${POSTGRES_VERSION}
 RUN apt-get update \
  && apt-get install -y --no-install-recommends pgbackrest \
  && rm -rf /var/lib/apt/lists/* \
- && mkdir -p /etc/pgbackrest /var/log/pgbackrest /var/spool/pgbackrest \
- && chown postgres:postgres /var/log/pgbackrest /var/spool/pgbackrest \
+ && mkdir -p /etc/pgbackrest/conf.d /var/log/pgbackrest /var/spool/pgbackrest /var/lib/pgbackrest \
+ && chown postgres:postgres /var/log/pgbackrest /var/spool/pgbackrest /var/lib/pgbackrest \
  && pgbackrest version

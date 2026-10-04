@@ -7,7 +7,14 @@ import { seed } from "@designos/db";
 import pg from "pg";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { IS_PUBLIC, MEMBER_ONLY, PERMISSIONS_KEY, type PrincipalResolver } from "../src/auth/access.js";
+import {
+  AUTHENTICATED_ONLY,
+  IS_PUBLIC,
+  MEMBER_ONLY,
+  PERMISSIONS_KEY,
+  PLATFORM_ONLY,
+  type PrincipalResolver,
+} from "../src/auth/access.js";
 import { configureApp } from "../src/bootstrap.js";
 import { buildOpenApi } from "../src/openapi.js";
 import { PRINCIPAL_RESOLVER } from "../src/tokens.js";
@@ -19,10 +26,13 @@ const platformPool = new pg.Pool({ connectionString: urls.platform, max: 2 });
 let app: NestExpressApplication;
 
 const fakeResolver: PrincipalResolver = {
-  resolve: (req) => {
+  resolve: async (req) => {
     const email = req.header("x-test-user");
     const id = email ? users.get(email) : undefined;
-    return Promise.resolve(email && id ? { userId: id, email } : null);
+    if (!email || !id) return null;
+    const role = (await platformPool.query("SELECT platform.platform_role_of($1) AS r", [id])).rows[0].r as
+      "super_admin" | "support_agent" | null;
+    return { userId: id, email, ...(role ? { platformRole: role } : {}) };
   },
 };
 
@@ -80,13 +90,13 @@ describe("route policy (default-deny)", () => {
           continue;
         routes += 1;
         const targets = [handler, w.metatype as object];
-        const ok = [IS_PUBLIC, PERMISSIONS_KEY, MEMBER_ONLY].some(
+        const ok = [IS_PUBLIC, PERMISSIONS_KEY, MEMBER_ONLY, AUTHENTICATED_ONLY, PLATFORM_ONLY].some(
           (k) => reflector.getAllAndOverride(k, targets as never) !== undefined,
         );
         if (!ok) missing.push(`${String(w.metatype?.name)}.${name}`);
       }
     }
-    expect(routes).toBeGreaterThanOrEqual(7);
+    expect(routes).toBeGreaterThanOrEqual(11);
     expect(missing).toEqual([]);
   });
 });
@@ -274,6 +284,78 @@ describe("audit and validation", () => {
   it("lists roles with permissions", async () => {
     const res = await http().get("/t/blacker/roles").set("Host", PLATFORM).set(admin).expect(200);
     expect(res.body.items.map((r: { key: string }) => r.key)).toContain("owner_admin");
+  });
+});
+
+describe("tenant switcher and platform administration", () => {
+  const superAdmin = as("super@designos.example");
+
+  it("lists only the signed-in user's own tenants, without a tenant context", async () => {
+    const res = await http().get("/me/tenants").set("Host", PLATFORM).set(admin).expect(200);
+    expect(res.body.items).toEqual([
+      expect.objectContaining({ slug: "blacker", role: "owner_admin", defaultLocale: "en" }),
+    ]);
+    const uae = await http().get("/me/tenants").set("Host", PLATFORM).set(uaeAdmin).expect(200);
+    expect(uae.body.items.map((t: { slug: string }) => t.slug)).toEqual(["test-interiors"]);
+    const stranger = await http().get("/me/tenants").set("Host", PLATFORM).set(superAdmin).expect(200);
+    expect(stranger.body.items).toEqual([]);
+    await http().get("/me/tenants").set("Host", PLATFORM).expect(401);
+  });
+
+  it("serves platform data to the super admin only", async () => {
+    const res = await http().get("/platform/tenants").set("Host", PLATFORM).set(superAdmin).expect(200);
+    expect(res.body.items.map((t: { slug: string }) => t.slug)).toEqual(
+      expect.arrayContaining(["blacker", "test-interiors"]),
+    );
+    expect(res.body.items.find((t: { slug: string }) => t.slug === "blacker")).toMatchObject({
+      baseCurrency: "INR",
+      aiEnabled: true,
+    });
+    const forbidden = await http().get("/platform/tenants").set("Host", PLATFORM).set(admin).expect(403);
+    expect(forbidden.body.error.code).toBe("platform_admin_required");
+    await http().get("/platform/tenants").set("Host", PLATFORM).expect(401);
+  });
+
+  it("exposes feature flags and backup status", async () => {
+    await platformPool.query(
+      "INSERT INTO platform.feature_flags(key,enabled,description) VALUES ('phase0.demo',true,'demo flag') ON CONFLICT DO NOTHING",
+    );
+    await platformPool.query(
+      "INSERT INTO platform.backup_runs(kind,finished_at,result) VALUES ('restore_test', now(), 'ok')",
+    );
+    const flags = await http()
+      .get("/platform/feature-flags")
+      .set("Host", PLATFORM)
+      .set(superAdmin)
+      .expect(200);
+    expect(flags.body.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ key: "phase0.demo", enabled: true, tenantSlug: null }),
+      ]),
+    );
+    const backups = await http()
+      .get("/platform/backup-runs?limit=5")
+      .set("Host", PLATFORM)
+      .set(superAdmin)
+      .expect(200);
+    expect(backups.body.latestRestoreTest).toEqual(expect.any(String));
+    expect(backups.body.items[0]).toMatchObject({ kind: "restore_test", result: "ok" });
+    await http().get("/platform/backup-runs?limit=0").set("Host", PLATFORM).set(superAdmin).expect(400);
+  });
+
+  it("hides platform administration from tenant hostnames and tenant paths", async () => {
+    const t = (await platformPool.query("SELECT id FROM platform.tenants WHERE slug='blacker'")).rows[0]
+      .id as string;
+    await platformPool.query(
+      "INSERT INTO platform.custom_hostnames(tenant_id,hostname,status,ssl_status) VALUES ($1,'admin-probe.blacker.example','active','active') ON CONFLICT DO NOTHING",
+      [t],
+    );
+    await http()
+      .get("/platform/tenants")
+      .set("Host", "admin-probe.blacker.example")
+      .set(superAdmin)
+      .expect(404);
+    await http().get("/t/blacker/platform/tenants").set("Host", PLATFORM).set(superAdmin).expect(404);
   });
 });
 

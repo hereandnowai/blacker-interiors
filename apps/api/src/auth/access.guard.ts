@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
@@ -11,7 +12,14 @@ import type { Request } from "express";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { PRINCIPAL_RESOLVER } from "../tokens.js";
-import { IS_PUBLIC, MEMBER_ONLY, PERMISSIONS_KEY, type PrincipalResolver } from "./access.js";
+import {
+  AUTHENTICATED_ONLY,
+  IS_PUBLIC,
+  MEMBER_ONLY,
+  PERMISSIONS_KEY,
+  PLATFORM_ONLY,
+  type PrincipalResolver,
+} from "./access.js";
 
 /**
  * Global guard, default-deny. Every route must declare @Public(), @TenantMember() or @RequirePermissions(...).
@@ -31,7 +39,12 @@ export class AccessGuard implements CanActivate {
 
     const required = this.reflector.getAllAndOverride<string[] | undefined>(PERMISSIONS_KEY, targets);
     const memberOnly = this.reflector.getAllAndOverride<boolean | undefined>(MEMBER_ONLY, targets);
-    if (!required && !memberOnly) {
+    const authenticatedOnly = this.reflector.getAllAndOverride<boolean | undefined>(
+      AUTHENTICATED_ONLY,
+      targets,
+    );
+    const platformOnly = this.reflector.getAllAndOverride<boolean | undefined>(PLATFORM_ONLY, targets);
+    if (!required && !memberOnly && !authenticatedOnly && !platformOnly) {
       throw new ForbiddenException({ code: "no_access_policy", message: "Route has no access policy" });
     }
 
@@ -42,6 +55,15 @@ export class AccessGuard implements CanActivate {
 
     const ctx = requestContext.require();
     ctx.principal = principal;
+    if (platformOnly) {
+      // Platform administration exists only on the platform host; a tenant hostname must not even acknowledge it.
+      if (ctx.tenant) throw new NotFoundException({ code: "not_found", message: "Not found" });
+      if (principal.platformRole !== "super_admin") {
+        throw new ForbiddenException({ code: "platform_admin_required", message: "Super admin only" });
+      }
+      return true;
+    }
+    if (authenticatedOnly) return true;
     if (!ctx.tenant) {
       throw new ForbiddenException({ code: "tenant_required", message: "This route needs a tenant" });
     }

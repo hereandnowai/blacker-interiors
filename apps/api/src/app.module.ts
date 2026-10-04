@@ -6,6 +6,7 @@ import { AccessGuard } from "./auth/access.guard.js";
 import { AllExceptionsFilter } from "./common/http-exception.filter.js";
 import { CoreModule } from "./core.module.js";
 import { HealthController } from "./health/health.controller.js";
+import { MeController, PlatformController } from "./platform/platform.controller.js";
 import { TenantController } from "./tenant/tenant.controller.js";
 import { requestContext } from "./tenancy/tenant-context.js";
 
@@ -25,7 +26,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
       },
     }),
   ],
-  controllers: [HealthController, TenantController],
+  controllers: [HealthController, TenantController, MeController, PlatformController],
   providers: [
     { provide: APP_GUARD, useClass: AccessGuard },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },

@@ -65,6 +65,40 @@ describe("resolve_user_for_login", () => {
   });
 });
 
+describe("tenants_of_user", () => {
+  it("returns only active memberships of active tenants, ordered by name", async () => {
+    const user = await mkUser(`multi-${randomUUID().slice(0, 6)}@id.example`);
+    const mk = async (slug: string, status: string, memberStatus: string): Promise<void> => {
+      const tid = randomUUID();
+      await pool.query(
+        "INSERT INTO platform.tenants(id,slug,name,status,region,base_currency,default_locale,length_unit,area_unit,timezone) VALUES ($1,$2,$3,$4,'IN','INR','en','mm','sqm','Asia/Kolkata')",
+        [tid, `${slug.toLowerCase()}-${tid.slice(0, 6)}`, slug, status],
+      );
+      const role = (
+        await pool.query(
+          "INSERT INTO app.roles(tenant_id,key,name) VALUES ($1,'designer','d') RETURNING id",
+          [tid],
+        )
+      ).rows[0].id as string;
+      await pool.query("INSERT INTO app.memberships(tenant_id,user_id,role_id,status) VALUES ($1,$2,$3,$4)", [
+        tid,
+        user,
+        role,
+        memberStatus,
+      ]);
+    };
+    await mk("Zeta", "active", "active");
+    await mk("Alpha", "trial", "active");
+    await mk("Suspended", "suspended", "active");
+    await mk("Disabled", "active", "disabled");
+    const list = await db.tenantsOfUser(user);
+    expect(list.map((t) => t.name)).toEqual(["Alpha", "Zeta"]);
+    expect(list[0]).toMatchObject({ roleKey: "designer", defaultLocale: "en" });
+    expect(await db.tenantsOfUser(randomUUID())).toEqual([]);
+    await expect(db.tenantsOfUser("nope")).rejects.toThrow(/Invalid user id/);
+  });
+});
+
 describe("platform_role_of", () => {
   const roleOf = async (id: string): Promise<string | null> =>
     (await pool.query("SELECT platform.platform_role_of($1) AS r", [id])).rows[0].r as string | null;

@@ -22,6 +22,14 @@ export interface ResolvedTenant {
   slug: string;
 }
 
+export interface UserTenant {
+  id: string;
+  slug: string;
+  name: string;
+  defaultLocale: string;
+  roleKey: string;
+}
+
 export interface ResolvedUser {
   id: string;
   email: string;
@@ -92,6 +100,21 @@ export function createDb(options: DbOptions) {
     };
   }
 
+  async function tenantsOfUser(userId: string): Promise<UserTenant[]> {
+    assertUuid(userId, "user id");
+    const rows = await app.$queryRaw<
+      { id: string; slug: string; name: string; default_locale: string; role_key: string }[]
+    >`
+      SELECT id, slug, name, default_locale, role_key FROM platform.tenants_of_user(${userId}::uuid)`;
+    return rows.map((r) => ({
+      id: r.id,
+      slug: r.slug,
+      name: r.name,
+      defaultLocale: r.default_locale,
+      roleKey: r.role_key,
+    }));
+  }
+
   async function ping(): Promise<boolean> {
     const rows = await app.$queryRaw<{ ok: number }[]>`SELECT 1 AS ok`;
     return rows[0]?.ok === 1;
@@ -107,6 +130,7 @@ export function createDb(options: DbOptions) {
     resolveTenantByHost,
     resolveTenantBySlug,
     resolveUserForLogin,
+    tenantsOfUser,
     ping,
     close,
   };

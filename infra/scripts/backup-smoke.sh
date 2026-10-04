@@ -16,14 +16,16 @@ pass=0; failn=0
 ok()  { echo "ok:   $1"; pass=$((pass+1)); }
 bad() { echo "FAIL: $1"; failn=$((failn+1)); }
 wait_for() { local end=$((SECONDS+$3)); while [ $SECONDS -lt $end ]; do if eval "$2" >/dev/null 2>&1; then ok "$1"; return 0; fi; sleep 2; done; bad "$1"; return 1; }
-cleanup() { if [ "${KEEP:-0}" != 1 ]; then $A down -v >/dev/null 2>&1; $B down -v >/dev/null 2>&1; docker network rm designos-net >/dev/null 2>&1; rm -rf "$TMP"; fi; }
+cleanup() { if [ "${KEEP:-0}" != 1 ]; then $A down -v >/dev/null 2>&1; $B down -v >/dev/null 2>&1; docker network rm designos-net >/dev/null 2>&1; rm -rf "$TMP" 2>/dev/null; fi; }
 trap cleanup EXIT
 P=designos-bk-a-postgres-1
 psql_a() { docker exec -i $P psql -U designos_owner -d designos -v ON_ERROR_STOP=1 -Atq "$@"; }
 
 # certificates: server side for Node B, client side for Node A (readable by the container user in CI)
 bash "$root/infra/scripts/pgbackrest-certs.sh" "$TMP/certs" pgbackrest-repo >/dev/null && ok "certificates generated"
-chmod -R a+rX "$TMP/certs"; chmod 644 "$TMP"/certs/server/server.key "$TMP"/certs/client/client.key
+# pgBackRest insists that key files belong to the container's postgres user (or root), as they will on the real nodes
+chmod -R a+rX "$TMP/certs"
+docker run --rm -v "$TMP/certs:/c" --entrypoint sh "$POSTGRES_IMAGE" -c 'find /c -type f -exec chown postgres:postgres {} + && chmod 600 /c/server/server.key /c/client/client.key' || bad "certificate ownership"
 printf 'PGBACKREST_REPO1_HOST=%s\nPGBACKREST_REPO1_CIPHER_PASS=%s\n' "$PGBACKREST_REPO1_HOST" "$PGBACKREST_REPO1_CIPHER_PASS" >"$TMP/pgbackrest.env"
 
 # The primary goes first because data.yml creates designos-net; archiving fails (and retries) until the repository is up.

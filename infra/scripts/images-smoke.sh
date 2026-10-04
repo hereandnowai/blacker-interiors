@@ -9,6 +9,10 @@ bad() { echo "FAIL: $1"; failn=$((failn + 1)); }
 cleanup() { [ "${KEEP:-0}" = 1 ] || docker rm -f designos-smoke-api designos-smoke-worker designos-smoke-web >/dev/null 2>&1; }
 trap cleanup EXIT
 bash "$root/infra/scripts/dev-up.sh" | tail -1
+# the api resolves tenants through functions in the platform schema, so the database needs the real migrations
+for f in "$root"/packages/db/migrations/*.sql; do
+  docker exec -i -e PGPASSWORD=dev-owner-pw designos-data-postgres-1 psql -h 127.0.0.1 -U designos_owner -d designos -v ON_ERROR_STOP=1 -q <"$f" >/dev/null 2>&1 || { echo "migration $(basename "$f") failed"; break; }
+done
 for t in api worker web; do
   if DOCKER_BUILDKIT=1 docker build -q -f infra/docker/Dockerfile --target "$t" -t "designos-$t:smoke" . >/dev/null; then ok "image $t builds"; else bad "image $t builds"; fi
 done

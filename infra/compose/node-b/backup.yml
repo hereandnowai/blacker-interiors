@@ -20,7 +20,7 @@ services:
       timeout: 5s
       retries: 3
     read_only: true
-    tmpfs: [/tmp, /var/log/pgbackrest]
+    tmpfs: [/tmp, "/var/log/pgbackrest:uid=999,gid=999,mode=0755"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 512m

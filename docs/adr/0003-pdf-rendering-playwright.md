@@ -1,0 +1,22 @@
+# ADR-0003: PDF rendering: Playwright in the worker
+
+Status: Accepted (2026-10-04, owner answers Q1 to Q12 and D6)  
+Deciders: Ruthran Raghavan  
+Source: PRD.md, CLAUDE.md, reference/
+
+**Context.** Quotes, invoices, contracts and 25-page design decks (reference: 4:3 landscape, full-bleed images, 8.4 MB) must render with tenant branding, four scripts including Arabic RTL and Tamil, within 60 s for 30 pages, with no paid service.
+
+**Decision.**
+- Templates are React server components in `packages/pdf-templates`, rendered to a static HTML string with `renderToStaticMarkup` inside the worker, then printed by Playwright's bundled Chromium (`page.setContent`, `page.pdf`, `preferCSSPageSize: true`). Network is blocked by `page.route` except the internal SeaweedFS S3 endpoint and `data:` URIs, so renders are deterministic and offline.
+- Page sizes come from the template: documents default to A4 portrait (tenant can pick Letter); decks default to 4:3 landscape (338.67 mm x 254 mm, matching the reference) with 16:9 as an option.
+- Fonts are self-hosted in the package: Noto Sans, Noto Sans Tamil, Noto Sans Devanagari, Noto Naskh Arabic / Noto Sans Arabic, plus one brand display font per tenant uploaded as a file (OFL or tenant-licensed). `lang` and `dir` are set per document; number formatting goes through `packages/i18n`.
+- Running headers/footers (logo, page x of y, document number) use Playwright `headerTemplate`/`footerTemplate`; cover and full-bleed deck pages set zero margins per `@page` rule.
+- Images are pre-processed with `sharp`: resized to a maximum of 2000 px on the long edge for decks, JPEG quality 82, embedded as `data:` URIs or fetched from the internal S3 endpoint; this is what keeps a 30-page deck under 60 s and under about 10 MB.
+- A worker process keeps one Chromium instance, opens a fresh context per job, concurrency 2 per worker, 90 s hard timeout, browser restart after 50 jobs or on memory pressure. Output is written to SeaweedFS under `tenants/<id>/documents/<docId>/<version>.pdf` with SHA-256 recorded on `DeckVersion`/`QuoteVersion`; regeneration of identical inputs returns the stored file.
+- Testing: HTML snapshot tests for every template in en and ar, text-extraction assertions on the rendered PDF (totals, words, page count), and a visual regression screenshot of the quote page compared against a committed baseline.
+
+**Consequences.** One rendering stack for screen preview and PDF (the same components render the on-screen preview in the portal). Chromium adds about 400 MB to the worker image. Accessibility tags in PDFs are limited; acceptable for v1.
+
+**Alternatives.** wkhtmltopdf (unmaintained, no modern CSS); Gotenberg (same Chromium, extra service to run); `@react-pdf/renderer` (its own layout engine, weak RTL/complex-script shaping); LibreOffice headless (poor fidelity for branded layouts); Typst (good, but a second template language).
+
+**Verification.** Phase 2 exit: quote PDF matches the reference structure; Phase 3: deck comparable to the reference; timing test for a 30-page fixture deck.

@@ -1,6 +1,7 @@
 import { Queue, UnrecoverableError, Worker, type ConnectionOptions, type Job } from "bullmq";
 import { Redis } from "ioredis";
 import { isJobName, jobSchemas, QUEUES } from "./jobs.js";
+import type { WorkerTelemetry } from "./telemetry.js";
 import { auditExport, noop, type Deps } from "./processors.js";
 
 /** Malformed jobs never succeed on retry, so BullMQ must fail them immediately. */
@@ -39,9 +40,19 @@ export function createQueue(connection: ConnectionOptions, name: string = QUEUES
   });
 }
 
-export function createWorker(connection: ConnectionOptions, deps: Deps, concurrency = 4): Worker {
-  return new Worker(QUEUES.default, (job: Job) => dispatch(deps, job.name, job.data), {
-    connection,
-    concurrency,
-  });
+export function createWorker(
+  connection: ConnectionOptions,
+  deps: Deps,
+  concurrency = 4,
+  telemetry?: WorkerTelemetry,
+): Worker {
+  const run = (job: Job): Promise<unknown> => dispatch(deps, job.name, job.data);
+  return new Worker(
+    QUEUES.default,
+    (job: Job) => (telemetry ? telemetry.instrument(job.name, () => run(job)) : run(job)),
+    {
+      connection,
+      concurrency,
+    },
+  );
 }

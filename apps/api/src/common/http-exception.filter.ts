@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from "@nestjs/common";
+import { captureError } from "@designos/observability";
 import type { Response } from "express";
 import { requestContext } from "../tenancy/tenant-context.js";
 
@@ -38,6 +39,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return;
     }
     this.log.error({ err: exception, requestId }, "Unhandled exception");
+    captureError(exception, {
+      ...(requestId ? { requestId } : {}),
+      ...(requestContext.get()?.tenant ? { tenant: requestContext.get()?.tenant?.slug ?? "" } : {}),
+    });
     res
       .status(HttpStatus.INTERNAL_SERVER_ERROR)
       .json({ error: { code: "internal_error", message: "Internal server error", requestId } });

@@ -56,6 +56,8 @@ export const envSchema = z
       ),
 
     OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
+    /** Bearer token required to scrape /metrics. Without it only private network addresses may scrape. */
+    METRICS_TOKEN: z.string().min(16).optional(),
     GLITCHTIP_DSN: z.url().optional(),
 
     API_PORT: z.coerce.number().int().min(1).max(65535).default(3001),

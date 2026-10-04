@@ -6,7 +6,8 @@ import { createAccessTokenVerifier, createRemoteKeys } from "@designos/auth";
 import { KeycloakPrincipalResolver } from "./auth/keycloak-principal.resolver.js";
 import { TenantDb } from "./tenancy/tenant-db.service.js";
 import { TenantResolver } from "./tenancy/tenant-resolver.js";
-import { DB, ENV, PRINCIPAL_RESOLVER, VALKEY } from "./tokens.js";
+import { createMetrics, initTracing, type Metrics, type Tracing } from "@designos/observability";
+import { DB, ENV, METRICS, PRINCIPAL_RESOLVER, TRACING, VALKEY } from "./tokens.js";
 
 @Global()
 @Module({
@@ -55,8 +56,19 @@ import { DB, ENV, PRINCIPAL_RESOLVER, VALKEY } from "./tokens.js";
           db,
         ),
     },
+    {
+      provide: METRICS,
+      useFactory: (): Metrics =>
+        createMetrics({ prefix: "designos_api_", ignorePaths: ["/healthz", "/readyz", "/metrics"] }),
+    },
+    {
+      provide: TRACING,
+      inject: [ENV],
+      useFactory: (env: Env): Tracing =>
+        initTracing({ serviceName: "designos-api", endpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT }),
+    },
     TenantDb,
   ],
-  exports: [ENV, DB, VALKEY, TenantResolver, PRINCIPAL_RESOLVER, TenantDb],
+  exports: [ENV, DB, VALKEY, TenantResolver, PRINCIPAL_RESOLVER, TenantDb, METRICS, TRACING],
 })
 export class CoreModule {}

@@ -79,6 +79,28 @@ describe.skipIf(!up)("API with real Keycloak tokens", () => {
     });
     await seed(urls.platform);
     await platformPool.query("UPDATE platform.users SET keycloak_sub = NULL WHERE email LIKE '%.example'");
+    // The browser suite enrols TOTP for the admin accounts; direct grant then demands a code. Start from a known state.
+    const adminTok = await adminToken();
+    for (const email of ["admin@blacker.example", "admin@test-interiors.example", "super@designos.example"]) {
+      const users = (await (
+        await fetch(`${KC}/admin/realms/designos/users?email=${encodeURIComponent(email)}&exact=true`, {
+          headers: { Authorization: `Bearer ${adminTok}` },
+        })
+      ).json()) as { id: string }[];
+      const id = users[0]?.id;
+      if (!id) continue;
+      const creds = (await (
+        await fetch(`${KC}/admin/realms/designos/users/${id}/credentials`, {
+          headers: { Authorization: `Bearer ${adminTok}` },
+        })
+      ).json()) as { id: string; type: string }[];
+      for (const c of creds.filter((x) => x.type === "otp")) {
+        await fetch(`${KC}/admin/realms/designos/users/${id}/credentials/${c.id}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${adminTok}` },
+        });
+      }
+    }
     const { AppModule } = await import("../src/app.module.js");
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });

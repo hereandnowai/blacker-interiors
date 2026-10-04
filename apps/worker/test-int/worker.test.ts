@@ -100,3 +100,49 @@ describe("queue end to end through Valkey", () => {
     expect(state?.attemptsMade).toBe(1);
   });
 });
+
+describe("worker telemetry", () => {
+  it("counts jobs by name and outcome, exposes queue depth, and gates the scrape endpoint", async () => {
+    const { createWorkerTelemetry, startMetricsServer } = await import("../src/telemetry.js");
+    const { initTracing } = await import("@designos/observability");
+    const tracing = initTracing({ serviceName: "test-worker" });
+    const q = createQueue(connection, "telemetry-q");
+    await q.obliterate({ force: true });
+    const telemetry = createWorkerTelemetry({ tracer: tracing.tracer, queues: { "telemetry-q": q } });
+    const w = createWorker(connection, { db }, 1, telemetry);
+    // the worker consumes "default"; run one job there
+    const job = await queue.add("noop", { note: "t" });
+    await job.waitUntilFinished(events, 15_000);
+    await w.close();
+    const bad = await telemetry
+      .instrument("audit-export", () => Promise.reject(new Error("x")))
+      .catch(() => "failed");
+    expect(bad).toBe("failed");
+    await telemetry.instrument("noop", () => Promise.resolve(1));
+
+    const server = await startMetricsServer({
+      metrics: telemetry.metrics,
+      port: 0,
+      token: "worker-scrape-token-123",
+    });
+    const port = (server.address() as { port: number }).port;
+    try {
+      expect((await fetch(`http://127.0.0.1:${String(port)}/metrics`)).status).toBe(403);
+      const ok = await fetch(`http://127.0.0.1:${String(port)}/metrics`, {
+        headers: { Authorization: "Bearer worker-scrape-token-123" },
+      });
+      expect(ok.status).toBe(200);
+      const text = await ok.text();
+      expect(text).toContain('designos_worker_jobs_total{name="noop",outcome="completed"}');
+      expect(text).toContain('designos_worker_jobs_total{name="audit-export",outcome="failed"} 1');
+      expect(text).toContain('designos_worker_queue_jobs{queue="telemetry-q",state="waiting"} 0');
+      expect(text).toContain("designos_worker_job_duration_seconds_bucket");
+      expect((await fetch(`http://127.0.0.1:${String(port)}/healthz`)).status).toBe(200);
+      expect((await fetch(`http://127.0.0.1:${String(port)}/other`)).status).toBe(404);
+    } finally {
+      server.close();
+      await q.close();
+      await tracing.shutdown();
+    }
+  });
+});

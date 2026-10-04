@@ -4,7 +4,7 @@ import { requestContext } from "./tenant-context.js";
 import type { TenantResolver } from "./tenant-resolver.js";
 
 /** Liveness and readiness carry no data and must work from any Host (container probes, uptime checks). */
-export const INFRA_PATHS = new Set(["/healthz", "/readyz"]);
+export const INFRA_PATHS = new Set(["/healthz", "/readyz", "/metrics"]);
 
 /**
  * Plain Express middleware mounted at the root before Nest's router (see configureApp). It is not a Nest class

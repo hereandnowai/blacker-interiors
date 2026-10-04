@@ -4,6 +4,8 @@
 set -uo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"; export LOG_DIR="${LOG_DIR:-$root/.dev-logs}"; mkdir -p "$LOG_DIR"
 bash "$root/infra/scripts/dev-stack.sh" || exit 1
+# shellcheck disable=SC1091
+source "$root/infra/scripts/dev-env.sh"
 if [ "${WEB_MODE:-dev}" = start ]; then (cd "$root" && pnpm --filter @designos/web run build) || exit 1; fi
 bash "$root/infra/scripts/dev-run.sh" stop >/dev/null 2>&1
 bash "$root/infra/scripts/dev-run.sh" || { tail -40 "$LOG_DIR/api.log" "$LOG_DIR/web.log" 2>/dev/null; exit 1; }

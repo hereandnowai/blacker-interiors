@@ -1,0 +1,12 @@
+# Reference artefacts contain a real client's personal data: keep originals out of git.
+reference/*.pdf
+reference/*.jpeg
+reference/*.jpg
+reference/*.png
+# secrets
+*.env
+.env*
+!*.env.example
+# OS / editor
+.DS_Store
+node_modules/

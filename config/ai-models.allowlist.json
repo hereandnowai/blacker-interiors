@@ -1,0 +1,76 @@
+{
+  "$schema": "./ai-models.allowlist.schema.json",
+  "version": 1,
+  "approvedBy": "Ruthran Raghavan",
+  "approvedOn": "2026-10-04",
+  "changeLog": "docs/model-changes.md",
+  "providers": {
+    "groq": {
+      "models": [
+        "openai/gpt-oss-120b",
+        "qwen/qwen3.8-27b"
+      ]
+    },
+    "google-ai-studio": {
+      "models": [
+        "gemma-4-26b-a4b-it"
+      ]
+    }
+  },
+  "chains": {
+    "floorplan.read": {
+      "staff": [
+        "groq:qwen/qwen3.8-27b",
+        "google-ai-studio:gemma-4-26b-a4b-it"
+      ],
+      "visitor": [
+        "groq:qwen/qwen3.8-27b"
+      ],
+      "client": [
+        "groq:qwen/qwen3.8-27b"
+      ],
+      "final": "manual"
+    },
+    "text.generate": {
+      "staff": [
+        "groq:openai/gpt-oss-120b",
+        "groq:qwen/qwen3.8-27b",
+        "google-ai-studio:gemma-4-26b-a4b-it"
+      ],
+      "visitor": [
+        "groq:openai/gpt-oss-120b",
+        "groq:qwen/qwen3.8-27b"
+      ],
+      "client": [
+        "groq:openai/gpt-oss-120b",
+        "groq:qwen/qwen3.8-27b"
+      ],
+      "final": "feature_hidden"
+    },
+    "moderation.check": {
+      "staff": [
+        "groq:qwen/qwen3.8-27b",
+        "google-ai-studio:gemma-4-26b-a4b-it"
+      ],
+      "visitor": [
+        "groq:qwen/qwen3.8-27b"
+      ],
+      "client": [
+        "groq:qwen/qwen3.8-27b"
+      ],
+      "final": "staff_review"
+    },
+    "image.concept": {
+      "staff": [],
+      "visitor": [],
+      "client": [],
+      "final": "designer_uploads_or_catalog_moodboards",
+      "note": "No cloud image model (Rule 2). Node A SD 1.5 may be prepended only if Q32 keeps local models, via a separate approved change."
+    }
+  },
+  "notes": [
+    "Rule 2: from Google AI Studio only owner-approved Gemma 4 models; no Gemini, Imagen or Veo, ever.",
+    "Rule 3: any change to this file requires owner approval recorded in docs/model-changes.md; CI compares this file with the last entry there.",
+    "Audience rule: google-ai-studio steps only for authenticated tenant staff; regional rule removes them for EEA/CH/UK."
+  ]
+}

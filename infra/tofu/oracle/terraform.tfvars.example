@@ -1,0 +1,5 @@
+# Copy to terraform.tfvars (git-ignored). Credentials are NOT here: use `oci setup config` or OCI_* variables.
+tenancy_ocid   = "ocid1.tenancy.oc1..replace-me"
+region         = "replace-with-home-region"
+ssh_public_key = "ssh-ed25519 AAAA... owner@laptop"
+# ssh_allowed_cidrs = ["203.0.113.7/32"] # only for the first login; remove afterwards

@@ -1,0 +1,44 @@
+# S10/S12: the pieces Node B must add when it takes over. NOT started normally; infra/scripts/failover.sh starts them
+# after promoting the standby, together with ../node-a/app.yml and ../node-a/edge.yml (they use the same service names
+# on the same designos-net network: postgres, valkey, seaweedfs and keycloak resolve to Node B's containers).
+# Images for this node are arm64 and are built on Node B (see deploy.yml), tagged <sha>-arm64.
+name: designos-failover
+services:
+  valkey:
+    image: valkey/valkey:9.1.2
+    restart: unless-stopped
+    command:
+      ["valkey-server", "--appendonly", "yes", "--maxmemory", "1gb", "--maxmemory-policy", "noeviction"]
+    volumes: [valkeydata:/data]
+    networks: [default]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 1g
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.0
+    restart: unless-stopped
+    # The realm already lives in the replicated database, so no --import-realm here.
+    command: ["start"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set in node-b.env.sops}
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME: ${AUTH_PUBLIC_URL:?public URL of the identity provider}
+      KC_HOSTNAME_STRICT: "false"
+      JAVA_OPTS_KC_HEAP: "-Xms512m -Xmx1280m"
+    volumes:
+      - ../../keycloak/themes/designos:/opt/keycloak/themes/designos:ro
+    mem_limit: 1536m
+volumes:
+  valkeydata:
+networks:
+  default:
+    external: true
+    name: designos-net

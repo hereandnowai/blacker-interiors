@@ -38,3 +38,13 @@ Source: PRD.md, CLAUDE.md, reference/
 - Alerts: 15 Prometheus rules with unit tests, delivered to a self-hosted ntfy through Alertmanager.
 - Proof: `infra/scripts/validate-obs.sh` (official checkers) and `infra/scripts/obs-smoke.sh` (end to end) run in CI on every relevant change and weekly.
 - Runbook: `docs/runbooks/observability.md`.
+
+## Addendum 2026-10-04: Node B as built (S10)
+
+- **Metrics are pulled, not shipped.** Node A's Prometheus scrapes Node B's exporters over WireGuard (`postgres-standby` job). No agent on Node B depends on Node A being up.
+- **True replication lag.** The standby reports 0 when it has replayed everything it received, so an idle primary no longer looks like lag; the built-in replay-timestamp metric would have raised false alarms overnight.
+- **Same names after promotion.** The standby container carries the network aliases `postgres` and `seaweedfs`, so `app.yml` and `edge.yml` run unchanged on Node B (ADR text above says "env pointing at local services"; aliases replace that).
+- **Replication safety.** A physical slot (`node_b`) plus `max_slot_wal_keep_size` (20 GB default) stops a long outage from filling Node A's single disk, and `restore_command` falls back to the pgBackRest repository.
+- **Architecture risk, now explicit.** Node A is x86-64 and Node B is ARM64. PostgreSQL does not officially support physical replication or restore across CPU architectures, mainly because `char` is signed on x86 and unsigned on ARM. That corrupts lookups in `pg_trgm`, `ltree` and similar index types. Decision: keep the topology, ban those extensions with a CI guard, and make the S12 drill run on the real pair, including a restore on Node B of a backup taken on Node A. If the drill shows any mismatch, the fallback is logical replication or a second x86 node (a decision for the owner).
+- **ARM images.** Application images for failover are arm64 and are built natively on Node B by a second self-hosted runner (S13), tagged `<sha>-arm64`. Emulated builds on Node A were rejected as too slow.
+- **Monitoring while Node A is down.** Uptime Kuma runs on Node B with email notification, since ntfy lives on Node A.

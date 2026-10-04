@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# S2 host hardening for Node A (Ubuntu 24.04). Run as root on Node A once, then verify with `ufw status verbose`.
+# S2/S10 host hardening for Node A and Node B (Ubuntu 24.04). Run as root once per node, then verify with `ufw status verbose`.
+# NODE_ROLE=a (default) allows nothing inbound except tailscale0. NODE_ROLE=b also allows UDP ${WG_PORT:-51820} for WireGuard,
+# the only public inbound port in the whole design (the Oracle security list mirrors it).
 # Policy: default deny inbound; allow only on tailscale0 (admin SSH); unattended-upgrades; chrony; SSH key-only; fail2ban installed, armed only if public SSH ever exists.
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "run as root"; exit 1; }
@@ -11,6 +13,11 @@ ufw --force reset
 ufw default deny incoming
 ufw default allow outgoing
 ufw allow in on tailscale0
+if [ "${NODE_ROLE:-a}" = b ]; then
+  # Oracle's Ubuntu image ships persistent iptables rules that would fight ufw; ufw becomes the single owner.
+  DEBIAN_FRONTEND=noninteractive apt-get purge -y netfilter-persistent iptables-persistent >/dev/null 2>&1 || true
+  ufw allow in "${WG_PORT:-51820}/udp" comment 'WireGuard from Node A'
+fi
 ufw --force enable
 
 # SSH: key-only, no root, no passwords.

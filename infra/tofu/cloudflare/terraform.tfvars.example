@@ -1,0 +1,13 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. The API token is read from CLOUDFLARE_API_TOKEN.
+account_id  = "00000000000000000000000000000000"
+zone_id     = "00000000000000000000000000000000"
+base_domain = "example.com"
+
+email = {
+  spf_includes = ["spf.brevo.com"]
+  dkim_cnames = {
+    # "brevo1._domainkey" = "b1.example.dkim.brevo.com"
+  }
+  dmarc_policy = "quarantine"
+  dmarc_rua    = ""
+}

@@ -31,3 +31,11 @@ apps/web/playwright-report/
 apps/web/.next/
 apps/web/next-env.d.ts
 .dev-secrets/
+
+# OpenTofu: state and real variable values never enter git (lock file does)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log

@@ -7,3 +7,5 @@ allowBuilds:
   lefthook: true
   prisma: true
   "@prisma/engines": true
+  msgpackr-extract: true
+  "@scarf/scarf": false # telemetry package: install script explicitly denied

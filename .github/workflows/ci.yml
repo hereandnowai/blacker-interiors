@@ -42,7 +42,6 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm run format:check
-      - run: pnpm --filter @designos/db run generate
       - run: pnpm run lint
       - name: OpenAPI spec is current
         run: pnpm --filter @designos/api run openapi:check

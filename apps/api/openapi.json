@@ -10,7 +10,9 @@
             "description": ""
           }
         },
-        "tags": ["health"]
+        "tags": [
+          "health"
+        ]
       }
     },
     "/readyz": {
@@ -22,7 +24,9 @@
             "description": ""
           }
         },
-        "tags": ["health"]
+        "tags": [
+          "health"
+        ]
       }
     },
     "/me": {
@@ -59,10 +63,17 @@
                         },
                         "source": {
                           "type": "string",
-                          "enum": ["host", "path"]
+                          "enum": [
+                            "host",
+                            "path"
+                          ]
                         }
                       },
-                      "required": ["id", "slug", "source"],
+                      "required": [
+                        "id",
+                        "slug",
+                        "source"
+                      ],
                       "additionalProperties": false
                     },
                     "role": {
@@ -75,14 +86,22 @@
                       }
                     }
                   },
-                  "required": ["userId", "email", "tenant", "role", "permissions"],
+                  "required": [
+                    "userId",
+                    "email",
+                    "tenant",
+                    "role",
+                    "permissions"
+                  ],
                   "additionalProperties": false
                 }
               }
             }
           }
         },
-        "tags": ["tenant"]
+        "tags": [
+          "tenant"
+        ]
       }
     },
     "/tenant": {
@@ -121,7 +140,12 @@
                     },
                     "defaultLocale": {
                       "type": "string",
-                      "enum": ["en", "ta", "hi", "ar"]
+                      "enum": [
+                        "en",
+                        "ta",
+                        "hi",
+                        "ar"
+                      ]
                     },
                     "locales": {
                       "type": "array",
@@ -150,7 +174,12 @@
                     },
                     "aiPolicy": {
                       "type": "string",
-                      "enum": ["on", "groq_only", "off", "local_only"]
+                      "enum": [
+                        "on",
+                        "groq_only",
+                        "off",
+                        "local_only"
+                      ]
                     }
                   },
                   "required": [
@@ -174,7 +203,9 @@
             }
           }
         },
-        "tags": ["tenant"]
+        "tags": [
+          "tenant"
+        ]
       }
     },
     "/roles": {
@@ -186,7 +217,9 @@
             "description": ""
           }
         },
-        "tags": ["tenant"]
+        "tags": [
+          "tenant"
+        ]
       }
     },
     "/settings/{key}": {
@@ -205,7 +238,9 @@
                     "$ref": "#/$defs/__schema0"
                   }
                 },
-                "required": ["value"],
+                "required": [
+                  "value"
+                ],
                 "additionalProperties": false,
                 "$defs": {
                   "__schema0": {
@@ -249,7 +284,9 @@
             "description": ""
           }
         },
-        "tags": ["tenant"]
+        "tags": [
+          "tenant"
+        ]
       }
     },
     "/audit-events": {
@@ -302,10 +339,16 @@
                             "type": "string"
                           },
                           "entityId": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "requestId": {
-                            "type": ["string", "null"]
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -322,17 +365,25 @@
                       }
                     },
                     "nextCursor": {
-                      "type": ["string", "null"]
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
-                  "required": ["items", "nextCursor"],
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ],
                   "additionalProperties": false
                 }
               }
             }
           }
         },
-        "tags": ["tenant"]
+        "tags": [
+          "tenant"
+        ]
       }
     }
   },

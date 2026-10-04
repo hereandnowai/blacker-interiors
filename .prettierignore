@@ -4,3 +4,5 @@ pnpm-lock.yaml
 **/coverage
 **/generated
 **/*.md
+apps/api/openapi.json
+infra/keycloak/realm-*.json

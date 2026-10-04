@@ -10,6 +10,7 @@ services:
       POSTGRES_DB: designos
       DESIGNOS_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set in .env.sops}
       DESIGNOS_PLATFORM_PASSWORD: ${POSTGRES_PLATFORM_PASSWORD:?set in .env.sops}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set in .env.sops}
     command:
       - postgres
       - -c

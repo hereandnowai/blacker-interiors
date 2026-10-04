@@ -1,0 +1,30 @@
+# S5: Keycloak behind the Cloudflare Tunnel at designos-auth.<base domain>. One realm, one Organization per tenant (ADR-0002).
+# Uses the Postgres container from data.yml (database `keycloak`); attach with: docker compose -f data.yml -f auth.yml up -d
+name: designos-data
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.0
+    restart: unless-stopped
+    command: ["${KC_COMMAND:-start}", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set in .env.sops}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?set in .env.sops}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?set in .env.sops}
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME: ${AUTH_PUBLIC_URL:?public URL, e.g. https://designos-auth.<base domain>}
+      KC_HOSTNAME_STRICT: "false"
+      KC_LOG_LEVEL: ${KC_LOG_LEVEL:-info}
+      JAVA_OPTS_KC_HEAP: "-Xms512m -Xmx1280m"
+      PLATFORM_URL: ${PLATFORM_URL:?public platform URL used in redirect URIs, e.g. https://designos.<base domain>}
+      DESIGNOS_WEB_CLIENT_SECRET: ${DESIGNOS_WEB_CLIENT_SECRET:?set in .env.sops}
+    ports: ["127.0.0.1:${KC_PORT:-58080}:8080"]
+    volumes:
+      - ../../keycloak/${KC_REALM_FILE:-realm-designos.json}:/opt/keycloak/data/import/realm.json:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+    mem_limit: 1536m

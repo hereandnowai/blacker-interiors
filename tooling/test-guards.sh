@@ -14,6 +14,7 @@ expect_fail bad-model-id.py apps_bad.py scan-model-ids
 expect_fail bad-ai-import.py apps_bad2.py scan-ai-imports
 expect_fail bad-langsmith.env.example .env.example check-langsmith
 expect_fail bad-hostname.ts bad.ts check-hostnames
+mkdir -p "$tmp/packages/db/migrations" && expect_fail bad-cross-arch.sql packages/db/migrations/9999_bad.sql check-cross-arch-sql
 # allow-list drift: mutate the allow-list and expect failure
 ( cd "$tmp" && python3 - <<'PY'
 import json; p="config/ai-models.allowlist.json"; d=json.load(open(p)); # id assembled at runtime so the scanner never sees a literal model id

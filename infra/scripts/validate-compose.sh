@@ -4,6 +4,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/../compose/node-a"
 fail=0
+(
+  cd ../node-b
+  set -a; . ./node-b.env.example; set +a
+  docker compose -f standby.yml config -q && echo "ok: node-b/standby.yml parses"
+) || fail=1
 check() { # file env-example
   (
     set -a
@@ -17,7 +22,7 @@ check() { # file env-example
 check edge.yml prod.env.example
 check app.yml prod.env.example
 check staging.yml staging.env.example
-../../scripts/compose-policy.sh edge.yml app.yml staging.yml || fail=1
+../../scripts/compose-policy.sh edge.yml app.yml staging.yml ../node-b/standby.yml || fail=1
 # Staging must never share a service name with production, or the shared network would alias them together.
 python3 - <<'PY' || fail=1
 import json, subprocess, sys

@@ -1,0 +1,108 @@
+# S10: Node B, always running. Hot standby of the Node A primary, file replica, uptime probes and host metrics.
+# Everything crosses the WireGuard link; nothing here listens on a public interface (ufw allows UDP 51820 only).
+# Start: docker compose --env-file ../node-a/node-b.env -f standby.yml up -d
+name: designos-standby
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+services:
+  postgres-standby:
+    image: ${POSTGRES_IMAGE:?registry image from infra/docker/postgres.Dockerfile}
+    restart: unless-stopped
+    entrypoint: ["/standby-entrypoint.sh"]
+    environment:
+      PRIMARY_HOST: ${NODE_A_WG_ADDR:?WireGuard address of Node A}
+      PRIMARY_PORT: ${PG_REPL_PORT:-5433}
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:?set in node-b.env.sops}
+      PGDATA: /var/lib/postgresql/18/docker
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./postgres/standby-entrypoint.sh:/standby-entrypoint.sh:ro
+      - ${PGBACKREST_CONF:-/dev/null}:/etc/pgbackrest/pgbackrest.conf:ro
+    ports: ["127.0.0.1:${STANDBY_PG_PORT:-5432}:5432"]
+    networks:
+      default:
+        # Same name the app containers use for the database, so promoting this node needs no config change.
+        aliases: ["${POSTGRES_ALIAS:-postgres}"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U designos_owner -d designos"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+      start_period: 60s
+    mem_limit: ${PG_MEM_LIMIT:-8g}
+    logging: *logging
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.20.1
+    restart: unless-stopped
+    command: ["--no-collector.replication"]
+    environment:
+      DATA_SOURCE_URI: postgres-standby:5432/designos?sslmode=disable
+      DATA_SOURCE_USER: designos_monitor
+      DATA_SOURCE_PASS: ${POSTGRES_MONITOR_PASSWORD:?set in node-b.env.sops}
+      PG_EXPORTER_EXTEND_QUERY_PATH: /etc/postgres-exporter/standby-queries.yml
+    volumes: ["../../observability/postgres-exporter:/etc/postgres-exporter:ro"]
+    # Node A's Prometheus scrapes this over WireGuard (job postgres-standby).
+    ports: ["${WIREGUARD_ADDR:-127.0.0.1}:9187:9187"]
+    mem_limit: 96m
+    logging: *logging
+  node-exporter:
+    image: prom/node-exporter:v1.12.1
+    restart: unless-stopped
+    command:
+      - --path.rootfs=/rootfs
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($$|/)
+    volumes: ["/:/rootfs:ro"]
+    ports: ["${WIREGUARD_ADDR:-127.0.0.1}:9100:9100"]
+    mem_limit: 64m
+    logging: *logging
+  seaweedfs-b:
+    image: chrislusf/seaweedfs:4.48
+    restart: unless-stopped
+    command:
+      [
+        "server",
+        "-dir=/data",
+        "-s3",
+        "-s3.port=8333",
+        "-filer",
+        "-master.volumeSizeLimitMB=1024",
+        "-ip.bind=0.0.0.0",
+      ]
+    volumes: [seaweed:/data]
+    ports: ["127.0.0.1:${FILER_B_PORT:-8888}:8888"]
+    networks:
+      default:
+        # The app containers expect the object store at `seaweedfs`, so a promoted Node B needs no config change.
+        aliases: ["${SEAWEED_ALIAS:-seaweedfs}"]
+    mem_limit: 2g
+    logging: *logging
+  filer-sync:
+    image: chrislusf/seaweedfs:4.48
+    restart: unless-stopped
+    # One direction only (A to B). Failover reverses it; failback.sh handles that explicitly.
+    command:
+      - filer.sync
+      - -a=${NODE_A_WG_ADDR:?}:${NODE_A_FILER_PORT:-8888}
+      - -b=seaweedfs-b:8888
+      - -a.filerProxy
+      - -isActivePassive
+    depends_on: [seaweedfs-b]
+    mem_limit: 512m
+    logging: *logging
+  uptime-kuma:
+    image: louislam/uptime-kuma:2.5.5
+    restart: unless-stopped
+    volumes: [kuma:/app/data]
+    # Admin UI over Tailscale or an SSH tunnel only. Monitors are listed in docs/runbooks/failover.md.
+    ports: ["127.0.0.1:${KUMA_PORT:-3001}:3001"]
+    mem_limit: 384m
+    logging: *logging
+volumes:
+  pgdata:
+  seaweed:
+  kuma:
+networks:
+  default:
+    external: true
+    name: designos-net # create once on Node B: docker network create designos-net

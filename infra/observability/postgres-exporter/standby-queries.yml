@@ -1,0 +1,17 @@
+# Replication lag as seconds behind the primary. An idle primary produces no WAL, so the replay timestamp stops
+# advancing; when everything received has been replayed the standby is current, whatever the timestamp says.
+pg_replication:
+  query: |
+    SELECT CASE
+             WHEN NOT pg_is_in_recovery() THEN 0
+             WHEN pg_last_wal_receive_lsn() = pg_last_wal_replay_lsn() THEN 0
+             ELSE COALESCE(EXTRACT(EPOCH FROM now() - pg_last_xact_replay_timestamp()), 0)
+           END AS lag_seconds,
+           CASE WHEN pg_is_in_recovery() THEN 1 ELSE 0 END AS is_standby
+  metrics:
+    - lag_seconds:
+        usage: GAUGE
+        description: "Seconds the standby is behind the primary (0 when fully replayed)"
+    - is_standby:
+        usage: GAUGE
+        description: "1 while this server is a standby, 0 once promoted"

@@ -25,6 +25,7 @@ services:
     ports: ["127.0.0.1:${KC_PORT:-58080}:8080"]
     volumes:
       - ../../keycloak/${KC_REALM_FILE:-realm-designos.json}:/opt/keycloak/data/import/realm.json:ro
+      - ../../keycloak/themes/designos:/opt/keycloak/themes/designos:ro
     depends_on:
       postgres: { condition: service_healthy }
     mem_limit: 1536m

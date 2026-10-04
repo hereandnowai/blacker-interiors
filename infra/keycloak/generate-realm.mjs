@@ -22,6 +22,7 @@ const base = (dev) => ({
   realm: "designos",
   enabled: true,
   displayName: "DesignOS",
+  loginTheme: "designos",
   sslRequired: dev ? "none" : "external",
   registrationAllowed: false,
   loginWithEmailAllowed: true,
@@ -62,11 +63,11 @@ const base = (dev) => ({
       directAccessGrantsEnabled: false,
       serviceAccountsEnabled: false,
       rootUrl: "${PLATFORM_URL}",
-      redirectUris: ["${PLATFORM_URL}/*", ...(dev ? ["http://localhost:3000/*"] : [])],
+      redirectUris: ["${PLATFORM_URL}/*", ...(dev ? ["http://localhost:3400/*"] : [])],
       webOrigins: ["+"],
       attributes: {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": ["${PLATFORM_URL}/*", ...(dev ? ["http://localhost:3000/*"] : [])].join(
+        "post.logout.redirect.uris": ["${PLATFORM_URL}/*", ...(dev ? ["http://localhost:3400/*"] : [])].join(
           "##",
         ),
         "access.token.lifespan": "300",

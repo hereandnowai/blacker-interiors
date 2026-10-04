@@ -23,3 +23,10 @@ dist/
 
 # Prisma generated client is built, not committed
 packages/db/src/generated/
+.dev-logs/
+
+# Playwright output
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/.next/
+apps/web/next-env.d.ts

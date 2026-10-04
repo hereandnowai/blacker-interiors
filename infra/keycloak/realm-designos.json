@@ -2,6 +2,7 @@
   "realm": "designos",
   "enabled": true,
   "displayName": "DesignOS",
+  "loginTheme": "designos",
   "sslRequired": "external",
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,

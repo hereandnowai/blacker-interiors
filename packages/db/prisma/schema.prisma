@@ -1,0 +1,302 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["app", "platform", "ref"]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model audit_events {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id     String   @db.Uuid
+  actor_user_id String?  @db.Uuid
+  actor_kind    String
+  action        String
+  entity_type   String
+  entity_id     String?
+  before        Json?
+  after         Json?
+  request_id    String?
+  ip            String?  @db.Inet
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime @default(now()) @db.Timestamptz(6)
+  created_by    String?  @db.Uuid
+  tenants       tenants  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, entity_type, entity_id], map: "audit_events_entity_idx")
+  @@index([tenant_id, created_at(sort: Desc)], map: "audit_events_tenant_time_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model consents {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id    String   @db.Uuid
+  subject_kind String
+  subject_ref  String
+  purpose      String
+  decision     String
+  text_version String
+  locale       String
+  providers    String[] @default([])
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+  created_by   String?  @db.Uuid
+  tenants      tenants  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id, subject_kind, subject_ref, purpose], map: "consents_subject_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model memberships {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String   @db.Uuid
+  user_id    String   @db.Uuid
+  role_id    String   @db.Uuid
+  status     String   @default("active")
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  created_by String?  @db.Uuid
+  tenants    tenants  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  roles      roles    @relation(fields: [tenant_id, role_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, user_id])
+  @@schema("app")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model role_permissions {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String   @db.Uuid
+  role_id    String   @db.Uuid
+  permission String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  created_by String?  @db.Uuid
+  tenants    tenants  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  roles      roles    @relation(fields: [tenant_id, role_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, role_id, permission])
+  @@schema("app")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model roles {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String             @db.Uuid
+  key              String
+  name             String
+  is_system        Boolean            @default(false)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  created_by       String?            @db.Uuid
+  memberships      memberships[]
+  role_permissions role_permissions[]
+  tenants          tenants            @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, key])
+  @@schema("app")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model teams {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String   @db.Uuid
+  name       String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  created_by String?  @db.Uuid
+  tenants    tenants  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, name])
+  @@schema("app")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model tenant_settings {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String   @db.Uuid
+  key        String
+  value      Json
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  created_by String?  @db.Uuid
+  tenants    tenants  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, key])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model backup_runs {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind        String
+  started_at  DateTime  @default(now()) @db.Timestamptz(6)
+  finished_at DateTime? @db.Timestamptz(6)
+  result      String    @default("running")
+  details     Json      @default("{}")
+
+  @@schema("platform")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model custom_hostnames {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id              String   @db.Uuid
+  hostname               String   @unique
+  status                 String   @default("pending")
+  ssl_status             String   @default("pending")
+  cf_id                  String?
+  ownership_verification Json?
+  ssl_validation_records Json?
+  created_at             DateTime @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime @default(now()) @db.Timestamptz(6)
+  created_by             String?  @db.Uuid
+  tenants                tenants  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenant_id], map: "custom_hostnames_tenant_idx")
+  @@schema("platform")
+}
+
+/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model feature_flags {
+  key         String
+  tenant_id   String?  @db.Uuid
+  enabled     Boolean  @default(false)
+  description String?
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+  tenants     tenants? @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@ignore
+  @@schema("platform")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model platform_users {
+  user_id                   String    @id @db.Uuid
+  role                      String
+  support_access_expires_at DateTime? @db.Timestamptz(6)
+  created_at                DateTime  @default(now()) @db.Timestamptz(6)
+  users                     users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("platform")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model quota_counters {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String?  @db.Uuid
+  scope      String
+  key        String
+  period     String
+  used       BigInt   @default(0)
+  cap        BigInt
+  alerted_80 Boolean  @default(false)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  tenants    tenants? @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("platform")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model tenants {
+  id                               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug                             String             @unique
+  name                             String
+  status                           String             @default("active")
+  region                           String             @db.Char(2)
+  base_currency                    String             @db.Char(3)
+  default_locale                   String
+  locales                          String[]           @default(["en"])
+  length_unit                      String
+  area_unit                        String
+  timezone                         String
+  tax_profile                      Json               @default("{}")
+  branding                         Json               @default("{}")
+  ai_enabled                       Boolean            @default(false)
+  ai_policy                        String             @default("off")
+  created_at                       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at                       DateTime           @default(now()) @db.Timestamptz(6)
+  created_by                       String?            @db.Uuid
+  audit_events                     audit_events[]
+  consents                         consents[]
+  memberships                      memberships[]
+  role_permissions                 role_permissions[]
+  roles                            roles[]
+  teams                            teams[]
+  tenant_settings                  tenant_settings[]
+  custom_hostnames                 custom_hostnames[]
+  feature_flags                    feature_flags[]    @ignore
+  quota_counters                   quota_counters[]
+  units_tenants_area_unitTounits   units              @relation("tenants_area_unitTounits", fields: [area_unit], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  currencies                       currencies         @relation(fields: [base_currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  units_tenants_length_unitTounits units              @relation("tenants_length_unitTounits", fields: [length_unit], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  countries                        countries          @relation(fields: [region], references: [code], onDelete: NoAction, onUpdate: NoAction)
+
+  @@schema("platform")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model users {
+  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  keycloak_sub     String?         @unique
+  email            String
+  display_name     String?
+  preferred_locale String?
+  status           String          @default("active")
+  created_at       DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime        @default(now()) @db.Timestamptz(6)
+  memberships      memberships[]
+  platform_users   platform_users?
+
+  @@schema("platform")
+}
+
+model countries {
+  code               String      @id @db.Char(2)
+  name               String
+  default_currency   String?     @db.Char(3)
+  ai_studio_excluded Boolean     @default(false)
+  tenants            tenants[]
+  currencies         currencies? @relation(fields: [default_currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
+
+  @@schema("ref")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model currencies {
+  code        String      @id @db.Char(3)
+  name        String
+  minor_units Int         @db.SmallInt
+  tenants     tenants[]
+  countries   countries[]
+
+  @@schema("ref")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model units {
+  code                               String    @id
+  kind                               String
+  to_base                            Decimal   @db.Decimal(24, 12)
+  name                               String
+  tenants_tenants_area_unitTounits   tenants[] @relation("tenants_area_unitTounits")
+  tenants_tenants_length_unitTounits tenants[] @relation("tenants_length_unitTounits")
+
+  @@schema("ref")
+}

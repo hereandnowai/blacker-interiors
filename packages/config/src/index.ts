@@ -10,3 +10,11 @@ export {
   type Audience,
   type Provider,
 } from "./ai-allowlist.js";
+export {
+  PERMISSIONS,
+  ROLE_KEYS,
+  DEFAULT_ROLE_PERMISSIONS,
+  isPermission,
+  type Permission,
+  type RoleKey,
+} from "./permissions.js";

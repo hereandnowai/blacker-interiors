@@ -1,0 +1,78 @@
+import { PrismaPg } from "@prisma/adapter-pg";
+import { Prisma, PrismaClient } from "./generated/client.js";
+
+export type TenantTx = Prisma.TransactionClient;
+
+const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function assertUuid(value: string, what = "tenant id"): void {
+  if (!uuidRe.test(value)) throw new Error(`Invalid ${what}`);
+}
+
+export interface DbOptions {
+  /** URL for the runtime role `designos_app` (no BYPASSRLS). */
+  appUrl: string;
+  /** URL for `designos_platform` (BYPASSRLS): super admin and cross-tenant jobs only, every use needs a reason. */
+  platformUrl: string;
+  onPlatformUse?: (reason: string) => void;
+}
+
+export interface ResolvedTenant {
+  id: string;
+  slug: string;
+}
+
+/**
+ * The only way application code reaches the database (ADR-0001). The bare PrismaClient is never exported;
+ * ESLint bans importing @prisma/client outside this package.
+ */
+export function createDb(options: DbOptions) {
+  const app = new PrismaClient({ adapter: new PrismaPg({ connectionString: options.appUrl }) });
+  const platformClient = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: options.platformUrl }),
+  });
+
+  /** Runs `fn` in a transaction whose first statement pins the tenant (transaction-local, PgBouncer safe). */
+  async function withTenant<T>(tenantId: string, fn: (tx: TenantTx) => Promise<T>): Promise<T> {
+    assertUuid(tenantId);
+    return app.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
+      return fn(tx);
+    });
+  }
+
+  /** Cross-tenant access for platform jobs. Requires a human-readable reason; callers also write an audit event. */
+  async function asPlatform<T>(reason: string, fn: (tx: TenantTx) => Promise<T>): Promise<T> {
+    if (reason.trim().length < 5) throw new Error("A reason is required for platform-role database access");
+    options.onPlatformUse?.(reason);
+    return platformClient.$transaction(async (tx) => fn(tx));
+  }
+
+  async function resolveTenantByHost(host: string): Promise<ResolvedTenant | null> {
+    const rows = await app.$queryRaw<
+      ResolvedTenant[]
+    >`SELECT id, slug FROM platform.resolve_tenant_by_host(${host})`;
+    return rows[0] ?? null;
+  }
+
+  async function resolveTenantBySlug(slug: string): Promise<ResolvedTenant | null> {
+    const rows = await app.$queryRaw<
+      ResolvedTenant[]
+    >`SELECT id, slug FROM platform.resolve_tenant_by_slug(${slug})`;
+    return rows[0] ?? null;
+  }
+
+  async function ping(): Promise<boolean> {
+    const rows = await app.$queryRaw<{ ok: number }[]>`SELECT 1 AS ok`;
+    return rows[0]?.ok === 1;
+  }
+
+  async function close(): Promise<void> {
+    await Promise.all([app.$disconnect(), platformClient.$disconnect()]);
+  }
+
+  return { withTenant, asPlatform, resolveTenantByHost, resolveTenantBySlug, ping, close };
+}
+
+export type Db = ReturnType<typeof createDb>;
+export { Prisma };

@@ -67,6 +67,17 @@ export default tseslint.config(
     },
   },
   { files: ["packages/db/**"], rules: { "no-restricted-imports": "off" } },
+  {
+    // Test code reads untyped rows from `pg` and fixtures; production code stays fully strict.
+    files: ["**/test/**", "**/test-int/**"],
+    rules: {
+      "@typescript-eslint/no-unsafe-member-access": "off",
+      "@typescript-eslint/no-unsafe-assignment": "off",
+      "@typescript-eslint/no-unsafe-argument": "off",
+      "@typescript-eslint/no-unsafe-return": "off",
+      "@typescript-eslint/no-unsafe-call": "off",
+    },
+  },
   { files: ["**/*.{js,mjs,cjs}"], ...tseslint.configs.disableTypeChecked },
   prettier,
 );

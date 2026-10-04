@@ -20,3 +20,6 @@ dist/
 
 # dev compose env example is committed intentionally (no real secrets)
 !infra/compose/node-a/dev.env.example
+
+# Prisma generated client is built, not committed
+packages/db/src/generated/

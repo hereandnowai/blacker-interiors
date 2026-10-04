@@ -20,7 +20,9 @@
     "guards": "bash tooling/run-guards.sh",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "hooks": "lefthook install"
+    "hooks": "lefthook install",
+    "test:integration": "turbo run test:integration --continue",
+    "dev:up": "bash infra/scripts/dev-up.sh"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.3",

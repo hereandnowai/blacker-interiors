@@ -1,0 +1,62 @@
+import { randomUUID } from "node:crypto";
+import type pg from "pg";
+
+/** One fixture per app.* table. The meta-test fails if a table exists without an entry here. */
+export interface Ctx {
+  q: (sql: string, params?: unknown[]) => Promise<pg.QueryResult>;
+  userId: string;
+  roleId: string;
+}
+
+type Builder = (ctx: Ctx, tenantId: string, tag: string) => Promise<string>;
+
+const one = async (ctx: Ctx, sql: string, params: unknown[]): Promise<string> =>
+  (await ctx.q(`${sql} RETURNING id`, params)).rows[0].id as string;
+
+export const FIXTURES: Record<string, Builder> = {
+  roles: (ctx, t, tag) =>
+    one(ctx, "INSERT INTO app.roles(tenant_id,key,name) VALUES ($1,$2,$3)", [t, `r-${tag}`, `Role ${tag}`]),
+  role_permissions: (ctx, t, tag) =>
+    one(ctx, "INSERT INTO app.role_permissions(tenant_id,role_id,permission) VALUES ($1,$2,$3)", [
+      t,
+      ctx.roleId,
+      `perm.${tag}`,
+    ]),
+  memberships: async (ctx, t, tag) => {
+    const user =
+      ctx.userId ||
+      ((
+        await ctx.q("INSERT INTO platform.users(email,keycloak_sub) VALUES ($1,$2) RETURNING id", [
+          `${tag}@iso.example`,
+          `sub-${tag}`,
+        ])
+      ).rows[0].id as string);
+    return one(ctx, "INSERT INTO app.memberships(tenant_id,user_id,role_id) VALUES ($1,$2,$3)", [
+      t,
+      user,
+      ctx.roleId,
+    ]);
+  },
+  teams: (ctx, t, tag) =>
+    one(ctx, "INSERT INTO app.teams(tenant_id,name) VALUES ($1,$2)", [t, `Team ${tag}`]),
+  tenant_settings: (ctx, t, tag) =>
+    one(ctx, "INSERT INTO app.tenant_settings(tenant_id,key,value) VALUES ($1,$2,$3)", [
+      t,
+      `k-${tag}`,
+      '{"v":1}',
+    ]),
+  consents: (ctx, t, tag) =>
+    one(
+      ctx,
+      "INSERT INTO app.consents(tenant_id,subject_kind,subject_ref,purpose,decision,text_version,locale) VALUES ($1,'visitor',$2,'ai_free_tier_data_use','granted','v1','en')",
+      [t, `hash-${tag}`],
+    ),
+  audit_events: (ctx, t, tag) =>
+    one(
+      ctx,
+      "INSERT INTO app.audit_events(tenant_id,actor_kind,action,entity_type,entity_id) VALUES ($1,'system','test.create','fixture',$2)",
+      [t, tag],
+    ),
+};
+
+export const newTag = (): string => randomUUID().slice(0, 8);

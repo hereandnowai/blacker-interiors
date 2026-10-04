@@ -49,7 +49,7 @@ wait_for "prometheus scrapes the API (request counter present)" "prom_has 'desig
 wait_for "prometheus scrapes the worker (queue gauge present)" "prom_has 'designos_worker_queue_jobs'" 90
 wait_for "node exporter is scraped" "prom_has 'up{job=\"node\"} == 1'" 60
 wait_for "postgres exporter is scraped" "prom_has 'pg_up{job=\"postgres\"} == 1'" 60
-wait_for "trace-derived metrics arrive via the collector (spanmetrics)" "prom_has 'designos_traces_calls_total'" 90
+wait_for "trace-derived metrics arrive via the collector (spanmetrics)" "prom_has 'traces_span_metrics_calls_total'" 90
 
 docker exec -e PGPASSWORD=dev-owner-pw designos-data-postgres-1 psql -h 127.0.0.1 -U designos_owner -d designos -Atc "INSERT INTO platform.backup_runs(kind, finished_at, result) VALUES ('full', now(), 'ok')" >/dev/null
 wait_for "backup status metric is exported from the database" "prom_has 'designos_backup_last_success_timestamp_seconds{kind=\"full\"}'" 90
@@ -71,7 +71,7 @@ wait_for "container logs reach loki (via alloy)" "curl -fsS -G '$GRAF/api/dataso
 
 echo "---- $pass passed, $failn failed"
 if [ "$failn" -gt 0 ]; then
-  echo "---- diagnostics"; $C ps; $C logs --tail 25 prometheus alertmanager alloy otel-collector 2>&1 | tail -80
+  echo "---- diagnostics"; $C ps; echo "--- span metric names seen by prometheus"; prom 'count by (__name__) ({__name__=~".*(span|calls|duration).*"})' | head -c 1500; echo; $C logs --tail 25 prometheus alertmanager alloy otel-collector 2>&1 | tail -80
   echo "--- api log"; tail -20 "$LOG_DIR/smoke-api.log"; echo "--- worker log"; tail -20 "$LOG_DIR/smoke-worker.log"
   exit 1
 fi

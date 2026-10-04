@@ -475,7 +475,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (span_name) (rate(designos_traces_calls_total[$__rate_interval]))",
+          "expr": "sum by (span_name) (rate(traces_span_metrics_calls_total[$__rate_interval]))",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"

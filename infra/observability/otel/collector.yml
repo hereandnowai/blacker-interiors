@@ -34,7 +34,8 @@ connectors:
 exporters:
   prometheus:
     endpoint: 0.0.0.0:8889
-    namespace: designos_traces
+    # No namespace: the connector already names its series traces.span.metrics.*, so Prometheus sees
+    # traces_span_metrics_calls_total and traces_span_metrics_duration_milliseconds_*.
   debug/sampled:
     verbosity: basic
     sampling_initial: 5

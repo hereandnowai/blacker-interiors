@@ -23,7 +23,10 @@ test("a sales manager adds a lead, sees what needs fixing, and finds the lead in
 
   // Nothing typed: the form comes back with a summary and a message on the field.
   await page.getByRole("button", { name: "Save lead" }).click();
-  await expect(page.getByRole("alert")).toContainText("Please fix the highlighted fields.");
+  // Next.js adds its own role="alert" route announcer, so the summary is located by its text.
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Please fix the highlighted fields." }),
+  ).toBeVisible();
   await expect(page.getByText("Enter the lead's name.")).toBeVisible();
 
   // A phone number that is not valid: the typed values survive the round trip.

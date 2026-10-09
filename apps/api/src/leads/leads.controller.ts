@@ -14,7 +14,10 @@ import {
 } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import {
+  awaitingFirstResponse,
+  crmSettings,
   findLeads,
+  firstResponseDue,
   getPipeline,
   leadStageHistory,
   moveLead,
@@ -30,6 +33,7 @@ import { ZodValidationPipe } from "../common/zod.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 import {
+  awaitingResponseList,
   createLeadBody,
   leadHistory,
   leadListQuery,
@@ -48,6 +52,8 @@ const idParam = new ZodValidationPipe(z.uuid());
 
 const toResponse = (l: LeadRow): LeadResponse => ({
   ...l,
+  firstResponseDueAt: l.firstResponseDueAt?.toISOString() ?? null,
+  firstResponseAt: l.firstResponseAt?.toISOString() ?? null,
   createdAt: l.createdAt.toISOString(),
   updatedAt: l.updatedAt.toISOString(),
 });
@@ -151,6 +157,25 @@ export class LeadsController {
     };
   }
 
+  /**
+   * The caller's open leads that nobody has answered yet, most urgent first ("My day"). Someone who sees every lead
+   * also gets the ones without an owner, since they are the person who can pick them up or hand them out.
+   */
+  @RequirePermissions("leads.read")
+  @Get("awaiting-response")
+  @ApiZodResponse(200, awaitingResponseList)
+  async awaitingResponse(): Promise<z.infer<typeof awaitingResponseList>> {
+    const v = this.viewer();
+    const tenantId = requestContext.requireTenant().id;
+    return this.tdb.run(async (tx) => {
+      const rows = await awaitingFirstResponse(tx, { owner: v.userId, orUnassigned: v.seesAll });
+      return {
+        items: rows.map((r) => ({ ...r, dueAt: r.dueAt.toISOString() })),
+        timezone: (await crmSettings(tx, tenantId)).timezone,
+      };
+    });
+  }
+
   @RequirePermissions("leads.read")
   @Get(":id")
   @ApiZodResponse(200, leadResponse)
@@ -199,6 +224,8 @@ export class LeadsController {
           budget_currency: hasBudget ? defaults.currency : null,
           notes: body.notes ?? null,
           owner_user_id: owner,
+          // The first-response timer starts now and runs in the workspace's working hours only.
+          first_response_due_at: firstResponseDue(await crmSettings(tx, tenantId), new Date()),
           created_by: v.userId,
         },
         select: { id: true },

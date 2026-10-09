@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTimeZone, utcToZonedInput, zonedToUtc } from "../src/datetime.js";
+import { isTimeZone, utcToZonedInput, zonedToUtc } from "../src/zoned-time.js";
 
 describe("zonedToUtc", () => {
   it("reads a local time on the workspace's clock", () => {

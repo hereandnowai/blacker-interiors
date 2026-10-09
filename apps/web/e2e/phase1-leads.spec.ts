@@ -55,7 +55,15 @@ test("a sales manager adds a lead, sees what needs fixing, and finds the lead in
   await expect(page.getByText("₹15,00,000 – ₹25,00,000")).toBeVisible();
   await expect(page.getByText("3BHK · Anna Nagar, Chennai")).toBeVisible();
   await expect(page.getByText("Referral")).toBeVisible();
+  await expect(page.getByText(/^Answer by /)).toBeVisible(); // the first-response timer has started
   await expectNoA11yViolations(page, "lead page (en)");
+
+  // Nobody owns the lead yet, so it waits on the manager's "My day".
+  await page.goto("/t/blacker");
+  const waiting = page.getByRole("region", { name: "Waiting for a first response" });
+  await expect(waiting.getByRole("link", { name: NAME })).toBeVisible();
+  await page.goto(`/t/blacker/leads?q=${encodeURIComponent(NAME)}`);
+  await page.getByRole("link", { name: NAME }).click();
 
   await page.getByRole("link", { name: "Back to leads" }).click();
   await page.getByLabel("Search").fill("anna nag");
@@ -176,12 +184,29 @@ test("the manager logs a note, plans a site visit, finds it on My day and marks 
   const history = page.getByRole("region", { name: "Timeline" });
   await expect(history.getByText("Measure the kitchen")).toBeVisible();
   await expect(history.getByText("Moved from Lost to Won")).toBeVisible();
+  // Finishing the visit was the first contact with this lead.
+  await expect(page.getByText(/^Answered /)).toBeVisible();
 
   await page.getByRole("button", { name: "العربية" }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expectNoA11yViolations(page, "lead page with activity (ar)");
   await page.getByRole("button", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("working hours are shown to a manager, who cannot change them", async ({ page }) => {
+  await signIn(page, USERS.sales);
+  await page.goto("/t/blacker/settings");
+  await page.getByRole("link", { name: "Working hours" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Working hours" })).toBeVisible();
+  await expect(page.getByLabel("Monday")).toBeChecked();
+  await expect(page.getByLabel("Sunday")).not.toBeChecked();
+  await expect(page.getByLabel("Day starts")).toHaveValue("09:30");
+  await expect(page.getByLabel("Answer a new lead within (working minutes)")).toHaveValue("120");
+  await expect(page.getByLabel("Holidays")).toHaveValue(/^01-01\n01-26\n/);
+  await expect(page.getByLabel("Monday")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save working hours" })).toHaveCount(0);
+  await expectNoA11yViolations(page, "working hours (en)");
 });
 
 test("the manager edits the lead and renames a pipeline stage", async ({ page }) => {

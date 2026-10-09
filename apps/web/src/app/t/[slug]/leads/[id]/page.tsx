@@ -55,6 +55,26 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
   const notSet = <span className="font-normal text-muted">{t("notSet")}</span>;
   const ltr = (value: string | null) => (value ? <span dir="ltr">{value}</span> : notSet);
   const stageName = refLabel(lead.stage, "stages", t);
+  // The first-response timer: shown while an open lead waits, and afterwards as "answered in time" or "late".
+  const due = lead.firstResponseDueAt;
+  const answered = lead.firstResponseAt;
+  const firstResponse = answered ? (
+    <span className="flex flex-wrap items-center gap-2">
+      <time dateTime={answered}>{t("responded", { when: when.format(new Date(answered)) })}</time>
+      {due ? (
+        answered <= due ? (
+          <Badge tone="good">{t("respondedInTime")}</Badge>
+        ) : (
+          <Badge tone="warn">{t("respondedLate")}</Badge>
+        )
+      ) : null}
+    </span>
+  ) : due && lead.status === "open" ? (
+    <span className="flex flex-wrap items-center gap-2">
+      <time dateTime={due}>{t("responseBy", { when: when.format(new Date(due)) })}</time>
+      {new Date(due).getTime() <= Date.now() ? <Badge tone="bad">{t("responseOverdue")}</Badge> : null}
+    </span>
+  ) : null;
   const currentIndex = pipeline.stages.findIndex((s) => s.id === lead.stage.id);
 
   return (
@@ -144,6 +164,7 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
                 { label: t("email"), value: ltr(lead.email) },
                 { label: t("source"), value: t(`sources.${lead.source}`) },
                 { label: t("owner"), value: lead.owner ? memberLabel(lead.owner) : t("unassigned") },
+                ...(firstResponse ? [{ label: t("firstResponse"), value: firstResponse }] : []),
                 {
                   label: t("propertyType"),
                   value: lead.propertyType ? t(`propertyTypes.${lead.propertyType}`) : notSet,

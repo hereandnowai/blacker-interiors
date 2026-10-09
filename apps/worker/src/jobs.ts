@@ -15,7 +15,21 @@ export const jobSchemas = {
     to: z.iso.datetime().optional(),
     limit: z.number().int().min(1).max(100_000).default(10_000),
   }),
+  /**
+   * Raises follow-up reminders and "first response overdue" alerts for every workspace (Phase 1 S4). Runs on a
+   * schedule and carries no tenant: the processor walks the workspaces and pins each one in turn.
+   */
+  "crm-reminders": z.object({ followUpLeadMinutes: z.number().int().min(0).max(1_440).default(15) }),
 } as const;
+
+/** Jobs the worker schedules for itself: name, how often, and the payload. */
+export const RECURRING_JOBS = [
+  { name: "crm-reminders", everyMs: 60_000, data: {} },
+] as const satisfies readonly {
+  name: keyof typeof jobSchemas;
+  everyMs: number;
+  data: Record<string, unknown>;
+}[];
 
 export type JobName = keyof typeof jobSchemas;
 export type JobInput<N extends JobName> = z.input<(typeof jobSchemas)[N]>;

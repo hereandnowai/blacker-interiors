@@ -1,6 +1,6 @@
 "use server";
 
-import { zonedToUtc } from "@designos/i18n";
+import { zonedToUtc } from "@designos/config";
 import { revalidatePath } from "next/cache";
 import { forbidden, notFound, redirect } from "next/navigation";
 import { rawApi } from "@/lib/api";

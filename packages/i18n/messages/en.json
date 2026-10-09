@@ -299,7 +299,13 @@
       "no_response": "No response",
       "outside_service_area": "Outside our service area",
       "other": "Other"
-    }
+    },
+    "firstResponse": "First response",
+    "responseBy": "Answer by {when}",
+    "responseOverdue": "Overdue",
+    "responded": "Answered {when}",
+    "respondedInTime": "In time",
+    "respondedLate": "Late"
   },
   "pipeline": {
     "title": "Pipeline",
@@ -391,7 +397,34 @@
     "myDay": {
       "title": "My day",
       "empty": "Nothing to follow up right now.",
-      "later": "Coming up later: {count}"
+      "later": "Coming up later: {count}",
+      "waiting": "Waiting for a first response",
+      "answerBy": "Answer by {when}"
+    }
+  },
+  "workingHours": {
+    "title": "Working hours",
+    "open": "Working hours",
+    "subtitle": "When your team works. The time to answer a new lead is counted in these hours only.",
+    "days": "Working days",
+    "start": "Day starts",
+    "end": "Day ends",
+    "clockHint": "Times are on the workspace clock ({zone}).",
+    "responseMinutes": "Answer a new lead within (working minutes)",
+    "responseHint": "120 means two working hours.",
+    "holidays": "Holidays",
+    "holidaysHint": "One date per line, like 2026-10-20. Write 01-26 for a date that is a holiday every year.",
+    "save": "Save working hours",
+    "saved": "Working hours saved.",
+    "appliesNote": "Changes apply to leads added from now on.",
+    "errors": {
+      "summary": "Please fix the highlighted fields.",
+      "daysRequired": "Choose at least one working day.",
+      "order": "The day must end after it starts.",
+      "time": "Enter a time like 09:30.",
+      "minutes": "Enter a whole number of minutes, 1 or more.",
+      "holidays": "Line {line} is not a date. Write dates like 2026-10-20 or 01-26.",
+      "generic": "The working hours could not be saved. Please try again."
     }
   }
 }

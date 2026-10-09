@@ -78,6 +78,9 @@ export const leadResponse = z.object({
   }),
   lostReason: z.object({ id: z.uuid(), key: z.string().nullable(), name: z.string().nullable() }).nullable(),
   owner: z.object({ userId: z.uuid(), name: z.string().nullable(), email: z.string() }).nullable(),
+  /** First-response timer: answer by `firstResponseDueAt` (working time); `firstResponseAt` once someone did. */
+  firstResponseDueAt: z.iso.datetime().nullable(),
+  firstResponseAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -94,6 +97,19 @@ export const leadHistory = z.object({
       by: z.object({ name: z.string().nullable(), email: z.string() }).nullable(),
     }),
   ),
+});
+
+/** Open leads nobody has answered yet, most urgent first. */
+export const awaitingResponseList = z.object({
+  items: z.array(
+    z.object({
+      lead: z.object({ id: z.uuid(), name: z.string() }),
+      dueAt: z.iso.datetime(),
+      overdue: z.boolean(),
+      owner: z.object({ userId: z.uuid(), name: z.string().nullable(), email: z.string() }).nullable(),
+    }),
+  ),
+  timezone: z.string(),
 });
 
 export const leadPage = z.object({ items: z.array(leadResponse), nextCursor: z.string().nullable() });

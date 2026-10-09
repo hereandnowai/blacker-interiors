@@ -24,6 +24,9 @@ export interface LeadRow {
   stage: { id: string; key: string | null; name: string | null; kind: LeadStatus };
   lostReason: { id: string; key: string | null; name: string | null } | null;
   owner: { userId: string; name: string | null; email: string } | null;
+  /** First-response timer: when the firm should have answered by (working time), and when it first did. */
+  firstResponseDueAt: Date | null;
+  firstResponseAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -69,6 +72,8 @@ interface Raw {
   owner_user_id: string | null;
   owner_name: string | null;
   owner_email: string | null;
+  first_response_due_at: Date | null;
+  first_response_at: Date | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -127,7 +132,8 @@ export async function findLeads(tx: TenantTx, filter: LeadFilter): Promise<LeadR
            l.budget_min_minor, l.budget_max_minor, l.budget_currency, l.notes, l.status, l.owner_user_id,
            u.display_name AS owner_name, u.email AS owner_email, l.created_at, l.updated_at,
            s.id AS stage_id, s.key AS stage_key, s.name AS stage_name, s.kind AS stage_kind,
-           r.id AS lost_reason_id, r.key AS lost_reason_key, r.name AS lost_reason_name
+           r.id AS lost_reason_id, r.key AS lost_reason_key, r.name AS lost_reason_name,
+           l.first_response_due_at, l.first_response_at
       FROM app.leads l
       JOIN app.pipeline_stages s ON s.tenant_id = l.tenant_id AND s.id = l.stage_id
       LEFT JOIN app.lost_reasons r ON r.tenant_id = l.tenant_id AND r.id = l.lost_reason_id
@@ -158,6 +164,8 @@ export async function findLeads(tx: TenantTx, filter: LeadFilter): Promise<LeadR
       r.owner_user_id && r.owner_email
         ? { userId: r.owner_user_id, name: r.owner_name, email: r.owner_email }
         : null,
+    firstResponseDueAt: r.first_response_due_at,
+    firstResponseAt: r.first_response_at,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   }));

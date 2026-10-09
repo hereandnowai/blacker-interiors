@@ -158,3 +158,24 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
   - "My day" lists only follow-ups on leads the person can open. A sales executive who is given a follow-up on a lead
     they do not own will not see it until the lead is theirs (assignment rules arrive in S5).
   - WhatsApp is a type that can be logged by hand; the one-click `wa.me` link that logs itself comes with S9 (Q24).
+- 2026-10-10, S4 part 2, first-response timer and reminders (done in code): working-time arithmetic and the calendar
+  schema in `packages/config` (`addWorkingMinutes`, pure and unit tested); migration `0011_first_response.sql` (timer
+  columns on the lead, and a trigger that records the first contact); `crmSettings`, `saveCrmSettings`,
+  `awaitingFirstResponse` and `raiseReminders` in `packages/db`; `GET` and `PUT /crm/settings`, `GET
+  /leads/awaiting-response`; the worker job `crm-reminders`, scheduled every minute; the lead page shows "Answer by"
+  or "Answered, in time or late"; "My day" lists the leads still waiting; Settings has a Working hours page (days,
+  hours, holidays, time to answer). Tests: unit, database, API, worker and end to end.
+- Decisions taken in S4 part 2:
+  - The timer starts when the lead is created and stops at the first call, meeting, site visit, WhatsApp chat or
+    e-mail logged on it. A note, a planned follow-up or a stage change does not stop it. Leads created before this
+    slice have no timer.
+  - Defaults (P1-Q7): two working hours, Monday to Saturday, 09:30 to 18:30. **The hours are my default (Q46).**
+    A change to the calendar applies to leads added afterwards; running timers keep their time.
+  - Holidays can be a date or a day that repeats every year. Blacker is seeded with the fixed-date Tamil Nadu
+    holidays only; the moving festivals are for the admin to add (Q47).
+  - The worker raises each follow-up reminder (15 minutes before it is due, Q48) and each "first response overdue"
+    alert once, stamps the row and writes an audit event. Nothing is sent yet: delivery in the app, by e-mail and by
+    push is S9. Until then they show on "My day".
+  - Someone who sees all leads also gets the unassigned waiting leads on "My day", since nobody else will.
+  - Every database connection of the app is pinned to UTC (see gotchas): the database driver misreads timestamps on a
+    server set to another time zone. Production and CI already run in UTC; this makes it independent of the server.

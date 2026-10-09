@@ -41,9 +41,12 @@ export interface ResolvedUser {
  * ESLint bans importing @prisma/client outside this package.
  */
 export function createDb(options: DbOptions) {
-  const app = new PrismaClient({ adapter: new PrismaPg({ connectionString: options.appUrl }) });
+  // The pg adapter reads `timestamptz` text as if the session were in UTC, so every connection is pinned to UTC:
+  // on a server set to another zone, raw queries would otherwise return instants shifted by that zone's offset.
+  const utc = "-c TimeZone=UTC";
+  const app = new PrismaClient({ adapter: new PrismaPg({ connectionString: options.appUrl, options: utc }) });
   const platformClient = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: options.platformUrl }),
+    adapter: new PrismaPg({ connectionString: options.platformUrl, options: utc }),
   });
 
   /** Runs `fn` in a transaction whose first statement pins the tenant (transaction-local, PgBouncer safe). */

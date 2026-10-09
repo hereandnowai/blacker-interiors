@@ -101,6 +101,20 @@ describe("queue end to end through Valkey", () => {
   });
 });
 
+describe("recurring jobs", () => {
+  it("registers each scheduler once, however many workers start", async () => {
+    const { scheduleRecurringJobs } = await import("../src/worker.js");
+    const q = createQueue(connection, "recurring-q");
+    await q.obliterate({ force: true });
+    await scheduleRecurringJobs(q);
+    await scheduleRecurringJobs(q);
+    const schedulers = await q.getJobSchedulers();
+    expect(schedulers.map((s) => [s.name, Number(s.every)])).toEqual([["crm-reminders", 60_000]]);
+    await q.obliterate({ force: true });
+    await q.close();
+  });
+});
+
 describe("worker telemetry", () => {
   it("counts jobs by name and outcome, exposes queue depth, and gates the scrape endpoint", async () => {
     const { createWorkerTelemetry, startMetricsServer } = await import("../src/telemetry.js");

@@ -112,3 +112,11 @@ Still placeholders after the 2026-10-04 reply: Q1 upload Mbps `[X]`, Q2 Oracle s
 | Q44 | Oracle may reclaim an Always Free instance it deems idle. The standby is configured to use real memory; watch the first two weeks. | Node B confidence | Fallback is a second local machine (runbook) |
 | Q45 | GitHub Free private repositories cannot require deployment approvals. Production deploys use a typed confirmation. Acceptable, or move to a paid plan later? | none | No change recommended |
 
+
+## Raised during Phase 1 (2026-10-10)
+
+| # | Item | Blocks | Note |
+|---|---|---|---|
+| Q46 | Blacker's working hours. The first-response timer counts working time only, and P1-Q7 fixed the week (Monday to Saturday) but not the hours. | none | Default 09:30 to 18:30, editable under Settings, Working hours. |
+| Q47 | Blacker's holidays. Only the Tamil Nadu holidays that fall on the same date every year are seeded (1 Jan, 26 Jan, 14 Apr, 1 May, 15 Aug, 2 Oct, 25 Dec). Festivals whose date moves (Pongal, Deepavali, Eid and others) are not guessed. | none | The admin adds them each year under Settings, Working hours; or send the list Blacker observes and it will be seeded. The live workspace was created before this list existed, so it starts with no holidays until they are entered. |
+| Q48 | How long before a follow-up is due should the reminder go out? | none | 15 minutes before, one reminder per follow-up; per-user choice arrives with notifications (S9). |

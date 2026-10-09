@@ -1,5 +1,22 @@
-import { DEFAULT_ROLE_PERMISSIONS, ROLE_KEYS } from "@designos/config";
+import {
+  DEFAULT_ROLE_PERMISSIONS,
+  DEFAULT_WORKING_CALENDAR,
+  ROLE_KEYS,
+  type WorkingCalendar,
+} from "@designos/config";
 import { createDb, type TenantTx } from "./client.js";
+import { WORKING_CALENDAR_KEY } from "./sla.js";
+
+/**
+ * Tamil Nadu public holidays that fall on the same date every year (Q25): New Year's Day, Republic Day, Tamil New
+ * Year's Day, May Day, Independence Day, Gandhi Jayanti, Christmas. Festivals whose date moves (Pongal, Deepavali, Eid
+ * and the others) are not guessed here: the workspace adds them each year under Settings, Working hours.
+ */
+const TAMIL_NADU_FIXED_HOLIDAYS = ["01-01", "01-26", "04-14", "05-01", "08-15", "10-02", "12-25"];
+const BLACKER_CALENDAR: WorkingCalendar = {
+  ...DEFAULT_WORKING_CALENDAR,
+  holidays: TAMIL_NADU_FIXED_HOLIDAYS,
+};
 
 /** Dev and pilot seeds (idempotent). Emails use the reserved .example TLD; real users arrive through Keycloak. */
 export const SEED_TENANTS = [
@@ -17,6 +34,7 @@ export const SEED_TENANTS = [
     status: "active",
     aiEnabled: true, // pilot: Blacker only until Groq confirms commercial use in writing (Q33)
     aiPolicy: "on",
+    workingCalendar: BLACKER_CALENDAR as WorkingCalendar | null,
     users: [
       { email: "admin@blacker.example", name: "Blacker Admin", role: "owner_admin" },
       { email: "designer@blacker.example", name: "Blacker Designer", role: "designer" },
@@ -37,6 +55,7 @@ export const SEED_TENANTS = [
     status: "active",
     aiEnabled: false,
     aiPolicy: "off",
+    workingCalendar: null as WorkingCalendar | null, // the platform default
     users: [{ email: "admin@test-interiors.example", name: "Test Admin", role: "owner_admin" }],
   },
 ] as const;
@@ -80,6 +99,14 @@ export async function seed(platformUrl: string): Promise<void> {
             ai_policy: t.aiPolicy,
           },
         });
+        // Only when the workspace has none: a calendar the workspace has edited is never overwritten.
+        if (t.workingCalendar) {
+          await tx.tenant_settings.upsert({
+            where: { tenant_id_key: { tenant_id: tenant.id, key: WORKING_CALENDAR_KEY } },
+            update: {},
+            create: { tenant_id: tenant.id, key: WORKING_CALENDAR_KEY, value: t.workingCalendar },
+          });
+        }
         const roleIds = new Map<string, string>();
         for (const key of ROLE_KEYS) {
           const role = await tx.roles.upsert({

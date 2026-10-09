@@ -1,8 +1,8 @@
 import { Queue, UnrecoverableError, Worker, type ConnectionOptions, type Job } from "bullmq";
 import { Redis } from "ioredis";
-import { isJobName, jobSchemas, QUEUES } from "./jobs.js";
+import { isJobName, jobSchemas, QUEUES, RECURRING_JOBS } from "./jobs.js";
 import type { WorkerTelemetry } from "./telemetry.js";
-import { auditExport, noop, type Deps } from "./processors.js";
+import { auditExport, crmReminders, noop, type Deps } from "./processors.js";
 
 /** Malformed jobs never succeed on retry, so BullMQ must fail them immediately. */
 export class InvalidJobError extends UnrecoverableError {}
@@ -18,9 +18,11 @@ export async function dispatch(deps: Deps, name: string, rawData: unknown): Prom
   }
   switch (name) {
     case "noop":
-      return noop(parsed.data);
+      return noop(parsed.data as never);
     case "audit-export":
       return auditExport(deps, parsed.data as never);
+    case "crm-reminders":
+      return crmReminders(deps, parsed.data as never);
   }
 }
 
@@ -38,6 +40,16 @@ export function createQueue(connection: ConnectionOptions, name: string = QUEUES
       removeOnFail: { age: 7 * 24 * 3_600 },
     },
   });
+}
+
+/**
+ * Registers the worker's own recurring jobs. A scheduler is keyed by the job name, so every worker instance and every
+ * restart upserts the same one instead of adding another.
+ */
+export async function scheduleRecurringJobs(queue: Queue): Promise<void> {
+  for (const job of RECURRING_JOBS) {
+    await queue.upsertJobScheduler(job.name, { every: job.everyMs }, { name: job.name, data: job.data });
+  }
 }
 
 export function createWorker(

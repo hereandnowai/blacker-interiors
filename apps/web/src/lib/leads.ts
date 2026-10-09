@@ -19,8 +19,19 @@ export interface Lead {
   stage: StageRef & { id: string; kind: "open" | "won" | "lost" };
   lostReason: (StageRef & { id: string }) | null;
   owner: { userId: string; name: string | null; email: string } | null;
+  /** First-response timer: answer by `firstResponseDueAt`; `firstResponseAt` once someone did. Null: no timer. */
+  firstResponseDueAt: string | null;
+  firstResponseAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** An open lead nobody has answered yet ("My day"). */
+export interface AwaitingResponse {
+  lead: { id: string; name: string };
+  dueAt: string;
+  overdue: boolean;
+  owner: { userId: string; name: string | null; email: string } | null;
 }
 
 /** A stage or lost reason: `key` for the ones a workspace starts with (translated), `name` once the workspace names it. */

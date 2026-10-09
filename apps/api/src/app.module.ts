@@ -6,6 +6,7 @@ import { AuditInterceptor } from "./audit/audit.interceptor.js";
 import { AccessGuard } from "./auth/access.guard.js";
 import { AllExceptionsFilter } from "./common/http-exception.filter.js";
 import { ConsentController } from "./consent/consent.controller.js";
+import { CrmSettingsController } from "./crm/crm-settings.controller.js";
 import { CoreModule } from "./core.module.js";
 import { HealthController } from "./health/health.controller.js";
 import { LeadsController } from "./leads/leads.controller.js";
@@ -41,6 +42,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     LeadsController,
     PipelineController,
     ActivitiesController,
+    CrmSettingsController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AccessGuard },

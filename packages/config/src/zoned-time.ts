@@ -14,7 +14,7 @@ export function isTimeZone(value: string): boolean {
 }
 
 /** The wall-clock fields of an instant in a zone, as if they were UTC (so they can be compared by subtraction). */
-function wallClockAsUtc(at: Date, timeZone: string): number {
+export function wallClockAsUtc(at: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     hourCycle: "h23",

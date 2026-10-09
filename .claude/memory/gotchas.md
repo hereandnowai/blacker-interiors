@@ -41,3 +41,9 @@ The pre-push guard runs `gitleaks dir .`, so a git-ignored file with a secret (t
 
 ## 2026-10-09: the lint-and-commit hook commits each edited file on its own
 Work on a feature branch and squash before pushing (`git reset --soft <base>`, then conventional commits). A failed `prettier --check` in the hook means the file was not committed; run `pnpm exec prettier --write` and carry on.
+
+## 2026-10-10: Prisma's pg adapter misreads `timestamptz` when the session is not in UTC
+Symptom: a time read through `$queryRaw` is off by the server's UTC offset (5 h 30 min on the Mac's scratch Postgres, which takes the system zone). Cause: the adapter replaces the offset in the text with `+00:00`. Fix: `createDb` passes `options: "-c TimeZone=UTC"` on every connection (`packages/db/src/client.ts`); a test in `packages/db/test-int/sla.test.ts` guards it. Do not remove it, and use `createDb` for anything that reads times.
+
+## 2026-10-10: API and worker integration suites share one database per package
+Vitest orders test files by the last run's duration and failures, so a test must not assume it sees only its own rows (use names or combined filters). Locally, `readyz` (API) and the queue tests (worker) fail without Valkey; `apps/worker/test-int/reminders.test.ts` needs the database only.

@@ -3,7 +3,7 @@ import { createDb } from "@designos/db";
 import { flushErrorReporting, initErrorReporting, initTracing } from "@designos/observability";
 import pino from "pino";
 import { createWorkerTelemetry, startMetricsServer } from "./telemetry.js";
-import { createConnection, createQueue, createWorker } from "./worker.js";
+import { createConnection, createQueue, createWorker, scheduleRecurringJobs } from "./worker.js";
 
 const log = pino({ level: process.env.LOG_LEVEL ?? "info" });
 const env = loadEnv(process.env);
@@ -20,6 +20,7 @@ const metricsServer = await startMetricsServer({
   token: env.METRICS_TOKEN,
 });
 const worker = createWorker(connection, { db }, 4, telemetry);
+await scheduleRecurringJobs(queue);
 
 worker.on("completed", (job) => {
   log.info({ job: job.name, id: job.id }, "job completed");

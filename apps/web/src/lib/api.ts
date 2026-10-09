@@ -50,7 +50,7 @@ export interface RawResult<T> {
  * Server-to-server GET with an explicit Host header. The API resolves the tenant from Host, and Node's fetch (undici)
  * silently ignores a Host override, so this uses node:http(s) directly.
  */
-export type WriteMethod = "POST" | "PATCH" | "DELETE";
+export type WriteMethod = "POST" | "PUT" | "PATCH" | "DELETE";
 
 function requestJson(
   method: "GET" | WriteMethod,

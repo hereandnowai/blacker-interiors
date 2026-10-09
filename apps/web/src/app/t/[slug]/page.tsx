@@ -7,6 +7,7 @@ import { PrivacyConsentBanner } from "@/components/consent-banner";
 import { completeActivity } from "@/lib/activity-actions";
 import type { FollowUp, FollowUpList } from "@/lib/activities";
 import { apiFetch, getMe } from "@/lib/api";
+import type { AwaitingResponse } from "@/lib/leads";
 import { getSession } from "@/lib/session";
 
 function QuickLink({
@@ -50,7 +51,12 @@ function QuickLink({
 async function MyDay({ slug, canWrite }: { slug: string; canWrite: boolean }) {
   const t = await getTranslations("activities");
   const locale = (await getLocale()) as Locale;
-  const list = await apiFetch<FollowUpList>("/follow-ups", { tenant: slug, returnTo: `/t/${slug}` });
+  const tl = await getTranslations("leads");
+  const returnTo = `/t/${slug}`;
+  const [list, waiting] = await Promise.all([
+    apiFetch<FollowUpList>("/follow-ups", { tenant: slug, returnTo }),
+    apiFetch<{ items: AwaitingResponse[] }>("/leads/awaiting-response", { tenant: slug, returnTo }),
+  ]);
   const when = new Intl.DateTimeFormat(INTL_TAG[locale], {
     dateStyle: "medium",
     timeStyle: "short",
@@ -103,12 +109,43 @@ async function MyDay({ slug, canWrite }: { slug: string; canWrite: boolean }) {
       <h2 id="my-day" className="mb-1 text-lg font-bold text-ink">
         {t("myDay.title")}
       </h2>
-      {now.length === 0 ? (
-        <p className="text-muted">{t("myDay.empty")}</p>
-      ) : (
+      {now.length > 0 ? (
         <ul className="flex flex-col">{now.map(item)}</ul>
-      )}
+      ) : waiting.items.length === 0 ? (
+        <p className="text-muted">{t("myDay.empty")}</p>
+      ) : null}
       {later > 0 ? <p className="mt-2 text-sm text-muted">{t("myDay.later", { count: later })}</p> : null}
+      {waiting.items.length > 0 ? (
+        <section aria-labelledby="my-day-waiting" className="mt-5">
+          <h3 id="my-day-waiting" className="mb-1 font-bold text-ink">
+            {t("myDay.waiting")}
+          </h3>
+          <ul className="flex flex-col">
+            {waiting.items.map((w) => (
+              <li
+                key={w.lead.id}
+                className="flex flex-col gap-0.5 border-t border-line py-3 first:border-t-0"
+              >
+                <p className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href={`/t/${slug}/leads/${w.lead.id}`}
+                    className={`rounded font-semibold text-ink underline-offset-4 hover:underline ${focusRing}`}
+                  >
+                    {w.lead.name}
+                  </Link>
+                  {w.overdue ? <Badge tone="bad">{t("overdue")}</Badge> : null}
+                  {w.owner ? null : <Badge>{tl("unassigned")}</Badge>}
+                </p>
+                <p className="text-sm text-muted">
+                  <time dateTime={w.dueAt}>
+                    {t("myDay.answerBy", { when: when.format(new Date(w.dueAt)) })}
+                  </time>
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </Card>
   );
 }

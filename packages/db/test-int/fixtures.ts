@@ -94,6 +94,27 @@ export const FIXTURES: Record<string, Builder> = {
       "INSERT INTO app.lead_imports(tenant_id,filename,total_rows,valid_rows,rows) VALUES ($1,$2,0,0,'[]')",
       [t, `${tag}.csv`],
     ),
+  clients: (ctx, t, tag) =>
+    one(ctx, "INSERT INTO app.clients(tenant_id,name) VALUES ($1,$2)", [t, `Client ${tag}`]),
+  contacts: async (ctx, t, tag) => {
+    const client = await one(ctx, "INSERT INTO app.clients(tenant_id,name) VALUES ($1,$2)", [t, `Co ${tag}`]);
+    return one(ctx, "INSERT INTO app.contacts(tenant_id,client_id,name) VALUES ($1,$2,$3)", [
+      t,
+      client,
+      `Contact ${tag}`,
+    ]);
+  },
+  properties: async (ctx, t, tag) => {
+    const client = await one(ctx, "INSERT INTO app.clients(tenant_id,name) VALUES ($1,$2)", [
+      t,
+      `Owner ${tag}`,
+    ]);
+    return one(ctx, "INSERT INTO app.properties(tenant_id,client_id,label) VALUES ($1,$2,$3)", [
+      t,
+      client,
+      `Flat ${tag}`,
+    ]);
+  },
   audit_events: (ctx, t, tag) =>
     one(
       ctx,

@@ -23,6 +23,11 @@ export const PERMISSIONS = [
   "leads.delete",
   /** Rename, add, reorder and remove pipeline stages and lost reasons. */
   "pipeline.manage",
+  // Clients (Phase 1). Like leads: `clients.read` covers the clients a user looks after, `clients.read_all` all of them.
+  "clients.read",
+  "clients.read_all",
+  "clients.write",
+  "clients.delete",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -59,14 +64,19 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "leads.assign",
     "leads.delete",
     "pipeline.manage",
+    "clients.read",
+    "clients.read_all",
+    "clients.write",
+    "clients.delete",
   ],
-  sales_executive: [...read, "ai.use", "leads.read", "leads.write"],
+  sales_executive: [...read, "ai.use", "leads.read", "leads.write", "clients.read", "clients.write"],
   designer: [...read, "ai.use"],
   estimator: [...read],
   project_manager: [...read, "audit.read"],
   site_supervisor: [...read],
   procurement: [...read],
-  accounts: [...read, "audit.read"],
+  // Accounts bill every client, so they see all of them; they do not edit them.
+  accounts: [...read, "audit.read", "clients.read", "clients.read_all"],
 };
 
 export function isPermission(value: string): value is Permission {

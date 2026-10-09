@@ -196,3 +196,7 @@ export const captureSchema = z
   .strict();
 export type CaptureSettings = z.infer<typeof captureSchema>;
 export const DEFAULT_CAPTURE: CaptureSettings = { enabled: false, embedOrigins: [] };
+
+/** A client is a person or a company (PRD M2). */
+export const CLIENT_KINDS = ["individual", "company"] as const;
+export type ClientKind = (typeof CLIENT_KINDS)[number];

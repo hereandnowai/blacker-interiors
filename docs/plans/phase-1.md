@@ -281,3 +281,18 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
     lead.
   - The import is for people who hand out leads (`leads.assign` and `leads.write`: owner, sales manager). The report
     of rows with problems guards against spreadsheet formulas in the uploaded values.
+- 2026-10-10, S7 clients (done in code): migration `0014_clients.sql` (clients, contacts, properties, with RLS);
+  `findClients`, `clientContacts`, `clientProperties`, `setPrimaryContact` in `packages/db`; `ClientsController`
+  (clients, and contacts and properties under them); a Clients entry in the navigation, the list with search, the add
+  and edit form, and the client's page with its contacts and properties. Tests: database, API and end to end.
+- Decisions taken in S7:
+  - A client is a person or a company. Contacts are the people to talk to (one of them can be the main contact);
+    properties are the homes or premises the work is for. Projects (S8) will hang off a property.
+  - Access mirrors leads, with new permissions: `clients.read` (the clients a user looks after), `clients.read_all`,
+    `clients.write`, `clients.delete`. Sales executive: read and write own. Sales manager and owner: everything.
+    Accounts: read all, change nothing. Designers and the other roles reach a client through its projects (S8), not
+    through the client list. Handing a client to someone else needs `clients.read_all`.
+  - A property needs at least a name, an address line, a locality or a city. An address without a country is in the
+    workspace's own country. Coordinates are stored (API) but the client page has no map yet; that comes with the
+    project page in S8, which already has the map component.
+  - Deleting a lead does not remove the client that came from it; the client only forgets the link.

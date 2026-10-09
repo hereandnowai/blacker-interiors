@@ -63,6 +63,35 @@ model audit_events {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model clients {
+  id             String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id      String                   @db.Uuid
+  kind           String                   @default("individual")
+  name           String
+  phone          String?
+  email          String?
+  notes          String?
+  owner_user_id  String?                  @db.Uuid
+  source_lead_id String?                  @db.Uuid
+  search         Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((((COALESCE(name, ''::text) || ' '::text) || COALESCE(phone, ''::text)) || ' '::text) || COALESCE(email, ''::text)))"))
+  created_at     DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime                 @default(now()) @db.Timestamptz(6)
+  created_by     String?                  @db.Uuid
+  tenants        tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  memberships    memberships?             @relation(fields: [tenant_id, owner_user_id], references: [tenant_id, user_id], onDelete: NoAction, onUpdate: NoAction)
+  leads          leads?                   @relation(fields: [tenant_id, source_lead_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  contacts       contacts?
+  properties     properties[]
+
+  @@unique([tenant_id, id])
+  @@index([search], type: Gin)
+  @@index([tenant_id, created_at(sort: Desc), id(sort: Desc)], map: "clients_tenant_created_idx")
+  @@index([tenant_id, owner_user_id], map: "clients_tenant_owner_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model consents {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id    String   @db.Uuid
@@ -79,6 +108,29 @@ model consents {
   tenants      tenants  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([tenant_id, subject_kind, subject_ref, purpose], map: "consents_subject_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model contacts {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String   @db.Uuid
+  client_id  String   @db.Uuid
+  name       String
+  role       String?
+  phone      String?
+  email      String?
+  is_primary Boolean  @default(false)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  created_by String?  @db.Uuid
+  clients    clients  @relation(fields: [tenant_id, client_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tenants    tenants  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, client_id], map: "contacts_one_primary", where: raw("is_primary"))
+  @@unique([tenant_id, id])
+  @@index([tenant_id, client_id, created_at], map: "contacts_client_idx")
   @@schema("app")
 }
 
@@ -158,6 +210,7 @@ model leads {
   first_response_at         DateTime?                @db.Timestamptz(6)
   first_response_alerted_at DateTime?                @db.Timestamptz(6)
   activities                activities[]
+  clients                   clients[]
   lead_stage_events         lead_stage_events[]
   currencies                currencies?              @relation(fields: [budget_currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
   lost_reasons              lost_reasons?            @relation(fields: [tenant_id, lost_reason_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "leads_lost_reason_fk")
@@ -229,6 +282,7 @@ model memberships {
   updated_at DateTime     @default(now()) @db.Timestamptz(6)
   created_by String?      @db.Uuid
   activities activities[]
+  clients    clients[]
   leads      leads[]
   tenants    tenants      @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   roles      roles        @relation(fields: [tenant_id, role_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -259,6 +313,36 @@ model pipeline_stages {
   @@unique([tenant_id, position], map: "pipeline_stages_position")
   @@unique([tenant_id, id])
   @@unique([tenant_id, key])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model properties {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id     String   @db.Uuid
+  client_id     String   @db.Uuid
+  label         String?
+  property_type String?
+  configuration String?
+  address_line1 String?
+  address_line2 String?
+  locality      String?
+  city          String?
+  region        String?
+  postal_code   String?
+  country       String?  @db.Char(2)
+  latitude      Decimal? @db.Decimal(9, 6)
+  longitude     Decimal? @db.Decimal(9, 6)
+  notes         String?
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime @default(now()) @db.Timestamptz(6)
+  created_by    String?  @db.Uuid
+  clients       clients  @relation(fields: [tenant_id, client_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tenants       tenants  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, client_id, created_at], map: "properties_client_idx")
   @@schema("app")
 }
 
@@ -423,7 +507,9 @@ model tenants {
   created_by                       String?             @db.Uuid
   activities                       activities[]
   audit_events                     audit_events[]
+  clients                          clients[]
   consents                         consents[]
+  contacts                         contacts[]
   lead_imports                     lead_imports[]
   lead_stage_events                lead_stage_events[]
   leads                            leads[]
@@ -431,6 +517,7 @@ model tenants {
   magic_links                      magic_links[]
   memberships                      memberships[]
   pipeline_stages                  pipeline_stages[]
+  properties                       properties[]
   role_permissions                 role_permissions[]
   roles                            roles[]
   teams                            teams[]

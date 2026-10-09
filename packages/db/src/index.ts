@@ -70,3 +70,13 @@ export {
   type LeadImportStatus,
   type LeadImportSummary,
 } from "./lead-imports.js";
+export {
+  clientContacts,
+  clientProperties,
+  findClients,
+  setPrimaryContact,
+  type ClientFilter,
+  type ClientRow,
+  type ContactRow,
+  type PropertyRow,
+} from "./clients.js";

@@ -451,6 +451,78 @@ test("the manager imports leads from a CSV file", async ({ page }) => {
   await expect(page.getByRole("row", { name: new RegExp(`CSV ${tag} One`) })).toContainText("₹12,00,000");
 });
 
+test("the manager adds a client with a contact and a property and finds it in the list", async ({ page }) => {
+  await signIn(page, USERS.sales);
+  await page.waitForURL(/\/t\/blacker$/);
+  await page
+    .getByRole("navigation", { name: "Blacker Interiors" })
+    .getByRole("link", { name: "Clients" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "Clients" })).toBeVisible();
+  await expectNoA11yViolations(page, "clients list (en)");
+  await page.getByRole("link", { name: "Add client" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Add a client" })).toBeVisible();
+  await expectNoA11yViolations(page, "client form (en)");
+
+  // What needs fixing is said per field, and the choices made so far are kept.
+  const company = `Kumar Hospitality ${NAME.slice(-6)}`;
+  await page.getByRole("button", { name: "Save client" }).click();
+  await expect(page.getByText("Enter the name.")).toBeVisible();
+  await page.getByLabel("Company").check();
+  await page.getByLabel("Name", { exact: true }).fill(company);
+  await page.getByLabel("Phone").fill("12345");
+  await page.getByRole("button", { name: "Save client" }).click();
+  await expect(page.getByText("Enter a valid phone number")).toBeVisible();
+  await expect(page.getByLabel("Company")).toBeChecked();
+  await page.getByLabel("Phone").fill("98111 00002");
+  await page.getByRole("button", { name: "Save client" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: company })).toBeVisible();
+  await expect(page.getByText("+919811100002")).toBeVisible();
+
+  const contacts = page.getByRole("region", { name: "Contacts" });
+  await contacts.getByText("Add a contact").click();
+  await contacts.getByLabel("Contact's name").fill("Latha R");
+  await contacts.getByLabel("Role").fill("Facilities manager");
+  await contacts.getByLabel("Contact's phone").fill("12");
+  await contacts.getByRole("button", { name: "Save contact" }).click();
+  await expect(contacts.getByRole("alert").filter({ hasText: "Enter a valid phone number" })).toBeVisible();
+  await expect(contacts.getByLabel("Contact's name")).toHaveValue("Latha R");
+  await contacts.getByLabel("Contact's phone").fill("98111 00003");
+  await contacts.getByLabel("Main contact").check();
+  await contacts.getByRole("button", { name: "Save contact" }).click();
+  const latha = contacts.getByRole("listitem").filter({ hasText: "Latha R" });
+  await expect(latha).toContainText("Facilities manager");
+  await expect(latha).toContainText("Main contact");
+  await expect(latha).toContainText("+919811100003");
+
+  const properties = page.getByRole("region", { name: "Properties" });
+  await properties.getByText("Add a property").click();
+  await properties.getByRole("button", { name: "Save property" }).click();
+  await expect(properties.getByRole("alert").filter({ hasText: "Give the property a name" })).toBeVisible();
+  await properties.getByLabel("Name for this property").fill("Hotel, OMR");
+  await properties.getByLabel("Type of property").selectOption({ label: "Hotel or restaurant" });
+  await properties.getByLabel("City").fill("Chennai");
+  await properties.getByRole("button", { name: "Save property" }).click();
+  const hotel = properties.getByRole("listitem").filter({ hasText: "Hotel, OMR" });
+  await expect(hotel).toContainText("Hotel or restaurant");
+  await expect(hotel).toContainText("Chennai");
+  await expectNoA11yViolations(page, "client page (en)");
+
+  await page.getByRole("link", { name: "Back to clients" }).click();
+  await page.getByLabel("Search").fill("kumar hosp");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  const row = page.getByRole("row", { name: new RegExp(company) });
+  await expect(row).toContainText("Company");
+  await expect(row).toContainText("+919811100002");
+
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("heading", { level: 1, name: "العملاء" })).toBeVisible();
+  await expectNoA11yViolations(page, "clients list (ar)");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
 test("working hours are shown to a manager, who cannot change them", async ({ page }) => {
   await signIn(page, USERS.sales);
   await page.goto("/t/blacker/settings");

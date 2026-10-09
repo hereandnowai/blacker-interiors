@@ -1,5 +1,12 @@
 import { buttonClass, focusRing } from "@designos/ui";
-import { LayoutDashboard, ScrollText, SlidersHorizontal, UserPlus, type LucideIcon } from "lucide-react";
+import {
+  Contact,
+  LayoutDashboard,
+  ScrollText,
+  SlidersHorizontal,
+  UserPlus,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { CSSProperties, ReactNode } from "react";
@@ -10,6 +17,7 @@ import { PrivacyFooter } from "./site-frame";
 const ICONS = {
   dashboard: LayoutDashboard,
   leads: UserPlus,
+  clients: Contact,
   settings: SlidersHorizontal,
   audit: ScrollText,
 } as const satisfies Record<string, LucideIcon>;

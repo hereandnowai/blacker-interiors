@@ -32,6 +32,31 @@ describe("permission catalogue", () => {
     expect([...DEFAULT_ROLE_PERMISSIONS.owner_admin].sort()).toEqual([...PERMISSIONS].sort());
   });
 
+  it("lets sales work clients (their own, or all for a manager) and accounts read them all", () => {
+    const has = (role: (typeof ROLE_KEYS)[number], p: string): boolean =>
+      (DEFAULT_ROLE_PERMISSIONS[role] as readonly string[]).includes(p);
+    expect(["clients.read", "clients.write"].every((p) => has("sales_executive", p))).toBe(true);
+    expect(["clients.read_all", "clients.delete"].some((p) => has("sales_executive", p))).toBe(false);
+    expect(
+      ["clients.read", "clients.read_all", "clients.write", "clients.delete"].every((p) =>
+        has("sales_manager", p),
+      ),
+    ).toBe(true);
+    expect(["clients.read", "clients.read_all"].every((p) => has("accounts", p))).toBe(true);
+    expect(["clients.write", "clients.delete"].some((p) => has("accounts", p))).toBe(false);
+    for (const role of [
+      "designer",
+      "estimator",
+      "project_manager",
+      "site_supervisor",
+      "procurement",
+    ] as const)
+      expect(
+        DEFAULT_ROLE_PERMISSIONS[role].some((p) => p.startsWith("clients.")),
+        role,
+      ).toBe(false);
+  });
+
   it("applies the record-level rule for leads (P1-Q6)", () => {
     const has = (role: (typeof ROLE_KEYS)[number], p: string): boolean =>
       (DEFAULT_ROLE_PERMISSIONS[role] as readonly string[]).includes(p);

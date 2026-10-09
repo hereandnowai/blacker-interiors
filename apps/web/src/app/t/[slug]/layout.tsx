@@ -23,6 +23,9 @@ export default async function TenantLayout({
   if (me.permissions.includes("leads.read")) {
     links.push({ href: `/t/${slug}/leads`, label: t("leads"), icon: "leads" });
   }
+  if (me.permissions.includes("clients.read")) {
+    links.push({ href: `/t/${slug}/clients`, label: t("clients"), icon: "clients" });
+  }
   if (me.permissions.includes("tenant.settings.read")) {
     links.push({ href: `/t/${slug}/settings`, label: t("settings"), icon: "settings" });
   }

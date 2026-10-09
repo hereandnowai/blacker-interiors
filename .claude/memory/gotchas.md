@@ -52,3 +52,9 @@ Vitest orders test files by the last run's duration and failures, so a test must
 - `ORDER BY <text>` follows the database's collation: the scratch Postgres on the Mac sorts "POST" before "lead", CI the other way round. Sort in the test, or add `COLLATE "C"`.
 - Playwright's `getByText("Same phone number")` is a case-insensitive substring match and also hits "the same phone number or e-mail". Use a regular expression anchored at the start, a role, or `exact: true`; `exact` fails when a badge sits inside the same element.
 - A `"use server"` file may export async functions only: a constant exported from it fails at run time, not at typecheck. Put shared constants in a plain module (`apps/web/src/lib/scoring-form.ts`).
+
+## 2026-10-10: more things that only show in CI
+- Commit subjects must not start with a capital word ("CSV import ..." is refused as sentence case); a refused commit leaves nothing to push, so check `git log` before starting an E2E run.
+- supertest binds a request to the server when it is created: `http().post(...).send({ x: await other() })` fails with "Cannot read properties of null (reading 'address')". Await first, then build the request.
+- In Playwright, assert on the new page's heading after a click before checking other text: the old page may still hold the same words (a filter option, a table cell).
+- gitleaks flags a long hex string in a test as a key. Use an obviously made-up value (`"test-key-".repeat(4)`).

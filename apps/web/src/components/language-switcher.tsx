@@ -1,4 +1,5 @@
 import { LOCALES, type Locale } from "@designos/i18n";
+import { focusRing } from "@designos/ui";
 import { headers } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
 import { setLocale } from "@/lib/actions";
@@ -10,7 +11,11 @@ export async function LanguageSwitcher() {
   const tl = await getTranslations("languages");
   const returnTo = (await headers()).get("x-designos-url") ?? "/";
   return (
-    <form action={setLocale} aria-label={t("language")} className="flex items-center gap-1">
+    <form
+      action={setLocale}
+      aria-label={t("language")}
+      className="flex items-center gap-0.5 rounded-lg border border-line-strong bg-surface p-0.5"
+    >
       <input type="hidden" name="returnTo" value={returnTo} />
       {LOCALES.map((locale) => (
         <button
@@ -20,8 +25,8 @@ export async function LanguageSwitcher() {
           value={locale}
           lang={locale}
           aria-current={locale === current ? "true" : undefined}
-          className={`min-h-9 rounded px-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700 ${
-            locale === current ? "bg-teal-800 font-medium text-white" : "text-slate-800 hover:bg-slate-100"
+          className={`min-h-10 rounded-md px-2.5 text-sm ${focusRing} ${
+            locale === current ? "bg-tint font-semibold text-ink" : "text-ink-soft hover:bg-tint"
           }`}
         >
           {tl(locale)}

@@ -1,10 +1,45 @@
 import { buttonClass, Card, PageHeader } from "@designos/ui";
+import { ScrollText, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { PrivacyConsentBanner } from "@/components/consent-banner";
 import { apiFetch } from "@/lib/api";
 import { getSession } from "@/lib/session";
 import type { Me } from "./layout";
+
+function QuickLink({
+  icon: Icon,
+  title,
+  description,
+  href,
+  action,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  href: string;
+  action: string;
+}) {
+  return (
+    <Card className="flex h-full flex-col gap-3">
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-tint text-accent"
+        >
+          <Icon className="size-5" />
+        </span>
+        <div>
+          <h3 className="font-semibold text-ink">{title}</h3>
+          <p className="mt-0.5 text-sm text-muted">{description}</p>
+        </div>
+      </div>
+      <Link href={href} className={`${buttonClass("secondary")} mt-auto self-start`}>
+        {action}
+      </Link>
+    </Card>
+  );
+}
 
 export default async function Dashboard({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -21,28 +56,28 @@ export default async function Dashboard({ params }: { params: Promise<{ slug: st
         description={t("dashboard.yourRole", { role: roleLabel })}
       />
       <PrivacyConsentBanner slug={slug} />
-      <h2 className="mb-3 text-lg font-semibold">{t("dashboard.quickLinks")}</h2>
+      <h2 className="mb-3 text-lg font-bold text-ink">{t("dashboard.quickLinks")}</h2>
       <ul className="grid gap-4 sm:grid-cols-2">
         {me.permissions.includes("tenant.settings.read") ? (
           <li>
-            <Card>
-              <h3 className="font-semibold">{t("dashboard.settings")}</h3>
-              <p className="mt-1 text-sm text-slate-600">{t("settings.subtitle")}</p>
-              <Link href={`/t/${slug}/settings`} className={`${buttonClass("secondary")} mt-4`}>
-                {t("common.open")}
-              </Link>
-            </Card>
+            <QuickLink
+              icon={SlidersHorizontal}
+              title={t("dashboard.settings")}
+              description={t("settings.subtitle")}
+              href={`/t/${slug}/settings`}
+              action={t("common.open")}
+            />
           </li>
         ) : null}
         {me.permissions.includes("audit.read") ? (
           <li>
-            <Card>
-              <h3 className="font-semibold">{t("dashboard.audit")}</h3>
-              <p className="mt-1 text-sm text-slate-600">{t("audit.subtitle")}</p>
-              <Link href={`/t/${slug}/audit`} className={`${buttonClass("secondary")} mt-4`}>
-                {t("common.open")}
-              </Link>
-            </Card>
+            <QuickLink
+              icon={ScrollText}
+              title={t("dashboard.audit")}
+              description={t("audit.subtitle")}
+              href={`/t/${slug}/audit`}
+              action={t("common.open")}
+            />
           </li>
         ) : null}
       </ul>

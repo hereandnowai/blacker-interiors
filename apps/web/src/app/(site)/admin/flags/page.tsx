@@ -22,7 +22,7 @@ export default async function AdminFlags() {
           <tr key={`${f.key}:${f.tenantSlug ?? ""}`}>
             <Td>
               <code dir="ltr">{f.key}</code>
-              {f.description ? <p className="text-sm text-slate-600">{f.description}</p> : null}
+              {f.description ? <p className="text-sm text-muted">{f.description}</p> : null}
             </Td>
             <Td>{f.tenantSlug ?? t("global")}</Td>
             <Td>

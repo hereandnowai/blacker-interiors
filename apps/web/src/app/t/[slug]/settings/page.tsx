@@ -50,7 +50,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
                 <ul className="space-y-0.5">
                   {tax.map(([k, v]) => (
                     <li key={k}>
-                      <span className="text-slate-600">{k}:</span>{" "}
+                      <span className="text-muted">{k}:</span>{" "}
                       {typeof v === "boolean" ? (v ? t("common.yes") : t("common.no")) : String(v)}
                     </li>
                   ))}
@@ -66,7 +66,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
             },
           ]}
         />
-        <p className="mt-6 text-sm text-slate-600">{t("settings.readOnlyNote")}</p>
+        <p className="mt-6 text-sm text-muted">{t("settings.readOnlyNote")}</p>
       </Card>
     </>
   );

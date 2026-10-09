@@ -16,16 +16,18 @@ export default async function HomePage({
 
   if (!session) {
     return (
-      <Card className="mx-auto max-w-2xl text-center">
+      <Card className="mx-auto mt-6 max-w-2xl px-6 py-12 text-center sm:px-12">
         {loginError ? (
-          <p role="alert" className="mb-4 rounded bg-red-50 p-3 text-red-900">
+          <p role="alert" className="mb-6 rounded-lg bg-bad-tint p-3 font-semibold text-bad">
             {loginError === "expired" ? t("landing.loginExpired") : t("landing.loginFailed")}
           </p>
         ) : null}
-        <h1 className="text-3xl font-semibold text-slate-900">{t("landing.title")}</h1>
-        <p className="mt-3 text-slate-700">{t("landing.subtitle")}</p>
-        <p className="mt-6 text-slate-700">{t("landing.signInPrompt")}</p>
-        <a href="/auth/login" className={`${buttonClass("primary")} mt-6`}>
+        <h1 className="text-3xl leading-tight font-bold tracking-tight text-ink sm:text-4xl">
+          {t("landing.title")}
+        </h1>
+        <p className="mx-auto mt-4 max-w-prose text-lg text-ink-soft">{t("landing.subtitle")}</p>
+        <p className="mt-8 text-muted">{t("landing.signInPrompt")}</p>
+        <a href="/auth/login" className={`${buttonClass("primary")} mt-4 px-6`}>
           {t("common.signIn")}
         </a>
       </Card>
@@ -48,8 +50,8 @@ export default async function HomePage({
           {tenants.map((tenant) => (
             <li key={tenant.slug}>
               <Card>
-                <h2 className="text-lg font-semibold">{tenant.name}</h2>
-                <p className="mt-1 text-sm text-slate-600">
+                <h2 className="text-lg font-bold text-ink">{tenant.name}</h2>
+                <p className="mt-1 text-sm text-muted">
                   {t.has(`roles.${tenant.role}`) ? t(`roles.${tenant.role}`) : tenant.role}
                 </p>
                 <Link href={`/t/${tenant.slug}`} className={`${buttonClass("primary")} mt-4`}>

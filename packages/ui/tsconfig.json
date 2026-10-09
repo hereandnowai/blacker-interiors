@@ -10,5 +10,5 @@
     "module": "ESNext",
     "verbatimModuleSyntax": false
   },
-  "include": ["src"]
+  "include": ["src", "test"]
 }

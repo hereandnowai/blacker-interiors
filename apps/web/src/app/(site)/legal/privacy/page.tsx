@@ -36,14 +36,17 @@ export default async function PrivacyPage() {
         title={t("privacyTitle")}
         description={t("version", { version: CONSENT_TEXT_VERSIONS.privacy_notice })}
       />
-      <p role="note" className="mb-6 rounded border border-amber-300 bg-amber-50 p-3 text-amber-950">
+      <p
+        role="note"
+        className="mb-6 rounded-lg border border-line-strong bg-warn-tint p-3 font-semibold text-warn"
+      >
         {t("draftBanner")}
       </p>
       <div className="space-y-4">
         {SECTIONS.map((key) => (
           <Card key={key}>
             <h2 className="text-lg font-semibold">{t(`${key}Title`)}</h2>
-            <p className="mt-2 text-slate-800">{t(`${key}Body`, values)}</p>
+            <p className="mt-2 text-ink-soft">{t(`${key}Body`, values)}</p>
           </Card>
         ))}
       </div>

@@ -24,11 +24,11 @@ export async function PrivacyConsentBanner({ slug }: { slug: string }) {
   }
   const t = await getTranslations("consent");
   return (
-    <Card className="mb-6 border-teal-200 bg-teal-50" aria-labelledby="consent-title">
-      <h2 id="consent-title" className="font-semibold text-slate-900">
+    <Card className="mb-6 border-line-strong bg-tint" aria-labelledby="consent-title">
+      <h2 id="consent-title" className="font-semibold text-ink">
         {t("bannerTitle")}
       </h2>
-      <p className="mt-1 text-slate-700">{t("bannerBody")}</p>
+      <p className="mt-1 text-ink-soft">{t("bannerBody")}</p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Link href="/legal/privacy" className={buttonClass("secondary")}>
           {t("read")}

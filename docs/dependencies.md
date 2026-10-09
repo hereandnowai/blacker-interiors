@@ -54,7 +54,7 @@ Latest stable at pin time; versions live here and in lockfiles, never in plans. 
 | ntfy | 2.28.0 | |
 | Uptime Kuma | 2.5.5 | |
 | Mailpit | 1.31.4 | dev only |
-| sops / age | 3.13.3 / 1.3.2 | |
+| sops / age | 3.13.3 / 1.3.2 | Node A (2026-10-09): sops 3.13.3 binary from the getsops release; age 1.1.1 (Ubuntu 24.04 ESM package, BSD-3-Clause) and wireguard-tools 1.0.20210914 (Ubuntu, GPL-2.0), both unmodified. age 1.1.1 reads and writes the same `age1...` keys that sops uses; upgrade to 1.3.2 only if a feature needs it. |
 
 ### Web, API and shared packages added in S3 to S6 (versions pinned in lockfiles)
 
@@ -64,6 +64,7 @@ Latest stable at pin time; versions live here and in lockfiles, never in plans. 
 | next-intl | MIT | Yes | request-scoped locale, messages from `@designos/i18n` |
 | tailwindcss, @tailwindcss/postcss, postcss | MIT | Yes | logical CSS properties only (RTL) |
 | @fontsource/noto-sans, noto-sans-tamil, noto-sans-arabic | OFL-1.1 | Yes | self-hosted fonts, no Google Fonts requests |
+| lucide-react (1.47.0) | ISC | Yes | icons for the app shell and navigation (Phase 1 S1); tree-shaken per icon, rendered `aria-hidden` next to a text label |
 | openid-client | MIT | Yes | Authorization Code + PKCE against Keycloak (replaces Auth.js, ADR-0002) |
 | jose | MIT | Yes | JWT verification, sealed sessions (A256GCM) |
 | ioredis | MIT | Yes | Valkey client for sessions, tenant cache, BullMQ |

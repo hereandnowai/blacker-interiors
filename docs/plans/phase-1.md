@@ -1,0 +1,110 @@
+# Phase 1 plan: leads, clients and projects
+
+Status: approved by the owner on 2026-10-09 with all defaults in section 6 accepted. The look in section 3 is confirmed on the S1 mock-up before any screen is coded.
+Scope: PRD section 11 Phase 1 (M1 CRM, M2 clients and projects, M15 basics) and the Phase 1 entry in PROMPTS.md.
+
+## 1. What you get at the end
+
+A Blacker staff member can do this on `designos.<base domain>/t/blacker`, in English, Tamil or Arabic:
+
+1. Add a lead (by hand, from a web form, or from a CSV file) and see it on a pipeline board.
+2. Get it assigned automatically, be warned if the same person is already a lead, and be reminded to follow up.
+3. Log calls, notes, meetings and a site visit with its location, and message the lead on WhatsApp in one click.
+4. Move the lead through the stages to Won, and convert it into a client and a project.
+5. Open the project and see its address, areas, budget, style, scope, team and one timeline of everything that happened.
+
+The app also gets a real visual design (section 3). Today's pages are unstyled.
+
+**Exit criteria** (PRD 11 and PROMPTS.md):
+1. Lead to project end to end: the E2E test "create lead, schedule site visit, convert to project" passes for both seeded tenants (Blacker: INR, en/ta, GST, sq.ft; Test Interiors: AED, ar/en, VAT, metric).
+2. Every new table has `tenant_id`, RLS and an isolation test; every mutation writes an audit event.
+3. All new screens work in en, ta and ar (RTL), pass the axe accessibility checks, and are usable with the keyboard only.
+4. Email works through the adapter with the mock in dev and tests; reminders and notifications work with email switched off.
+5. Zero-cost audit, demo script and docs are updated.
+
+## 2. What is not in Phase 1
+
+- Quotes, catalog and prices (Phase 2). Floor plans, design studio, decks, client portal, the self-serve generator and all AI (Phase 3).
+- Meta and Google lead-ad webhooks (Q21: Blacker runs no lead ads; CSV import and web forms only).
+- Importing old data (Q22: none exists).
+- The analytics module (M17, Phase 6). Phase 1 only shows simple counts on the dashboard.
+- No AI anywhere in this phase. Lead scoring is rule-based (section 6, P1-Q2).
+
+## 3. Proposed look (the owner asked me to propose one)
+
+The PRD fixes the building blocks (Tailwind, shadcn/ui, tenant white-labelling, WCAG 2.2 AA, RTL) but not the look. Proposal:
+
+- **Feel:** a calm studio tool. Warm off-white background, white cards with soft borders, generous spacing, one accent colour. It should suit a design firm without competing with the firm's own photos and decks later.
+- **Colour:** the platform accent stays the deep green already used on the buttons. Each workspace can replace it with its own brand colour and logo (PRD D1), so Blacker sees Blacker's colour. Status colours (stage, overdue, won, lost) are fixed and never rely on colour alone.
+- **Layout:** a sidebar on the left (on the right in Arabic) with icons for Dashboard, Leads, Clients, Projects, Settings, Audit log; a top bar with search, workspace switcher, language and the user menu. On a phone the sidebar becomes a bottom bar.
+- **Key screens:** a dashboard with today's follow-ups and pipeline counts; the pipeline as a board of columns with cards you drag (with a keyboard and list alternative); a lead page with details on one side and the activity timeline on the other.
+- **Type:** Noto Sans, already bundled, because it covers Tamil and Arabic. A clearer size scale and heavier headings; no extra font files.
+- **Components:** shadcn/ui components copied into `packages/ui` (they become our code), Radix primitives, Lucide icons.
+- **Light theme only** in Phase 1. A dark theme can follow once the tokens exist.
+
+Before any screen is coded I will show a static mock-up of the dashboard, the pipeline board and a lead page for approval (slice S1).
+
+## 4. Slices
+
+Each slice is DB > API > UI > tests, ends with a commit, and is deployed to the live site so it can be seen. Order is chosen so something visible lands early.
+
+| # | Slice | What you see on the live site |
+|---|---|---|
+| S1 | **Design system and app shell.** Tokens, shadcn/ui components and RTL-aware layout in `packages/ui`; sidebar and top bar; tenant accent colour and logo from tenant settings; restyle Dashboard, Workspace settings and Audit log. Mock-up approved first. | The app looks designed. |
+| S2 | **Leads.** `leads` table (name, phone, email, source, property type and location, budget band, notes, owner, status); list with search (Postgres full-text) and filters; create and edit; permissions `leads.read`, `leads.write`, `leads.assign`, `leads.delete`. | Add and browse leads. |
+| S3 | **Pipeline.** `pipeline_stages` and `lost_reasons` per tenant, seeded with the PRD defaults (Q19) and editable by the admin; board view with drag and drop; stage history. | The pipeline board. |
+| S4 | **Activities and follow-ups.** `activities` (call, note, meeting, site visit with map location, WhatsApp, email); follow-up due dates; "My day" list; SLA timer for first response; reminders run in the worker. Map: Leaflet with OpenStreetMap, address text as the fallback. | A timeline on every lead and a to-do list. |
+| S5 | **Assignment, duplicates, scoring.** Assignment rules (round robin, by source, by area) with manual override; duplicate warning on phone (E.164, tenant default country) and email (Q23) with merge; rule-based lead score; lead source list. | Leads assign themselves; duplicates are flagged. |
+| S6 | **Lead capture.** Public web-form endpoint and a small embeddable form for the firm's website (rate limited, self-hosted captcha, marketing consent recorded in the existing `consents` table); CSV import as a worker job with a preview and error report; walk-in and referral as sources. | Leads arrive without typing them in. |
+| S7 | **Clients.** `clients` (individual or company), `contacts`, `properties`. | Client records. |
+| S8 | **Projects and conversion.** `projects` (address, configuration, areas in mm² shown as sq.ft or sq.m, budget band as minor units + currency, style preferences, scope, status, team) and a unified timeline; "Convert" turns a Won lead into a client, a property and a project in one transaction and carries the history over. | Lead to project, the exit criterion. |
+| S9 | **Notifications (M15 basics).** `packages/integrations/email` adapter: Brevo free tier, Gmail SMTP fallback, mock in dev; the 300 per day Brevo quota metered in `QuotaCounter`, capped per tenant, alert at 80%; in-app notifications; web push (VAPID); per-user preferences; templates per tenant in en, ta, ar; `wa.me` click-to-chat links with templates, logged as activities (Q24). | Reminders reach people. |
+| S10 | **Exit.** E2E for both tenants, i18n completeness check, accessibility checks, zero-cost audit, `docs/demo/phase-1-demo.md`, docs and CLAUDE.md updates. | Demo walkthrough. |
+
+Conventions that apply to every slice (CLAUDE.md): money as integer minor units plus currency code; lengths in millimetres, `numeric(14,3)`; no hardcoded UI strings or hostnames; Zod or DTO validation on all input; long work (imports, notifications) in the worker; typecheck, lint and tests green before every commit.
+
+## 5. New dependencies (licences to be recorded in `docs/dependencies.md` before they are added)
+
+shadcn/ui components (MIT, copied in), Radix UI (MIT), Lucide icons (ISC), TanStack Query (MIT, named in the PRD), dnd-kit (MIT) for the board, libphonenumber-js (MIT) for phone numbers, Papa Parse (MIT) for CSV, Nodemailer (MIT-0) for SMTP, web-push (MPL-2.0), ALTCHA (MIT) for the captcha, Leaflet (BSD-2-Clause). Versions are pinned in `docs/dependencies.md`, not here.
+
+To verify before use: `react-leaflet` is listed as BSD-2-Clause in `docs/dependencies.md`, but I believe recent versions use the Hippocratic License, which is not an open-source licence. If so, plain Leaflet is used without the wrapper.
+
+External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, attribution shown). Both sit behind adapters with a fallback; neither is a hard dependency.
+
+## 6. Questions for the owner (defaults apply if you just say "approved")
+
+| # | Question | Default |
+|---|---|---|
+| P1-Q1 | Is the look in section 3 the right direction? | Yes; refined on the mock-up in S1. |
+| P1-Q2 | Lead scoring: the PRD does not say how. Rule-based points (budget band, source, response speed, site visit done), weights editable by the admin, no AI? | Yes. |
+| P1-Q3 | "Email" as a capture channel: staff log an emailed enquiry by hand in Phase 1; reading a mailbox automatically comes later? | Yes. |
+| P1-Q4 | "Source ROI" needs what each source costs. Record an optional monthly cost per source now and show leads, wins and cost per win; full analytics in Phase 6? | Yes. |
+| P1-Q5 | The "embeddable widget" in Phase 1 is a simple enquiry form; the floor-plan self-serve generator stays in Phase 3? | Yes. |
+| P1-Q6 | Who sees which leads: a sales executive sees their own; a sales manager and the owner see all; other roles see leads only through projects they are on? | Yes. |
+| P1-Q7 | First-response SLA and working calendar: 2 working hours, 6-day week, Tamil Nadu holidays (Q25), editable per tenant? | Yes. |
+| P1-Q8 | Blacker's logo and brand colour (Q15) for the workspace branding. | Placeholder until supplied. |
+
+## 7. What I need from you during the phase
+
+- **Brevo account and SMTP key** before S9 can send real email. Until then everything runs on the mock.
+- **Blacker's logo and brand colour** (P1-Q8) and legal details (Q9, Q15) when convenient.
+- **Deploys.** Claude Code's permission system does not let me start containers on Node A, so each slice goes live when you run one command I give you, or you add a permission rule for it.
+
+## 8. Risks and debts carried in from Phase 0
+
+- **No backups, no second server, no monitoring yet.** Real leads must not go into the live system until the backup setup (onboarding Section 6) is done. I recommend doing it before S2 is used with real data.
+- **Tunnel secret was exposed in chat**; rotation is deferred by the owner and needs a short outage once the app is in use.
+- **The Keycloak admin console is publicly reachable.** Restrict it (Cloudflare Access is free) before real users are added.
+- **Demo data in production:** the seed left a test workspace and `.example` users; remove before pilot use. The demo admin has no second factor.
+- **Build pipeline:** `deploy.yml` uses Docker's classic builder but the Dockerfile needs BuildKit; fix before the CI runner is switched on.
+- **Tamil and Arabic strings** for the new screens are machine-drafted by me and need a native review (same as Q42).
+
+## 9. Progress log
+
+- 2026-10-09, S1 part 1 (done in code): design tokens in `apps/web/src/app/globals.css`; restyled primitives in
+  `packages/ui` with a test that fails on any raw palette colour class; app shell with sidebar (bottom bar on phones),
+  site frame for pages outside a workspace (route group `(site)`), restyled landing, dashboard, settings, audit, admin,
+  privacy and error pages; `lucide-react` icons. Mock-up approved by the owner the same day. Typecheck, lint, unit
+  tests and the production build pass locally; the E2E suite runs in CI.
+- S1 part 2 (next): the workspace's own accent colour from `tenants.branding` (API, validation against the contrast
+  rules, settings form). The workspace logo waits for the files (Q15).

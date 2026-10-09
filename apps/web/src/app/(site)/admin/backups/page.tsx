@@ -16,7 +16,7 @@ export default async function AdminBackups() {
   return (
     <>
       <Card className="mb-6">
-        <p className="text-sm font-medium text-slate-600">{t("admin.latestRestoreTest")}</p>
+        <p className="text-sm font-medium text-muted">{t("admin.latestRestoreTest")}</p>
         <p className="mt-1 text-lg font-semibold">
           {data.latestRestoreTest ? fmt.format(new Date(data.latestRestoreTest)) : t("admin.never")}
         </p>

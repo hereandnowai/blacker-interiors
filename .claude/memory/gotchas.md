@@ -29,3 +29,15 @@ Commit bodies: lines <= 100 chars, subject starts lowercase. Hook output is hidd
 
 ## 2026-10-04: macOS bash 3.2 and zsh quirks
 No `${var^^}` or empty-array `"${a[@]}"` under `set -u` on macOS; `sed -i ''` required; zsh expands unquoted `--include=*.ts`. Tailscale SSH first connect prints a login check URL.
+
+## 2026-10-09: Docker Desktop on the Mac needs the owner's password; use a scratch Postgres for database tests
+`open -a Docker` stalls on a privileged-helper prompt. Homebrew PostgreSQL 14 is installed, so database and API integration tests run against a throwaway cluster on the dev port: `initdb -D <scratch>/pg -U designos_owner --auth=trust -E UTF8 --locale=C`, `pg_ctl -D <scratch>/pg -o "-p 55432 -c listen_addresses=127.0.0.1 -c unix_socket_directories=''" start`, create roles `designos_app` and `designos_platform` (BYPASSRLS), then `pnpm --filter @designos/db run test:integration`. The API suites `leads.test.ts` and `api.test.ts` pass without Valkey; Keycloak and E2E still need CI. `schema:check` regenerates `prisma/schema.prisma` against it (CI uses PostgreSQL 18).
+
+## 2026-10-09: pnpm refuses packages published in the last day
+`pnpm add` of a version newer than the release-age cutoff adds `minimumReleaseAgeExclude` to `pnpm-workspace.yaml`. Do not keep that: pick a version at least a few days old instead.
+
+## 2026-10-09: gitleaks scans ignored files too
+The pre-push guard runs `gitleaks dir .`, so a git-ignored file with a secret (the OpenTofu state) blocks the push. Keep such files outside the repository (`~/designos-keys/`).
+
+## 2026-10-09: the lint-and-commit hook commits each edited file on its own
+Work on a feature branch and squash before pushing (`git reset --soft <base>`, then conventional commits). A failed `prettier --check` in the hook means the file was not committed; run `pnpm exec prettier --write` and carry on.

@@ -108,3 +108,19 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
   tests and the production build pass locally; the E2E suite runs in CI.
 - S1 part 2 (next): the workspace's own accent colour from `tenants.branding` (API, validation against the contrast
   rules, settings form). The workspace logo waits for the files (Q15).
+- 2026-10-09, S2 leads (done in code): migration `0008_leads.sql` (RLS, E.164 phone check, budget in minor units, owner
+  must be a member, built-in full-text search with the `simple` configuration so Tamil and Arabic text is searchable);
+  `findLeads` in `packages/db`; `LeadsController` (list with search, filters and cursor paging, read, create, update,
+  delete) and `GET /members`; lead list, add, view and edit screens in en, ta and ar; money parsing and formatting
+  helpers in `packages/i18n` that never pass an amount through a float. Tests: 80 database integration tests, 12 API
+  integration tests for leads, unit tests, and an end-to-end spec (`apps/web/e2e/phase1-leads.spec.ts`).
+- Decisions taken in S2 (the owner asked for work to continue without a stop for approval):
+  - Record-level rule (P1-Q6) as permissions: `leads.read` shows a user their own leads, `leads.read_all` all of
+    them; `leads.assign` and `leads.delete` are separate. Sales executive: read and write own. Sales manager and
+    owner: everything. A lead the caller may not see is reported as not found.
+  - New permissions reach existing workspaces through `syncSystemRoles`, which runs after the migrations on every
+    deploy. It only adds to system roles, never removes, never touches custom roles, and writes an audit event.
+  - A lead's budget is recorded in the workspace's base currency. A lead needs a name only; phone and e-mail are
+    optional because the PRD does not require either.
+  - The lead `status` (open, won, lost) is a placeholder until S3 adds the configurable pipeline stages.
+- S1 part 2 (workspace accent colour) is deferred until Blacker's brand colour is supplied (Q15).

@@ -1,33 +1,40 @@
-# Session state — 2026-10-09
+# Session state — 2026-10-09 (late)
 
 ## Where we are
-DesignOS is LIVE at `https://designos.ruthranraghavan.com` (landing page, sign-in redirect to Keycloak at `designos-auth.ruthranraghavan.com`). It runs on Node A at commit 5f80627 (the last CI-green commit). This is the Phase 0 foundation only: no Blacker features (Phase 1 not started), no seed data, no login user yet. Not safe for real client data yet: no backups, no Node B, no monitoring.
+DesignOS is LIVE at `https://designos.ruthranraghavan.com` on Node A. Phase 0 is done; Phase 1 is in progress on the branch `feat/phase-1-s1-design-system` (pushed, not merged to `main`).
 
-## What exists now
-- **Cloudflare (owner's personal account, ruthranraghavan@gmail.com, never Shyam's):** account `3724def501a0ce44b6d295b06bd47e16`, zone `ruthranraghavan.com` (`c6671ca32145fb5f8229c582ba453d45`). OpenTofu applied 16 resources: tunnel `designos-prod` (`39c8cfcf-7e9a-4ae7-826e-a5a9449c0798`), 4 CNAMEs (designos, designos-staging, designos-auth, customers), R2 bucket `designos-backups`, SPF + DMARC, sign-in rate limit, 4 zone TLS settings. Fallback origin `customers.ruthranraghavan.com` was added in the dashboard and is NOT in tofu state (next apply will create/adopt it). State is local: `infra/tofu/cloudflare/terraform.tfstate` (git-ignored, not backed up). `terraform.tfvars` filled in (git-ignored); Brevo DKIM still empty.
-- **Keys on the Mac, `~/designos-keys/` (outside the repo):** `master.key` (age master), `cloudflare.sops.env` (API token `designos-opentofu`, expires 2027-10-09, encrypted to master + Node A). Owner also holds in the Passwords app: `pgbackrest-repo1`, `pgbackrest-repo2`, `cloudflare-opentofu-token`.
-- **Node A, all under `~/designos/` (no sudo used):** `repo/` (clone of hnai-research/designos), `secrets/prod.sops.env` (all generated secrets + TUNNEL_TOKEN, encrypted to master + Node A), `dc.sh` (decrypts to a temp env and runs compose in `infra/compose/node-a`), `start.sh` (idempotent bring-up, 5 stages), `build.log`. Age keys in `~/.config/sops/age/` (`keys.txt` = Node A, `ci.key` = runner, to be moved to `/etc/designos/age/ci.key` with sudo at runner install).
-- **Containers (8):** designos-data-{postgres,valkey,seaweedfs,keycloak}-1, designos-app-{api,worker,web}-1, designos-edge-cloudflared-1, on network `designos-net`. Overrides: `POSTGRES_PORT=15432`, `PG_REPL_PORT=15433`, `WIREGUARD_ADDR=127.0.0.1`, `PG_MEM_LIMIT=4g`, `POSTGRES_IMAGE=designos-postgres:18.6` (local image). App images are local tags `127.0.0.1:5000/designos-{api,worker,web}:5f80627` (no registry running).
-- `infra/compose/node-a/.sops.yaml` has the master, Node A and CI public keys; `AGE_PUBKEY_NODE_B` is still a placeholder, so sops encryption inside that directory fails until Node B exists (encrypt elsewhere with `--age`).
+- **S1 design system and app shell:** live (deployed tag `6814589`).
+- **S2 leads** (list, search, add, view, edit, delete; record-level access; money in minor units): built, CI and E2E green at `710b732`; images built on Node A as `6cb6ef4`.
+- **S3 pipeline** (stages, board, move, lost reasons, stage history, pipeline settings): built and pushed as `9365cb1`; local checks green; CI and E2E were started; images building on Node A as `9365cb1`.
+- Not built: S4 activities and follow-ups, S5 assignment/duplicates/scoring, S6 lead capture, S7 clients, S8 projects and conversion, S9 notifications, S10 exit. Phases 2 to 6 not started.
 
-## Permissions that shape how we work
-- Claude Code's auto-mode classifier blocks Claude from `tofu apply` (DNS changes) and from starting containers on Node A. The owner runs those: `ssh hn@ai '~/designos/start.sh'`, and tofu applies from a saved plan file. Read-only checks, builds, file writes and plans work.
-- The connected Chrome extension is a different profile (Shyam's Cloudflare email prefilled), so dashboard work is done by the owner with step-by-step, one-click-at-a-time guidance and screenshots. The owner wants simple words and one step per message.
+## Standing instruction from the owner (2026-10-09)
+"Build all the remaining phases and do not stop." So: no stop for plan approval. Write each phase plan with defaults, record decisions and open questions in `docs/plans/phase-N.md`, and keep going slice by slice. Still pause for: deploys (owner runs the command), accounts only the owner can create (Brevo, Oracle, Groq, AI Studio), AI model choices (Rule 3) and Q32 before Phase 3 planning, and anything irreversible.
+
+## How to work here (learned today)
+- **Deploy:** push the branch; on Node A `git fetch`, `git worktree add ~/designos/build-<sha>`, build the three images with BuildKit tagged `127.0.0.1:5000/designos-{api,worker,web}:<sha>` (Claude may do this); the owner runs `ssh hn@ai '~/designos/deploy.sh <sha>'` (migrations, role sync, health gate, automatic rollback). Claude is blocked from starting containers on Node A and from `tofu apply`.
+- **Tests locally:** scratch PostgreSQL 14 on port 55432 (see gotchas.md) for `@designos/db` and API integration tests; unit tests, typecheck, lint, `next build`. E2E only in CI: `gh workflow run e2e.yml --ref <branch>` (it runs automatically only on `main`).
+- **Hook:** `.claude/hooks/lint-and-commit.sh` commits each edited `.ts/.tsx/.sh` file on its own. Stay on a feature branch and squash into conventional commits before pushing.
+- **Owner:** wants simple words, one step per message, exact commands; never paste secrets in chat; uses the Mac Passwords app.
 
 ## Next steps
-1. Give the owner a way to sign in: decide whether to run the seed (creates Blacker + a test tenant with `.example` users) or create the first real tenant/user; check Keycloak admin access (bootstrap admin `kcadmin`, password in `prod.sops.env`).
-2. Before real data: backups (Section 6, R2 token limited to `designos-backups`), Node B (Oracle account is an owner item), monitoring (`obs.yml`), runner + registry.
-3. Remaining owner items: Oracle account, Brevo key + DKIM, Groq/AI Studio accounts and the Groq ticket, legal entity name (Q9), upload bandwidth (Q1), Tamil/Arabic review (Q42), DMARC to reject after two clean weeks.
-4. Write `docs/plans/phase-1.md` and wait for approval before any Phase 1 code (project rule). This is what the client actually needs to see.
+1. Confirm CI and E2E for `9365cb1`; fix anything red.
+2. Owner deploys the newest green tag and looks at Leads (list and board).
+3. S4 activities and follow-ups (activities table, timeline on the lead, follow-up due dates, "My day", reminders in the worker).
+4. Then S5 to S10 in plan order; S1 part 2 (workspace accent colour) waits for Blacker's brand colour (Q15).
+5. Before real data goes in: backups (onboarding Section 6), then Node B and monitoring.
 
-## Open items the owner deferred or should know
-- **Tunnel secret was pasted into chat** (`random_id` prints it in apply logs). Owner chose to defer rotation (2026-10-09). To fix: switch `main.tf` to `random_bytes` (TODO comment is there), apply, then refresh TUNNEL_TOKEN in `prod.sops.env` and restart cloudflared (short outage).
-- `deploy.yml` builds with the classic builder (`--memory=3g`) but the Dockerfile needs BuildKit (`RUN --mount`). Built with BuildKit by hand; fix before the runner is used.
-- Uncommitted in the repo: `CLAUDE.md` (auto lint/commit hook section), `.claude/` (hook, settings, memory), `docs/dependencies.md`, `docs/runbooks/onboarding-manual-steps.md`, `infra/compose/node-a/.sops.yaml`, `infra/tofu/cloudflare/main.tf` (TODO comment). Local `main` is 1 commit ahead of origin (cac808a, docs).
-- The live site `ruthranraghavan.com` shares the zone: Always Use HTTPS is now on and minimum TLS is 1.2.
+## Open items
+- Tunnel secret exposed in chat; rotation deferred by the owner (TODO in `infra/tofu/cloudflare/main.tf`).
+- Keycloak admin console is publicly reachable; restrict it (Cloudflare Access) before real users.
+- Demo data in production: seeded Blacker and test workspaces, `admin@blacker.example` without MFA.
+- `deploy.yml` uses the classic Docker builder but the Dockerfile needs BuildKit.
+- OpenTofu state lives at `~/designos-keys/tofu/cloudflare.tfstate` on the Mac (not backed up yet); the fallback origin was added in the dashboard and is not in state.
+- Docker Desktop on the Mac was started and is waiting for the owner's password; it is not needed.
+- Lost-reason starter list and other Phase 1 defaults are recorded in `docs/plans/phase-1.md` for the owner to confirm.
+- Tamil and Arabic strings for the new screens are machine-drafted and need review (Q42).
 
 ## Don't redo
-- Do not re-run the CI debugging: replication, backup/PITR and failover-drill smoke scripts all pass; see gotchas.md.
-- Do not push many commits in a row: CI cancels the previous run on the same ref (Actions minutes are limited).
-- Do not regenerate `prod.sops.env`: the database volume was initialised with those passwords.
-- Local Docker on the Mac is not running; heavy verification happens in CI or on Node A.
+- Do not regenerate `~/designos/secrets/prod.sops.env` on Node A: the database was initialised with those passwords.
+- Do not run `infra/scripts/harden-node.sh` on Node A (shared with live apps).
+- Do not push many commits in a row: CI cancels the previous run on the same ref, and Actions minutes are limited.

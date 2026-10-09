@@ -14,6 +14,7 @@ DesignOS is LIVE at `https://designos.ruthranraghavan.com` on Node A, still on t
     rule-based score (worked out in SQL, sortable) with Settings > Lead score; Leads > Sources (monthly cost per source).
 - **S6 lead capture:** built in two parts and pushed as `d2c38bd`; CI and E2E green.
   - Public enquiry form at `/enquiry/<workspace>` (off until switched on under Settings > Enquiry form; proof-of-work captcha, rate limit, embeddable only on the websites the workspace lists); CSV import under Leads > Import (preview, worker job `lead-import`, report of rows with problems).
+- **S7 clients:** built and pushed as `694ba63`; CI and E2E green. Clients (person or company) with contacts and properties; new permissions `clients.*`.
 - Not built: S7 clients, S8 projects and conversion, S9 notifications, S10 exit. Phases 2 to 6 not started.
 
 ## Standing instruction from the owner (2026-10-09)
@@ -29,9 +30,9 @@ DesignOS is LIVE at `https://designos.ruthranraghavan.com` on Node A, still on t
 - **Owner:** wants simple words, one step per message, exact commands; never paste secrets in chat; uses the Mac Passwords app.
 
 ## Next steps
-1. Owner deploys the newest green tag (`d2c38bd`; images for it, `60973b6` and `9b793ae` are on Node A) and looks at Leads: list, board, a lead's activity, My day, Sources, Import, and Settings (Working hours, Lead assignment, Lead score, Enquiry form, Pipeline).
-2. S7 clients (individual or company, contacts, properties).
-3. Then S8 to S10 in plan order; S1 part 2 (workspace accent colour) waits for Blacker's brand colour (Q15).
+1. Owner deploys the newest green tag (`694ba63`; images for it, `d2c38bd`, `60973b6` and `9b793ae` are on Node A) and looks at Leads: list, board, a lead's activity, My day, Sources, Import, and Settings (Working hours, Lead assignment, Lead score, Enquiry form, Pipeline).
+2. S8 projects and "Convert" (a won lead becomes a client, a property and a project), the Phase 1 exit criterion.
+3. Then S9 notifications and S10 exit; S1 part 2 (workspace accent colour) waits for Blacker's brand colour (Q15).
 4. Before real data goes in: backups (onboarding Section 6), then Node B and monitoring.
 
 ## Open items

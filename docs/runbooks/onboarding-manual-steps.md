@@ -36,7 +36,8 @@ Tick each step. A step marked **(blocks)** stops the ones after it.
 ## 4. Cloudflare edge (S9)
 
 1. Copy `infra/tofu/cloudflare/terraform.tfvars.example` to `terraform.tfvars`, fill in account, zone and the Brevo DKIM values.
-2. `tofu init && tofu plan`, read it, then `tofu apply`. This creates the tunnel, the four hostnames, the fallback origin, the R2 bucket and the email records.
+2. `tofu init -backend-config="path=$HOME/designos-keys/tofu/cloudflare.tfstate"` (the state holds the tunnel secret, so it is kept
+   outside the repository and must be backed up with the keys), then `tofu plan`, read it, then `tofu apply`. This creates the tunnel, the four hostnames, the fallback origin, the R2 bucket and the email records.
 3. `tofu output -raw tunnel_token` into `.env.sops` as `TUNNEL_TOKEN`, then start `edge.yml`.
 4. Move the DMARC policy from `quarantine` to `reject` after two clean weeks of reports.
 

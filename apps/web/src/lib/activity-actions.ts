@@ -14,12 +14,15 @@ import {
 const SLUG = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const KINDS = ["call", "note", "meeting", "site_visit", "whatsapp", "email"];
+const COORDINATE = /^-?\d{1,3}(\.\d+)?$/;
 const API_FIELD: Record<string, ActivityField> = {
   kind: "kind",
   summary: "summary",
   dueAt: "when",
   doneAt: "when",
   locationText: "place",
+  latitude: "coordinates",
+  longitude: "coordinates",
   assigneeUserId: "assigneeUserId",
 };
 
@@ -47,7 +50,7 @@ export async function saveActivity(
   const page = `/t/${slug}/leads/${leadId}`;
 
   const values: Record<string, string> = {};
-  for (const key of ["kind", "mode", "when", "summary", "place", "assigneeUserId"])
+  for (const key of ["kind", "mode", "when", "summary", "place", "latitude", "longitude", "assigneeUserId"])
     values[key] = read(formData, key);
   const kind = values.kind ?? "";
   if (!KINDS.includes(kind)) notFound();
@@ -67,9 +70,22 @@ export async function saveActivity(
     if (!at) errors.when = "whenInvalid";
     else if (!planned && at.getTime() > Date.now()) errors.when = "whenFuture";
   } else if (planned) errors.when = "whenRequired";
+  // The spot on the map: both coordinates or neither, and only for the kinds that have a place.
+  let spot: { latitude: number; longitude: number } | null = null;
+  const [lat, lng] = [values.latitude ?? "", values.longitude ?? ""];
+  if (KINDS_WITH_PLACE.includes(kind) && (lat !== "" || lng !== "")) {
+    spot = { latitude: Number(lat), longitude: Number(lng) };
+    const real = COORDINATE.test(lat) && COORDINATE.test(lng);
+    if (!real || Math.abs(spot.latitude) > 90 || Math.abs(spot.longitude) > 180)
+      errors.coordinates = "coordinates";
+  }
   if (Object.keys(errors).length > 0) return fail(errors);
 
   const body: Record<string, unknown> = { kind };
+  if (spot) {
+    body.latitude = Math.round(spot.latitude * 1e6) / 1e6;
+    body.longitude = Math.round(spot.longitude * 1e6) / 1e6;
+  }
   if (values.summary) body.summary = values.summary;
   if (at) body[planned ? "dueAt" : "doneAt"] = at.toISOString();
   if (values.place && KINDS_WITH_PLACE.includes(kind)) body.locationText = values.place;
@@ -112,6 +128,8 @@ function byField(field: ActivityField): ActivityErrorKey {
       return "assigneeInvalid";
     case "kind":
       return "noteNotPlanned";
+    case "coordinates":
+      return "coordinates";
     default:
       return "tooLong";
   }

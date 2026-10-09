@@ -167,11 +167,27 @@ test("the manager logs a note, plans a site visit, finds it on My day and marks 
   await activity.getByLabel("Date and time").fill(anHourAgo);
   await activity.getByLabel("Summary").fill("Measure the kitchen");
   await activity.getByLabel("Place").fill("12 Lake View Road, Anna Nagar");
+  // Mark the spot: the map opens on the workspace's country, and a click places the pin and fills the coordinates.
+  await activity.getByRole("button", { name: "Show the map" }).click();
+  const picker = activity.getByRole("application", { name: "Map" });
+  await expect(picker.getByRole("button", { name: "Zoom in" })).toBeVisible();
+  await picker.click();
+  await expect(activity.getByLabel("Latitude")).toHaveValue(/^\d{1,2}(\.\d+)?$/);
+  await expect(activity.getByLabel("Longitude")).toHaveValue(/^\d{1,3}(\.\d+)?$/);
+  await expectNoA11yViolations(page, "activity form with the map open (en)");
+  // Coordinates can be typed as well; half a pair is refused with the form left as it was.
+  await activity.getByLabel("Longitude").fill("");
+  await save.click();
+  await expect(activity.getByText("Enter both coordinates as numbers")).toBeVisible();
+  await expect(activity.getByLabel("Place")).toHaveValue("12 Lake View Road, Anna Nagar");
+  await activity.getByLabel("Latitude").fill("13.085");
+  await activity.getByLabel("Longitude").fill("80.2101");
   await save.click();
   const todo = activity.getByRole("region", { name: "To do" });
-  await expect(todo.getByText("Site visit", { exact: true })).toBeVisible();
+  await expect(todo).toContainText("Site visit"); // saved as what was chosen, not as the first type in the list
   await expect(todo.getByText("Measure the kitchen")).toBeVisible();
   await expect(todo.getByText("Place: 12 Lake View Road, Anna Nagar")).toBeVisible();
+  await expect(todo.getByText("Coordinates: 13.08500, 80.21010")).toBeVisible();
   await expect(todo.getByText("Overdue")).toBeVisible();
   await expectNoA11yViolations(page, "lead page with activity (en)");
 
@@ -192,6 +208,13 @@ test("the manager logs a note, plans a site visit, finds it on My day and marks 
   await expect(history.getByText("Moved from Lost to Won")).toBeVisible();
   // Finishing the visit was the first contact with this lead.
   await expect(page.getByText(/^Answered /)).toBeVisible();
+  // The marked spot can be looked at on a map, which loads only when asked for.
+  await expect(history.getByRole("application", { name: "Map" })).toHaveCount(0);
+  await history.getByText("Show on map").click();
+  await expect(
+    history.getByRole("application", { name: "Map" }).getByRole("button", { name: "Zoom out" }),
+  ).toBeVisible();
+  await expectNoA11yViolations(page, "lead timeline with a map (en)");
 
   await page.getByRole("button", { name: "العربية" }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");

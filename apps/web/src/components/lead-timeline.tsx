@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { MapDisclosure } from "@/components/map-disclosure";
+import type { MapSettings } from "@/components/map-view";
 import { completeActivity, deleteActivity } from "@/lib/activity-actions";
 import { isOverdue, type Activity, type ActivityKind } from "@/lib/activities";
 import { memberLabel, refLabel, type StageEvent } from "@/lib/leads";
@@ -45,6 +47,7 @@ export async function LeadTimeline({
   activities,
   stageEvents,
   format,
+  map,
   canWrite,
   canRemove,
 }: {
@@ -53,6 +56,8 @@ export async function LeadTimeline({
   activities: Activity[];
   stageEvents: StageEvent[];
   format: (iso: string) => string;
+  /** Null when maps are off: a marked place then shows as its coordinates only. */
+  map: MapSettings | null;
   canWrite: boolean;
   /** Whether the viewer may remove this entry (its author, or someone who may delete leads). */
   canRemove: (activity: Activity) => boolean;
@@ -69,16 +74,43 @@ export async function LeadTimeline({
       <input type="hidden" name="id" value={id} />
     </>
   );
-  const body = (a: Activity) => (
-    <>
-      {a.summary ? <p className="whitespace-pre-line text-ink">{a.summary}</p> : null}
-      {a.location?.text ? (
-        <p className="text-sm text-ink-soft">
-          {t("place")}: {a.location.text}
-        </p>
-      ) : null}
-    </>
-  );
+  const mapLabels = { map: t("map.label"), zoomIn: t("map.zoomIn"), zoomOut: t("map.zoomOut") };
+  const body = (a: Activity) => {
+    const spot =
+      a.location?.latitude != null && a.location.longitude != null
+        ? { latitude: a.location.latitude, longitude: a.location.longitude }
+        : null;
+    return (
+      <>
+        {a.summary ? <p className="whitespace-pre-line text-ink">{a.summary}</p> : null}
+        {a.location?.text ? (
+          <p className="text-sm text-ink-soft">
+            {t("place")}: {a.location.text}
+          </p>
+        ) : null}
+        {spot ? (
+          <p className="text-sm text-ink-soft">
+            {t.rich("map.coordinates", {
+              value: () => (
+                <span dir="ltr">
+                  {spot.latitude.toFixed(5)}, {spot.longitude.toFixed(5)}
+                </span>
+              ),
+            })}
+          </p>
+        ) : null}
+        {spot && map ? (
+          <MapDisclosure
+            settings={map}
+            point={spot}
+            summary={t("map.showOnMap")}
+            unavailable={t("map.unavailable")}
+            labels={mapLabels}
+          />
+        ) : null}
+      </>
+    );
+  };
   const remove = (a: Activity, what: string) =>
     canWrite && canRemove(a) ? (
       <details className="text-sm">

@@ -32,7 +32,8 @@ export function securityHeaders(env: {
     ["X-Content-Type-Options", "nosniff"],
     ["Referrer-Policy", "strict-origin-when-cross-origin"],
     ["X-Frame-Options", "DENY"],
-    ["Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()"],
+    // Geolocation is for "Use my location" when marking a site visit on the map; the browser still asks the user.
+    ["Permissions-Policy", "camera=(), microphone=(), geolocation=(self), payment=()"],
     ["Cross-Origin-Opener-Policy", "same-origin"],
     [
       "Content-Security-Policy",

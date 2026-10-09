@@ -392,7 +392,8 @@
       "assignForbidden": "You are not allowed to give follow-ups to other people.",
       "assigneeInvalid": "Choose an active member of this workspace.",
       "tooLong": "This text is too long.",
-      "generic": "This could not be saved. Please try again."
+      "generic": "This could not be saved. Please try again.",
+      "coordinates": "Enter both coordinates as numbers, for example 13.0850 and 80.2101, or leave both empty."
     },
     "myDay": {
       "title": "My day",
@@ -400,6 +401,23 @@
       "later": "Coming up later: {count}",
       "waiting": "Waiting for a first response",
       "answerBy": "Answer by {when}"
+    },
+    "map": {
+      "title": "Spot on the map",
+      "hint": "Click the map to place the pin, or use your location. You can also type the coordinates.",
+      "show": "Show the map",
+      "hide": "Hide the map",
+      "useMyLocation": "Use my location",
+      "clear": "Remove the pin",
+      "latitude": "Latitude",
+      "longitude": "Longitude",
+      "label": "Map",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "showOnMap": "Show on map",
+      "coordinates": "Coordinates: <value></value>",
+      "locationFailed": "Your location could not be read. Click the map or type the coordinates instead.",
+      "unavailable": "The map is not available right now. The place is still saved."
     }
   },
   "workingHours": {

@@ -4806,12 +4806,35 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "center": {
+                      "type": "object",
+                      "properties": {
+                        "latitude": {
+                          "type": "number"
+                        },
+                        "longitude": {
+                          "type": "number"
+                        },
+                        "zoom": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "latitude",
+                        "longitude",
+                        "zoom"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "enabled",
                     "attribution",
-                    "maxZoom"
+                    "maxZoom",
+                    "center"
                   ],
                   "additionalProperties": false
                 }

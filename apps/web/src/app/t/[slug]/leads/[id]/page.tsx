@@ -5,7 +5,7 @@ import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActivityForm } from "@/components/activity-form";
 import { LeadTimeline } from "@/components/lead-timeline";
-import { ACTIVITY_KINDS, type ActivityList } from "@/lib/activities";
+import { ACTIVITY_KINDS, type ActivityList, type MapConfig } from "@/lib/activities";
 import { deleteLead, moveLead } from "@/lib/lead-actions";
 import { apiFetch, getMe } from "@/lib/api";
 import {
@@ -37,10 +37,11 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
   const canWrite = me.permissions.includes("leads.write");
   // Follow-ups can be given to someone else only by a person who may assign leads and may see the member list.
   const canAssign = me.permissions.includes("leads.assign") && me.permissions.includes("users.read");
-  const [pipeline, history, activities, members] = await Promise.all([
+  const [pipeline, history, activities, mapConfig, members] = await Promise.all([
     apiFetch<Pipeline>("/pipeline", { tenant: slug, returnTo }),
     apiFetch<{ items: StageEvent[] }>(`/leads/${lead.id}/history`, { tenant: slug, returnTo }),
     apiFetch<ActivityList>(`/leads/${lead.id}/activities`, { tenant: slug, returnTo }),
+    apiFetch<MapConfig>("/map/config", { tenant: slug, returnTo }),
     canWrite && canAssign
       ? apiFetch<{ items: Member[] }>("/members", { tenant: slug, returnTo })
       : Promise.resolve(null),
@@ -51,6 +52,19 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
     timeStyle: "short",
     timeZone: activities.timezone,
   });
+  // Maps: tiles come from this app's own address. A new pin starts near the last place marked on this lead, if any.
+  const mapSettings = mapConfig.enabled
+    ? {
+        tileUrl: `/t/${slug}/map-tiles/{z}/{x}/{y}`,
+        attribution: mapConfig.attribution,
+        maxZoom: mapConfig.maxZoom,
+      }
+    : null;
+  const lastSpot = activities.items.find((a) => a.location?.latitude != null)?.location;
+  const mapStart =
+    lastSpot?.latitude != null && lastSpot.longitude != null
+      ? { latitude: lastSpot.latitude, longitude: lastSpot.longitude, zoom: 15 }
+      : mapConfig.center;
   const property = propertyText(lead);
   const notSet = <span className="font-normal text-muted">{t("notSet")}</span>;
   const ltr = (value: string | null) => (value ? <span dir="ltr">{value}</span> : notSet);
@@ -220,6 +234,7 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
                   kinds={ACTIVITY_KINDS}
                   timezone={activities.timezone}
                   me={me.userId}
+                  {...(mapSettings ? { map: { settings: mapSettings, start: mapStart } } : {})}
                   {...(members
                     ? { members: members.items.map((m) => ({ userId: m.userId, label: memberLabel(m) })) }
                     : {})}
@@ -233,6 +248,7 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
             activities={activities.items}
             stageEvents={history.items}
             format={(iso) => when.format(new Date(iso))}
+            map={mapSettings}
             canWrite={canWrite}
             canRemove={(a) => a.createdBy === me.userId || me.permissions.includes("leads.delete")}
           />

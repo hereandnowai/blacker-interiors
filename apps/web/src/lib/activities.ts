@@ -34,6 +34,14 @@ export interface FollowUpList {
   timezone: string;
 }
 
+/** What the API says about maps for this workspace (`GET /map/config`). */
+export interface MapConfig {
+  enabled: boolean;
+  attribution: string;
+  maxZoom: number;
+  center: { latitude: number; longitude: number; zoom: number };
+}
+
 /** A follow-up that is still to do and whose time has passed. */
 export const isOverdue = (a: Pick<Activity, "dueAt" | "doneAt">, now = Date.now()): boolean =>
   a.doneAt === null && a.dueAt !== null && new Date(a.dueAt).getTime() < now;

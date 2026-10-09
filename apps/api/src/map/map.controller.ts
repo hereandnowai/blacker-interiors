@@ -32,7 +32,16 @@ const mapConfig = z.object({
   enabled: z.boolean(),
   attribution: z.string(),
   maxZoom: z.number().int(),
+  /** Where a map opens when nothing has been marked yet: the workspace's country, seen from far enough to find a city. */
+  center: z.object({ latitude: z.number(), longitude: z.number(), zoom: z.number().int() }),
 });
+
+/** Rough middle of each launch market; anywhere else starts from the whole world. */
+const REGION_VIEW: Record<string, z.infer<typeof mapConfig>["center"]> = {
+  IN: { latitude: 22.6, longitude: 79, zoom: 5 },
+  AE: { latitude: 24.4, longitude: 54.4, zoom: 7 },
+};
+const WORLD_VIEW = { latitude: 20, longitude: 0, zoom: 2 };
 
 /**
  * Map tiles for the app's own maps (PRD 4.5 Maps: Leaflet with OpenStreetMap, address text as the fallback). The
@@ -55,10 +64,18 @@ export class MapController {
   @TenantMember()
   @Get("config")
   @ApiZodResponse(200, mapConfig)
-  config(): z.infer<typeof mapConfig> {
-    return this.tiles
-      ? { enabled: true, attribution: this.tiles.attribution, maxZoom: this.tiles.maxZoom }
-      : { enabled: false, attribution: "", maxZoom: 0 };
+  async config(): Promise<z.infer<typeof mapConfig>> {
+    if (!this.tiles) return { enabled: false, attribution: "", maxZoom: 0, center: WORLD_VIEW };
+    const id = requestContext.requireTenant().id;
+    const tenant = await this.tdb.run((tx) =>
+      tx.tenants.findUnique({ where: { id }, select: { region: true } }),
+    );
+    return {
+      enabled: true,
+      attribution: this.tiles.attribution,
+      maxZoom: this.tiles.maxZoom,
+      center: REGION_VIEW[tenant?.region.trim() ?? ""] ?? WORLD_VIEW,
+    };
   }
 
   @TenantMember()

@@ -39,3 +39,24 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
+
+/*
+ * Maps (Leaflet). The pin takes the workspace's accent colour; links and the attribution use our tokens so that they
+ * meet the same contrast rules as the rest of the app.
+ */
+.designos-map-pin {
+  color: var(--color-accent);
+  background: none;
+  border: 0;
+}
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: var(--color-tint);
+}
+.leaflet-container a {
+  color: var(--color-ink);
+}
+.leaflet-container .leaflet-control-attribution {
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+}

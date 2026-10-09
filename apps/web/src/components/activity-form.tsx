@@ -3,6 +3,8 @@
 import { buttonClass, focusRing, inputClass } from "@designos/ui";
 import { useTranslations } from "next-intl";
 import { useActionState, useState, useSyncExternalStore, type ReactNode } from "react";
+import { MapPicker } from "@/components/map-picker";
+import type { MapPoint, MapSettings } from "@/components/map-view";
 import { saveActivity } from "@/lib/activity-actions";
 import { useFormSubmit } from "@/lib/use-form-submit";
 import { KINDS_WITH_PLACE, type ActivityField, type ActivityFormState } from "@/lib/activity-form-state";
@@ -16,6 +18,8 @@ export interface ActivityFormProps {
   /** Offered only to people who may give follow-ups to others; `me` is chosen to begin with. */
   members?: { userId: string; label: string }[];
   me: string;
+  /** Present when maps are on: the place of a visit or meeting can then be marked on a map. */
+  map?: { settings: MapSettings; start: MapPoint & { zoom: number } };
 }
 
 const subscribe = (): (() => void) => () => undefined;
@@ -176,6 +180,14 @@ export function ActivityForm(props: ActivityFormProps) {
             t("placeHint"),
           )
         : null}
+      {props.map && interactive && KINDS_WITH_PLACE.includes(kind) ? (
+        <MapPicker
+          settings={props.map.settings}
+          start={props.map.start}
+          initial={{ latitude: v("latitude"), longitude: v("longitude") }}
+          error={error("coordinates")}
+        />
+      ) : null}
       {props.members && (!interactive || planned)
         ? field("assigneeUserId", t("assignee"), ({ id, describedBy, invalid }) => (
             <select

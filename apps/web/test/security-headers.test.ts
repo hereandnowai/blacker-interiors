@@ -24,6 +24,7 @@ describe("security headers", () => {
     expect(h["Content-Security-Policy"]).toContain("frame-ancestors 'none'");
     expect(h["X-Content-Type-Options"]).toBe("nosniff");
     expect(h["Permissions-Policy"]).toContain("camera=()");
+    expect(h["Permissions-Policy"]).toContain("geolocation=(self)"); // our own pages only, never an embedded one
   });
 
   it("sends HSTS only when the public URL is https", () => {

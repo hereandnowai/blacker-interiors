@@ -67,8 +67,15 @@ describe("map tiles through the adapter", () => {
 
   it("tells the app that maps are on, with the attribution to show", async () => {
     const res = await call(h, "/map/config", EXEC).expect(200);
-    expect(res.body).toEqual({ enabled: true, attribution: "© Test map", maxZoom: 18 });
+    expect(res.body).toEqual({
+      enabled: true,
+      attribution: "© Test map",
+      maxZoom: 18,
+      center: { latitude: 22.6, longitude: 79, zoom: 5 }, // India
+    });
     await call(h, "/map/config", DESIGNER).expect(200); // any member of the workspace
+    const uae = await call(h, "/map/config", UAE, "test-interiors").expect(200);
+    expect(uae.body.center).toEqual({ latitude: 24.4, longitude: 54.4, zoom: 7 });
     await h.http().get("/t/blacker/map/config").set("Host", PLATFORM).expect(401);
     await call(h, "/map/config", UAE).expect(403); // not a member of this workspace
   });
@@ -132,6 +139,7 @@ describe("maps switched off", () => {
         enabled: false,
         attribution: "",
         maxZoom: 0,
+        center: { latitude: 20, longitude: 0, zoom: 2 },
       });
       const res = await call(h, "/map/tiles/1/0/0", EXEC).expect(404);
       expect(res.body.error.code).toBe("map_off");

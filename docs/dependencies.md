@@ -174,7 +174,7 @@ Build scripts: `esbuild`, `lefthook`, `prisma`, `@prisma/engines`, `msgpackr-ext
 | `@getbrevo/brevo` or Resend SDK | MIT | Yes | behind email adapter; free tiers: Brevo 300 emails/day, Resend 100/day and 3,000/month |
 | web-push | MIT | Yes | VAPID |
 | ics | ISC | Yes | calendar attachments |
-| Leaflet, react-leaflet | BSD-2-Clause | Yes | tiles from OpenStreetMap: ODbL data; tile usage policy requires attribution and low volume (self-host tiles or switch providers if volume grows) |
+| Leaflet 1.9.4 (`leaflet`, with `@types/leaflet` 1.9.22, MIT, development only) | BSD-2-Clause | Yes | used directly, without the `react-leaflet` wrapper (not needed, and its recent versions are under the Hippocratic License, which is not an open-source licence). Tiles from OpenStreetMap: ODbL data; the tile usage policy requires attribution and low volume. Tiles go through `packages/integrations/maps` and the API (`GET /map/tiles`): cached for a week, metered per workspace per day in `QuotaCounter` (`MAP_TILES_DAILY_CAP`, default 3,000), mock provider in development and tests, and `MAP_TILES_PROVIDER=off` or a failure falls back to the address text. Self-host tiles or switch provider by changing `MAP_TILES_URL` if volume grows |
 | altcha, `altcha-lib` | MIT | Yes | self-hosted captcha |
 | tesseract.js + Tesseract OCR engine + tessdata (eng, tam, hin, ara) | Apache-2.0 (all three) | Yes | local, non-AI redaction of personal text before cloud AI calls (ADR-0011); runs in `apps/worker`; not an AI provider under Rule 1 (Q40 confirmation pending) |
 | papaparse | MIT | Yes | CSV import |

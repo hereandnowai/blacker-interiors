@@ -179,3 +179,22 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
   - Someone who sees all leads also gets the unassigned waiting leads on "My day", since nobody else will.
   - Every database connection of the app is pinned to UTC (see gotchas): the database driver misreads timestamps on a
     server set to another time zone. Production and CI already run in UTC; this makes it independent of the server.
+- 2026-10-10, S4 part 3, the map for site visits (done in code): `packages/integrations/maps` (tile adapter: an HTTP
+  tile server, a mock, or off); migration `0012_quota_insert.sql` and `consumeQuota` in `packages/db`; `GET
+  /map/config` and `GET /map/tiles/:z/:x/:y` in the API; in the web app a same-origin tile address, a Leaflet map to
+  mark the spot of a site visit or meeting (click, "Use my location", or typed coordinates) and "Show on map" on the
+  timeline. Tests: unit (adapter, cache, env), database (quota), API (cache, quota, failure, off) and end to end with
+  the mock provider.
+- Decisions taken in S4 part 3:
+  - The browser never calls the tile server. The API fetches each tile once, keeps it for a week and counts it against
+    the workspace's daily quota (3,000 tiles by default); at 80% an audit event is written, and over the quota the map
+    shows grey squares and a notice while the place stays saved as text and coordinates. This follows the rule that
+    every external service sits behind an adapter with a mock, a fallback and a metered quota (PRD 4.5), keeps staff
+    IP addresses away from the tile server, and keeps the content security policy closed.
+  - Plain Leaflet, no `react-leaflet` wrapper (licence). The map loads only when someone asks for it.
+  - No address search: that would be another external service (a geocoder). The spot is marked by a click, by the
+    device's location, or by typing coordinates; the map opens on the workspace's country, or near the last spot
+    marked. The Permissions-Policy header now allows geolocation for our own pages; the browser still asks the user.
+  - In production the tile server is OpenStreetMap's, set in `infra/compose/node-a/app.yml`; `MAP_TILES_PROVIDER=off`
+    in the env file switches maps off. The 80% mark is recorded in the audit log only; an alert to a person comes with
+    notifications (S9).

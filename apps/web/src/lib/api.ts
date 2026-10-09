@@ -121,6 +121,47 @@ export async function rawApi<T>(
   }
 }
 
+/**
+ * Fetches a binary resource (a map tile) from the API for the signed-in user. Returns the status with no body when the
+ * API refuses or fails, so the caller can pass the status on; null when nobody is signed in.
+ */
+export async function rawApiBytes(
+  path: string,
+  tenant: string,
+): Promise<{ status: number; contentType: string; body: Buffer } | null> {
+  const token = await accessToken();
+  if (!token) return null;
+  const e = env();
+  const url = new URL(`/t/${encodeURIComponent(tenant)}${path}`, e.API_INTERNAL_URL);
+  const send = url.protocol === "https:" ? httpsRequest : httpRequest;
+  return new Promise((resolve) => {
+    const req = send(
+      url,
+      { method: "GET", headers: { Authorization: `Bearer ${token}`, Host: e.platformHost }, timeout: 10_000 },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => {
+          const status = res.statusCode ?? 502;
+          const ok = status >= 200 && status < 300;
+          resolve({
+            status,
+            contentType: ok ? (res.headers["content-type"] ?? "application/octet-stream") : "",
+            body: ok ? Buffer.concat(chunks) : Buffer.alloc(0),
+          });
+        });
+      },
+    );
+    req.on("timeout", () => {
+      req.destroy(new Error("API request timed out"));
+    });
+    req.on("error", () => {
+      resolve({ status: 502, contentType: "", body: Buffer.alloc(0) });
+    });
+    req.end();
+  });
+}
+
 /** Page-level API access: 401 sends the user to sign in, 403 and 404 render the matching Next.js pages. */
 export async function apiFetch<T>(
   path: string,

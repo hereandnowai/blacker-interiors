@@ -30,6 +30,12 @@ export {
 export {
   ACTIVITY_KINDS,
   ACTIVITY_KINDS_WITH_PLACE,
+  ASSIGNMENT_RULE_FIELDS,
+  DEFAULT_ASSIGNMENT,
+  assignmentSchema,
+  matchAssignmentRule,
+  type AssignmentRuleField,
+  type AssignmentSettings,
   LEAD_PROPERTY_TYPES,
   LEAD_SOURCES,
   LEAD_STATUSES,

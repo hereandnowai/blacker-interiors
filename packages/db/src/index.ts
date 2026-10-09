@@ -41,3 +41,11 @@ export {
 } from "./sla.js";
 export { consumeQuota, type QuotaResult } from "./quota.js";
 export { findDuplicateLeads, mergeLeads, type DuplicateLead, type MergeResult } from "./duplicates.js";
+export {
+  assignLead,
+  assignmentSettings,
+  leadTakers,
+  saveAssignment,
+  ASSIGNMENT_KEY,
+  type LeadTaker,
+} from "./assignment.js";

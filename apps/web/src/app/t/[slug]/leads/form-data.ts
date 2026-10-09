@@ -15,7 +15,13 @@ export async function leadFormProps(
   const tenant = await apiFetch<{ baseCurrency: string }>("/tenant", { tenant: slug, returnTo });
   const currency = lead?.budgetCurrency ?? tenant.baseCurrency;
   let members: LeadFormProps["members"];
+  let autoAssign = false;
   if (me.permissions.includes("leads.assign")) {
+    const rules = await rawApi<{ rules: unknown[]; roundRobin: unknown[] }>("/crm/assignment", slug);
+    if (rules?.status === 200) {
+      const body = rules.body as { rules: unknown[]; roundRobin: unknown[] };
+      autoAssign = body.rules.length > 0 || body.roundRobin.length > 0;
+    }
     const result = await rawApi<{ items: Member[] }>("/members", slug);
     const items = result?.status === 200 ? (result.body as { items: Member[] }).items : [];
     members = items.map((m) => ({ userId: m.userId, label: memberLabel(m) }));
@@ -29,6 +35,7 @@ export async function leadFormProps(
     sources: LEAD_SOURCES,
     propertyTypes: LEAD_PROPERTY_TYPES,
     ...(members ? { members } : {}),
+    autoAssign,
     initial: {
       name: lead?.name ?? "",
       phone: lead?.phone ?? "",

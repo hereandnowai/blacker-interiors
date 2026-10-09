@@ -15,6 +15,7 @@ import {
 } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import {
+  assignLead,
   awaitingFirstResponse,
   crmSettings,
   findDuplicateLeads,
@@ -209,6 +210,14 @@ export class LeadsController {
     return this.tdb.run(async (tx) => {
       const defaults = await this.tenantDefaults(tx);
       if (owner) await this.assertMember(tx, owner);
+      // No owner given: the workspace's assignment rules decide (by source or area, then round robin), if it has any.
+      const assigned =
+        owner ??
+        (await assignLead(tx, tenantId, {
+          source: body.source,
+          city: body.city ?? null,
+          locality: body.locality ?? null,
+        }));
       const hasBudget = body.budgetMinMinor != null || body.budgetMaxMinor != null;
       // A new lead starts in the first open stage (creating the default pipeline for a workspace that has none yet).
       const first = (await getPipeline(tx, tenantId)).stages.find((s) => s.kind === "open");
@@ -229,7 +238,7 @@ export class LeadsController {
           budget_max_minor: body.budgetMaxMinor ?? null,
           budget_currency: hasBudget ? defaults.currency : null,
           notes: body.notes ?? null,
-          owner_user_id: owner,
+          owner_user_id: assigned,
           // The first-response timer starts now and runs in the workspace's working hours only.
           first_response_due_at: firstResponseDue(await crmSettings(tx, tenantId), new Date()),
           created_by: v.userId,

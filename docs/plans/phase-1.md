@@ -210,3 +210,17 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
   - Merging keeps the lead you are on (its stage, owner and existing details), fills its gaps from the other, keeps
     both sets of notes, moves the other's activities and history over, and removes the other. It needs `leads.delete`
     (owner, sales manager). What the removed lead was is kept in the audit log.
+- 2026-10-10, S5 part 2, assignment rules (done in code): the settings schema and rule matching in `packages/config`;
+  `assignLead`, `leadTakers`, `saveAssignment` in `packages/db`; `GET` and `PUT /crm/assignment`; a new lead without an
+  owner is assigned when it is created; Settings has a Lead assignment page (rules by source, city or locality, and
+  the people who take turns). Tests: unit, database (also leads arriving together), API and end to end.
+- Decisions taken in S5 part 2:
+  - Rules are tried first, from the top (source, city or locality; places compared without regard to case); if none
+    fits, the people ticked for "Take turns" get leads one after the other. With nothing set up, leads stay unassigned,
+    as before.
+  - An owner chosen by hand always wins, and a sales executive's own new lead stays theirs. With rules in place the
+    empty owner choice on the form reads "Assign automatically".
+  - Only people who can work on leads take part (active members whose role includes `leads.read`). Someone who has
+    left is skipped without changing the saved settings.
+  - The settings are read and changed by whoever may assign leads (`leads.assign`: owner, sales manager). No new
+    permission.

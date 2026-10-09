@@ -249,6 +249,50 @@ test("the manager is warned about a duplicate lead and merges it", async ({ page
   await expect(page.getByText("No leads match these filters.")).toBeVisible();
 });
 
+test("the manager sets up lead assignment and a new lead is assigned by it", async ({ page }) => {
+  await signIn(page, USERS.sales);
+  await page.goto("/t/blacker/settings");
+  await page.getByRole("link", { name: "Lead assignment" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Lead assignment" })).toBeVisible();
+  await expect(page.getByText("No rules yet.")).toBeVisible();
+  await expectNoA11yViolations(page, "lead assignment (en)");
+
+  // A rule: walk-in leads go to the admin. Everything else: the sales manager takes every turn.
+  const bySource = page.getByRole("form", { name: "Add a rule by source" });
+  await bySource.getByLabel("Source").selectOption({ label: "Walk-in" });
+  await bySource.getByLabel("Person").selectOption({ label: "Blacker Admin" });
+  await bySource.getByRole("button", { name: "Add rule" }).click();
+  const rules = page.getByRole("table", { name: "Rules" });
+  await expect(rules.getByRole("row").nth(1)).toContainText("Source is Walk-in");
+  await expect(rules.getByRole("row").nth(1)).toContainText("Blacker Admin");
+  await page.getByLabel("Blacker Sales").check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  await expect(page.getByLabel("Blacker Sales")).toBeChecked();
+
+  const assigned = `Assigned ${NAME.slice(-6)}`;
+  await page.goto("/t/blacker/leads/new");
+  await expect(page.getByLabel("Owner")).toContainText("Assign automatically");
+  await page.getByLabel("Name", { exact: true }).fill(assigned);
+  await page.getByLabel("Source").selectOption({ label: "Walk-in" });
+  await page.getByRole("button", { name: "Save lead" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: assigned })).toBeVisible();
+  await expect(page.getByText("Blacker Admin")).toBeVisible(); // the rule decided, not the round
+
+  // Put things back so that the other tests start from "no automatic assignment".
+  await page.goto("/t/blacker/settings/assignment");
+  await page.getByRole("button", { name: "Remove rule 1" }).click();
+  await expect(page.getByText("No rules yet.")).toBeVisible();
+  await page.getByLabel("Blacker Sales").uncheck();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByLabel("Blacker Sales")).not.toBeChecked();
+  await page.goto(`/t/blacker/leads?q=${encodeURIComponent(assigned)}`);
+  await page.getByRole("link", { name: assigned }).click();
+  await page.getByText("Delete lead").click();
+  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await page.waitForURL(/\/t\/blacker\/leads$/);
+});
+
 test("working hours are shown to a manager, who cannot change them", async ({ page }) => {
   await signIn(page, USERS.sales);
   await page.goto("/t/blacker/settings");

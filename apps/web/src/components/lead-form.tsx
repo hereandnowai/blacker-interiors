@@ -18,6 +18,8 @@ export interface LeadFormProps {
   propertyTypes: readonly string[];
   /** Offered only to people who may assign leads. */
   members?: { userId: string; label: string }[];
+  /** The workspace assigns new leads by its own rules: leaving the owner empty then means "assign automatically". */
+  autoAssign?: boolean;
   cancelHref: string;
 }
 
@@ -149,7 +151,7 @@ export function LeadForm(props: LeadFormProps) {
                 "ownerUserId",
                 t("owner"),
                 props.members.map((m) => ({ value: m.userId, label: m.label })),
-                t("unassigned"),
+                props.autoAssign && !props.id ? t("assignAutomatically") : t("unassigned"),
               )
             : null}
         </div>

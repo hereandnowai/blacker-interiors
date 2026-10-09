@@ -318,7 +318,8 @@
       "mergeLabel": "Merge {name} into this lead",
       "mergeConfirm": "The other lead's activities and history move here, missing details are filled in, and the other lead is removed. This cannot be undone.",
       "mergeYes": "Yes, merge"
-    }
+    },
+    "assignAutomatically": "Assign automatically"
   },
   "pipeline": {
     "title": "Pipeline",
@@ -456,6 +457,40 @@
       "minutes": "Enter a whole number of minutes, 1 or more.",
       "holidays": "Line {line} is not a date. Write dates like 2026-10-20 or 01-26.",
       "generic": "The working hours could not be saved. Please try again."
+    }
+  },
+  "assignment": {
+    "title": "Lead assignment",
+    "open": "Lead assignment",
+    "subtitle": "Who gets a new lead that arrives without an owner. An owner chosen by hand always wins.",
+    "roundTitle": "Take turns",
+    "roundHint": "New leads go to the people ticked here, one after the other. Tick nobody to leave new leads unassigned.",
+    "roundSave": "Save",
+    "rulesTitle": "Rules",
+    "rulesHint": "Rules are checked first, from the top. The first one that fits decides.",
+    "rulesEmpty": "No rules yet.",
+    "when": "When",
+    "goesTo": "Goes to",
+    "actions": "Actions",
+    "whenSource": "Source is {value}",
+    "whenCity": "City is {value}",
+    "whenLocality": "Locality is {value}",
+    "remove": "Remove",
+    "removeLabel": "Remove rule {number}",
+    "addBySource": "Add a rule by source",
+    "addByArea": "Add a rule by area",
+    "source": "Source",
+    "areaKind": "Area",
+    "city": "City",
+    "locality": "Locality",
+    "areaName": "Name of the city or locality",
+    "person": "Person",
+    "add": "Add rule",
+    "saved": "Saved.",
+    "errors": {
+      "member": "That person can no longer be given leads. Choose someone else.",
+      "value": "Enter the name of the city or locality.",
+      "generic": "The change could not be saved. Please try again."
     }
   }
 }

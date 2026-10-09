@@ -36,6 +36,11 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
             <Link href={`/t/${slug}/settings/working-hours`} className={buttonClass("secondary")}>
               {t("workingHours.open")}
             </Link>
+            {me.permissions.includes("leads.assign") ? (
+              <Link href={`/t/${slug}/settings/assignment`} className={buttonClass("secondary")}>
+                {t("assignment.open")}
+              </Link>
+            ) : null}
             {me.permissions.includes("pipeline.manage") ? (
               <Link href={`/t/${slug}/settings/pipeline`} className={buttonClass("secondary")}>
                 {t("pipeline.open")}

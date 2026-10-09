@@ -20,6 +20,8 @@ export const jobSchemas = {
    * schedule and carries no tenant: the processor walks the workspaces and pins each one in turn.
    */
   "crm-reminders": z.object({ followUpLeadMinutes: z.number().int().min(0).max(1_440).default(15) }),
+  /** Creates the leads of a CSV import that the API has checked and queued (Phase 1 S6). */
+  "lead-import": tenantEnvelope.extend({ importId: uuid }),
 } as const;
 
 /** Jobs the worker schedules for itself: name, how often, and the payload. */

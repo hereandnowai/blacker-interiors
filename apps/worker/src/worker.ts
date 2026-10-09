@@ -2,13 +2,21 @@ import { Queue, UnrecoverableError, Worker, type ConnectionOptions, type Job } f
 import { Redis } from "ioredis";
 import { isJobName, jobSchemas, QUEUES, RECURRING_JOBS } from "./jobs.js";
 import type { WorkerTelemetry } from "./telemetry.js";
-import { auditExport, crmReminders, noop, type Deps } from "./processors.js";
+import { auditExport, crmReminders, leadImport, noop, type Deps } from "./processors.js";
 
 /** Malformed jobs never succeed on retry, so BullMQ must fail them immediately. */
 export class InvalidJobError extends UnrecoverableError {}
 
-/** Validates the payload with the job's schema, then dispatches. Unknown names and bad payloads fail permanently. */
-export async function dispatch(deps: Deps, name: string, rawData: unknown): Promise<unknown> {
+/**
+ * Validates the payload with the job's schema, then dispatches. Unknown names and bad payloads fail permanently.
+ * `meta.lastAttempt` tells a job that no retry will follow this run.
+ */
+export async function dispatch(
+  deps: Deps,
+  name: string,
+  rawData: unknown,
+  meta: { lastAttempt: boolean } = { lastAttempt: true },
+): Promise<unknown> {
   if (!isJobName(name)) throw new InvalidJobError(`Unknown job: ${name}`);
   const parsed = jobSchemas[name].safeParse(rawData);
   if (!parsed.success) {
@@ -23,6 +31,8 @@ export async function dispatch(deps: Deps, name: string, rawData: unknown): Prom
       return auditExport(deps, parsed.data as never);
     case "crm-reminders":
       return crmReminders(deps, parsed.data as never);
+    case "lead-import":
+      return leadImport(deps, parsed.data as never, meta);
   }
 }
 
@@ -58,7 +68,8 @@ export function createWorker(
   concurrency = 4,
   telemetry?: WorkerTelemetry,
 ): Worker {
-  const run = (job: Job): Promise<unknown> => dispatch(deps, job.name, job.data);
+  const run = (job: Job): Promise<unknown> =>
+    dispatch(deps, job.name, job.data, { lastAttempt: job.attemptsMade + 1 >= (job.opts.attempts ?? 1) });
   return new Worker(
     QUEUES.default,
     (job: Job) => (telemetry ? telemetry.instrument(job.name, () => run(job)) : run(job)),

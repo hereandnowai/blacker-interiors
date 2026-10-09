@@ -7,6 +7,8 @@ import { METRICS, TRACING } from "./tokens.js";
 /** Shared by main.ts and the integration tests so both run the same pipeline. */
 export function configureApp(app: NestExpressApplication): void {
   app.set("trust proxy", 1); // exactly one hop: cloudflared on the same host
+  // A CSV import arrives as text inside JSON (at most 1 MB of file); everything else is far below this.
+  app.useBodyParser("json", { limit: "2mb" });
   const probes = ["/healthz", "/readyz", "/metrics"];
   // Measurement first, so every request is counted and traced, including 404s from tenant resolution.
   app.use(app.get<Metrics>(METRICS).middleware());

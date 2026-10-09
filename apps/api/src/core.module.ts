@@ -8,11 +8,13 @@ import { KeycloakPrincipalResolver } from "./auth/keycloak-principal.resolver.js
 import { TenantDb } from "./tenancy/tenant-db.service.js";
 import { TenantResolver } from "./tenancy/tenant-resolver.js";
 import { createMetrics, initTracing, type Metrics, type Tracing } from "@designos/observability";
+import { createBullJobQueue, type JobQueue } from "./imports/job-queue.js";
 import { createValkeyTileCache, type TileCache } from "./map/tile-cache.js";
 import { createValkeyRateLimiter, type RateLimiter } from "./public/rate-limiter.js";
 import {
   DB,
   ENV,
+  JOB_QUEUE,
   MAP_TILES,
   METRICS,
   PRINCIPAL_RESOLVER,
@@ -102,6 +104,13 @@ import {
       inject: [VALKEY],
       useFactory: (valkey: Redis): RateLimiter => createValkeyRateLimiter(valkey),
     },
+    {
+      provide: JOB_QUEUE,
+      inject: [ENV],
+      // BullMQ wants its own connection, one that never gives up on a command.
+      useFactory: (env: Env): JobQueue =>
+        createBullJobQueue(() => new Redis(env.VALKEY_URL, { maxRetriesPerRequest: null })),
+    },
     TenantDb,
   ],
   exports: [
@@ -116,6 +125,7 @@ import {
     MAP_TILES,
     TILE_CACHE,
     RATE_LIMITER,
+    JOB_QUEUE,
   ],
 })
 export class CoreModule {}

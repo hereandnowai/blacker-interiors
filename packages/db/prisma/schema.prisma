@@ -82,6 +82,32 @@ model consents {
   @@schema("app")
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model lead_imports {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String    @db.Uuid
+  filename        String
+  status          String    @default("preview")
+  total_rows      Int
+  valid_rows      Int
+  processed_rows  Int       @default(0)
+  created_count   Int       @default(0)
+  rows            Json
+  ignored_columns String[]  @default([])
+  failure         String?
+  started_at      DateTime? @db.Timestamptz(6)
+  finished_at     DateTime? @db.Timestamptz(6)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+  created_by      String?   @db.Uuid
+  tenants         tenants   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, created_at(sort: Desc)], map: "lead_imports_tenant_idx")
+  @@schema("app")
+}
+
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model lead_stage_events {
   id                                                                         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -398,6 +424,7 @@ model tenants {
   activities                       activities[]
   audit_events                     audit_events[]
   consents                         consents[]
+  lead_imports                     lead_imports[]
   lead_stage_events                lead_stage_events[]
   leads                            leads[]
   lost_reasons                     lost_reasons[]

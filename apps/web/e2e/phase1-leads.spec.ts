@@ -242,7 +242,8 @@ test("the manager is warned about a duplicate lead and merges it", async ({ page
   await warning.getByRole("link", { name: `Open ${NAME}` }).click();
   await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
   const merge = page.getByRole("region", { name: "This may be the same person" });
-  await merge.getByText("Merge into this lead").click();
+  // Named by the lead it merges, because an earlier attempt of this run may have left another duplicate behind.
+  await merge.getByLabel(`Merge ${twin} into this lead`).click();
   await merge.getByRole("button", { name: "Yes, merge" }).click();
   await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
   await expect(page.getByText("Asked for a call back in the evening.")).toBeVisible();
@@ -392,8 +393,10 @@ test("a visitor sends an enquiry through the public form and it arrives as a lea
 
   await page.goto(`/t/blacker/leads?q=${encodeURIComponent(enquirer)}`);
   await page.getByRole("link", { name: enquirer }).click();
+  await expect(page.getByRole("heading", { level: 1, name: enquirer })).toBeVisible();
   await expect(page.getByText("+919841077001")).toBeVisible();
-  await expect(page.getByText("Website form", { exact: true })).toBeVisible(); // it came through the embedded form
+  // It came through the embedded form.
+  await expect(page.getByRole("definition").filter({ hasText: /^Website form$/ })).toBeVisible();
   await expect(page.getByText("Full interiors for a new villa.")).toBeVisible();
   await expect(page.getByText(/^Answer by /)).toBeVisible();
 
@@ -402,6 +405,50 @@ test("a visitor sends an enquiry through the public form and it arrives as a lea
   await page.getByLabel("Accept enquiries through the public form").uncheck();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("The form is switched off.")).toBeVisible();
+});
+
+test("the manager imports leads from a CSV file", async ({ page }) => {
+  await signIn(page, USERS.sales);
+  await page.goto("/t/blacker/leads");
+  await page.getByRole("link", { name: "Import", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Import leads" })).toBeVisible();
+  await expectNoA11yViolations(page, "lead import (en)");
+
+  const tag = NAME.slice(-6);
+  const csv =
+    "Name,Phone,Source,City,Budget,Old ref\n" +
+    `CSV ${tag} One,98410 66001,Referral,Chennai,1200000,R-1\n` +
+    `CSV ${tag} Two,,walk-in,Madurai,,R-2\n` +
+    `CSV ${tag} Three,12345,,,,R-3\n`;
+  await page
+    .getByLabel("CSV file")
+    .setInputFiles({ name: "old-leads.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
+  await page.getByRole("button", { name: "Check the file" }).click();
+
+  // The preview: what will be imported, what will be skipped and why. Nothing is created yet.
+  await expect(page.getByRole("heading", { level: 1, name: "old-leads.csv" })).toBeVisible();
+  await expect(page.getByText("Ready to import: 2 of 3 rows.")).toBeVisible();
+  await expect(page.getByText(/^Rows with problems: 1\./)).toBeVisible();
+  await expect(page.getByText("Columns that are not used: Old ref")).toBeVisible();
+  const problems = page.getByRole("table", { name: "Rows with problems" });
+  await expect(problems.getByRole("row").nth(1)).toContainText("Phone number is not valid");
+  await expect(problems.getByRole("row").nth(1)).toContainText("4"); // its row in the spreadsheet
+  await expect(page.getByRole("table", { name: "First rows" }).getByText("+919841066001")).toBeVisible();
+  await expectNoA11yViolations(page, "lead import preview (en)");
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download the rows with problems" }).click();
+  expect((await download).suggestedFilename()).toBe("rows-with-problems.csv");
+
+  // Start it: the worker creates the leads and the page follows along by itself.
+  await page.getByRole("button", { name: "Import leads (2)" }).click();
+  await expect(page.getByText("Leads created: 2.")).toBeVisible({ timeout: 45_000 });
+  await page.getByRole("link", { name: "Go to leads" }).click();
+  await page.getByLabel("Search").fill(`CSV ${tag}`);
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByRole("link", { name: `CSV ${tag} One` })).toBeVisible();
+  await expect(page.getByRole("link", { name: `CSV ${tag} Two` })).toBeVisible();
+  await expect(page.getByRole("link", { name: `CSV ${tag} Three` })).toHaveCount(0);
+  await expect(page.getByRole("row", { name: new RegExp(`CSV ${tag} One`) })).toContainText("₹12,00,000");
 });
 
 test("working hours are shown to a manager, who cannot change them", async ({ page }) => {

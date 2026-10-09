@@ -9,3 +9,5 @@ export const MAP_TILES = Symbol("MAP_TILES");
 export const TILE_CACHE = Symbol("TILE_CACHE");
 /** Counters behind the public endpoints (enquiry form): rate limits and single-use captcha solutions. */
 export const RATE_LIMITER = Symbol("RATE_LIMITER");
+/** Hands long work (imports) to the worker. */
+export const JOB_QUEUE = Symbol("JOB_QUEUE");

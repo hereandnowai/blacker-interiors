@@ -600,5 +600,67 @@
       "origins": "Line {line} is not a website address. Write it like https://www.example.com, with nothing after the name.",
       "generic": "The change could not be saved. Please try again."
     }
+  },
+  "imports": {
+    "title": "Import leads",
+    "open": "Import",
+    "subtitle": "Bring leads in from a spreadsheet saved as CSV.",
+    "how": "The first row names the columns. A Name column is needed. Phone, Email, Source, Property type, Configuration, Locality, City, Budget from, Budget up to and Notes are understood too. At most 5,000 rows and 1 MB.",
+    "template": "Download a starter file",
+    "file": "CSV file",
+    "upload": "Check the file",
+    "recent": "Recent imports",
+    "none": "No imports yet.",
+    "colFile": "File",
+    "colWhen": "Uploaded",
+    "colBy": "By",
+    "colStatus": "Status",
+    "colResult": "Leads created",
+    "statuses": {
+      "preview": "Checked, not imported yet",
+      "queued": "Waiting to start",
+      "running": "Importing",
+      "done": "Done",
+      "failed": "Stopped"
+    },
+    "back": "Back to imports",
+    "summaryReady": "Ready to import: {valid} of {total} rows.",
+    "summaryErrors": "Rows with problems: {count}. They will be skipped. Fix them in the file and upload it again.",
+    "ignored": "Columns that are not used: {columns}",
+    "previewTitle": "First rows",
+    "errorsTitle": "Rows with problems",
+    "row": "Row",
+    "problems": "Problems",
+    "ready": "Ready",
+    "inFile": "In the file",
+    "start": "Import leads ({count})",
+    "nothing": "No row of this file can be imported.",
+    "downloadErrors": "Download the rows with problems",
+    "progress": "Rows done: {done} of {total}. This page updates by itself.",
+    "doneText": "Leads created: {created}.",
+    "viewLeads": "Go to leads",
+    "failedText": "The import stopped before the end. Leads created: {created}. Reason: {reason}",
+    "retryNote": "There was a problem and the import will be tried again. Reason: {reason}",
+    "rowErrors": {
+      "name_required": "Name is missing",
+      "phone_invalid": "Phone number is not valid",
+      "email_invalid": "E-mail address is not valid",
+      "source_unknown": "Source is not one of the known sources",
+      "property_type_unknown": "Property type is not known",
+      "budget_invalid": "Budget is not a number",
+      "budget_order": "Budget from is above budget up to",
+      "too_long": "A text is too long"
+    },
+    "errors": {
+      "empty": "The file has no rows below the header.",
+      "too_large": "The file is larger than 1 MB.",
+      "too_many_rows": "The file has more than 5,000 rows. Split it and import the parts.",
+      "no_name_column": "The file has no Name column.",
+      "unreadable": "This is not a CSV text file. In your spreadsheet, choose Save as, then CSV.",
+      "noFile": "Choose a file first.",
+      "queue": "The import could not be started right now. Please try again in a moment.",
+      "started": "This import was already started.",
+      "generic": "The file could not be imported. Please try again."
+    }
   }
 }

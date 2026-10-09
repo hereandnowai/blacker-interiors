@@ -54,6 +54,7 @@ export default async function LeadsPage({
   const base = `/t/${slug}/leads`;
   const t = await getTranslations("leads");
   const ts = await getTranslations("sources");
+  const ti = await getTranslations("imports");
   const locale = (await getLocale()) as Locale;
   const me = await getMe(slug, base);
   const seesAll = me.permissions.includes("leads.read_all");
@@ -91,6 +92,11 @@ export default async function LeadsPage({
             {seesAll ? (
               <Link href={`${base}/sources`} className={buttonClass("secondary")}>
                 {ts("open")}
+              </Link>
+            ) : null}
+            {me.permissions.includes("leads.assign") && me.permissions.includes("leads.write") ? (
+              <Link href={`${base}/import`} className={buttonClass("secondary")}>
+                {ti("open")}
               </Link>
             ) : null}
             {me.permissions.includes("leads.write") ? (

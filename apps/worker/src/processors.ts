@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { raiseReminders, type Db } from "@designos/db";
+import { raiseReminders, runLeadImport, type Db, type LeadImportRun } from "@designos/db";
 import type { JobData } from "./jobs.js";
 
 export interface Deps {
@@ -77,4 +77,20 @@ export async function crmReminders(deps: Deps, data: JobData<"crm-reminders">): 
   }
   if (failed.length > 0) throw new Error(`crm-reminders failed for ${String(failed.length)} workspace(s)`);
   return result;
+}
+
+/**
+ * Runs a CSV import. The work and its progress live in `@designos/db`; a retry continues where the last attempt
+ * stopped, and the last attempt marks the import as failed so that the user is not left watching "running" for ever.
+ */
+export function leadImport(
+  deps: Deps,
+  data: JobData<"lead-import">,
+  meta: { lastAttempt: boolean },
+): Promise<LeadImportRun> {
+  return runLeadImport(deps.db, {
+    tenantId: data.tenantId,
+    importId: data.importId,
+    lastAttempt: meta.lastAttempt,
+  });
 }

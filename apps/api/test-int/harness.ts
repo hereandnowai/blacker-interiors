@@ -14,6 +14,8 @@ export const PLATFORM = "designos.example.test";
 export interface Harness {
   /** supertest agent factory; every request must set the Host header (use `PLATFORM`). */
   http: () => ReturnType<typeof request>;
+  /** The running application, for reaching a provider directly (for example to do what the worker would do). */
+  app: NestExpressApplication;
   /** Platform-role pool for arranging and inspecting data around the API. */
   pool: pg.Pool;
   /** Header that signs a request in as a seeded or added user. */
@@ -77,6 +79,7 @@ export async function startApp(
 
   return {
     http: () => request(app.getHttpServer()),
+    app,
     pool,
     as: (email) => ({ "x-test-user": email }),
     userId: (email) => {

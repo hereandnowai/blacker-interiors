@@ -14,7 +14,8 @@ const config: NextConfig = {
   // Monorepo: trace dependencies from the repository root so workspace packages end up in the standalone bundle.
   outputFileTracingRoot: join(dirname(fileURLToPath(import.meta.url)), "../.."),
   transpilePackages: ["@designos/auth", "@designos/i18n", "@designos/ui", "@designos/config"],
-  experimental: { authInterrupts: true },
+  // A CSV import is sent through a server action; the file may be 1 MB, which is the default limit for the whole request.
+  experimental: { authInterrupts: true, serverActions: { bodySizeLimit: "2mb" } },
   // Shared workspace packages are plain TypeScript with NodeNext-style `.js` import specifiers. Webpack maps them to the
   // `.ts` sources; Turbopack has no equivalent yet, so the app builds with webpack (`next dev --webpack`).
   webpack(webpackConfig: { resolve: { extensionAlias?: Record<string, string[]> } }) {

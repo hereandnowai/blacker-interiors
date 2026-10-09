@@ -68,7 +68,7 @@ Latest stable at pin time; versions live here and in lockfiles, never in plans. 
 | openid-client | MIT | Yes | Authorization Code + PKCE against Keycloak (replaces Auth.js, ADR-0002) |
 | jose | MIT | Yes | JWT verification, sealed sessions (A256GCM) |
 | ioredis | MIT | Yes | Valkey client for sessions, tenant cache, BullMQ |
-| bullmq | MIT | Yes | TypeScript worker queues |
+| bullmq | MIT | Yes | TypeScript worker queues; the API uses the same package only to put jobs on the queue (CSV imports) |
 | @nestjs/* (common, core, platform-express, swagger, testing), reflect-metadata, rxjs | MIT | Yes | API |
 | libphonenumber-js (1.13.14) | MIT | Yes | phone numbers to E.164 with the tenant's country as default (Phase 1 S2; duplicate detection in S5); metadata bundled, no network calls |
 | helmet | MIT | Yes | API security headers |
@@ -177,7 +177,7 @@ Build scripts: `esbuild`, `lefthook`, `prisma`, `@prisma/engines`, `msgpackr-ext
 | Leaflet 1.9.4 (`leaflet`, with `@types/leaflet` 1.9.22, MIT, development only) | BSD-2-Clause | Yes | used directly, without the `react-leaflet` wrapper (not needed, and its recent versions are under the Hippocratic License, which is not an open-source licence). Tiles from OpenStreetMap: ODbL data; the tile usage policy requires attribution and low volume. Tiles go through `packages/integrations/maps` and the API (`GET /map/tiles`): cached for a week, metered per workspace per day in `QuotaCounter` (`MAP_TILES_DAILY_CAP`, default 3,000), mock provider in development and tests, and `MAP_TILES_PROVIDER=off` or a failure falls back to the address text. Self-host tiles or switch provider by changing `MAP_TILES_URL` if volume grows |
 | altcha, `altcha-lib` | MIT | Yes | self-hosted captcha |
 | tesseract.js + Tesseract OCR engine + tessdata (eng, tam, hin, ara) | Apache-2.0 (all three) | Yes | local, non-AI redaction of personal text before cloud AI calls (ADR-0011); runs in `apps/worker`; not an AI provider under Rule 1 (Q40 confirmation pending) |
-| papaparse | MIT | Yes | CSV import |
+| papaparse 5.5.3 (`@types/papaparse` 5.5.2, MIT, development only) | MIT | Yes | CSV import: reads the uploaded file in the API (`apps/api/src/imports/lead-csv.ts`) |
 | exceljs | MIT | Yes | XLSX export (SheetJS avoided due to distribution terms) |
 | fast-xml-parser | MIT | Yes | Tally XML export |
 | frappe-gantt or `@svar-ui/react-gantt` | MIT / GPL-3.0 | Prefer frappe-gantt (MIT) | Phase 5 decision |

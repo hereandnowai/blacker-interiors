@@ -88,6 +88,12 @@ export const FIXTURES: Record<string, Builder> = {
       [t, lead, `Spoke to ${tag}`],
     );
   },
+  lead_imports: (ctx, t, tag) =>
+    one(
+      ctx,
+      "INSERT INTO app.lead_imports(tenant_id,filename,total_rows,valid_rows,rows) VALUES ($1,$2,0,0,'[]')",
+      [t, `${tag}.csv`],
+    ),
   audit_events: (ctx, t, tag) =>
     one(
       ctx,

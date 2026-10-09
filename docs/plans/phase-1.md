@@ -260,3 +260,24 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
     The embed script of PRD 2 (served from the tenant's own hostname) belongs to the self-serve generator in Phase 3.
   - The visitor's address reaches the API through the web app for the rate limit; the API is not reachable from
     outside (only the web app is behind the tunnel).
+- 2026-10-10, S6 part 2, CSV import (done in code): the file reader and row checks in the API
+  (`apps/api/src/imports/lead-csv.ts`, Papa Parse); migration `0013_lead_imports.sql`; `createLeadImport`,
+  `queueLeadImport`, `runLeadImport` in `packages/db`; `GET` and `POST /lead-imports`, `GET /lead-imports/:id`, `POST
+  /lead-imports/:id/start`; the worker job `lead-import`; Leads > Import (upload, a preview with every row that has a
+  problem, start, progress, a downloadable report of the rows with problems, a starter file). The development and
+  end-to-end stack now starts the worker too. Tests: unit, database, API, worker and end to end. This completes S6.
+- Decisions taken in S6 part 2:
+  - Uploading only checks the file. The preview shows the first rows as they will be imported and every row that has
+    a problem, by its row number in the spreadsheet; nothing is created until "Import leads" is pressed. Rows with
+    problems are skipped, never guessed at.
+  - The first row names the columns; everyday names are understood ("Mobile" for the phone). A Name column is needed.
+    Phones are stored in E.164 using the workspace's country, amounts in the workspace's currency. Limits: 1 MB and
+    5,000 rows per file.
+  - The worker creates the leads in batches of 200, each batch saved together with its progress, so a retry continues
+    where the last one stopped and a job delivered twice creates nothing twice. After three failed attempts the import
+    is marked "Stopped" with the reason; what was imported stays.
+  - Imported leads are marked "CSV import" unless the file names a source, are assigned by the workspace's rules, and
+    get no first-response timer (they are old enquiries). Duplicates are not blocked: the usual warning shows on the
+    lead.
+  - The import is for people who hand out leads (`leads.assign` and `leads.write`: owner, sales manager). The report
+    of rows with problems guards against spreadsheet formulas in the uploaded values.

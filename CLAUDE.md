@@ -85,7 +85,7 @@
 ## Commands
 - Hooks (required on every clone): `brew install lefthook gitleaks && lefthook install`; guards: `bash tooling/run-guards.sh`
 - Install: `nvm use` (Node 24.21.0), `npm i -g pnpm@12.9.1`, `pnpm install`, `pnpm run hooks`
-- Dev stack: `bash infra/scripts/dev-stack.sh` (Docker, Postgres, Valkey, Keycloak; set `KC_HOME` to run Keycloak natively), then `bash infra/scripts/dev-run.sh` (API on 3401, web on 3400; `dev-run.sh stop` to stop)
+- Dev stack: `bash infra/scripts/dev-stack.sh` (Docker, Postgres, Valkey, Keycloak; set `KC_HOME` to run Keycloak natively), then `bash infra/scripts/dev-run.sh` (API on 3401, worker, web on 3400; `dev-run.sh stop` to stop)
 - End to end: `bash infra/scripts/e2e.sh` (whole stack + Playwright in one process tree; `WEB_MODE=start` for a production build)
 - Integration tests: `bash infra/scripts/dev-up.sh && pnpm run test:integration`
 - Test: `pnpm run test`; guards `pnpm run guards`; guard self-tests `pnpm run test:guards`; E2E `pnpm run test:e2e` (main and nightly in CI)

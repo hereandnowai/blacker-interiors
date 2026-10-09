@@ -26,6 +26,16 @@ export interface Lead {
   updatedAt: string;
 }
 
+/** Another lead with the same phone or e-mail. `id` is null when the viewer may not open it. */
+export interface DuplicateLead {
+  id: string | null;
+  name: string;
+  matchedOn: "phone" | "email" | "both";
+  stage: StageRef & { kind: "open" | "won" | "lost" };
+  owner: { userId: string; name: string | null; email: string } | null;
+  createdAt: string;
+}
+
 /** An open lead nobody has answered yet ("My day"). */
 export interface AwaitingResponse {
   lead: { id: string; name: string };

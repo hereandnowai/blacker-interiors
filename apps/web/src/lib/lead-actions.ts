@@ -152,6 +152,26 @@ export async function deleteLead(formData: FormData): Promise<void> {
   redirect(base);
 }
 
+/** Merges another lead into this one (the API checks who may, moves the history and audits it). */
+export async function mergeLead(formData: FormData): Promise<void> {
+  const slug = read(formData, "slug");
+  const id = read(formData, "id");
+  const sourceId = read(formData, "sourceId");
+  if (!SLUG.test(slug) || !UUID.test(id) || !UUID.test(sourceId)) notFound();
+  const base = `/t/${slug}/leads`;
+  const page = `${base}/${id}`;
+  const result = await rawApi<{ id: string }>(`/leads/${id}/merge`, slug, {
+    method: "POST",
+    body: { sourceId },
+  });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
+  if (result.status === 403) forbidden();
+  // Already merged by someone else: the other lead is gone, which is the result that was asked for.
+  if (result.status !== 200 && result.status !== 404) throw new Error("The leads could not be merged");
+  revalidatePath(base, "layout");
+  redirect(page);
+}
+
 /**
  * Moves a lead to another pipeline stage, from the board, the lead page or the "mark as lost" page. A lost stage needs
  * a reason: without one the user is sent to the page that asks for it. `back` is where to return afterwards.

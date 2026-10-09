@@ -198,3 +198,15 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
   - In production the tile server is OpenStreetMap's, set in `infra/compose/node-a/app.yml`; `MAP_TILES_PROVIDER=off`
     in the env file switches maps off. The 80% mark is recorded in the audit log only; an alert to a person comes with
     notifications (S9).
+- 2026-10-10, S5 part 1, duplicate leads (done in code): `findDuplicateLeads` and `mergeLeads` in `packages/db`; `GET
+  /leads/:id/duplicates` and `POST /leads/:id/merge`; a warning on the lead page with "Merge into this lead". Tests:
+  database, API and end to end.
+- Decisions taken in S5 part 1:
+  - Two leads are possible duplicates when they share a phone number (compared in E.164, so however it was typed) or an
+    e-mail address (Q23). The check covers the whole workspace: a sales executive is told that a colleague has the same
+    enquiry and whose it is, but cannot open that lead.
+  - A duplicate is a warning, not a block: the lead is saved, and its page says so. (Two family members can share a
+    phone.) The warning shows on both leads.
+  - Merging keeps the lead you are on (its stage, owner and existing details), fills its gaps from the other, keeps
+    both sets of notes, moves the other's activities and history over, and removes the other. It needs `leads.delete`
+    (owner, sales manager). What the removed lead was is kept in the audit log.

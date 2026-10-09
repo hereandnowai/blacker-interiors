@@ -6,13 +6,14 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { ActivityForm } from "@/components/activity-form";
 import { LeadTimeline } from "@/components/lead-timeline";
 import { ACTIVITY_KINDS, type ActivityList, type MapConfig } from "@/lib/activities";
-import { deleteLead, moveLead } from "@/lib/lead-actions";
+import { deleteLead, mergeLead, moveLead } from "@/lib/lead-actions";
 import { apiFetch, getMe } from "@/lib/api";
 import {
   budgetText,
   memberLabel,
   propertyText,
   refLabel,
+  type DuplicateLead,
   type Lead,
   type Member,
   type Pipeline,
@@ -37,11 +38,12 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
   const canWrite = me.permissions.includes("leads.write");
   // Follow-ups can be given to someone else only by a person who may assign leads and may see the member list.
   const canAssign = me.permissions.includes("leads.assign") && me.permissions.includes("users.read");
-  const [pipeline, history, activities, mapConfig, members] = await Promise.all([
+  const [pipeline, history, activities, mapConfig, duplicates, members] = await Promise.all([
     apiFetch<Pipeline>("/pipeline", { tenant: slug, returnTo }),
     apiFetch<{ items: StageEvent[] }>(`/leads/${lead.id}/history`, { tenant: slug, returnTo }),
     apiFetch<ActivityList>(`/leads/${lead.id}/activities`, { tenant: slug, returnTo }),
     apiFetch<MapConfig>("/map/config", { tenant: slug, returnTo }),
+    apiFetch<{ items: DuplicateLead[] }>(`/leads/${lead.id}/duplicates`, { tenant: slug, returnTo }),
     canWrite && canAssign
       ? apiFetch<{ items: Member[] }>("/members", { tenant: slug, returnTo })
       : Promise.resolve(null),
@@ -65,6 +67,7 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
     lastSpot?.latitude != null && lastSpot.longitude != null
       ? { latitude: lastSpot.latitude, longitude: lastSpot.longitude, zoom: 15 }
       : mapConfig.center;
+  const canMerge = canWrite && me.permissions.includes("leads.delete");
   const property = propertyText(lead);
   const notSet = <span className="font-normal text-muted">{t("notSet")}</span>;
   const ltr = (value: string | null) => (value ? <span dir="ltr">{value}</span> : notSet);
@@ -115,6 +118,64 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
       />
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-5">
+          {duplicates.items.length > 0 ? (
+            <section
+              aria-labelledby="lead-duplicates"
+              className="rounded-xl border border-warn bg-warn-tint p-5"
+            >
+              <h2 id="lead-duplicates" className="text-lg font-bold text-ink">
+                {t("duplicates.title")}
+              </h2>
+              <p className="mt-1 text-ink-soft">{t("duplicates.intro")}</p>
+              <ul className="mt-3 flex flex-col">
+                {duplicates.items.map((d, index) => (
+                  <li
+                    key={d.id ?? `hidden-${String(index)}`}
+                    className="flex flex-col gap-1 border-t border-line-strong py-3 first:border-t-0"
+                  >
+                    <p className="font-semibold text-ink">
+                      {d.id ? (
+                        <Link
+                          href={`${base}/${d.id}`}
+                          aria-label={t("duplicates.open", { name: d.name })}
+                          className={`rounded underline underline-offset-4 ${focusRing}`}
+                        >
+                          {d.name}
+                        </Link>
+                      ) : (
+                        d.name
+                      )}
+                    </p>
+                    <p className="text-sm text-ink-soft">
+                      {t(`duplicates.${d.matchedOn}`)} · {refLabel(d.stage, "stages", t)} ·{" "}
+                      {d.owner ? memberLabel(d.owner) : t("unassigned")} ·{" "}
+                      <time dateTime={d.createdAt}>{when.format(new Date(d.createdAt))}</time>
+                    </p>
+                    {d.id === null ? <p className="text-sm text-ink-soft">{t("duplicates.hidden")}</p> : null}
+                    {d.id && canMerge ? (
+                      <details className="text-sm">
+                        <summary
+                          aria-label={t("duplicates.mergeLabel", { name: d.name })}
+                          className={`inline-flex min-h-11 cursor-pointer items-center rounded font-semibold text-ink ${focusRing}`}
+                        >
+                          {t("duplicates.merge")}
+                        </summary>
+                        <p className="mt-1 text-ink-soft">{t("duplicates.mergeConfirm")}</p>
+                        <form action={mergeLead} className="mt-2">
+                          <input type="hidden" name="slug" value={slug} />
+                          <input type="hidden" name="id" value={lead.id} />
+                          <input type="hidden" name="sourceId" value={d.id} />
+                          <button type="submit" className={buttonClass("secondary")}>
+                            {t("duplicates.mergeYes")}
+                          </button>
+                        </form>
+                      </details>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           <Card aria-labelledby="lead-stage">
             <h2 id="lead-stage" className="mb-3 text-lg font-bold text-ink">
               {t("stage")}

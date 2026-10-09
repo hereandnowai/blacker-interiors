@@ -305,7 +305,20 @@
     "responseOverdue": "Overdue",
     "responded": "Answered {when}",
     "respondedInTime": "In time",
-    "respondedLate": "Late"
+    "respondedLate": "Late",
+    "duplicates": {
+      "title": "This may be the same person",
+      "intro": "Another lead has the same phone number or e-mail address.",
+      "phone": "Same phone number",
+      "email": "Same e-mail address",
+      "both": "Same phone number and e-mail address",
+      "hidden": "You cannot open this lead. Speak to its owner or a manager before contacting this person.",
+      "open": "Open {name}",
+      "merge": "Merge into this lead",
+      "mergeLabel": "Merge {name} into this lead",
+      "mergeConfirm": "The other lead's activities and history move here, missing details are filled in, and the other lead is removed. This cannot be undone.",
+      "mergeYes": "Yes, merge"
+    }
   },
   "pipeline": {
     "title": "Pipeline",

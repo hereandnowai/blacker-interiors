@@ -112,10 +112,35 @@ export const awaitingResponseList = z.object({
   timezone: z.string(),
 });
 
+/**
+ * Other leads with the same phone or e-mail. One the caller may not open still appears, so that two people do not chase
+ * the same enquiry, but without its id: the caller sees whose it is and can ask them.
+ */
+export const duplicateList = z.object({
+  items: z.array(
+    z.object({
+      id: z.uuid().nullable(),
+      name: z.string(),
+      matchedOn: z.enum(["phone", "email", "both"]),
+      stage: z.object({
+        key: z.string().nullable(),
+        name: z.string().nullable(),
+        kind: z.enum(LEAD_STATUSES),
+      }),
+      owner: z.object({ userId: z.uuid(), name: z.string().nullable(), email: z.string() }).nullable(),
+      createdAt: z.iso.datetime(),
+    }),
+  ),
+});
+
+/** Merges the lead named here into the lead in the address, and removes it. */
+export const mergeLeadBody = z.object({ sourceId: z.uuid() }).strict();
+
 export const leadPage = z.object({ items: z.array(leadResponse), nextCursor: z.string().nullable() });
 
 export type CreateLeadBody = z.infer<typeof createLeadBody>;
 export type MoveLeadBody = z.infer<typeof moveLeadBody>;
+export type MergeLeadBody = z.infer<typeof mergeLeadBody>;
 export type UpdateLeadBody = z.infer<typeof updateLeadBody>;
 export type LeadListQuery = z.infer<typeof leadListQuery>;
 export type LeadResponse = z.infer<typeof leadResponse>;

@@ -223,6 +223,32 @@ test("the manager logs a note, plans a site visit, finds it on My day and marks 
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
 
+test("the manager is warned about a duplicate lead and merges it", async ({ page }) => {
+  await signIn(page, USERS.sales);
+  const twin = `Meena (web form) ${NAME.slice(-6)}`;
+  await page.goto("/t/blacker/leads/new");
+  await page.getByLabel("Name", { exact: true }).fill(twin);
+  await page.getByLabel("Phone").fill("+91 98842 25678"); // the same number, typed differently
+  await page.getByLabel("Notes").fill("Asked for a call back in the evening.");
+  await page.getByRole("button", { name: "Save lead" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: twin })).toBeVisible();
+  const warning = page.getByRole("region", { name: "This may be the same person" });
+  await expect(warning.getByText("Same phone number")).toBeVisible();
+  await expectNoA11yViolations(page, "lead page with a duplicate warning (en)");
+
+  // Merge the new lead into the first one: its notes and history move over and it is gone.
+  await warning.getByRole("link", { name: `Open ${NAME}` }).click();
+  await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
+  const merge = page.getByRole("region", { name: "This may be the same person" });
+  await merge.getByText("Merge into this lead").click();
+  await merge.getByRole("button", { name: "Yes, merge" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
+  await expect(page.getByText("Asked for a call back in the evening.")).toBeVisible();
+  await expect(page.getByRole("link", { name: `Open ${twin}` })).toHaveCount(0);
+  await page.goto(`/t/blacker/leads?q=${encodeURIComponent(twin)}`);
+  await expect(page.getByText("No leads match these filters.")).toBeVisible();
+});
+
 test("working hours are shown to a manager, who cannot change them", async ({ page }) => {
   await signIn(page, USERS.sales);
   await page.goto("/t/blacker/settings");

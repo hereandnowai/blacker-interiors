@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Controller,
   Delete,
   ForbiddenException,
@@ -16,10 +17,12 @@ import { ApiTags } from "@nestjs/swagger";
 import {
   awaitingFirstResponse,
   crmSettings,
+  findDuplicateLeads,
   findLeads,
   firstResponseDue,
   getPipeline,
   leadStageHistory,
+  mergeLeads,
   moveLead,
   type LeadRow,
   type TenantTx,
@@ -35,15 +38,18 @@ import { TenantDb } from "../tenancy/tenant-db.service.js";
 import {
   awaitingResponseList,
   createLeadBody,
+  duplicateList,
   leadHistory,
   leadListQuery,
   leadPage,
   leadResponse,
+  mergeLeadBody,
   moveLeadBody,
   updateLeadBody,
   type CreateLeadBody,
   type LeadListQuery,
   type LeadResponse,
+  type MergeLeadBody,
   type MoveLeadBody,
   type UpdateLeadBody,
 } from "./leads.dto.js";
@@ -347,6 +353,71 @@ export class LeadsController {
       await this.visible(tx, id);
       const events = await leadStageHistory(tx, id);
       return { items: events.map((e) => ({ ...e, at: e.at.toISOString() })) };
+    });
+  }
+
+  /** Possible duplicates of this lead: same phone or same e-mail, anywhere in the workspace (Q23). */
+  @RequirePermissions("leads.read")
+  @Get(":id/duplicates")
+  @ApiZodResponse(200, duplicateList)
+  async duplicates(@Param("id", idParam) id: string): Promise<z.infer<typeof duplicateList>> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      await this.visible(tx, id);
+      const found = await findDuplicateLeads(tx, id);
+      return {
+        items: found.map((d) => ({
+          ...d,
+          id: v.seesAll || d.owner?.userId === v.userId ? d.id : null,
+          createdAt: d.createdAt.toISOString(),
+        })),
+      };
+    });
+  }
+
+  /**
+   * Merges another lead into this one. This lead keeps its stage, owner and whatever it already has; its gaps are
+   * filled from the other, both sets of notes are kept, and the other's activities and history move here. The other
+   * lead is then removed, which is why this needs `leads.delete`; what it was is kept in the audit log.
+   */
+  @RequirePermissions("leads.read", "leads.write", "leads.delete")
+  @AuditEntity({ type: "lead" })
+  @Post(":id/merge")
+  @HttpCode(200)
+  @ApiZodBody(mergeLeadBody)
+  @ApiZodResponse(200, leadResponse)
+  async merge(
+    @Param("id", idParam) id: string,
+    @ZodBody(mergeLeadBody) body: MergeLeadBody,
+  ): Promise<LeadResponse> {
+    const v = this.viewer();
+    const tenantId = requestContext.requireTenant().id;
+    if (body.sourceId === id) {
+      throw new ConflictException({ code: "same_lead", message: "A lead cannot be merged into itself" });
+    }
+    return this.tdb.run(async (tx) => {
+      await this.visible(tx, id);
+      await this.visible(tx, body.sourceId);
+      const merged = await mergeLeads(tx, { targetId: id, sourceId: body.sourceId });
+      if (merged.result !== "merged")
+        throw new NotFoundException({ code: "not_found", message: "Lead not found" });
+      await tx.audit_events.create({
+        data: {
+          tenant_id: tenantId,
+          actor_user_id: v.userId,
+          actor_kind: "user",
+          action: "lead.merged_into",
+          entity_type: "lead",
+          entity_id: body.sourceId,
+          before: (merged.removed ?? {}) as never,
+          after: { mergedInto: id },
+          request_id: requestContext.require().requestId,
+          created_by: v.userId,
+        },
+      });
+      const [lead] = await findLeads(tx, { id });
+      if (!lead) throw new Error("Merged lead is not readable");
+      return toResponse(lead);
     });
   }
 

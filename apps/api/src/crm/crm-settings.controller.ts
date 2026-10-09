@@ -2,6 +2,7 @@ import { BadRequestException, Controller, Get, Inject, Put, Query } from "@nestj
 import { ApiTags } from "@nestjs/swagger";
 import {
   assignmentSchema,
+  captureSchema,
   costPerUnit,
   firstResponseMinutesSchema,
   LEAD_SOURCES,
@@ -11,10 +12,12 @@ import {
 } from "@designos/config";
 import {
   assignmentSettings,
+  captureSettings,
   crmSettings,
   leadsBySource,
   leadTakers,
   saveAssignment,
+  saveCaptureSettings,
   saveCrmSettings,
   saveScoring,
   saveSourceCosts,
@@ -111,6 +114,33 @@ export class CrmSettingsController {
         });
       }
       return this.assignment(tx);
+    });
+  }
+
+  /**
+   * The public enquiry form: whether it is on, and which websites may show it inside their own pages. Off until the
+   * workspace switches it on.
+   */
+  @RequirePermissions("pipeline.manage")
+  @Get("capture")
+  @ApiZodResponse(200, captureSchema)
+  getCapture(): Promise<z.infer<typeof captureSchema>> {
+    return this.tdb.run((tx) => captureSettings(tx));
+  }
+
+  @RequirePermissions("pipeline.manage")
+  @AuditEntity({ type: "crm_capture", captureResult: true })
+  @Put("capture")
+  @ApiZodBody(captureSchema)
+  @ApiZodResponse(200, captureSchema)
+  putCapture(
+    @ZodBody(captureSchema) body: z.infer<typeof captureSchema>,
+  ): Promise<z.infer<typeof captureSchema>> {
+    const tenantId = requestContext.requireTenant().id;
+    const userId = requestContext.require().principal?.userId ?? null;
+    return this.tdb.run(async (tx) => {
+      await saveCaptureSettings(tx, { tenantId, settings: body, userId });
+      return captureSettings(tx);
     });
   }
 

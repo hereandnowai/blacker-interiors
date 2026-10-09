@@ -30,3 +30,11 @@ export {
   type SessionStore,
   type SessionStoreOptions,
 } from "./session-store.js";
+export {
+  createPowChallenge,
+  solvePowChallenge,
+  verifyPowSolution,
+  type PowChallenge,
+  type PowOptions,
+  type PowVerdict,
+} from "./proof-of-work.js";

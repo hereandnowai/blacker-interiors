@@ -240,3 +240,23 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
     stand today, the win rate, and the cost per lead and per win when a monthly cost has been entered. One monthly
     cost per source, applied to whichever month is shown; cost history and the full analytics come in Phase 6. The
     report counts every lead, so it needs `leads.read_all`; costs and weights are changed with `pipeline.manage`.
+- 2026-10-10, S6 part 1, public enquiry form (done in code): a proof-of-work captcha in `packages/auth`
+  (`createPowChallenge`, `verifyPowSolution`); the form's settings and a captcha key per workspace in `packages/db`;
+  `GET /public/enquiry-form`, `GET /public/enquiry-challenge` and `POST /public/enquiries` in the API (no sign-in),
+  with a rate limiter; `GET` and `PUT /crm/capture`; in the web app the public page `/enquiry/<workspace>`, its
+  captcha solver, and Settings > Enquiry form (on or off, the link, the websites that may embed it, the code to
+  paste). Tests: unit, database, API and end to end (a visitor without an account sends an enquiry).
+- Decisions taken in S6 part 1:
+  - The form is off until the workspace switches it on. A workspace without a form answers "not found" to visitors.
+  - Spam protection without any third party: a proof of work in the visitor's browser (the ALTCHA scheme, written
+    directly with the platform's crypto, so no new dependency), each solution usable once; at most 5 enquiries per
+    address per workspace in 10 minutes; a hidden trap field. If Valkey is down the limits are skipped but the proof
+    of work still applies. The form needs JavaScript.
+  - An enquiry becomes a normal lead: source "Website" (the hosted page) or "Website form" (embedded), assigned by
+    the workspace's rules, first-response timer running, duplicate warning as usual. A phone number or an e-mail
+    address is required. Marketing consent is a separate, unticked box and is stored in `consents` only when given.
+  - Embedding: the firm's website shows the form in a frame. Only the website addresses the workspace lists may do
+    so (the page then sends `frame-ancestors` for exactly those); every other page of the app still refuses frames.
+    The embed script of PRD 2 (served from the tenant's own hostname) belongs to the self-serve generator in Phase 3.
+  - The visitor's address reaches the API through the web app for the rate limit; the API is not reachable from
+    outside (only the web app is behind the tunnel).

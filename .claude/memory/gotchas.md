@@ -47,3 +47,8 @@ Symptom: a time read through `$queryRaw` is off by the server's UTC offset (5 h 
 
 ## 2026-10-10: API and worker integration suites share one database per package
 Vitest orders test files by the last run's duration and failures, so a test must not assume it sees only its own rows (use names or combined filters). Locally, `readyz` (API) and the queue tests (worker) fail without Valkey; `apps/worker/test-int/reminders.test.ts` needs the database only.
+
+## 2026-10-10: test assertions that differ between the Mac and CI
+- `ORDER BY <text>` follows the database's collation: the scratch Postgres on the Mac sorts "POST" before "lead", CI the other way round. Sort in the test, or add `COLLATE "C"`.
+- Playwright's `getByText("Same phone number")` is a case-insensitive substring match and also hits "the same phone number or e-mail". Use a regular expression anchored at the start, a role, or `exact: true`; `exact` fails when a badge sits inside the same element.
+- A `"use server"` file may export async functions only: a constant exported from it fails at run time, not at typecheck. Put shared constants in a plain module (`apps/web/src/lib/scoring-form.ts`).

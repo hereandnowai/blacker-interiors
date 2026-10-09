@@ -42,6 +42,11 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
               </Link>
             ) : null}
             {me.permissions.includes("pipeline.manage") ? (
+              <Link href={`/t/${slug}/settings/enquiry-form`} className={buttonClass("secondary")}>
+                {t("capture.open")}
+              </Link>
+            ) : null}
+            {me.permissions.includes("pipeline.manage") ? (
               <Link href={`/t/${slug}/settings/lead-score`} className={buttonClass("secondary")}>
                 {t("scoring.open")}
               </Link>

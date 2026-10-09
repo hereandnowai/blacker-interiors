@@ -14,6 +14,7 @@ import { MapController } from "./map/map.controller.js";
 import { MetricsController } from "./health/metrics.controller.js";
 import { PipelineController } from "./pipeline/pipeline.controller.js";
 import { MeController, PlatformController } from "./platform/platform.controller.js";
+import { PublicEnquiryController } from "./public/enquiry.controller.js";
 import { TenantController } from "./tenant/tenant.controller.js";
 import { requestContext } from "./tenancy/tenant-context.js";
 
@@ -45,6 +46,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     ActivitiesController,
     CrmSettingsController,
     MapController,
+    PublicEnquiryController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AccessGuard },

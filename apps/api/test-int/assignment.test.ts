@@ -65,8 +65,9 @@ describe("lead assignment rules", () => {
     };
     const saved = await call("put", "/crm/assignment", ADMIN).send(settings).expect(200);
     expect(saved.body).toMatchObject(settings);
+    // Other suites change this workspace's assignment too, so only the newest event is looked at.
     const audit = await h.pool.query(
-      "SELECT action, after->'roundRobin' AS round FROM app.audit_events WHERE entity_type='crm_assignment'",
+      "SELECT action, after->'roundRobin' AS round FROM app.audit_events WHERE entity_type='crm_assignment' ORDER BY created_at DESC LIMIT 1",
     );
     expect(audit.rows).toEqual([{ action: "PUT /crm/assignment", round: [exec, exec2] }]);
     expect(

@@ -132,3 +132,27 @@ describe("source costs", () => {
     expect(sourceCostsSchema.safeParse({ meta_ads: -1 }).success).toBe(false);
   });
 });
+
+describe("public form settings", () => {
+  it("is off by default and accepts plain website origins only", async () => {
+    const { captureSchema, DEFAULT_CAPTURE } = await import("../src/crm.js");
+    expect(DEFAULT_CAPTURE).toEqual({ enabled: false, embedOrigins: [] });
+    const ok = (embedOrigins: string[]): boolean =>
+      captureSchema.safeParse({ enabled: true, embedOrigins }).success;
+    expect(ok(["https://www.example.com", "https://example.com:8443", "http://localhost:3000"])).toBe(true);
+    for (const bad of [
+      "www.example.com",
+      "https://www.example.com/",
+      "https://www.example.com/contact",
+      "https://WWW.Example.com",
+      "ftp://example.com",
+      "https://*.example.com",
+      "javascript:alert(1)",
+      "",
+    ])
+      expect(ok([bad])).toBe(false);
+    expect(ok(["https://a.example", "https://a.example"])).toBe(false);
+    expect(captureSchema.safeParse({ enabled: "yes", embedOrigins: [] }).success).toBe(false);
+    expect(captureSchema.safeParse({ enabled: true, embedOrigins: [], captchaKey: "x" }).success).toBe(false);
+  });
+});

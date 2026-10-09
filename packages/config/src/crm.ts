@@ -161,3 +161,38 @@ export function costPerUnit(costMinor: number, count: number): number | null {
     return null;
   return Number((BigInt(costMinor) * 2n + BigInt(count)) / (BigInt(count) * 2n));
 }
+
+/**
+ * The public enquiry form of a workspace (PRD M1 "website forms, embeddable widget"; P1-Q5: a simple enquiry form in
+ * Phase 1). Off until the workspace switches it on. `embedOrigins` are the websites allowed to show the form inside
+ * their own pages (an origin is scheme, host and optional port, nothing more).
+ */
+const origin = z
+  .string()
+  .max(200)
+  .refine(
+    (value) => {
+      try {
+        const url = new URL(value);
+        return (
+          (url.protocol === "https:" || url.protocol === "http:") &&
+          url.origin === value &&
+          /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(url.hostname) // no wildcards: one website per entry
+        );
+      } catch {
+        return false;
+      }
+    },
+    { message: "Give the website's address like https://www.example.com, without a path" },
+  );
+export const captureSchema = z
+  .object({
+    enabled: z.boolean(),
+    embedOrigins: z
+      .array(origin)
+      .max(20)
+      .refine((list) => new Set(list).size === list.length, { message: "A website is listed twice" }),
+  })
+  .strict();
+export type CaptureSettings = z.infer<typeof captureSchema>;
+export const DEFAULT_CAPTURE: CaptureSettings = { enabled: false, embedOrigins: [] };

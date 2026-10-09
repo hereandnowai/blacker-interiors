@@ -548,5 +548,57 @@
       "amount": "Enter amounts using digits only, for example 25000.",
       "generic": "The costs could not be saved. Please try again."
     }
+  },
+  "enquiry": {
+    "title": "Tell {workspace} about your project",
+    "intro": "Leave your details and we will get back to you.",
+    "name": "Your name",
+    "phone": "Phone",
+    "email": "E-mail",
+    "contactHint": "Give a phone number or an e-mail address so that we can reach you.",
+    "propertyType": "Type of property",
+    "notSure": "Not sure yet",
+    "city": "City",
+    "locality": "Area or locality",
+    "message": "What would you like done?",
+    "marketing": "You may also send me news and offers by e-mail. I can withdraw this at any time.",
+    "privacy": "We use your details to answer your enquiry.",
+    "send": "Send enquiry",
+    "checking": "Checking that you are not a robot. This takes a moment.",
+    "thanksTitle": "Thank you",
+    "thanks": "We have your enquiry and will contact you soon.",
+    "another": "Send another enquiry",
+    "trap": "Leave this field empty",
+    "needsScript": "This form needs JavaScript, which protects it from spam. Please switch it on and reload the page.",
+    "errors": {
+      "summary": "Please fix the highlighted fields.",
+      "nameRequired": "Enter your name.",
+      "contactRequired": "Give a phone number or an e-mail address.",
+      "phoneInvalid": "Enter a valid phone number, with the country code if it is outside this country.",
+      "emailInvalid": "Enter a valid e-mail address.",
+      "tooLong": "This text is too long.",
+      "captcha": "We could not check that you are not a robot. Please send the form again.",
+      "rateLimited": "Too many enquiries from this connection. Please try again in a few minutes.",
+      "generic": "Your enquiry could not be sent. Please try again."
+    }
+  },
+  "capture": {
+    "title": "Enquiry form",
+    "open": "Enquiry form",
+    "subtitle": "A public form for your website. Every enquiry becomes a lead.",
+    "enabled": "Accept enquiries through the public form",
+    "off": "The form is switched off. Nobody can reach it.",
+    "linkTitle": "Link to the form",
+    "linkHint": "Share this link, or put it behind a button on your website.",
+    "embedTitle": "Show the form inside your website",
+    "embedHint": "List your website addresses, one per line, like https://www.example.com. Then paste the code into the page where the form should appear.",
+    "origins": "Website addresses",
+    "code": "Code to paste",
+    "save": "Save",
+    "saved": "Saved.",
+    "errors": {
+      "origins": "Line {line} is not a website address. Write it like https://www.example.com, with nothing after the name.",
+      "generic": "The change could not be saved. Please try again."
+    }
   }
 }

@@ -341,6 +341,69 @@ test("the manager changes the lead score weights and reads the source report", a
   await expect(page.getByLabel("Budget from (row 1)")).toHaveValue("");
 });
 
+test("a visitor sends an enquiry through the public form and it arrives as a lead", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page, USERS.sales);
+  await page.goto("/t/blacker/settings");
+  await page.getByRole("link", { name: "Enquiry form" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Enquiry form" })).toBeVisible();
+  await expect(page.getByText("The form is switched off.")).toBeVisible();
+  await page.getByLabel("Accept enquiries through the public form").check();
+  await page.getByLabel("Website addresses").fill("https://www.blacker.example/contact");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Line 1 is not a website address" })).toBeVisible();
+  await page.getByLabel("Accept enquiries through the public form").check();
+  await page.getByLabel("Website addresses").fill("https://www.blacker.example");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  await expect(page.getByText('title="Enquiry form"')).toBeVisible(); // the code to paste
+  await expectNoA11yViolations(page, "enquiry form settings (en)");
+
+  // The visitor has no account and no cookies.
+  const visitorContext = await browser.newContext();
+  const visitor = await visitorContext.newPage();
+  const enquirer = `Web Enquiry ${NAME.slice(-6)}`;
+  const response = await visitor.goto("/enquiry/blacker?embed=1");
+  expect(response?.headers()["content-security-policy"]).toContain(
+    "frame-ancestors 'self' https://www.blacker.example",
+  );
+  expect(response?.headers()["x-frame-options"]).toBeUndefined();
+  await expect(
+    visitor.getByRole("heading", { level: 1, name: "Tell Blacker Interiors about your project" }),
+  ).toBeVisible();
+  await expectNoA11yViolations(visitor, "public enquiry form (en)");
+  await visitor.getByRole("button", { name: "Send enquiry" }).click();
+  await expect(visitor.getByText("Enter your name.")).toBeVisible();
+  await expect(visitor.getByText("Give a phone number or an e-mail address.", { exact: true })).toBeVisible();
+  await visitor.getByLabel("Your name").fill(enquirer);
+  await visitor.getByLabel("Phone").fill("98410 77001");
+  await visitor.getByLabel("Type of property").selectOption({ label: "Villa" });
+  await visitor.getByLabel("City").fill("Chennai");
+  await visitor.getByLabel("What would you like done?").fill("Full interiors for a new villa.");
+  await visitor.getByLabel(/You may also send me news and offers/).check();
+  await visitor.getByRole("button", { name: "Send enquiry" }).click();
+  await expect(visitor.getByRole("heading", { name: "Thank you" })).toBeVisible();
+  // Any other page of the app still refuses to be framed.
+  const home = await visitor.goto("/");
+  expect(home?.headers()["x-frame-options"]).toBe("DENY");
+  await visitorContext.close();
+
+  await page.goto(`/t/blacker/leads?q=${encodeURIComponent(enquirer)}`);
+  await page.getByRole("link", { name: enquirer }).click();
+  await expect(page.getByText("+919841077001")).toBeVisible();
+  await expect(page.getByText("Website form", { exact: true })).toBeVisible(); // it came through the embedded form
+  await expect(page.getByText("Full interiors for a new villa.")).toBeVisible();
+  await expect(page.getByText(/^Answer by /)).toBeVisible();
+
+  // Switch the form off again: the page is gone for visitors.
+  await page.goto("/t/blacker/settings/enquiry-form");
+  await page.getByLabel("Accept enquiries through the public form").uncheck();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("The form is switched off.")).toBeVisible();
+});
+
 test("working hours are shown to a manager, who cannot change them", async ({ page }) => {
   await signIn(page, USERS.sales);
   await page.goto("/t/blacker/settings");

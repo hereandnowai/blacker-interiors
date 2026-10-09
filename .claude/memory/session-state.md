@@ -9,7 +9,10 @@ DesignOS is LIVE at `https://designos.ruthranraghavan.com` on Node A, still on t
   - Part 1: activities and follow-ups on the lead (one timeline with the stage changes), "My day" on the dashboard.
   - Part 2: first-response timer in working hours, Settings > Working hours, worker job `crm-reminders` every minute.
   - Part 3: map for site visits (Leaflet; tiles through `packages/integrations/maps` and the API, cached and metered).
-- Not built: S5 assignment/duplicates/scoring, S6 lead capture, S7 clients, S8 projects and conversion, S9 notifications, S10 exit. Phases 2 to 6 not started.
+- **S5 duplicates, assignment, score, sources:** built in three parts and pushed as `60973b6`; CI and E2E green.
+  - Duplicate warning on the lead page and "Merge into this lead"; Settings > Lead assignment (rules, then round robin);
+    rule-based score (worked out in SQL, sortable) with Settings > Lead score; Leads > Sources (monthly cost per source).
+- Not built: S6 lead capture, S7 clients, S8 projects and conversion, S9 notifications, S10 exit. Phases 2 to 6 not started.
 
 ## Standing instruction from the owner (2026-10-09)
 "Build all the remaining phases and do not stop." So: no stop for plan approval. Write each phase plan with defaults, record decisions and open questions in `docs/plans/phase-N.md`, and keep going slice by slice. Still pause for: deploys (owner runs the command), accounts only the owner can create (Brevo, Oracle, Groq, AI Studio), AI model choices (Rule 3) and Q32 before Phase 3 planning, and anything irreversible.
@@ -22,13 +25,13 @@ DesignOS is LIVE at `https://designos.ruthranraghavan.com` on Node A, still on t
 - **Owner:** wants simple words, one step per message, exact commands; never paste secrets in chat; uses the Mac Passwords app.
 
 ## Next steps
-1. Owner deploys the newest green tag (`9b793ae`, once its images are built) and looks at Leads: list, board, a lead's activity, My day, Settings > Working hours.
-2. S5 assignment rules, duplicate warning and merge, rule-based lead score, lead source list.
-3. Then S6 to S10 in plan order; S1 part 2 (workspace accent colour) waits for Blacker's brand colour (Q15).
+1. Owner deploys the newest green tag (`60973b6`; images for it and for `9b793ae` are on Node A) and looks at Leads: list, board, a lead's activity, My day, Sources, and Settings (Working hours, Lead assignment, Lead score, Pipeline).
+2. S6 lead capture: public web-form endpoint and embeddable form (rate limit, self-hosted captcha, consent), CSV import in the worker.
+3. Then S7 to S10 in plan order; S1 part 2 (workspace accent colour) waits for Blacker's brand colour (Q15).
 4. Before real data goes in: backups (onboarding Section 6), then Node B and monitoring.
 
 ## Open items
-- Questions for the owner from S4: Q46 working hours (default 09:30 to 18:30), Q47 Blacker's holidays (only fixed-date ones seeded; the live workspace has none), Q48 reminder lead time (15 minutes). All in `docs/open-questions.md`.
+- Questions for the owner from S4 and S5: Q46 working hours (default 09:30 to 18:30), Q47 Blacker's holidays (only fixed-date ones seeded; the live workspace has none), Q48 reminder lead time (15 minutes), Q49 lead score weights. All in `docs/open-questions.md`.
 - Maps on the live site need the merge to `main` (see above). OpenStreetMap's tile server is then called by the API from Node A.
 - Reminders and the 80% quota mark are recorded (audit log, My day) but not delivered to anyone until S9.
 - Tunnel secret exposed in chat; rotation deferred by the owner (TODO in `infra/tofu/cloudflare/main.tf`).

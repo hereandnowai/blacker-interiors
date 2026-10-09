@@ -57,3 +57,4 @@ export {
   SOURCE_COSTS_KEY,
   type SourceCount,
 } from "./sources.js";
+export { captchaKey, captureSettings, saveCaptureSettings, CAPTURE_KEY } from "./capture.js";

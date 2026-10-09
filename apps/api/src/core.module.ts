@@ -9,7 +9,18 @@ import { TenantDb } from "./tenancy/tenant-db.service.js";
 import { TenantResolver } from "./tenancy/tenant-resolver.js";
 import { createMetrics, initTracing, type Metrics, type Tracing } from "@designos/observability";
 import { createValkeyTileCache, type TileCache } from "./map/tile-cache.js";
-import { DB, ENV, MAP_TILES, METRICS, PRINCIPAL_RESOLVER, TILE_CACHE, TRACING, VALKEY } from "./tokens.js";
+import { createValkeyRateLimiter, type RateLimiter } from "./public/rate-limiter.js";
+import {
+  DB,
+  ENV,
+  MAP_TILES,
+  METRICS,
+  PRINCIPAL_RESOLVER,
+  RATE_LIMITER,
+  TILE_CACHE,
+  TRACING,
+  VALKEY,
+} from "./tokens.js";
 
 @Global()
 @Module({
@@ -86,6 +97,11 @@ import { DB, ENV, MAP_TILES, METRICS, PRINCIPAL_RESOLVER, TILE_CACHE, TRACING, V
       inject: [VALKEY],
       useFactory: (valkey: Redis): TileCache => createValkeyTileCache(valkey),
     },
+    {
+      provide: RATE_LIMITER,
+      inject: [VALKEY],
+      useFactory: (valkey: Redis): RateLimiter => createValkeyRateLimiter(valkey),
+    },
     TenantDb,
   ],
   exports: [
@@ -99,6 +115,7 @@ import { DB, ENV, MAP_TILES, METRICS, PRINCIPAL_RESOLVER, TILE_CACHE, TRACING, V
     TRACING,
     MAP_TILES,
     TILE_CACHE,
+    RATE_LIMITER,
   ],
 })
 export class CoreModule {}

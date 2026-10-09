@@ -40,8 +40,10 @@ wait_for "a committed row appears on the standby" "[ \"\$(docker exec -e PGPASSW
 refused=$(psql_b "INSERT INTO public.repl_smoke VALUES (2,'must fail')" 2>&1 || true)
 if echo "$refused" | grep -qi "read-only"; then ok "writes to the standby are refused"; else bad "writes to the standby are refused"; fi
 
+# No `grep -q` on the metrics page: it stops reading at the first match, curl then fails to write the rest, and
+# `pipefail` turns a found metric into a failure (seen in CI on 2026-10-09).
 wait_for "lag metric is exported and near zero" "curl -fsS http://127.0.0.1:9187/metrics | grep -E '^pg_replication_lag_seconds(\{[^}]*\})? [0-9.e+-]+' | awk '{exit !(\$NF < 5)}'" 60
-wait_for "standby flag metric is 1" "curl -fsS http://127.0.0.1:9187/metrics | grep -qE '^pg_replication_is_standby(\{[^}]*\})? 1'" 30
+wait_for "standby flag metric is 1" "curl -fsS http://127.0.0.1:9187/metrics | grep -E '^pg_replication_is_standby(\{[^}]*\})? 1' >/dev/null" 30
 
 # filer.sync: write through Node A's filer, read it back from Node B's
 echo "hello from node a" | docker run --rm -i --network designos-net curlimages/curl:8.11.0 -fsS -F "file=@-;filename=hello.txt" http://seaweedfs:8888/smoke/ >/dev/null 2>&1 \
@@ -51,7 +53,7 @@ wait_for "filer.sync copies the file to the replica" "curl -fsS http://127.0.0.1
 # Promotion (the first step of failover.sh): the standby becomes writable and stops being a standby
 psql_b "SELECT pg_promote(wait => true, wait_seconds => 30)" >/dev/null 2>&1
 wait_for "promoted node accepts writes" "docker exec -e PGPASSWORD=dev-owner-pw designos-repl-b-postgres-standby-1 psql -h 127.0.0.1 -U designos_owner -d designos -Atc \"INSERT INTO public.repl_smoke VALUES (3,'after promotion')\"" 30
-wait_for "standby flag metric drops to 0 after promotion" "curl -fsS http://127.0.0.1:9187/metrics | grep -qE '^pg_replication_is_standby(\{[^}]*\})? 0'" 30
+wait_for "standby flag metric drops to 0 after promotion" "curl -fsS http://127.0.0.1:9187/metrics | grep -E '^pg_replication_is_standby(\{[^}]*\})? 0' >/dev/null" 30
 
 echo "---- $pass passed, $failn failed"
 if [ "$failn" -gt 0 ]; then

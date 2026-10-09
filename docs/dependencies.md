@@ -40,7 +40,7 @@ Latest stable at pin time; versions live here and in lockfiles, never in plans. 
 | Valkey | 9.1.2 | |
 | SeaweedFS | 4.48 | |
 | Keycloak | 26.8.0 | |
-| pgBackRest | 2.59.2 | |
+| pgBackRest | 2.59.3 | installed from PGDG apt, which always serves the newest patch release; pin moved from 2.59.2 on 2026-10-09 after the `postgres-image` CI job flagged the difference (patch release, no configuration change) |
 | cloudflared | 2026.9.3 | |
 | OpenTofu | 1.13.1 | |
 | OpenTofu provider cloudflare/cloudflare | 5.27.0 | MPL-2.0 |

@@ -70,6 +70,7 @@ Latest stable at pin time; versions live here and in lockfiles, never in plans. 
 | ioredis | MIT | Yes | Valkey client for sessions, tenant cache, BullMQ |
 | bullmq | MIT | Yes | TypeScript worker queues |
 | @nestjs/* (common, core, platform-express, swagger, testing), reflect-metadata, rxjs | MIT | Yes | API |
+| libphonenumber-js (1.13.14) | MIT | Yes | phone numbers to E.164 with the tenant's country as default (Phase 1 S2; duplicate detection in S5); metadata bundled, no network calls |
 | helmet | MIT | Yes | API security headers |
 | nestjs-pino, pino, pino-http | MIT | Yes | structured logs with redaction |
 | @prisma/client, prisma, @prisma/adapter-pg, pg | Apache-2.0, Apache-2.0, Apache-2.0, MIT | Yes | tenant-scoped client only; bare client import banned by lint |

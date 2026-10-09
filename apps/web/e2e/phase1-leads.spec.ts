@@ -1,0 +1,112 @@
+import { expect, test } from "@playwright/test";
+import { expectNoA11yViolations, signIn, USERS } from "./helpers";
+
+test.describe.configure({ mode: "serial" });
+
+const NAME = `Meena Subramanian ${String(Date.now()).slice(-6)}`;
+
+test("a sales manager adds a lead, sees what needs fixing, and finds the lead in the list", async ({
+  page,
+}) => {
+  expect(await signIn(page, USERS.sales)).toBe("plain");
+  await page.waitForURL(/\/t\/blacker$/);
+  await page
+    .getByRole("navigation", { name: "Blacker Interiors" })
+    .getByRole("link", { name: "Leads" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "Leads" })).toBeVisible();
+  await expectNoA11yViolations(page, "leads list (en)");
+
+  await page.getByRole("link", { name: "Add lead" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Add a lead" })).toBeVisible();
+  await expectNoA11yViolations(page, "lead form (en)");
+
+  // Nothing typed: the form comes back with a summary and a message on the field.
+  await page.getByRole("button", { name: "Save lead" }).click();
+  await expect(page.getByRole("alert")).toContainText("Please fix the highlighted fields.");
+  await expect(page.getByText("Enter the lead's name.")).toBeVisible();
+
+  // A phone number that is not valid: the typed values survive the round trip.
+  await page.getByLabel("Name", { exact: true }).fill(NAME);
+  await page.getByLabel("Phone").fill("12345");
+  await page.getByLabel("Locality").fill("Anna Nagar");
+  await page.getByRole("button", { name: "Save lead" }).click();
+  await expect(page.getByText("Enter a valid phone number")).toBeVisible();
+  await expect(page.getByLabel("Locality")).toHaveValue("Anna Nagar");
+  await expectNoA11yViolations(page, "lead form with errors (en)");
+
+  await page.getByLabel("Phone").fill("98842 25678");
+  await page.getByLabel("E-mail").fill("Meena@Example.com");
+  await page.getByLabel("Source").selectOption({ label: "Referral" });
+  await page.getByLabel("Property type").selectOption({ label: "Apartment" });
+  await page.getByLabel("Configuration").fill("3BHK");
+  await page.getByLabel("City").fill("Chennai");
+  await page.getByLabel("Budget from (INR)").fill("15,00,000");
+  await page.getByLabel("Budget up to (INR)").fill("2500000");
+  await page.getByLabel("Notes").fill("Kitchen and two wardrobes first.");
+  await page.getByRole("button", { name: "Save lead" }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
+  await expect(page.getByText("+919884225678")).toBeVisible();
+  await expect(page.getByText("meena@example.com")).toBeVisible();
+  await expect(page.getByText("₹15,00,000 – ₹25,00,000")).toBeVisible();
+  await expect(page.getByText("3BHK · Anna Nagar, Chennai")).toBeVisible();
+  await expect(page.getByText("Referral")).toBeVisible();
+  await expectNoA11yViolations(page, "lead page (en)");
+
+  await page.getByRole("link", { name: "Back to leads" }).click();
+  await page.getByLabel("Search").fill("anna nag");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page).toHaveURL(/q=anna\+nag/);
+  const row = page.getByRole("row", { name: new RegExp(NAME) });
+  await expect(row).toContainText("Open");
+  await expect(row).toContainText("₹15,00,000 – ₹25,00,000");
+  await page.getByLabel("Search").fill("nobody-by-this-name");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByText("No leads match these filters.")).toBeVisible();
+});
+
+test("the lead screens work in Arabic, right to left", async ({ page }) => {
+  await signIn(page, USERS.sales);
+  await page.goto("/t/blacker/leads");
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("heading", { level: 1, name: "العملاء المحتملون" })).toBeVisible();
+  await expectNoA11yViolations(page, "leads list (ar)");
+  await page.getByRole("link", { name: "إضافة عميل محتمل" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "إضافة عميل محتمل" })).toBeVisible();
+  await expectNoA11yViolations(page, "lead form (ar)");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("the manager edits the lead, marks it won, and deletes it", async ({ page }) => {
+  await signIn(page, USERS.sales);
+  await page.goto(`/t/blacker/leads?q=${encodeURIComponent(NAME)}`);
+  await page.getByRole("link", { name: NAME }).click();
+  await page.getByRole("link", { name: "Edit" }).click();
+  await expect(page.getByLabel("Budget from (INR)")).toHaveValue("1500000");
+  await page.getByLabel("Status").selectOption({ label: "Won" });
+  await page.getByLabel("City").fill("");
+  await page.getByRole("button", { name: "Save lead" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
+  await expect(page.getByText("Won", { exact: true })).toBeVisible();
+  await expect(page.getByText("3BHK · Anna Nagar", { exact: true })).toBeVisible();
+
+  await page.getByText("Delete lead").click();
+  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await page.waitForURL(/\/t\/blacker\/leads$/);
+  await page.goto(`/t/blacker/leads?q=${encodeURIComponent(NAME)}`);
+  await expect(page.getByText("No leads match these filters.")).toBeVisible();
+});
+
+test("a designer has no Leads entry and is refused the page", async ({ page, context }) => {
+  await context.clearCookies();
+  await signIn(page, USERS.designer);
+  await page.waitForURL(/\/t\/blacker$/);
+  const nav = page.getByRole("navigation", { name: "Blacker Interiors" });
+  await expect(nav.getByRole("link", { name: "Leads" })).toHaveCount(0);
+  await page.goto("/t/blacker/leads");
+  await expect(page.getByRole("heading", { name: "You do not have access" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Dashboard" })).toBeVisible(); // still inside the workspace shell
+});

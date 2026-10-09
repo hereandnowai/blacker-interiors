@@ -2,16 +2,8 @@ import { forbidden } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AppShell, type ShellLink } from "@/components/app-shell";
-import { apiFetch, getMyTenants } from "@/lib/api";
+import { getMe, getMyTenants } from "@/lib/api";
 import { headers } from "next/headers";
-
-export interface Me {
-  userId: string;
-  email: string;
-  tenant: { id: string; slug: string; source: string };
-  role: string;
-  permissions: string[];
-}
 
 export default async function TenantLayout({
   children,
@@ -24,10 +16,13 @@ export default async function TenantLayout({
   const returnTo = `/t/${slug}`;
   const tenant = (await getMyTenants(returnTo)).find((x) => x.slug === slug);
   if (!tenant) forbidden();
-  const me = await apiFetch<Me>("/me", { tenant: slug, returnTo });
+  const me = await getMe(slug, returnTo);
   const t = await getTranslations("dashboard");
   const path = (await headers()).get("x-designos-path") ?? "";
   const links: ShellLink[] = [{ href: `/t/${slug}`, label: t("title"), icon: "dashboard" }];
+  if (me.permissions.includes("leads.read")) {
+    links.push({ href: `/t/${slug}/leads`, label: t("leads"), icon: "leads" });
+  }
   if (me.permissions.includes("tenant.settings.read")) {
     links.push({ href: `/t/${slug}/settings`, label: t("settings"), icon: "settings" });
   }

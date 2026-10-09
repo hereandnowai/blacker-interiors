@@ -302,7 +302,7 @@ describe("seeds", () => {
         area_unit: "sqft",
         ai_enabled: true,
         roles: 9,
-        members: 2,
+        members: 3,
       },
       {
         slug: "test-interiors",

@@ -1,0 +1,272 @@
+import {
+  BadRequestException,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  Inject,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from "@nestjs/common";
+import { ApiTags } from "@nestjs/swagger";
+import { findLeads, type LeadRow, type TenantTx } from "@designos/db";
+import { z } from "zod";
+import { RequirePermissions } from "../auth/access.js";
+import { AuditEntity } from "../audit/audit.decorators.js";
+import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
+import { toE164 } from "../common/phone.js";
+import { ZodValidationPipe } from "../common/zod.js";
+import { requestContext } from "../tenancy/tenant-context.js";
+import { TenantDb } from "../tenancy/tenant-db.service.js";
+import {
+  createLeadBody,
+  leadListQuery,
+  leadPage,
+  leadResponse,
+  updateLeadBody,
+  type CreateLeadBody,
+  type LeadListQuery,
+  type LeadResponse,
+  type UpdateLeadBody,
+} from "./leads.dto.js";
+
+const idParam = new ZodValidationPipe(z.uuid());
+
+const toResponse = (l: LeadRow): LeadResponse => ({
+  ...l,
+  createdAt: l.createdAt.toISOString(),
+  updatedAt: l.updatedAt.toISOString(),
+});
+
+/**
+ * Leads (PRD M1, Phase 1 S2). Record-level rule (P1-Q6): `leads.read` shows a user the leads they own;
+ * `leads.read_all` shows every lead in the workspace. A lead the caller may not see is reported as not found.
+ * Changing the owner needs `leads.assign`. Every mutation is audited by the interceptor in the same transaction.
+ */
+@ApiTags("leads")
+@Controller("leads")
+export class LeadsController {
+  constructor(@Inject(TenantDb) private readonly tdb: TenantDb) {}
+
+  private viewer(): { userId: string; seesAll: boolean; canAssign: boolean } {
+    const ctx = requestContext.require();
+    return {
+      userId: ctx.principal?.userId ?? "",
+      seesAll: ctx.permissions?.has("leads.read_all") ?? false,
+      canAssign: ctx.permissions?.has("leads.assign") ?? false,
+    };
+  }
+
+  private async visible(tx: TenantTx, id: string): Promise<LeadRow> {
+    const v = this.viewer();
+    const [lead] = await findLeads(tx, { id, ...(v.seesAll ? {} : { visibleToOwner: v.userId }) });
+    if (!lead) throw new NotFoundException({ code: "not_found", message: "Lead not found" });
+    return lead;
+  }
+
+  private async tenantDefaults(tx: TenantTx): Promise<{ region: string; currency: string }> {
+    const id = requestContext.requireTenant().id;
+    const t = await tx.tenants.findUnique({ where: { id }, select: { region: true, base_currency: true } });
+    if (!t) throw new NotFoundException({ code: "not_found", message: "Tenant not found" });
+    return { region: t.region.trim(), currency: t.base_currency.trim() };
+  }
+
+  private phone(raw: string | null | undefined, region: string): string | null | undefined {
+    if (raw === undefined || raw === null) return raw;
+    const e164 = toE164(raw, region);
+    if (!e164) {
+      throw new BadRequestException({
+        code: "invalid_phone",
+        message: "Enter a valid phone number, with the country code if it is outside your country",
+        details: { field: "phone" },
+      });
+    }
+    return e164;
+  }
+
+  private async assertMember(tx: TenantTx, userId: string): Promise<void> {
+    const member = await tx.memberships.findFirst({
+      where: { user_id: userId, status: "active" },
+      select: { id: true },
+    });
+    if (!member) {
+      throw new BadRequestException({
+        code: "invalid_owner",
+        message: "The owner must be an active member of this workspace",
+        details: { field: "ownerUserId" },
+      });
+    }
+  }
+
+  @RequirePermissions("leads.read")
+  @Get()
+  @ApiZodResponse(200, leadPage)
+  async list(
+    @Query(new ZodValidationPipe(leadListQuery)) q: LeadListQuery,
+  ): Promise<z.infer<typeof leadPage>> {
+    const v = this.viewer();
+    let cursor: { at: Date; id: string } | undefined;
+    if (q.cursor) {
+      const [at, id] = Buffer.from(q.cursor, "base64url").toString("utf8").split("|");
+      cursor = { at: new Date(at ?? ""), id: id ?? "" };
+      if (Number.isNaN(cursor.at.getTime()) || !z.uuid().safeParse(cursor.id).success) {
+        throw new BadRequestException({ code: "invalid_cursor", message: "Invalid cursor" });
+      }
+    }
+    const owner = q.owner === "me" ? v.userId : q.owner;
+    const rows = await this.tdb.run((tx) =>
+      findLeads(tx, {
+        ...(v.seesAll ? {} : { visibleToOwner: v.userId }),
+        ...(q.q ? { q: q.q } : {}),
+        ...(q.status ? { status: q.status } : {}),
+        ...(q.source ? { source: q.source } : {}),
+        ...(owner ? { owner } : {}),
+        ...(cursor ? { cursor } : {}),
+        limit: q.limit + 1,
+      }),
+    );
+    const page = rows.slice(0, q.limit);
+    const last = page.at(-1);
+    return {
+      items: page.map(toResponse),
+      nextCursor:
+        rows.length > q.limit && last
+          ? Buffer.from(`${last.createdAt.toISOString()}|${last.id}`).toString("base64url")
+          : null,
+    };
+  }
+
+  @RequirePermissions("leads.read")
+  @Get(":id")
+  @ApiZodResponse(200, leadResponse)
+  async get(@Param("id", idParam) id: string): Promise<LeadResponse> {
+    return toResponse(await this.tdb.run((tx) => this.visible(tx, id)));
+  }
+
+  @RequirePermissions("leads.write")
+  @AuditEntity({ type: "lead" })
+  @Post()
+  @ApiZodBody(createLeadBody)
+  @ApiZodResponse(201, leadResponse, "Created")
+  async create(@ZodBody(createLeadBody) body: CreateLeadBody): Promise<LeadResponse> {
+    const v = this.viewer();
+    const tenantId = requestContext.requireTenant().id;
+    // Someone who sees only their own leads creates leads for themselves; assigning to another person needs leads.assign.
+    const owner = body.ownerUserId ?? (v.seesAll ? null : v.userId);
+    if (owner !== null && owner !== v.userId && !v.canAssign) {
+      throw new ForbiddenException({
+        code: "missing_permission",
+        message: "Missing permission",
+        details: { missing: ["leads.assign"] },
+      });
+    }
+    return this.tdb.run(async (tx) => {
+      const defaults = await this.tenantDefaults(tx);
+      if (owner) await this.assertMember(tx, owner);
+      const hasBudget = body.budgetMinMinor != null || body.budgetMaxMinor != null;
+      const row = await tx.leads.create({
+        data: {
+          tenant_id: tenantId,
+          name: body.name,
+          phone: this.phone(body.phone, defaults.region) ?? null,
+          email: body.email?.toLowerCase() ?? null,
+          source: body.source,
+          property_type: body.propertyType ?? null,
+          configuration: body.configuration ?? null,
+          locality: body.locality ?? null,
+          city: body.city ?? null,
+          budget_min_minor: body.budgetMinMinor ?? null,
+          budget_max_minor: body.budgetMaxMinor ?? null,
+          budget_currency: hasBudget ? defaults.currency : null,
+          notes: body.notes ?? null,
+          owner_user_id: owner,
+          created_by: v.userId,
+        },
+        select: { id: true },
+      });
+      const [lead] = await findLeads(tx, { id: row.id });
+      if (!lead) throw new Error("Created lead is not readable");
+      return toResponse(lead);
+    });
+  }
+
+  @RequirePermissions("leads.read", "leads.write")
+  @AuditEntity({ type: "lead" })
+  @Patch(":id")
+  @ApiZodBody(updateLeadBody)
+  @ApiZodResponse(200, leadResponse)
+  async update(
+    @Param("id", idParam) id: string,
+    @ZodBody(updateLeadBody) body: UpdateLeadBody,
+  ): Promise<LeadResponse> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      const current = await this.visible(tx, id);
+      const defaults = await this.tenantDefaults(tx);
+      if (body.ownerUserId !== undefined && body.ownerUserId !== (current.owner?.userId ?? null)) {
+        if (!v.canAssign) {
+          throw new ForbiddenException({
+            code: "missing_permission",
+            message: "Missing permission",
+            details: { missing: ["leads.assign"] },
+          });
+        }
+        if (body.ownerUserId) await this.assertMember(tx, body.ownerUserId);
+      }
+      const min = body.budgetMinMinor === undefined ? current.budgetMinMinor : body.budgetMinMinor;
+      const max = body.budgetMaxMinor === undefined ? current.budgetMaxMinor : body.budgetMaxMinor;
+      if (min != null && max != null && min > max) {
+        throw new BadRequestException({
+          code: "validation_failed",
+          message: "The minimum budget must not be above the maximum",
+          details: { field: "budgetMinMinor" },
+        });
+      }
+      const phone = this.phone(body.phone, defaults.region);
+      await tx.leads.update({
+        where: { id },
+        data: {
+          ...(body.name !== undefined ? { name: body.name } : {}),
+          ...(phone !== undefined ? { phone } : {}),
+          ...(body.email !== undefined ? { email: body.email?.toLowerCase() ?? null } : {}),
+          ...(body.source !== undefined ? { source: body.source } : {}),
+          ...(body.propertyType !== undefined ? { property_type: body.propertyType } : {}),
+          ...(body.configuration !== undefined ? { configuration: body.configuration } : {}),
+          ...(body.locality !== undefined ? { locality: body.locality } : {}),
+          ...(body.city !== undefined ? { city: body.city } : {}),
+          ...(body.budgetMinMinor !== undefined ? { budget_min_minor: body.budgetMinMinor } : {}),
+          ...(body.budgetMaxMinor !== undefined ? { budget_max_minor: body.budgetMaxMinor } : {}),
+          ...(body.budgetMinMinor !== undefined || body.budgetMaxMinor !== undefined
+            ? {
+                budget_currency:
+                  min != null || max != null ? (current.budgetCurrency ?? defaults.currency) : null,
+              }
+            : {}),
+          ...(body.notes !== undefined ? { notes: body.notes } : {}),
+          ...(body.ownerUserId !== undefined ? { owner_user_id: body.ownerUserId } : {}),
+          ...(body.status !== undefined ? { status: body.status } : {}),
+        },
+        select: { id: true },
+      });
+      const [lead] = await findLeads(tx, { id });
+      if (!lead) throw new Error("Updated lead is not readable");
+      return toResponse(lead);
+    });
+  }
+
+  @RequirePermissions("leads.read", "leads.delete")
+  @AuditEntity({ type: "lead" })
+  @Delete(":id")
+  @HttpCode(200)
+  async remove(@Param("id", idParam) id: string): Promise<{ id: string }> {
+    return this.tdb.run(async (tx) => {
+      await this.visible(tx, id);
+      await tx.leads.delete({ where: { id }, select: { id: true } });
+      return { id };
+    });
+  }
+}

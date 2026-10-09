@@ -1,11 +1,10 @@
 import { buttonClass, Card, PageHeader } from "@designos/ui";
-import { ScrollText, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { ScrollText, SlidersHorizontal, UserPlus, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { PrivacyConsentBanner } from "@/components/consent-banner";
-import { apiFetch } from "@/lib/api";
+import { getMe } from "@/lib/api";
 import { getSession } from "@/lib/session";
-import type { Me } from "./layout";
 
 function QuickLink({
   icon: Icon,
@@ -44,7 +43,7 @@ function QuickLink({
 export default async function Dashboard({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const t = await getTranslations();
-  const me = await apiFetch<Me>("/me", { tenant: slug, returnTo: `/t/${slug}` });
+  const me = await getMe(slug, `/t/${slug}`);
   const session = await getSession();
   const roleLabel = t.has(`roles.${me.role}`) ? t(`roles.${me.role}`) : me.role;
   return (
@@ -58,6 +57,17 @@ export default async function Dashboard({ params }: { params: Promise<{ slug: st
       <PrivacyConsentBanner slug={slug} />
       <h2 className="mb-3 text-lg font-bold text-ink">{t("dashboard.quickLinks")}</h2>
       <ul className="grid gap-4 sm:grid-cols-2">
+        {me.permissions.includes("leads.read") ? (
+          <li>
+            <QuickLink
+              icon={UserPlus}
+              title={t("dashboard.leads")}
+              description={t("leads.subtitle")}
+              href={`/t/${slug}/leads`}
+              action={t("common.open")}
+            />
+          </li>
+        ) : null}
         {me.permissions.includes("tenant.settings.read") ? (
           <li>
             <QuickLink

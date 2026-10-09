@@ -5,6 +5,7 @@ import { totp } from "./totp";
 export const PASSWORD = "Dev-only-Passw0rd!";
 export const USERS = {
   designer: "designer@blacker.example",
+  sales: "sales@blacker.example",
   admin: "admin@blacker.example",
   uaeAdmin: "admin@test-interiors.example",
   super: "super@designos.example",

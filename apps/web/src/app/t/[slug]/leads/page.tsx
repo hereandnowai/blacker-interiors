@@ -1,0 +1,189 @@
+import { LEAD_SOURCES, LEAD_STATUSES } from "@designos/config";
+import { INTL_TAG, type Locale } from "@designos/i18n";
+import {
+  Badge,
+  buttonClass,
+  EmptyState,
+  Field,
+  focusRing,
+  inputClass,
+  PageHeader,
+  Table,
+  Td,
+  Th,
+} from "@designos/ui";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { getLocale, getTranslations } from "next-intl/server";
+import { apiFetch, getMe, rawApi } from "@/lib/api";
+import { budgetText, memberLabel, propertyText, type LeadPage, type Member } from "@/lib/leads";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("leads"))("title") };
+}
+
+const STATUS_TONE = { open: "neutral", won: "good", lost: "bad" } as const;
+
+export default async function LeadsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ q?: string; status?: string; source?: string; owner?: string; cursor?: string }>;
+}) {
+  const { slug } = await params;
+  const q = await searchParams;
+  const base = `/t/${slug}/leads`;
+  const t = await getTranslations("leads");
+  const locale = (await getLocale()) as Locale;
+  const me = await getMe(slug, base);
+  const seesAll = me.permissions.includes("leads.read_all");
+
+  const query = new URLSearchParams({ limit: "25" });
+  const filters = new URLSearchParams();
+  for (const key of ["q", "status", "source", "owner"] as const) {
+    const value = q[key]?.trim();
+    if (value) {
+      query.set(key, value);
+      filters.set(key, value);
+    }
+  }
+  if (q.cursor) query.set("cursor", q.cursor);
+  const page = await apiFetch<LeadPage>(`/leads?${query.toString()}`, { tenant: slug, returnTo: base });
+  const membersResult = seesAll ? await rawApi<{ items: Member[] }>("/members", slug) : null;
+  const members = membersResult?.status === 200 ? (membersResult.body as { items: Member[] }).items : [];
+  const date = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium" });
+  const older = new URLSearchParams(filters);
+  if (page.nextCursor) older.set("cursor", page.nextCursor);
+
+  return (
+    <>
+      <PageHeader
+        title={t("title")}
+        description={t("subtitle")}
+        actions={
+          me.permissions.includes("leads.write") ? (
+            <Link href={`${base}/new`} className={buttonClass("primary")}>
+              {t("add")}
+            </Link>
+          ) : undefined
+        }
+      />
+      <form method="get" role="search" className="mb-6 flex flex-wrap items-end gap-4">
+        <div className="min-w-56 flex-1">
+          <Field label={t("search")} htmlFor="q">
+            <input
+              id="q"
+              name="q"
+              type="search"
+              defaultValue={q.q ?? ""}
+              placeholder={t("searchPlaceholder")}
+              className={inputClass}
+            />
+          </Field>
+        </div>
+        <Field label={t("status")} htmlFor="status">
+          <select id="status" name="status" defaultValue={q.status ?? ""} className={inputClass}>
+            <option value="">{t("any")}</option>
+            {LEAD_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {t(`statuses.${s}`)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t("source")} htmlFor="source">
+          <select id="source" name="source" defaultValue={q.source ?? ""} className={inputClass}>
+            <option value="">{t("any")}</option>
+            {LEAD_SOURCES.map((s) => (
+              <option key={s} value={s}>
+                {t(`sources.${s}`)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {seesAll ? (
+          <Field label={t("owner")} htmlFor="owner">
+            <select id="owner" name="owner" defaultValue={q.owner ?? ""} className={inputClass}>
+              <option value="">{t("any")}</option>
+              <option value="me">{t("me")}</option>
+              <option value="unassigned">{t("unassigned")}</option>
+              {members
+                .filter((m) => m.userId !== me.userId)
+                .map((m) => (
+                  <option key={m.userId} value={m.userId}>
+                    {memberLabel(m)}
+                  </option>
+                ))}
+            </select>
+          </Field>
+        ) : null}
+        <button type="submit" className={buttonClass("primary")}>
+          {t("apply")}
+        </button>
+        <Link href={base} className={buttonClass("secondary")}>
+          {t("reset")}
+        </Link>
+      </form>
+
+      {page.items.length === 0 ? (
+        <EmptyState>{filters.size > 0 || q.cursor ? t("emptyFiltered") : t("empty")}</EmptyState>
+      ) : (
+        <Table caption={t("title")}>
+          <thead>
+            <tr>
+              <Th>{t("name")}</Th>
+              <Th>{t("contact")}</Th>
+              <Th>{t("property")}</Th>
+              <Th>{t("budget")}</Th>
+              <Th>{t("source")}</Th>
+              <Th>{t("owner")}</Th>
+              <Th>{t("status")}</Th>
+              <Th>{t("added")}</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {page.items.map((lead) => (
+              <tr key={lead.id}>
+                <Td>
+                  <Link
+                    href={`${base}/${lead.id}`}
+                    className={`rounded font-semibold text-accent underline-offset-4 hover:underline ${focusRing}`}
+                  >
+                    {lead.name}
+                  </Link>
+                </Td>
+                <Td>
+                  {lead.phone ? <span dir="ltr">{lead.phone}</span> : null}
+                  {lead.phone && lead.email ? <br /> : null}
+                  {lead.email ? <span dir="ltr">{lead.email}</span> : null}
+                </Td>
+                <Td>{propertyText(lead)}</Td>
+                <Td>{budgetText(lead, locale, t)}</Td>
+                <Td>{t(`sources.${lead.source}`)}</Td>
+                <Td>
+                  {lead.owner ? (
+                    memberLabel(lead.owner)
+                  ) : (
+                    <span className="text-muted">{t("unassigned")}</span>
+                  )}
+                </Td>
+                <Td>
+                  <Badge tone={STATUS_TONE[lead.status]}>{t(`statuses.${lead.status}`)}</Badge>
+                </Td>
+                <Td>
+                  <time dateTime={lead.createdAt}>{date.format(new Date(lead.createdAt))}</time>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+      {page.nextCursor ? (
+        <Link href={`${base}?${older.toString()}`} className={`${buttonClass("secondary")} mt-6`}>
+          {t("older")}
+        </Link>
+      ) : null}
+    </>
+  );
+}

@@ -57,6 +57,11 @@ export const FIXTURES: Record<string, Builder> = {
       "INSERT INTO app.magic_links(tenant_id,token_hash,subject,purpose,host,expires_at) VALUES ($1,encode(sha256($2::bytea),'hex'),'client-1','portal_login','design.iso.example', now() + interval '15 minutes')",
       [t, `tok-${tag}`],
     ),
+  leads: (ctx, t, tag) =>
+    one(ctx, "INSERT INTO app.leads(tenant_id,name,phone,source) VALUES ($1,$2,'+919800000000','referral')", [
+      t,
+      `Lead ${tag}`,
+    ]),
   audit_events: (ctx, t, tag) =>
     one(
       ctx,

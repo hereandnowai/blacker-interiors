@@ -15,6 +15,12 @@ export const PERMISSIONS = [
   "consent.manage",
   "ai.use",
   "ai.settings.manage",
+  // CRM (Phase 1). `leads.read` covers the leads a user owns; `leads.read_all` every lead in the workspace (P1-Q6).
+  "leads.read",
+  "leads.read_all",
+  "leads.write",
+  "leads.assign",
+  "leads.delete",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -35,11 +41,23 @@ export type RoleKey = (typeof ROLE_KEYS)[number];
 
 const read: Permission[] = ["tenant.settings.read", "users.read", "roles.read"];
 
-/** Phase 0 sets. Later phases extend these with module permissions (CRM, quotes, ...). */
+/**
+ * Default sets for the system roles. Later phases extend these with module permissions (quotes, projects, ...).
+ * `syncSystemRoles` in @designos/db adds any permission listed here that a system role does not have yet, on every deploy.
+ */
 export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = {
   owner_admin: PERMISSIONS,
-  sales_manager: [...read, "audit.read", "ai.use"],
-  sales_executive: [...read, "ai.use"],
+  sales_manager: [
+    ...read,
+    "audit.read",
+    "ai.use",
+    "leads.read",
+    "leads.read_all",
+    "leads.write",
+    "leads.assign",
+    "leads.delete",
+  ],
+  sales_executive: [...read, "ai.use", "leads.read", "leads.write"],
   designer: [...read, "ai.use"],
   estimator: [...read],
   project_manager: [...read, "audit.read"],

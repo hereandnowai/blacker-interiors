@@ -27,3 +27,11 @@ export {
   type ConsentDecision,
   type ConsentPurpose,
 } from "./consent.js";
+export {
+  LEAD_PROPERTY_TYPES,
+  LEAD_SOURCES,
+  LEAD_STATUSES,
+  type LeadPropertyType,
+  type LeadSource,
+  type LeadStatus,
+} from "./crm.js";

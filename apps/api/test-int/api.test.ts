@@ -274,11 +274,11 @@ describe("audit and validation", () => {
     expect(ids.size).toBe(Number(first.body.items.length) + Number(second.body.items.length));
     await http().get("/t/blacker/audit-events?cursor=garbage").set("Host", PLATFORM).set(admin).expect(400);
     const other = await http()
-      .get("/t/test-interiors/audit-events")
+      .get("/t/test-interiors/audit-events?entityType=tenant_setting")
       .set("Host", PLATFORM)
       .set(uaeAdmin)
       .expect(200);
-    expect(other.body.items).toEqual([]);
+    expect(other.body.items).toEqual([]); // none of Blacker's settings events (other suites may write other kinds here)
   });
 
   it("lists roles with permissions", async () => {

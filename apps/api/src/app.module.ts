@@ -7,6 +7,7 @@ import { AllExceptionsFilter } from "./common/http-exception.filter.js";
 import { ConsentController } from "./consent/consent.controller.js";
 import { CoreModule } from "./core.module.js";
 import { HealthController } from "./health/health.controller.js";
+import { LeadsController } from "./leads/leads.controller.js";
 import { MetricsController } from "./health/metrics.controller.js";
 import { MeController, PlatformController } from "./platform/platform.controller.js";
 import { TenantController } from "./tenant/tenant.controller.js";
@@ -35,6 +36,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     MeController,
     PlatformController,
     ConsentController,
+    LeadsController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AccessGuard },

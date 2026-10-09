@@ -50,8 +50,10 @@ export interface RawResult<T> {
  * Server-to-server GET with an explicit Host header. The API resolves the tenant from Host, and Node's fetch (undici)
  * silently ignores a Host override, so this uses node:http(s) directly.
  */
+export type WriteMethod = "POST" | "PATCH" | "DELETE";
+
 function requestJson(
-  method: "GET" | "POST",
+  method: "GET" | WriteMethod,
   url: URL,
   headers: Record<string, string>,
   payload?: unknown,
@@ -100,7 +102,7 @@ function requestJson(
 export async function rawApi<T>(
   path: string,
   tenant?: string,
-  init?: { method: "POST"; body: unknown },
+  init?: { method: WriteMethod; body?: unknown },
 ): Promise<RawResult<T> | null> {
   const token = await accessToken();
   if (!token) return null;
@@ -122,7 +124,7 @@ export async function rawApi<T>(
 /** Page-level API access: 401 sends the user to sign in, 403 and 404 render the matching Next.js pages. */
 export async function apiFetch<T>(
   path: string,
-  options: { tenant?: string; returnTo: string; method?: "POST"; body?: unknown },
+  options: { tenant?: string; returnTo: string; method?: WriteMethod; body?: unknown },
 ): Promise<T> {
   const result = await rawApi<T>(
     path,
@@ -163,4 +165,17 @@ export interface Profile {
 export const getProfileQuiet = cache(async (): Promise<Profile | null> => {
   const r = await rawApi<Profile>("/me/profile");
   return r?.status === 200 ? (r.body as Profile) : null;
+});
+
+export interface Me {
+  userId: string;
+  email: string;
+  tenant: { id: string; slug: string; source: string };
+  role: string;
+  permissions: string[];
+}
+
+/** The caller's role and permissions in a workspace, fetched once per request however many components ask. */
+export const getMe = cache(async (slug: string, returnTo: string): Promise<Me> => {
+  return apiFetch<Me>("/me", { tenant: slug, returnTo });
 });

@@ -1,6 +1,7 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated"
+  provider        = "prisma-client"
+  output          = "../src/generated"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -55,6 +56,42 @@ model consents {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model leads {
+  id               String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String                   @db.Uuid
+  name             String
+  phone            String?
+  email            String?
+  source           String                   @default("other")
+  property_type    String?
+  configuration    String?
+  locality         String?
+  city             String?
+  budget_min_minor BigInt?
+  budget_max_minor BigInt?
+  budget_currency  String?                  @db.Char(3)
+  notes            String?
+  owner_user_id    String?                  @db.Uuid
+  status           String                   @default("open")
+  search           Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((((((((((COALESCE(name, ''::text) || ' '::text) || COALESCE(phone, ''::text)) || ' '::text) || COALESCE(email, ''::text)) || ' '::text) || COALESCE(configuration, ''::text)) || ' '::text) || COALESCE(locality, ''::text)) || ' '::text) || COALESCE(city, ''::text)))"))
+  created_at       DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime                 @default(now()) @db.Timestamptz(6)
+  created_by       String?                  @db.Uuid
+  currencies       currencies?              @relation(fields: [budget_currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  tenants          tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  memberships      memberships?             @relation(fields: [tenant_id, owner_user_id], references: [tenant_id, user_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([search], type: Gin)
+  @@index([tenant_id, created_at(sort: Desc), id(sort: Desc)], map: "leads_tenant_created_idx")
+  @@index([tenant_id, email], map: "leads_tenant_email_idx", where: raw("(email IS NOT NULL)"))
+  @@index([tenant_id, owner_user_id], map: "leads_tenant_owner_idx")
+  @@index([tenant_id, phone], map: "leads_tenant_phone_idx", where: raw("(phone IS NOT NULL)"))
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model magic_links {
   id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id   String    @db.Uuid
@@ -84,6 +121,7 @@ model memberships {
   created_at DateTime @default(now()) @db.Timestamptz(6)
   updated_at DateTime @default(now()) @db.Timestamptz(6)
   created_by String?  @db.Uuid
+  leads      leads[]
   tenants    tenants  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   roles      roles    @relation(fields: [tenant_id, role_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -252,6 +290,7 @@ model tenants {
   created_by                       String?            @db.Uuid
   audit_events                     audit_events[]
   consents                         consents[]
+  leads                            leads[]
   magic_links                      magic_links[]
   memberships                      memberships[]
   role_permissions                 role_permissions[]
@@ -303,6 +342,7 @@ model currencies {
   code        String      @id @db.Char(3)
   name        String
   minor_units Int         @db.SmallInt
+  leads       leads[]
   tenants     tenants[]
   countries   countries[]
 

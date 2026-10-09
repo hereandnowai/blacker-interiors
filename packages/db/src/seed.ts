@@ -20,6 +20,7 @@ export const SEED_TENANTS = [
     users: [
       { email: "admin@blacker.example", name: "Blacker Admin", role: "owner_admin" },
       { email: "designer@blacker.example", name: "Blacker Designer", role: "designer" },
+      { email: "sales@blacker.example", name: "Blacker Sales", role: "sales_manager" },
     ],
   },
   {

@@ -38,6 +38,12 @@ export const meResponse = z.object({
   permissions: z.array(z.string()),
 });
 
+export const membersResponse = z.object({
+  items: z.array(
+    z.object({ userId: z.uuid(), name: z.string().nullable(), email: z.string(), role: z.string() }),
+  ),
+});
+
 export const auditPage = z.object({
   items: z.array(
     z.object({

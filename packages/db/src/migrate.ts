@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { syncSystemRoles } from "./sync-roles.js";
 
 const dir = join(fileURLToPath(new URL(".", import.meta.url)), "..", "migrations");
 
@@ -43,7 +44,12 @@ export async function migrate(ownerUrl: string): Promise<string[]> {
 if (import.meta.url === `file://${process.argv[1] ?? ""}`) {
   const url = process.env.DATABASE_URL_OWNER;
   if (!url) throw new Error("DATABASE_URL_OWNER is required");
-  void migrate(url).then((a) => {
-    console.log(a.length ? `applied: ${a.join(", ")}` : "up to date");
-  });
+  void migrate(url)
+    .then((a) => {
+      console.log(a.length ? `applied: ${a.join(", ")}` : "up to date");
+      return syncSystemRoles(url);
+    })
+    .then((roles) => {
+      if (roles > 0) console.log(`system roles updated with new permissions: ${String(roles)}`);
+    });
 }

@@ -1,0 +1,82 @@
+import { LEAD_PROPERTY_TYPES, LEAD_SOURCES, LEAD_STATUSES } from "@designos/config";
+import { z } from "zod";
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+/** Optional field that can be cleared: omitted leaves it alone on update, `null` or an empty string clears it. */
+const clearable = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), schema.nullable()).optional();
+const minor = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+
+const fields = {
+  name: text(200),
+  /** As typed; the API stores it in E.164 using the workspace's country. */
+  phone: clearable(z.string().trim().max(32)),
+  email: clearable(z.email().max(254)),
+  source: z.enum(LEAD_SOURCES),
+  propertyType: clearable(z.enum(LEAD_PROPERTY_TYPES)),
+  configuration: clearable(text(60)),
+  locality: clearable(text(120)),
+  city: clearable(text(120)),
+  /** Budget band in minor units of the workspace's base currency (paise, fils). Never a float. */
+  budgetMinMinor: clearable(minor),
+  budgetMaxMinor: clearable(minor),
+  notes: clearable(text(5000)),
+  ownerUserId: clearable(z.uuid()),
+};
+
+export const createLeadBody = z
+  .object({ ...fields, source: fields.source.default("other") })
+  .strict()
+  .refine(
+    (b) => b.budgetMinMinor == null || b.budgetMaxMinor == null || b.budgetMinMinor <= b.budgetMaxMinor,
+    {
+      message: "The minimum budget must not be above the maximum",
+      path: ["budgetMinMinor"],
+    },
+  );
+
+export const updateLeadBody = z
+  .object({
+    ...fields,
+    name: fields.name.optional(),
+    source: fields.source.optional(),
+    status: z.enum(LEAD_STATUSES).optional(),
+  })
+  .strict()
+  .refine((b) => Object.keys(b).length > 0, { message: "Nothing to change" });
+
+export const leadListQuery = z.object({
+  q: z.string().trim().max(200).optional(),
+  status: z.enum(LEAD_STATUSES).optional(),
+  source: z.enum(LEAD_SOURCES).optional(),
+  owner: z.union([z.literal("me"), z.literal("unassigned"), z.uuid()]).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  cursor: z.string().max(200).optional(),
+});
+
+export const leadResponse = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  source: z.enum(LEAD_SOURCES),
+  propertyType: z.enum(LEAD_PROPERTY_TYPES).nullable(),
+  configuration: z.string().nullable(),
+  locality: z.string().nullable(),
+  city: z.string().nullable(),
+  budgetMinMinor: z.number().int().nullable(),
+  budgetMaxMinor: z.number().int().nullable(),
+  budgetCurrency: z.string().length(3).nullable(),
+  notes: z.string().nullable(),
+  status: z.enum(LEAD_STATUSES),
+  owner: z.object({ userId: z.uuid(), name: z.string().nullable(), email: z.string() }).nullable(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+
+export const leadPage = z.object({ items: z.array(leadResponse), nextCursor: z.string().nullable() });
+
+export type CreateLeadBody = z.infer<typeof createLeadBody>;
+export type UpdateLeadBody = z.infer<typeof updateLeadBody>;
+export type LeadListQuery = z.infer<typeof leadListQuery>;
+export type LeadResponse = z.infer<typeof leadResponse>;

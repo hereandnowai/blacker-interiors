@@ -18,6 +18,7 @@ import { TenantDb } from "../tenancy/tenant-db.service.js";
 import {
   auditPage,
   auditQuery,
+  membersResponse,
   meResponse,
   putSettingBody,
   settingKey,
@@ -85,6 +86,33 @@ export class TenantController {
         name: r.name,
         permissions: r.role_permissions.map((p) => p.permission).sort(),
       })),
+    };
+  }
+
+  /** Active members of the workspace: who a lead, task or project can be assigned to. */
+  @RequirePermissions("users.read")
+  @Get("members")
+  @ApiZodResponse(200, membersResponse)
+  async members(): Promise<z.infer<typeof membersResponse>> {
+    const rows = await this.tdb.run((tx) =>
+      tx.memberships.findMany({
+        where: { status: "active", users: { status: "active" } },
+        select: {
+          user_id: true,
+          roles: { select: { key: true } },
+          users: { select: { display_name: true, email: true } },
+        },
+      }),
+    );
+    return {
+      items: rows
+        .map((r) => ({
+          userId: r.user_id,
+          name: r.users.display_name,
+          email: r.users.email,
+          role: r.roles.key,
+        }))
+        .sort((a, b) => (a.name ?? a.email).localeCompare(b.name ?? b.email)),
     };
   }
 

@@ -1,0 +1,60 @@
+import "server-only";
+import { formatMoney, type Locale } from "@designos/i18n";
+
+export interface Lead {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  source: string;
+  propertyType: string | null;
+  configuration: string | null;
+  locality: string | null;
+  city: string | null;
+  budgetMinMinor: number | null;
+  budgetMaxMinor: number | null;
+  budgetCurrency: string | null;
+  notes: string | null;
+  status: "open" | "won" | "lost";
+  owner: { userId: string; name: string | null; email: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LeadPage {
+  items: Lead[];
+  nextCursor: string | null;
+}
+
+export interface Member {
+  userId: string;
+  name: string | null;
+  email: string;
+  role: string;
+}
+
+export const memberLabel = (m: { name: string | null; email: string }): string =>
+  m.name && m.name.trim().length > 0 ? m.name : m.email;
+
+/** "₹15,00,000 – ₹25,00,000", "From ₹5,00,000", "Up to ₹8,00,000", or null when no budget was given. */
+export function budgetText(
+  lead: Pick<Lead, "budgetMinMinor" | "budgetMaxMinor" | "budgetCurrency">,
+  locale: Locale,
+  t: (key: "budgetFrom" | "budgetUpTo", values: { amount: string }) => string,
+): string | null {
+  const currency = lead.budgetCurrency;
+  if (!currency) return null;
+  const min = lead.budgetMinMinor === null ? null : formatMoney(lead.budgetMinMinor, currency, locale);
+  const max = lead.budgetMaxMinor === null ? null : formatMoney(lead.budgetMaxMinor, currency, locale);
+  if (min && max) return min === max ? min : `${min} – ${max}`;
+  if (min) return t("budgetFrom", { amount: min });
+  if (max) return t("budgetUpTo", { amount: max });
+  return null;
+}
+
+/** "3BHK · Anna Nagar, Chennai" from whichever parts exist. */
+export function propertyText(lead: Pick<Lead, "configuration" | "locality" | "city">): string | null {
+  const place = [lead.locality, lead.city].filter((p): p is string => Boolean(p)).join(", ");
+  const parts = [lead.configuration, place].filter((p): p is string => Boolean(p));
+  return parts.length > 0 ? parts.join(" · ") : null;
+}

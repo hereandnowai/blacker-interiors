@@ -1,3 +1,4 @@
+import { scoreLevel } from "@designos/config";
 import { INTL_TAG, type Locale } from "@designos/i18n";
 import { Badge, buttonClass, Card, DescriptionList, focusRing, inputClass, PageHeader } from "@designos/ui";
 import type { Metadata } from "next";
@@ -25,6 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const STATUS_TONE = { open: "neutral", won: "good", lost: "bad" } as const;
+const SCORE_TONE = { hot: "good", warm: "warn", cold: "neutral" } as const;
 
 export default async function LeadPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
@@ -240,6 +242,17 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
                 { label: t("source"), value: t(`sources.${lead.source}`) },
                 { label: t("owner"), value: lead.owner ? memberLabel(lead.owner) : t("unassigned") },
                 ...(firstResponse ? [{ label: t("firstResponse"), value: firstResponse }] : []),
+                {
+                  label: t("score"),
+                  value: (
+                    <span className="flex flex-wrap items-center gap-2">
+                      {lead.score}
+                      <Badge tone={SCORE_TONE[scoreLevel(lead.score)]}>
+                        {t(`scoreLevels.${scoreLevel(lead.score)}`)}
+                      </Badge>
+                    </span>
+                  ),
+                },
                 {
                   label: t("propertyType"),
                   value: lead.propertyType ? t(`propertyTypes.${lead.propertyType}`) : notSet,

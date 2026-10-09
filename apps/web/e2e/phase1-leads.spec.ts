@@ -58,6 +58,7 @@ test("a sales manager adds a lead, sees what needs fixing, and finds the lead in
   await expect(page.getByText("3BHK · Anna Nagar, Chennai")).toBeVisible();
   await expect(page.getByText("Referral")).toBeVisible();
   await expect(page.getByText(/^Answer by /)).toBeVisible(); // the first-response timer has started
+  await expect(page.getByRole("definition").filter({ hasText: "Warm" })).toContainText("30"); // a referral
   await expectNoA11yViolations(page, "lead page (en)");
 
   // Nobody owns the lead yet, so it waits on the manager's "My day".
@@ -233,7 +234,8 @@ test("the manager is warned about a duplicate lead and merges it", async ({ page
   await page.getByRole("button", { name: "Save lead" }).click();
   await expect(page.getByRole("heading", { level: 1, name: twin })).toBeVisible();
   const warning = page.getByRole("region", { name: "This may be the same person" });
-  await expect(warning.getByText("Same phone number")).toBeVisible();
+  await expect(warning.getByRole("link", { name: `Open ${NAME}` })).toBeVisible();
+  await expect(warning.getByText(/^Same phone number ·/).first()).toBeVisible();
   await expectNoA11yViolations(page, "lead page with a duplicate warning (en)");
 
   // Merge the new lead into the first one: its notes and history move over and it is gone.
@@ -291,6 +293,52 @@ test("the manager sets up lead assignment and a new lead is assigned by it", asy
   await page.getByText("Delete lead").click();
   await page.getByRole("button", { name: "Yes, delete it" }).click();
   await page.waitForURL(/\/t\/blacker\/leads$/);
+});
+
+test("the manager changes the lead score weights and reads the source report", async ({ page }) => {
+  await signIn(page, USERS.sales);
+  // A referral (30) that was answered in time (20) and had its site visit (30).
+  await page.goto("/t/blacker/leads?sort=score");
+  const scoreOf = (name: string) =>
+    page
+      .getByRole("row", { name: new RegExp(name) })
+      .getByRole("cell")
+      .nth(7);
+  await expect(scoreOf(NAME)).toHaveText(/^80\s*Hot$/);
+  await expect(page.getByLabel("Sort by")).toHaveValue("score");
+
+  await page.goto("/t/blacker/settings");
+  await page.getByRole("link", { name: "Lead score" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Lead score" })).toBeVisible();
+  await expectNoA11yViolations(page, "lead score settings (en)");
+  await page.getByLabel("Referral").fill("5");
+  await page.getByLabel("Budget from (row 1)").fill("10,00,000");
+  await page.getByLabel("Points (row 1)").fill("10");
+  await page.getByRole("button", { name: "Save lead score" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  await expect(page.getByLabel("Budget from (row 1)")).toHaveValue("1000000");
+  // Scores follow at once: 5 + 20 + 30, and 10 for a budget of 25 lakh.
+  await page.goto(`/t/blacker/leads?q=${encodeURIComponent(NAME)}`);
+  await expect(scoreOf(NAME)).toHaveText(/^65\s*Hot$/);
+
+  await page.getByRole("link", { name: "Sources" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Lead sources" })).toBeVisible();
+  await page.getByLabel("Referral").fill("50,000");
+  await page.getByRole("button", { name: "Save costs" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Costs saved." })).toBeVisible();
+  const referral = page.getByRole("table", { name: "Lead sources" }).getByRole("row", { name: /Referral/ });
+  await expect(referral.getByRole("cell").nth(6)).toHaveText("₹50,000");
+  await expect(referral.getByRole("cell").nth(8)).toHaveText(/^₹/); // at least one referral was won
+  await expectNoA11yViolations(page, "lead sources (en)");
+
+  // Put the weights back for the other tests.
+  await page.goto("/t/blacker/settings/lead-score");
+  await page.getByLabel("Referral").fill("30");
+  await page.getByLabel("Budget from (row 1)").fill("");
+  await page.getByLabel("Points (row 1)").fill("");
+  await page.getByRole("button", { name: "Save lead score" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  await expect(page.getByLabel("Budget from (row 1)")).toHaveValue("");
 });
 
 test("working hours are shown to a manager, who cannot change them", async ({ page }) => {

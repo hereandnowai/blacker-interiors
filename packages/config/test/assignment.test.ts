@@ -69,3 +69,66 @@ describe("matchAssignmentRule", () => {
     expect(matchAssignmentRule(rules, { source: "website", locality: "Anna Nagar" }, withoutC)).toBeNull();
   });
 });
+
+describe("scoring settings", () => {
+  it("accepts the defaults and typical bands, and names the levels", async () => {
+    const { DEFAULT_SCORING, scoreLevel, scoringSchema } = await import("../src/crm.js");
+    expect(scoringSchema.parse(DEFAULT_SCORING)).toEqual(DEFAULT_SCORING);
+    expect(
+      scoringSchema.safeParse({
+        ...DEFAULT_SCORING,
+        budgetBands: [
+          { fromMinor: 50_000_000, points: 10 },
+          { fromMinor: 150_000_000, points: 20 },
+        ],
+        sources: { referral: 40 },
+      }).success,
+    ).toBe(true);
+    expect([0, 29, 30, 59, 60, 100].map(scoreLevel)).toEqual(["cold", "cold", "warm", "warm", "hot", "hot"]);
+  });
+
+  it("rejects points outside 0 to 100, unknown sources, repeated bands and extra keys", async () => {
+    const { DEFAULT_SCORING, scoringSchema } = await import("../src/crm.js");
+    const bad = (over: Record<string, unknown>): boolean =>
+      !scoringSchema.safeParse({ ...DEFAULT_SCORING, ...over }).success;
+    expect(bad({ respondedInTime: 101 })).toBe(true);
+    expect(bad({ siteVisitDone: -1 })).toBe(true);
+    expect(bad({ siteVisitDone: 2.5 })).toBe(true);
+    expect(bad({ sources: { billboard: 10 } })).toBe(true);
+    expect(
+      bad({
+        budgetBands: [
+          { fromMinor: 1, points: 5 },
+          { fromMinor: 1, points: 9 },
+        ],
+      }),
+    ).toBe(true);
+    expect(bad({ budgetBands: [{ fromMinor: -1, points: 5 }] })).toBe(true);
+    expect(bad({ budgetBands: [{ fromMinor: 10.5, points: 5 }] })).toBe(true);
+    expect(bad({ bonus: 5 })).toBe(true);
+  });
+});
+
+describe("source costs", () => {
+  it("shares a cost over a count in whole minor units, rounding half up, and never divides by zero", async () => {
+    const { costPerUnit, sourceCostsSchema } = await import("../src/crm.js");
+    expect(costPerUnit(1_000_000, 4)).toBe(250_000);
+    expect(costPerUnit(100, 3)).toBe(33);
+    expect(costPerUnit(200, 3)).toBe(67);
+    expect(costPerUnit(5, 2)).toBe(3); // 2.5 rounds up
+    expect(costPerUnit(0, 7)).toBe(0);
+    expect(costPerUnit(9_007_199_254_740_991, 2)).toBe(4_503_599_627_370_496);
+    for (const [cost, count] of [
+      [100, 0],
+      [100, -1],
+      [-1, 2],
+      [1.5, 2],
+      [100, 1.5],
+    ] as const)
+      expect(costPerUnit(cost, count)).toBeNull();
+    expect(sourceCostsSchema.safeParse({ meta_ads: 2_500_000, referral: 0 }).success).toBe(true);
+    expect(sourceCostsSchema.safeParse({ billboard: 1 }).success).toBe(false);
+    expect(sourceCostsSchema.safeParse({ meta_ads: 10.5 }).success).toBe(false);
+    expect(sourceCostsSchema.safeParse({ meta_ads: -1 }).success).toBe(false);
+  });
+});

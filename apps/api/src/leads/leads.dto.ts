@@ -51,6 +51,8 @@ export const leadListQuery = z.object({
   stageId: z.uuid().optional(),
   source: z.enum(LEAD_SOURCES).optional(),
   owner: z.union([z.literal("me"), z.literal("unassigned"), z.uuid()]).optional(),
+  /** Newest first, or the highest score first. A cursor only continues the order it was made with. */
+  sort: z.enum(["newest", "score"]).default("newest"),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   cursor: z.string().max(200).optional(),
 });
@@ -81,6 +83,8 @@ export const leadResponse = z.object({
   /** First-response timer: answer by `firstResponseDueAt` (working time); `firstResponseAt` once someone did. */
   firstResponseDueAt: z.iso.datetime().nullable(),
   firstResponseAt: z.iso.datetime().nullable(),
+  /** Rule-based score, 0 to 100, from the workspace's weights (budget, source, response in time, site visit). */
+  score: z.number().int().min(0).max(100),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

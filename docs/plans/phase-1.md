@@ -224,3 +224,19 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
     left is skipped without changing the saved settings.
   - The settings are read and changed by whoever may assign leads (`leads.assign`: owner, sales manager). No new
     permission.
+- 2026-10-10, S5 part 3, lead score and source report (done in code): the scoring and source-cost schemas in
+  `packages/config`; the score worked out in SQL inside `findLeads` (so lists can be sorted by it) and `leadsBySource`
+  in `packages/db`; `GET` and `PUT /crm/scoring`, `GET /crm/sources`, `PUT /crm/source-costs`, `sort=score` on the
+  lead list; a Score column and "Sort by" on the list, the score on the lead page, Settings > Lead score, and Leads >
+  Sources. Tests: unit, database, API and end to end. This completes S5.
+- Decisions taken in S5 part 3:
+  - The score is not stored. It is worked out from the workspace's weights whenever leads are read, so it is never
+    stale and a change of weights shows at once. Points: the highest budget band reached, the source, a first response
+    given in time, a site visit done; capped at 100. 60 or more reads "Hot", 30 or more "Warm", below that "Cold".
+  - Starting weights (P1-Q2, **mine, to confirm with Blacker, Q49**): referral 30, walk-in 25, website, widget,
+    self-serve, phone and WhatsApp 15, e-mail and ads 10, import and other 5; response in time 20; site visit 30. No
+    budget bands until the workspace enters them in its own currency.
+  - Source report (P1-Q4): leads created in a calendar month on the workspace's clock, by source, with where they
+    stand today, the win rate, and the cost per lead and per win when a monthly cost has been entered. One monthly
+    cost per source, applied to whichever month is shown; cost history and the full analytics come in Phase 6. The
+    report counts every lead, so it needs `leads.read_all`; costs and weights are changed with `pipeline.manage`.

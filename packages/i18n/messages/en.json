@@ -319,7 +319,17 @@
       "mergeConfirm": "The other lead's activities and history move here, missing details are filled in, and the other lead is removed. This cannot be undone.",
       "mergeYes": "Yes, merge"
     },
-    "assignAutomatically": "Assign automatically"
+    "assignAutomatically": "Assign automatically",
+    "score": "Score",
+    "scoreLevels": {
+      "hot": "Hot",
+      "warm": "Warm",
+      "cold": "Cold"
+    },
+    "sort": "Sort by",
+    "sortNewest": "Newest first",
+    "sortScore": "Highest score first",
+    "more": "More leads"
   },
   "pipeline": {
     "title": "Pipeline",
@@ -491,6 +501,52 @@
       "member": "That person can no longer be given leads. Choose someone else.",
       "value": "Enter the name of the city or locality.",
       "generic": "The change could not be saved. Please try again."
+    }
+  },
+  "scoring": {
+    "title": "Lead score",
+    "open": "Lead score",
+    "subtitle": "The points a lead collects. The total stops at 100; 60 or more is hot, 30 or more is warm.",
+    "sourcesTitle": "Points by source",
+    "eventsTitle": "Points for what happened",
+    "respondedInTime": "First response given in time",
+    "siteVisitDone": "Site visit done",
+    "bandsTitle": "Points by budget",
+    "bandsHint": "A lead gets the points of the highest amount its budget reaches. Leave a row empty to drop it. Amounts are in {currency}.",
+    "bandFrom": "Budget from (row {number})",
+    "bandPoints": "Points (row {number})",
+    "save": "Save lead score",
+    "saved": "Saved. Every lead's score is up to date.",
+    "errors": {
+      "amount": "Enter budget amounts using digits only, for example 500000.",
+      "points": "Points must be whole numbers from 0 to 100.",
+      "duplicate": "Two rows start at the same amount.",
+      "generic": "The lead score could not be saved. Please try again."
+    }
+  },
+  "sources": {
+    "title": "Lead sources",
+    "open": "Sources",
+    "subtitle": "Leads that arrived in a month, by source, and where they stand today.",
+    "month": "Month",
+    "show": "Show",
+    "leads": "Leads",
+    "won": "Won",
+    "lost": "Lost",
+    "stillOpen": "Open",
+    "winRate": "Win rate",
+    "monthlyCost": "Monthly cost",
+    "costPerLead": "Cost per lead",
+    "costPerWin": "Cost per win",
+    "none": "Not known",
+    "costsTitle": "What each source costs per month",
+    "costsHint": "Leave a source empty when you do not know its cost. Amounts are in {currency}.",
+    "save": "Save costs",
+    "saved": "Costs saved.",
+    "back": "Back to leads",
+    "errors": {
+      "amount": "Enter amounts using digits only, for example 25000.",
+      "generic": "The costs could not be saved. Please try again."
     }
   }
 }

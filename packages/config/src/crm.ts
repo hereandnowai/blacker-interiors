@@ -89,3 +89,75 @@ export function matchAssignmentRule(
   }
   return null;
 }
+
+/**
+ * Rule-based lead score (PRD M1 "lead scoring", P1-Q2; no AI). A lead collects points for its budget, its source,
+ * a first response given in time, and a site visit that took place; the total is capped at 100. The weights are a
+ * tenant setting. The arithmetic itself lives in SQL (`packages/db`), so lists can be sorted by it.
+ */
+const points = z.number().int().min(0).max(100);
+export const scoringSchema = z
+  .object({
+    /**
+     * Budget bands in minor units of the workspace's currency. A lead gets the points of the highest band its budget
+     * reaches (its upper budget, or the lower one when only that is known).
+     */
+    budgetBands: z
+      .array(z.object({ fromMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER), points }).strict())
+      .max(8)
+      .refine((bands) => new Set(bands.map((b) => b.fromMinor)).size === bands.length, {
+        message: "Two bands start at the same amount",
+      }),
+    /** Points per lead source; a source that is not listed scores nothing. */
+    sources: z.partialRecord(z.enum(LEAD_SOURCES), points),
+    respondedInTime: points,
+    siteVisitDone: points,
+  })
+  .strict();
+
+export type ScoringSettings = z.infer<typeof scoringSchema>;
+
+/**
+ * Starting weights (P1-Q2, to be confirmed by the workspace): a personal recommendation or a visit to the showroom
+ * counts most among the sources. There are no budget bands until the workspace enters them in its own currency.
+ */
+export const DEFAULT_SCORING: ScoringSettings = {
+  budgetBands: [],
+  sources: {
+    referral: 30,
+    walk_in: 25,
+    website: 15,
+    widget: 15,
+    self_serve: 15,
+    phone: 15,
+    whatsapp: 15,
+    email: 10,
+    meta_ads: 10,
+    google_ads: 10,
+    csv_import: 5,
+    other: 5,
+  },
+  respondedInTime: 20,
+  siteVisitDone: 30,
+};
+
+/** How a score reads at a glance. */
+export const scoreLevel = (score: number): "hot" | "warm" | "cold" =>
+  score >= 60 ? "hot" : score >= 30 ? "warm" : "cold";
+
+/**
+ * What each lead source costs per month, in minor units of the workspace's currency (P1-Q4). Optional per source; a
+ * source without a cost simply has no "cost per lead" or "cost per win".
+ */
+export const sourceCostsSchema = z.partialRecord(
+  z.enum(LEAD_SOURCES),
+  z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+);
+export type SourceCosts = z.infer<typeof sourceCostsSchema>;
+
+/** A cost shared over a count, in whole minor units, rounded half up. Null when there is nothing to share it over. */
+export function costPerUnit(costMinor: number, count: number): number | null {
+  if (!Number.isSafeInteger(costMinor) || !Number.isSafeInteger(count) || costMinor < 0 || count <= 0)
+    return null;
+  return Number((BigInt(costMinor) * 2n + BigInt(count)) / (BigInt(count) * 2n));
+}

@@ -1092,6 +1092,11 @@
                               }
                             ]
                           },
+                          "score": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
@@ -1123,6 +1128,7 @@
                           "owner",
                           "firstResponseDueAt",
                           "firstResponseAt",
+                          "score",
                           "createdAt",
                           "updatedAt"
                         ],
@@ -1582,6 +1588,11 @@
                         }
                       ]
                     },
+                    "score": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
@@ -1613,6 +1624,7 @@
                     "owner",
                     "firstResponseDueAt",
                     "firstResponseAt",
+                    "score",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -1997,6 +2009,11 @@
                         }
                       ]
                     },
+                    "score": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
@@ -2028,6 +2045,7 @@
                     "owner",
                     "firstResponseDueAt",
                     "firstResponseAt",
+                    "score",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -2468,6 +2486,11 @@
                         }
                       ]
                     },
+                    "score": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
@@ -2499,6 +2522,7 @@
                     "owner",
                     "firstResponseDueAt",
                     "firstResponseAt",
+                    "score",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -2824,6 +2848,11 @@
                         }
                       ]
                     },
+                    "score": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
@@ -2855,6 +2884,7 @@
                     "owner",
                     "firstResponseDueAt",
                     "firstResponseAt",
+                    "score",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -3453,6 +3483,11 @@
                         }
                       ]
                     },
+                    "score": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time",
@@ -3484,6 +3519,7 @@
                     "owner",
                     "firstResponseDueAt",
                     "firstResponseAt",
+                    "score",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -5286,6 +5322,488 @@
                     "rules",
                     "roundRobin",
                     "candidates"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "crm"
+        ]
+      }
+    },
+    "/crm/sources": {
+      "get": {
+        "operationId": "CrmSettingsController_sources",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "month": {
+                      "type": "string"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 3
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "website",
+                              "widget",
+                              "self_serve",
+                              "meta_ads",
+                              "google_ads",
+                              "email",
+                              "phone",
+                              "whatsapp",
+                              "walk_in",
+                              "referral",
+                              "csv_import",
+                              "other"
+                            ]
+                          },
+                          "leads": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "won": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "lost": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "open": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "monthlyCostMinor": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "costPerLeadMinor": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "costPerWinMinor": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "leads",
+                          "won",
+                          "lost",
+                          "open",
+                          "monthlyCostMinor",
+                          "costPerLeadMinor",
+                          "costPerWinMinor"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "month",
+                    "currency",
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "crm"
+        ]
+      }
+    },
+    "/crm/source-costs": {
+      "put": {
+        "operationId": "CrmSettingsController_putSourceCosts",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "costs": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "website",
+                        "widget",
+                        "self_serve",
+                        "meta_ads",
+                        "google_ads",
+                        "email",
+                        "phone",
+                        "whatsapp",
+                        "walk_in",
+                        "referral",
+                        "csv_import",
+                        "other"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                },
+                "required": [
+                  "costs"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "costs": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "enum": [
+                          "website",
+                          "widget",
+                          "self_serve",
+                          "meta_ads",
+                          "google_ads",
+                          "email",
+                          "phone",
+                          "whatsapp",
+                          "walk_in",
+                          "referral",
+                          "csv_import",
+                          "other"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    }
+                  },
+                  "required": [
+                    "costs"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "crm"
+        ]
+      }
+    },
+    "/crm/scoring": {
+      "get": {
+        "operationId": "CrmSettingsController_getScoring",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "budgetBands": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fromMinor": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "points": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                          }
+                        },
+                        "required": [
+                          "fromMinor",
+                          "points"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "sources": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "enum": [
+                          "website",
+                          "widget",
+                          "self_serve",
+                          "meta_ads",
+                          "google_ads",
+                          "email",
+                          "phone",
+                          "whatsapp",
+                          "walk_in",
+                          "referral",
+                          "csv_import",
+                          "other"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      }
+                    },
+                    "respondedInTime": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "siteVisitDone": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "budgetBands",
+                    "sources",
+                    "respondedInTime",
+                    "siteVisitDone"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "crm"
+        ]
+      },
+      "put": {
+        "operationId": "CrmSettingsController_putScoring",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "budgetBands": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "fromMinor": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "points": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        }
+                      },
+                      "required": [
+                        "fromMinor",
+                        "points"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "sources": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "website",
+                        "widget",
+                        "self_serve",
+                        "meta_ads",
+                        "google_ads",
+                        "email",
+                        "phone",
+                        "whatsapp",
+                        "walk_in",
+                        "referral",
+                        "csv_import",
+                        "other"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  },
+                  "respondedInTime": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "siteVisitDone": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "budgetBands",
+                  "sources",
+                  "respondedInTime",
+                  "siteVisitDone"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "budgetBands": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fromMinor": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "points": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                          }
+                        },
+                        "required": [
+                          "fromMinor",
+                          "points"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "sources": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "enum": [
+                          "website",
+                          "widget",
+                          "self_serve",
+                          "meta_ads",
+                          "google_ads",
+                          "email",
+                          "phone",
+                          "whatsapp",
+                          "walk_in",
+                          "referral",
+                          "csv_import",
+                          "other"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      }
+                    },
+                    "respondedInTime": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "siteVisitDone": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "budgetBands",
+                    "sources",
+                    "respondedInTime",
+                    "siteVisitDone"
                   ],
                   "additionalProperties": false
                 }

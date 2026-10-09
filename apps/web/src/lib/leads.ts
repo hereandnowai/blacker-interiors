@@ -22,6 +22,8 @@ export interface Lead {
   /** First-response timer: answer by `firstResponseDueAt`; `firstResponseAt` once someone did. Null: no timer. */
   firstResponseDueAt: string | null;
   firstResponseAt: string | null;
+  /** Rule-based score, 0 to 100. */
+  score: number;
   createdAt: string;
   updatedAt: string;
 }

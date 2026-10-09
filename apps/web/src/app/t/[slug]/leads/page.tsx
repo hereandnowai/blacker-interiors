@@ -1,4 +1,4 @@
-import { LEAD_SOURCES, LEAD_STATUSES } from "@designos/config";
+import { LEAD_SOURCES, LEAD_STATUSES, scoreLevel } from "@designos/config";
 import { INTL_TAG, type Locale } from "@designos/i18n";
 import {
   Badge,
@@ -32,6 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const STATUS_TONE = { open: "neutral", won: "good", lost: "bad" } as const;
+const SCORE_TONE = { hot: "good", warm: "warn", cold: "neutral" } as const;
 
 export default async function LeadsPage({
   params,
@@ -44,6 +45,7 @@ export default async function LeadsPage({
     stageId?: string;
     source?: string;
     owner?: string;
+    sort?: string;
     cursor?: string;
   }>;
 }) {
@@ -51,6 +53,7 @@ export default async function LeadsPage({
   const q = await searchParams;
   const base = `/t/${slug}/leads`;
   const t = await getTranslations("leads");
+  const ts = await getTranslations("sources");
   const locale = (await getLocale()) as Locale;
   const me = await getMe(slug, base);
   const seesAll = me.permissions.includes("leads.read_all");
@@ -64,6 +67,9 @@ export default async function LeadsPage({
       filters.set(key, value);
     }
   }
+  // The order is not a filter: an empty list sorted by score is still "no leads yet".
+  const byScore = q.sort === "score";
+  if (byScore) query.set("sort", "score");
   if (q.cursor) query.set("cursor", q.cursor);
   const page = await apiFetch<LeadPage>(`/leads?${query.toString()}`, { tenant: slug, returnTo: base });
   const pipeline = await apiFetch<Pipeline>("/pipeline", { tenant: slug, returnTo: base });
@@ -71,6 +77,7 @@ export default async function LeadsPage({
   const members = membersResult?.status === 200 ? (membersResult.body as { items: Member[] }).items : [];
   const date = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium" });
   const older = new URLSearchParams(filters);
+  if (byScore) older.set("sort", "score");
   if (page.nextCursor) older.set("cursor", page.nextCursor);
 
   return (
@@ -81,6 +88,11 @@ export default async function LeadsPage({
         actions={
           <>
             <LeadsViewSwitch slug={slug} current="list" />
+            {seesAll ? (
+              <Link href={`${base}/sources`} className={buttonClass("secondary")}>
+                {ts("open")}
+              </Link>
+            ) : null}
             {me.permissions.includes("leads.write") ? (
               <Link href={`${base}/new`} className={buttonClass("primary")}>
                 {t("add")}
@@ -148,6 +160,12 @@ export default async function LeadsPage({
             </select>
           </Field>
         ) : null}
+        <Field label={t("sort")} htmlFor="sort">
+          <select id="sort" name="sort" defaultValue={byScore ? "score" : ""} className={inputClass}>
+            <option value="">{t("sortNewest")}</option>
+            <option value="score">{t("sortScore")}</option>
+          </select>
+        </Field>
         <button type="submit" className={buttonClass("primary")}>
           {t("apply")}
         </button>
@@ -169,6 +187,7 @@ export default async function LeadsPage({
               <Th>{t("source")}</Th>
               <Th>{t("owner")}</Th>
               <Th>{t("stage")}</Th>
+              <Th>{t("score")}</Th>
               <Th>{t("added")}</Th>
             </tr>
           </thead>
@@ -202,6 +221,14 @@ export default async function LeadsPage({
                   <Badge tone={STATUS_TONE[lead.status]}>{refLabel(lead.stage, "stages", t)}</Badge>
                 </Td>
                 <Td>
+                  <span className="flex flex-wrap items-center gap-2">
+                    {lead.score}
+                    <Badge tone={SCORE_TONE[scoreLevel(lead.score)]}>
+                      {t(`scoreLevels.${scoreLevel(lead.score)}`)}
+                    </Badge>
+                  </span>
+                </Td>
+                <Td>
                   <time dateTime={lead.createdAt}>{date.format(new Date(lead.createdAt))}</time>
                 </Td>
               </tr>
@@ -211,7 +238,7 @@ export default async function LeadsPage({
       )}
       {page.nextCursor ? (
         <Link href={`${base}?${older.toString()}`} className={`${buttonClass("secondary")} mt-6`}>
-          {t("older")}
+          {t(byScore ? "more" : "older")}
         </Link>
       ) : null}
     </>

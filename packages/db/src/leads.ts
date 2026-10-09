@@ -1,5 +1,6 @@
 import type { LeadPropertyType, LeadSource, LeadStatus } from "@designos/config";
 import { assertUuid, Prisma, type TenantTx } from "./client.js";
+import { scoreSql, scoringSettings } from "./scoring.js";
 
 /**
  * Read side of leads (Phase 1 S2). The search column is a tsvector, which Prisma's query builder cannot filter on, so
@@ -27,6 +28,8 @@ export interface LeadRow {
   /** First-response timer: when the firm should have answered by (working time), and when it first did. */
   firstResponseDueAt: Date | null;
   firstResponseAt: Date | null;
+  /** Rule-based score from 0 to 100, worked out from the workspace's weights when the lead is read. */
+  score: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -43,7 +46,10 @@ export interface LeadFilter {
   source?: LeadSource;
   /** A member's user id, or "unassigned". */
   owner?: string;
-  cursor?: { at: Date; id: string };
+  /** Newest first (the default), or the highest score first. */
+  sort?: "newest" | "score";
+  /** Where the previous page ended. `score` is needed when sorting by score. */
+  cursor?: { at: Date; id: string; score?: number };
   limit?: number;
 }
 
@@ -74,6 +80,7 @@ interface Raw {
   owner_email: string | null;
   first_response_due_at: Date | null;
   first_response_at: Date | null;
+  score: number;
   created_at: Date;
   updated_at: Date;
 }
@@ -122,24 +129,40 @@ export async function findLeads(tx: TenantTx, filter: LeadFilter): Promise<LeadR
     const byDigits = digits.length >= 4 ? Prisma.sql`l.phone LIKE ${`%${digits}%`}` : Prisma.sql`false`;
     where.push(Prisma.sql`(${byText} OR ${byDigits})`);
   }
+  const byScore = filter.sort === "score";
+  let after = Prisma.sql`true`;
   if (filter.cursor) {
     assertUuid(filter.cursor.id, "cursor id");
-    where.push(Prisma.sql`(l.created_at, l.id) < (${filter.cursor.at}, ${filter.cursor.id}::uuid)`);
+    after =
+      byScore && filter.cursor.score !== undefined
+        ? Prisma.sql`(l.score, l.created_at, l.id) < (${filter.cursor.score}::int, ${filter.cursor.at}, ${filter.cursor.id}::uuid)`
+        : Prisma.sql`(l.created_at, l.id) < (${filter.cursor.at}, ${filter.cursor.id}::uuid)`;
   }
+  const order = byScore
+    ? Prisma.sql`l.score DESC, l.created_at DESC, l.id DESC`
+    : Prisma.sql`l.created_at DESC, l.id DESC`;
   const limit = Math.min(Math.max(filter.limit ?? 50, 1), 201);
+  const score = scoreSql(await scoringSettings(tx));
   const rows = await tx.$queryRaw<Raw[]>`
+    WITH scored AS (
+      SELECT l.id, l.tenant_id, l.name, l.phone, l.email, l.source, l.property_type, l.configuration, l.locality,
+             l.city, l.budget_min_minor, l.budget_max_minor, l.budget_currency, l.notes, l.status, l.owner_user_id,
+             l.stage_id, l.lost_reason_id, l.first_response_due_at, l.first_response_at, l.created_at, l.updated_at,
+             ${score} AS score
+        FROM app.leads l
+       WHERE ${Prisma.join(where, " AND ")})
     SELECT l.id, l.name, l.phone, l.email, l.source, l.property_type, l.configuration, l.locality, l.city,
            l.budget_min_minor, l.budget_max_minor, l.budget_currency, l.notes, l.status, l.owner_user_id,
            u.display_name AS owner_name, u.email AS owner_email, l.created_at, l.updated_at,
            s.id AS stage_id, s.key AS stage_key, s.name AS stage_name, s.kind AS stage_kind,
            r.id AS lost_reason_id, r.key AS lost_reason_key, r.name AS lost_reason_name,
-           l.first_response_due_at, l.first_response_at
-      FROM app.leads l
+           l.first_response_due_at, l.first_response_at, l.score
+      FROM scored l
       JOIN app.pipeline_stages s ON s.tenant_id = l.tenant_id AND s.id = l.stage_id
       LEFT JOIN app.lost_reasons r ON r.tenant_id = l.tenant_id AND r.id = l.lost_reason_id
       LEFT JOIN platform.users u ON u.id = l.owner_user_id
-     WHERE ${Prisma.join(where, " AND ")}
-     ORDER BY l.created_at DESC, l.id DESC
+     WHERE ${after}
+     ORDER BY ${order}
      LIMIT ${limit}`;
   return rows.map((r) => ({
     id: r.id,
@@ -166,6 +189,7 @@ export async function findLeads(tx: TenantTx, filter: LeadFilter): Promise<LeadR
         : null,
     firstResponseDueAt: r.first_response_due_at,
     firstResponseAt: r.first_response_at,
+    score: r.score,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   }));

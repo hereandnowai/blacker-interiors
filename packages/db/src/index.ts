@@ -49,3 +49,11 @@ export {
   ASSIGNMENT_KEY,
   type LeadTaker,
 } from "./assignment.js";
+export { saveScoring, scoringSettings, SCORING_KEY } from "./scoring.js";
+export {
+  leadsBySource,
+  saveSourceCosts,
+  sourceCosts,
+  SOURCE_COSTS_KEY,
+  type SourceCount,
+} from "./sources.js";

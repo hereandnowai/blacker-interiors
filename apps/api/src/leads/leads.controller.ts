@@ -132,11 +132,20 @@ export class LeadsController {
     @Query(new ZodValidationPipe(leadListQuery)) q: LeadListQuery,
   ): Promise<z.infer<typeof leadPage>> {
     const v = this.viewer();
-    let cursor: { at: Date; id: string } | undefined;
+    // A cursor is "time|id" for the newest-first order and "score|time|id" for the score order.
+    const byScore = q.sort === "score";
+    let cursor: { at: Date; id: string; score?: number } | undefined;
     if (q.cursor) {
-      const [at, id] = Buffer.from(q.cursor, "base64url").toString("utf8").split("|");
-      cursor = { at: new Date(at ?? ""), id: id ?? "" };
-      if (Number.isNaN(cursor.at.getTime()) || !z.uuid().safeParse(cursor.id).success) {
+      const parts = Buffer.from(q.cursor, "base64url").toString("utf8").split("|");
+      const [score, at, id] = byScore ? parts : [undefined, ...parts];
+      cursor = { at: new Date(at ?? ""), id: id ?? "", ...(byScore ? { score: Number(score) } : {}) };
+      const badScore = byScore && !/^\d{1,3}$/.test(score ?? "");
+      if (
+        parts.length !== (byScore ? 3 : 2) ||
+        badScore ||
+        Number.isNaN(cursor.at.getTime()) ||
+        !z.uuid().safeParse(cursor.id).success
+      ) {
         throw new BadRequestException({ code: "invalid_cursor", message: "Invalid cursor" });
       }
     }
@@ -150,6 +159,7 @@ export class LeadsController {
         ...(q.source ? { source: q.source } : {}),
         ...(owner ? { owner } : {}),
         ...(cursor ? { cursor } : {}),
+        sort: q.sort,
         limit: q.limit + 1,
       }),
     );
@@ -159,7 +169,9 @@ export class LeadsController {
       items: page.map(toResponse),
       nextCursor:
         rows.length > q.limit && last
-          ? Buffer.from(`${last.createdAt.toISOString()}|${last.id}`).toString("base64url")
+          ? Buffer.from(
+              `${byScore ? `${String(last.score)}|` : ""}${last.createdAt.toISOString()}|${last.id}`,
+            ).toString("base64url")
           : null,
     };
   }

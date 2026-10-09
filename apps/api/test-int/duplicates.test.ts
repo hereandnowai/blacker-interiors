@@ -93,7 +93,7 @@ describe("duplicate leads", () => {
     expect((await duplicates(mine, MANAGER)).map((d) => d.matchedOn)).toEqual(["email"]);
 
     const audit = await h.pool.query(
-      "SELECT action, entity_id, before->>'name' AS removed, after FROM app.audit_events WHERE entity_type='lead' AND entity_id = ANY($1) AND action IN ('lead.merged_into','POST /leads/:id/merge') ORDER BY action",
+      "SELECT action, entity_id, before->>'name' AS removed, after FROM app.audit_events WHERE entity_type='lead' AND entity_id = ANY($1) AND action IN ('lead.merged_into','POST /leads/:id/merge') ORDER BY action COLLATE \"C\"",
       [[mine, ravis]],
     );
     expect(audit.rows).toEqual([

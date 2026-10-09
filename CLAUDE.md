@@ -12,6 +12,14 @@
 - Conventional commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`).
 - Update docs and this file when commands or conventions change.
 
+## Auto lint and commit hook (Claude Code)
+- `.claude/settings.json` registers a PostToolUse hook on `Edit|Write|MultiEdit` that runs `.claude/hooks/lint-and-commit.sh` after every file change.
+- It acts only on `*.ts, *.tsx, *.js, *.mjs, *.cjs` (eslint + `prettier --check`) and `*.sh` (`bash -n`, plus shellcheck if installed). Docs, SQL, config and `.claude/` files are never auto-committed.
+- Lint passes: it commits only that file (`git commit -- <path>`) as `chore: update <path>` (`test:` for test files), so other staged work is never swept in. Local commit only; it never pushes.
+- Lint fails or lefthook rejects the commit (guards, prettier, commitlint): nothing is committed and the error comes back to Claude (exit 2). Fix it and edit again. `--no-verify` is never used.
+- Skipped: gitignored files, `.env*`, `*.sops.*`, keys, `reference/`. Set `CLAUDE_AUTOCOMMIT=off` to lint without committing.
+- These are checkpoint commits. The hook runs lint and prettier only, so typecheck and tests must still pass before a slice is considered done and before pushing. Replace the checkpoint commits with a proper conventional commit (squash) per slice if the history gets noisy.
+
 ## Zero recurring cost (PRD 4.5)
 - Only self-hosted open-source software or free tiers. Never add a paid service as a hard dependency. For AI the rule is stricter: Groq and Google AI Studio free tiers only (see AI section).
 - Before adding any dependency or service, record its licence in `docs/dependencies.md`. Reject non-commercial licences (e.g. FLUX.1 dev). AGPL services run unmodified as separate containers.
@@ -92,3 +100,10 @@
 
 ## Definition of done
 Works for 2 tenants with different locale, currency and tax profile; works with AI policy "off"; tests pass; audit events written; i18n keys added (en, ta, ar; hi scaffolded); no hardcoded hostnames; dependencies and licences recorded; docs and demo steps updated.
+
+## Project memory
+
+@.claude/memory/session-state.md
+@.claude/memory/decisions.md
+@.claude/memory/architecture.md
+@.claude/memory/gotchas.md

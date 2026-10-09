@@ -3,7 +3,7 @@
 creation_rules:
   - path_regex: .*\.sops\.(env|yaml|json)$
     age: >-
-      AGE_PUBKEY_OWNER_MASTER,
-      AGE_PUBKEY_NODE_A,
+      age16xp99mk4ysf9uhgg23ftupz4yxs8qvqsefals78zpx6u5ltnn5hqk7zrm4,
+      age1xf5kmkfljnqs08twpj7xy9ac6wcj3h0n68ydg7943mnkag2qhyesvgjrjf,
       AGE_PUBKEY_NODE_B,
-      AGE_PUBKEY_CI_RUNNER
+      age1qgu0ngnvp399jsj7hrp3fu0ysm96tp7szyx93ts7c7vusvx85fcqsgttyc

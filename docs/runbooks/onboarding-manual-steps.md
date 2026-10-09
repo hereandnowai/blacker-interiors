@@ -6,7 +6,9 @@ Tick each step. A step marked **(blocks)** stops the ones after it.
 ## 1. Accounts and decisions
 
 - [ ] **Cloudflare (blocks S9).** Add a payment method (needed for R2 and Cloudflare for SaaS even at zero usage) and set billing notifications to email.
-      Create an API token with: Zone DNS edit, Cloudflare Tunnel edit, SSL and Certificates edit, R2 edit, Account settings read.
+      Create an API token with: Zone DNS edit, Cloudflare Tunnel edit, SSL and Certificates edit, R2 edit, Account settings read,
+      Zone Settings edit (the four TLS/HTTPS zone settings in `security.tf`), Zone WAF edit (the sign-in rate limit ruleset) and Zone read.
+      Limit zone permissions to the one platform zone.
       Store it with `sops`; never paste it into chat or git.
 - [ ] **Oracle Cloud (blocks Node B).** Create the account in your home region (Q2), run `oci setup config`.
 - [ ] **Brevo.** Create the free account, make an SMTP key, store it with `sops`, and add the DKIM records OpenTofu prints.

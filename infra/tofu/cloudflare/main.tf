@@ -8,6 +8,8 @@ locals {
 }
 
 # ---- Tunnel: the only way in. No inbound ports are open on Node A or Node B. ----
+# TODO(owner, 2026-10-09): switch to random_bytes and rotate. random_id prints its id (the secret, base64url) in
+# apply logs, and the current secret was pasted into a chat. Deferred by the owner; rotating restarts the connector.
 resource "random_id" "tunnel_secret" {
   byte_length = 32
 }

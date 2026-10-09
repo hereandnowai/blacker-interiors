@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__claude-in-chrome__tabs_context_mcp",
+      "ClaudeInChromeDomain(dash.cloudflare.com)",
+      "ClaudeInChromeDomain(localhost:3400)",
+      "mcp__claude-in-chrome__tabs_create_mcp"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lint-and-commit.sh",
+            "timeout": 180
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -20,3 +20,12 @@ Physical replication across CPU architectures is unsupported by PostgreSQL (char
 
 ## 2026-10-05: Node A is shared with live apps, so DesignOS changes are strictly additive
 Found by reading Node A over SSH: running containers for UPI payment, Comptable Lite, Benefices and a to-do app (own cloudflared tunnel), host MySQL/Postgres, Odoo-like service on 8069, RDP. Owner confirmed they are real apps. Decision: do not touch existing containers/ports/tunnel/firewall, do not restart Docker, give DesignOS its own ports and network, skip the default-deny firewall script for now. The ADR-0007 memory budget assumed a dedicated box; about 23 GiB RAM is free, so cap DesignOS containers. Rejected: running `harden-node.sh` unchanged.
+
+## 2026-10-10: Map tiles are served by our own API, never fetched by the browser
+PRD 4.5 says maps are Leaflet with OpenStreetMap, and every external service needs an adapter, a mock, a fallback and a metered quota. A browser fetching tiles directly cannot be metered and sends staff IP addresses to the tile server. So `packages/integrations/maps` holds the providers (http, mock, off), the API serves `GET /map/tiles/:z/:x/:y` (Valkey cache for a week, `QuotaCounter` per workspace per day, 80% audit event), and the web app exposes them at a same-origin address so the CSP stays `img-src 'self'`. Rejected: direct browser tiles (no metering), `react-leaflet` (Hippocratic License), a geocoder for address search (another external service).
+
+## 2026-10-10: A follow-up is a planned activity, not a separate table
+One `app.activities` row is either done (`done_at`) or still to do (`due_at`, no `done_at`); completing it keeps the row. The first-response timer is stopped by a database trigger on that table, so every way of logging an activity counts. Reminders are stamped by the worker (`crm-reminders`, every minute) and delivered from S9.
+
+## 2026-10-10: Web forms submit without React's automatic reset
+After a server action React resets the form, which put selects, radios and checkboxes back to their first state while the page still showed the user's choice (a planned site visit was saved as a call). Forms use `useFormSubmit` (`apps/web/src/lib/use-form-submit.ts`): `onSubmit` calls the action in a transition, `action=` stays for no-JavaScript use. Use it for every new form with `useActionState`.

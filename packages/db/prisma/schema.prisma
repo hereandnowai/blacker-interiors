@@ -54,32 +54,58 @@ model consents {
   @@schema("app")
 }
 
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model lead_stage_events {
+  id                                                                         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                                                                  String           @db.Uuid
+  lead_id                                                                    String           @db.Uuid
+  from_stage_id                                                              String?          @db.Uuid
+  to_stage_id                                                                String           @db.Uuid
+  lost_reason_id                                                             String?          @db.Uuid
+  created_at                                                                 DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at                                                                 DateTime         @default(now()) @db.Timestamptz(6)
+  created_by                                                                 String?          @db.Uuid
+  tenants                                                                    tenants          @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  pipeline_stages_lead_stage_events_tenant_id_from_stage_idTopipeline_stages pipeline_stages? @relation("lead_stage_events_tenant_id_from_stage_idTopipeline_stages", fields: [tenant_id, from_stage_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  leads                                                                      leads            @relation(fields: [tenant_id, lead_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  lost_reasons                                                               lost_reasons?    @relation(fields: [tenant_id, lost_reason_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  pipeline_stages_lead_stage_events_tenant_id_to_stage_idTopipeline_stages   pipeline_stages  @relation("lead_stage_events_tenant_id_to_stage_idTopipeline_stages", fields: [tenant_id, to_stage_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([tenant_id, lead_id, created_at(sort: Desc)], map: "lead_stage_events_lead_idx")
+  @@schema("app")
+}
+
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model leads {
-  id               String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id        String                   @db.Uuid
-  name             String
-  phone            String?
-  email            String?
-  source           String                   @default("other")
-  property_type    String?
-  configuration    String?
-  locality         String?
-  city             String?
-  budget_min_minor BigInt?
-  budget_max_minor BigInt?
-  budget_currency  String?                  @db.Char(3)
-  notes            String?
-  owner_user_id    String?                  @db.Uuid
-  status           String                   @default("open")
-  search           Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((((((((((COALESCE(name, ''::text) || ' '::text) || COALESCE(phone, ''::text)) || ' '::text) || COALESCE(email, ''::text)) || ' '::text) || COALESCE(configuration, ''::text)) || ' '::text) || COALESCE(locality, ''::text)) || ' '::text) || COALESCE(city, ''::text)))"))
-  created_at       DateTime                 @default(now()) @db.Timestamptz(6)
-  updated_at       DateTime                 @default(now()) @db.Timestamptz(6)
-  created_by       String?                  @db.Uuid
-  currencies       currencies?              @relation(fields: [budget_currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
-  tenants          tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  memberships      memberships?             @relation(fields: [tenant_id, owner_user_id], references: [tenant_id, user_id], onDelete: NoAction, onUpdate: NoAction)
+  id                String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id         String                   @db.Uuid
+  name              String
+  phone             String?
+  email             String?
+  source            String                   @default("other")
+  property_type     String?
+  configuration     String?
+  locality          String?
+  city              String?
+  budget_min_minor  BigInt?
+  budget_max_minor  BigInt?
+  budget_currency   String?                  @db.Char(3)
+  notes             String?
+  owner_user_id     String?                  @db.Uuid
+  status            String                   @default("open")
+  search            Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((((((((((COALESCE(name, ''::text) || ' '::text) || COALESCE(phone, ''::text)) || ' '::text) || COALESCE(email, ''::text)) || ' '::text) || COALESCE(configuration, ''::text)) || ' '::text) || COALESCE(locality, ''::text)) || ' '::text) || COALESCE(city, ''::text)))"))
+  created_at        DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime                 @default(now()) @db.Timestamptz(6)
+  created_by        String?                  @db.Uuid
+  stage_id          String                   @db.Uuid
+  lost_reason_id    String?                  @db.Uuid
+  lead_stage_events lead_stage_events[]
+  currencies        currencies?              @relation(fields: [budget_currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  lost_reasons      lost_reasons?            @relation(fields: [tenant_id, lost_reason_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "leads_lost_reason_fk")
+  pipeline_stages   pipeline_stages          @relation(fields: [tenant_id, stage_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "leads_stage_fk")
+  tenants           tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  memberships       memberships?             @relation(fields: [tenant_id, owner_user_id], references: [tenant_id, user_id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([tenant_id, id])
   @@index([search], type: Gin)
@@ -87,6 +113,28 @@ model leads {
   @@index([tenant_id, email], map: "leads_tenant_email_idx", where: raw("(email IS NOT NULL)"))
   @@index([tenant_id, owner_user_id], map: "leads_tenant_owner_idx")
   @@index([tenant_id, phone], map: "leads_tenant_phone_idx", where: raw("(phone IS NOT NULL)"))
+  @@index([tenant_id, stage_id], map: "leads_tenant_stage_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model lost_reasons {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id         String              @db.Uuid
+  key               String?
+  name              String?
+  position          Int
+  active            Boolean             @default(true)
+  created_at        DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime            @default(now()) @db.Timestamptz(6)
+  created_by        String?             @db.Uuid
+  lead_stage_events lead_stage_events[]
+  leads             leads[]
+  tenants           tenants             @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, key])
   @@schema("app")
 }
 
@@ -127,6 +175,30 @@ model memberships {
   users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([tenant_id, user_id])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model pipeline_stages {
+  id                                                                           String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                                                                    String              @db.Uuid
+  key                                                                          String?
+  name                                                                         String?
+  kind                                                                         String              @default("open")
+  position                                                                     Int
+  created_at                                                                   DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at                                                                   DateTime            @default(now()) @db.Timestamptz(6)
+  created_by                                                                   String?             @db.Uuid
+  lead_stage_events_lead_stage_events_tenant_id_from_stage_idTopipeline_stages lead_stage_events[] @relation("lead_stage_events_tenant_id_from_stage_idTopipeline_stages")
+  lead_stage_events_lead_stage_events_tenant_id_to_stage_idTopipeline_stages   lead_stage_events[] @relation("lead_stage_events_tenant_id_to_stage_idTopipeline_stages")
+  leads                                                                        leads[]
+  tenants                                                                      tenants             @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, position], map: "pipeline_stages_position")
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, key])
   @@schema("app")
 }
 
@@ -270,29 +342,32 @@ model quota_counters {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model tenants {
-  id                               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  slug                             String             @unique
+  id                               String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug                             String              @unique
   name                             String
-  status                           String             @default("active")
-  region                           String             @db.Char(2)
-  base_currency                    String             @db.Char(3)
+  status                           String              @default("active")
+  region                           String              @db.Char(2)
+  base_currency                    String              @db.Char(3)
   default_locale                   String
-  locales                          String[]           @default(["en"])
+  locales                          String[]            @default(["en"])
   length_unit                      String
   area_unit                        String
   timezone                         String
-  tax_profile                      Json               @default("{}")
-  branding                         Json               @default("{}")
-  ai_enabled                       Boolean            @default(false)
-  ai_policy                        String             @default("off")
-  created_at                       DateTime           @default(now()) @db.Timestamptz(6)
-  updated_at                       DateTime           @default(now()) @db.Timestamptz(6)
-  created_by                       String?            @db.Uuid
+  tax_profile                      Json                @default("{}")
+  branding                         Json                @default("{}")
+  ai_enabled                       Boolean             @default(false)
+  ai_policy                        String              @default("off")
+  created_at                       DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at                       DateTime            @default(now()) @db.Timestamptz(6)
+  created_by                       String?             @db.Uuid
   audit_events                     audit_events[]
   consents                         consents[]
+  lead_stage_events                lead_stage_events[]
   leads                            leads[]
+  lost_reasons                     lost_reasons[]
   magic_links                      magic_links[]
   memberships                      memberships[]
+  pipeline_stages                  pipeline_stages[]
   role_permissions                 role_permissions[]
   roles                            roles[]
   teams                            teams[]
@@ -300,10 +375,10 @@ model tenants {
   custom_hostnames                 custom_hostnames[]
   feature_flags                    feature_flags[]
   quota_counters                   quota_counters[]
-  units_tenants_area_unitTounits   units              @relation("tenants_area_unitTounits", fields: [area_unit], references: [code], onDelete: NoAction, onUpdate: NoAction)
-  currencies                       currencies         @relation(fields: [base_currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
-  units_tenants_length_unitTounits units              @relation("tenants_length_unitTounits", fields: [length_unit], references: [code], onDelete: NoAction, onUpdate: NoAction)
-  countries                        countries          @relation(fields: [region], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  units_tenants_area_unitTounits   units               @relation("tenants_area_unitTounits", fields: [area_unit], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  currencies                       currencies          @relation(fields: [base_currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  units_tenants_length_unitTounits units               @relation("tenants_length_unitTounits", fields: [length_unit], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  countries                        countries           @relation(fields: [region], references: [code], onDelete: NoAction, onUpdate: NoAction)
 
   @@schema("platform")
 }

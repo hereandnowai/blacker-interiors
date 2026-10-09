@@ -85,7 +85,6 @@ export async function saveLead(_previous: LeadFormState, formData: FormData): Pr
   put("budgetMaxMinor", max);
   put("ownerUserId", values.ownerUserId ?? "", formData.has("ownerUserId"));
   if (values.source) body.source = values.source;
-  if (id && values.status) body.status = values.status;
 
   const result = await rawApi<{ id: string }>(id ? `/leads/${id}` : "/leads", slug, {
     method: id ? "PATCH" : "POST",
@@ -151,4 +150,34 @@ export async function deleteLead(formData: FormData): Promise<void> {
   if (result.status !== 200 && result.status !== 404) throw new Error("The lead could not be deleted");
   revalidatePath(base);
   redirect(base);
+}
+
+/**
+ * Moves a lead to another pipeline stage, from the board, the lead page or the "mark as lost" page. A lost stage needs
+ * a reason: without one the user is sent to the page that asks for it. `back` is where to return afterwards.
+ */
+export async function moveLead(formData: FormData): Promise<void> {
+  const slug = read(formData, "slug");
+  const id = read(formData, "id");
+  const stageId = read(formData, "stageId");
+  const lostReasonId = read(formData, "lostReasonId");
+  if (!SLUG.test(slug) || !UUID.test(id) || !UUID.test(stageId)) notFound();
+  const base = `/t/${slug}/leads`;
+  const back = read(formData, "back") === "board" ? `${base}/board` : `${base}/${id}`;
+  const lostPage = `${base}/${id}/lost?stage=${stageId}&back=${read(formData, "back") === "board" ? "board" : "lead"}`;
+  const result = await rawApi<{ id: string }>(`/leads/${id}/move`, slug, {
+    method: "POST",
+    body: { stageId, ...(UUID.test(lostReasonId) ? { lostReasonId } : {}) },
+  });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(back)}`);
+  if (result.status === 403) forbidden();
+  if (result.status === 404) notFound();
+  if (result.status === 400) {
+    const code = (result.body as ApiError).error?.code;
+    if (code === "lost_reason_required") redirect(lostPage);
+    if (code === "invalid_lost_reason") redirect(`${lostPage}&error=1`);
+  }
+  if (result.status !== 200) throw new Error("The lead could not be moved");
+  revalidatePath(base);
+  redirect(back);
 }

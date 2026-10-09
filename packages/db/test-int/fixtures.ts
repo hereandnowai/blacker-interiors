@@ -62,6 +62,24 @@ export const FIXTURES: Record<string, Builder> = {
       t,
       `Lead ${tag}`,
     ]),
+  pipeline_stages: (ctx, t, tag) =>
+    one(ctx, "INSERT INTO app.pipeline_stages(tenant_id,name,position) VALUES ($1,$2,900)", [
+      t,
+      `Stage ${tag}`,
+    ]),
+  lost_reasons: (ctx, t, tag) =>
+    one(ctx, "INSERT INTO app.lost_reasons(tenant_id,name,position) VALUES ($1,$2,900)", [
+      t,
+      `Reason ${tag}`,
+    ]),
+  lead_stage_events: async (ctx, t, tag) => {
+    const lead = await one(ctx, "INSERT INTO app.leads(tenant_id,name) VALUES ($1,$2)", [t, `Moved ${tag}`]);
+    return one(
+      ctx,
+      "INSERT INTO app.lead_stage_events(tenant_id,lead_id,to_stage_id) SELECT $1,$2,stage_id FROM app.leads WHERE id=$2",
+      [t, lead],
+    );
+  },
   audit_events: (ctx, t, tag) =>
     one(
       ctx,

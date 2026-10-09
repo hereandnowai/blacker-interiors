@@ -231,7 +231,9 @@
       "ownerInvalid": "Choose an active member of this workspace.",
       "assignForbidden": "You are not allowed to assign leads to other people.",
       "tooLong": "This text is too long.",
-      "generic": "The lead could not be saved. Please try again."
+      "generic": "The lead could not be saved. Please try again.",
+      "lostReasonRequired": "Choose why the lead was lost.",
+      "moveFailed": "The lead could not be moved. Please try again."
     },
     "sources": {
       "website": "Website",
@@ -260,6 +262,84 @@
       "open": "Open",
       "won": "Won",
       "lost": "Lost"
+    },
+    "view": "View",
+    "viewBoard": "Board",
+    "viewList": "List",
+    "stage": "Stage",
+    "moveTo": "Move to stage",
+    "move": "Move",
+    "history": "Stage history",
+    "historyEmpty": "No stage changes yet.",
+    "historyMoved": "Moved from {from} to {to}",
+    "historyStarted": "Moved to {to}",
+    "lostReason": "Reason lost",
+    "lostTitle": "Mark as lost",
+    "lostPrompt": "Why was this lead lost?",
+    "lostSave": "Mark as lost",
+    "boardTitle": "Leads board",
+    "boardHint": "Drag a card to another column to change its stage. With the keyboard, open Move on the card.",
+    "boardEmpty": "No leads here.",
+    "boardMore": "Only the newest leads are shown here. Open the list to see all of them.",
+    "cardMove": "Move",
+    "moved": "The lead was moved.",
+    "stages": {
+      "new": "New",
+      "contacted": "Contacted",
+      "site_visit_scheduled": "Site visit scheduled",
+      "site_visit_done": "Site visit done",
+      "design_shared": "Design shared",
+      "quote_sent": "Quote sent",
+      "negotiation": "Negotiation",
+      "won": "Won",
+      "lost": "Lost"
+    },
+    "lostReasons": {
+      "price": "Price too high",
+      "chose_another_firm": "Chose another firm",
+      "postponed": "Project postponed",
+      "no_response": "No response",
+      "outside_service_area": "Outside our service area",
+      "other": "Other"
+    }
+  },
+  "pipeline": {
+    "title": "Pipeline",
+    "subtitle": "The stages a lead moves through, and the reasons a lead can be lost.",
+    "open": "Pipeline settings",
+    "stages": "Stages",
+    "lostReasons": "Lost reasons",
+    "name": "Name",
+    "kind": "Type",
+    "leads": "Leads",
+    "actions": "Actions",
+    "kinds": {
+      "open": "Open",
+      "won": "Won",
+      "lost": "Lost"
+    },
+    "addStage": "Add stage",
+    "newStageName": "New stage name",
+    "rename": "Rename",
+    "renameLabel": "New name for {name}",
+    "save": "Save",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "remove": "Remove",
+    "removeLabel": "Remove {name}",
+    "reset": "Use the standard name",
+    "addReason": "Add reason",
+    "newReasonName": "New reason",
+    "retire": "Stop offering",
+    "restore": "Offer again",
+    "retired": "No longer offered",
+    "offered": "Offered",
+    "back": "Back to workspace settings",
+    "errors": {
+      "inUse": "This stage has leads or history. Move its leads to another stage first.",
+      "lastOfKind": "A pipeline needs at least one open, one won and one lost stage.",
+      "nameRequired": "Enter a name.",
+      "generic": "The change could not be saved. Please try again."
     }
   }
 }

@@ -1,5 +1,5 @@
 import "server-only";
-import { LEAD_PROPERTY_TYPES, LEAD_SOURCES, LEAD_STATUSES } from "@designos/config";
+import { LEAD_PROPERTY_TYPES, LEAD_SOURCES } from "@designos/config";
 import { minorToInput } from "@designos/i18n";
 import { apiFetch, getMe, rawApi } from "@/lib/api";
 import type { LeadFormProps } from "@/components/lead-form";
@@ -24,7 +24,7 @@ export async function leadFormProps(
     minor === null || minor === undefined ? "" : minorToInput(minor, currency);
   return {
     slug,
-    ...(lead ? { id: lead.id, statuses: LEAD_STATUSES } : {}),
+    ...(lead ? { id: lead.id } : {}),
     currency,
     sources: LEAD_SOURCES,
     propertyTypes: LEAD_PROPERTY_TYPES,
@@ -42,7 +42,6 @@ export async function leadFormProps(
       budgetMax: amount(lead?.budgetMaxMinor),
       notes: lead?.notes ?? "",
       ownerUserId: lead?.owner?.userId ?? "",
-      status: lead?.status ?? "open",
     },
   };
 }

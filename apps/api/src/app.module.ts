@@ -9,6 +9,7 @@ import { CoreModule } from "./core.module.js";
 import { HealthController } from "./health/health.controller.js";
 import { LeadsController } from "./leads/leads.controller.js";
 import { MetricsController } from "./health/metrics.controller.js";
+import { PipelineController } from "./pipeline/pipeline.controller.js";
 import { MeController, PlatformController } from "./platform/platform.controller.js";
 import { TenantController } from "./tenant/tenant.controller.js";
 import { requestContext } from "./tenancy/tenant-context.js";
@@ -37,6 +38,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     PlatformController,
     ConsentController,
     LeadsController,
+    PipelineController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AccessGuard },

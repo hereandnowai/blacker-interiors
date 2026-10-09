@@ -3,6 +3,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../src/client.js";
 import { findLeads } from "../src/leads.js";
+import { getPipeline, leadStageHistory, moveLead } from "../src/pipeline.js";
 import { syncSystemRoles } from "../src/sync-roles.js";
 import { urls } from "./env.js";
 
@@ -168,12 +169,16 @@ describe("findLeads", () => {
       ["Farid Hussain", null, "walk_in", "Kilpauk", null, "won"],
       ["Annapoorna Stores", "+914428150000", "website", "Adyar", alice, "lost"],
     ];
+    await pool.query("SELECT app.create_default_pipeline($1)", [T3]);
     let minute = 0;
     for (const [name, phone, source, locality, owner, status] of rows) {
       minute += 1;
+      // The status column follows the stage (trigger), so the stage is what a test sets.
       await pool.query(
-        "INSERT INTO app.leads(tenant_id,name,phone,source,locality,city,owner_user_id,status,budget_min_minor,budget_max_minor,budget_currency,created_at) VALUES ($1,$2,$3,$4,$5,'Chennai',$6,$7,50000000,80000000,'INR', now() - make_interval(mins => $8))",
-        [T3, name, phone, source, locality, owner, status, 10 - minute],
+        `INSERT INTO app.leads(tenant_id,name,phone,source,locality,city,owner_user_id,stage_id,budget_min_minor,budget_max_minor,budget_currency,created_at)
+         SELECT $1,$2,$3,$4,$5,'Chennai',$6,s.id,50000000,80000000,'INR', now() - make_interval(mins => $8)
+           FROM app.pipeline_stages s WHERE s.tenant_id=$1 AND s.key=$7`,
+        [T3, name, phone, source, locality, owner, status === "open" ? "new" : status, 10 - minute],
       );
     }
   });
@@ -230,5 +235,118 @@ describe("findLeads", () => {
 
   it("shows nothing from another tenant", async () => {
     expect((await db.withTenant(T2, (tx) => findLeads(tx, { q: "meena" }))).length).toBe(0);
+  });
+});
+
+describe("pipeline", () => {
+  const T4 = randomUUID();
+  let mover = "";
+  let lead = "";
+  const stageId = async (key: string): Promise<string> =>
+    (await pool.query("SELECT id FROM app.pipeline_stages WHERE tenant_id=$1 AND key=$2", [T4, key])).rows[0]
+      .id as string;
+
+  beforeAll(async () => {
+    const tag = randomUUID().slice(0, 6);
+    await tenant(T4, `pipe-${tag}`);
+    mover = await user(`mover-${tag}@leads.example`);
+    const r = await role(T4, "sales_manager", true);
+    await pool.query("INSERT INTO app.memberships(tenant_id,user_id,role_id) VALUES ($1,$2,$3)", [
+      T4,
+      mover,
+      r,
+    ]);
+  });
+
+  it("gives a tenant the PRD stages and starter lost reasons the first time it is read, once", async () => {
+    const first = await db.withTenant(T4, (tx) => getPipeline(tx, T4));
+    expect(first.stages.map((s) => [s.key, s.kind])).toEqual([
+      ["new", "open"],
+      ["contacted", "open"],
+      ["site_visit_scheduled", "open"],
+      ["site_visit_done", "open"],
+      ["design_shared", "open"],
+      ["quote_sent", "open"],
+      ["negotiation", "open"],
+      ["won", "won"],
+      ["lost", "lost"],
+    ]);
+    expect(first.lostReasons.map((r) => r.key)).toEqual([
+      "price",
+      "chose_another_firm",
+      "postponed",
+      "no_response",
+      "outside_service_area",
+      "other",
+    ]);
+    const again = await db.withTenant(T4, (tx) => getPipeline(tx, T4));
+    expect(again.stages.map((s) => s.id)).toEqual(first.stages.map((s) => s.id));
+  });
+
+  it("starts a new lead in the first open stage and keeps status in step with the stage", async () => {
+    lead = (
+      await pool.query(
+        "INSERT INTO app.leads(tenant_id,name,owner_user_id,status) VALUES ($1,'Stage Test',$2,'won') RETURNING id",
+        [T4, mover],
+      )
+    ).rows[0].id as string;
+    const [row] = await db.withTenant(T4, (tx) => findLeads(tx, { id: lead }));
+    expect(row).toMatchObject({ status: "open", stage: { key: "new", kind: "open" }, lostReason: null });
+  });
+
+  it("moves a lead, records who moved it, and requires an active reason for a lost stage", async () => {
+    const move = (toStageId: string, lostReasonId?: string | null) =>
+      db.withTenant(T4, (tx) =>
+        moveLead(tx, { leadId: lead, toStageId, lostReasonId: lostReasonId ?? null, userId: mover }),
+      );
+    expect(await move(await stageId("contacted"))).toBe("moved");
+    expect(await move(await stageId("contacted"))).toBe("unchanged");
+    expect(await move(randomUUID())).toBe("unknown_stage");
+    expect(await move(await stageId("lost"))).toBe("lost_reason_required");
+    expect(await move(await stageId("lost"), randomUUID())).toBe("unknown_lost_reason");
+    const price = (
+      await pool.query("SELECT id FROM app.lost_reasons WHERE tenant_id=$1 AND key='price'", [T4])
+    ).rows[0].id as string;
+    expect(await move(await stageId("lost"), price)).toBe("moved");
+    let [row] = await db.withTenant(T4, (tx) => findLeads(tx, { id: lead }));
+    expect(row).toMatchObject({ status: "lost", stage: { key: "lost" }, lostReason: { key: "price" } });
+
+    await pool.query("UPDATE app.lost_reasons SET active=false WHERE id=$1", [price]);
+    expect(await move(await stageId("lost"), price)).toBe("unknown_lost_reason");
+    expect(await move(await stageId("won"))).toBe("moved");
+    [row] = await db.withTenant(T4, (tx) => findLeads(tx, { id: lead }));
+    expect(row).toMatchObject({ status: "won", stage: { key: "won" }, lostReason: null }); // the reason does not linger
+
+    const history = await db.withTenant(T4, (tx) => leadStageHistory(tx, lead));
+    expect(history.map((h) => [h.from?.key ?? null, h.to.key, h.lostReason?.key ?? null])).toEqual([
+      ["lost", "won", null],
+      ["contacted", "lost", "price"],
+      ["new", "contacted", null],
+    ]);
+    expect(history.every((h) => h.by?.email.startsWith("mover-"))).toBe(true);
+  });
+
+  it("counts leads per stage, for everyone or for one owner, and filters leads by stage", async () => {
+    await pool.query("INSERT INTO app.leads(tenant_id,name) VALUES ($1,'Unowned one'),($1,'Unowned two')", [
+      T4,
+    ]);
+    const count = async (owner?: string): Promise<Record<string, number>> =>
+      Object.fromEntries(
+        (await db.withTenant(T4, (tx) => getPipeline(tx, T4, owner))).stages
+          .filter((s) => s.leads > 0)
+          .map((s) => [s.key, s.leads]),
+      );
+    expect(await count()).toEqual({ new: 2, won: 1 });
+    expect(await count(mover)).toEqual({ won: 1 });
+    const inNew = await db.withTenant(T4, async (tx) => findLeads(tx, { stageId: await stageId("new") }));
+    expect(inNew.map((l) => l.name).sort()).toEqual(["Unowned one", "Unowned two"]);
+  });
+
+  it("refuses a stage from another tenant on a lead", async () => {
+    const foreign = (await pool.query("SELECT id FROM app.pipeline_stages WHERE tenant_id=$1 LIMIT 1", [T1]))
+      .rows[0]?.id as string;
+    await expect(pool.query("UPDATE app.leads SET stage_id=$2 WHERE id=$1", [lead, foreign])).rejects.toThrow(
+      /no rows|foreign key/,
+    );
   });
 });

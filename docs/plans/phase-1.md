@@ -124,3 +124,19 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
     optional because the PRD does not require either.
   - The lead `status` (open, won, lost) is a placeholder until S3 adds the configurable pipeline stages.
 - S1 part 2 (workspace accent colour) is deferred until Blacker's brand colour is supplied (Q15).
+- 2026-10-09, S3 pipeline (done in code): migration `0009_pipeline.sql` (stages, lost reasons, stage history, a trigger
+  that keeps a lead's status in step with its stage); `getPipeline`, `moveLead`, `leadStageHistory` in `packages/db`;
+  `PipelineController` and `POST /leads/:id/move`, `GET /leads/:id/history`; board view, stage on the lead page with
+  history, a "mark as lost" step that asks for the reason, and a pipeline settings page (add, rename, reorder, remove
+  stages; add, rename, retire lost reasons).
+- Decisions taken in S3:
+  - The stages a workspace starts with are stored by key and shown in the user's language until the workspace
+    renames them, so a Tamil or Arabic user does not see English stage names by default.
+  - Lost reasons: the PRD asks for them but lists none. Starter list (editable per workspace): price too high, chose
+    another firm, project postponed, no response, outside our service area, other. **To confirm with Blacker (Q19).**
+  - A lead's status (open, won, lost) is no longer set by hand: it follows the kind of its stage.
+  - The board is dragged with the mouse using the browser's built-in drag and drop, and every card also has a plain
+    "Move" form for keyboard, touch and no-JavaScript use. No drag-and-drop library was added (the plan had named
+    dnd-kit); fewer dependencies, same result on desktop, and the form covers phones.
+  - A stage with leads or history cannot be removed, and a pipeline keeps at least one open, one won and one lost
+    stage. New stages are open stages placed before Won and Lost. Permission: `pipeline.manage` (owner, sales manager).

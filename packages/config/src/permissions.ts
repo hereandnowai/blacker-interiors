@@ -21,6 +21,8 @@ export const PERMISSIONS = [
   "leads.write",
   "leads.assign",
   "leads.delete",
+  /** Rename, add, reorder and remove pipeline stages and lost reasons. */
+  "pipeline.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -56,6 +58,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "leads.write",
     "leads.assign",
     "leads.delete",
+    "pipeline.manage",
   ],
   sales_executive: [...read, "ai.use", "leads.read", "leads.write"],
   designer: [...read, "ai.use"],

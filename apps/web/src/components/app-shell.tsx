@@ -20,6 +20,10 @@ export interface ShellLink {
   icon: keyof typeof ICONS;
 }
 
+/** A section stays highlighted on its sub-pages (a lead, the board); the dashboard only on its own page. */
+const isCurrent = (link: ShellLink, path: string): boolean =>
+  path === link.href || (link.icon !== "dashboard" && path.startsWith(`${link.href}/`));
+
 /** First letter of the workspace name, used as its mark until the workspace uploads a logo. */
 const initialOf = (name: string): string => Array.from(name.trim())[0]?.toLocaleUpperCase() ?? "";
 
@@ -70,7 +74,7 @@ export async function AppShell({
           <ul className="flex flex-col gap-0.5">
             {links.map((l) => {
               const Icon = ICONS[l.icon];
-              const active = currentPath === l.href;
+              const active = isCurrent(l, currentPath);
               return (
                 <li key={l.href}>
                   <Link
@@ -129,7 +133,7 @@ export async function AppShell({
         <ul className="flex justify-around">
           {links.map((l) => {
             const Icon = ICONS[l.icon];
-            const active = currentPath === l.href;
+            const active = isCurrent(l, currentPath);
             return (
               <li key={l.href} className="min-w-0 flex-1">
                 <Link

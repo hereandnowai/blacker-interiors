@@ -1,6 +1,7 @@
-import { Badge, Card, DescriptionList, PageHeader } from "@designos/ui";
+import { Badge, buttonClass, Card, DescriptionList, PageHeader } from "@designos/ui";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getMe } from "@/lib/api";
 
 interface TenantProfile {
   name: string;
@@ -20,6 +21,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
   const { slug } = await params;
   const t = await getTranslations();
   const p = await apiFetch<TenantProfile>("/tenant", { tenant: slug, returnTo: `/t/${slug}/settings` });
+  const me = await getMe(slug, `/t/${slug}/settings`);
   const lang = (code: string): string => (t.has(`languages.${code}`) ? t(`languages.${code}`) : code);
   const unit = (code: string): string => (t.has(`units.${code}`) ? t(`units.${code}`) : code);
   const tax = Object.entries(p.taxProfile).filter(([, v]) => v !== null && v !== undefined);
@@ -28,7 +30,16 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
       <PageHeader
         title={t("settings.title")}
         description={t("settings.subtitle")}
-        actions={<Badge>{t("common.readOnly")}</Badge>}
+        actions={
+          <>
+            <Badge>{t("common.readOnly")}</Badge>
+            {me.permissions.includes("pipeline.manage") ? (
+              <Link href={`/t/${slug}/settings/pipeline`} className={buttonClass("secondary")}>
+                {t("pipeline.open")}
+              </Link>
+            ) : null}
+          </>
+        }
       />
       <Card>
         <DescriptionList

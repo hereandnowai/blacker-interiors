@@ -62,7 +62,7 @@ test("a sales manager adds a lead, sees what needs fixing, and finds the lead in
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page).toHaveURL(/q=anna\+nag/);
   const row = page.getByRole("row", { name: new RegExp(NAME) });
-  await expect(row).toContainText("Open");
+  await expect(row).toContainText("New");
   await expect(row).toContainText("₹15,00,000 – ₹25,00,000");
   await page.getByLabel("Search").fill("nobody-by-this-name");
   await page.getByRole("button", { name: "Apply filters" }).click();
@@ -83,19 +83,83 @@ test("the lead screens work in Arabic, right to left", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
 
-test("the manager edits the lead, marks it won, and deletes it", async ({ page }) => {
+test("the manager moves the lead on the board and its page, records why it was lost, then wins it", async ({
+  page,
+}) => {
+  await signIn(page, USERS.sales);
+  await page.goto("/t/blacker/leads");
+  await page.getByRole("navigation", { name: "View" }).getByRole("link", { name: "Board" }).click();
+  await expect(page).toHaveURL(/\/t\/blacker\/leads\/board$/);
+  const newColumn = page.getByRole("region", { name: "New", exact: true });
+  await expect(newColumn.getByRole("link", { name: NAME })).toBeVisible();
+  await expectNoA11yViolations(page, "leads board (en)");
+
+  // The card's own Move control (keyboard and touch path; dragging does the same thing).
+  const card = newColumn.getByRole("listitem").filter({ hasText: NAME });
+  await card.locator("summary").click();
+  await card.getByLabel("Move to stage").selectOption({ label: "Contacted" });
+  await card.locator('button[type="submit"]').click();
+  await expect(
+    page.getByRole("region", { name: "Contacted" }).getByRole("link", { name: NAME }),
+  ).toBeVisible();
+  await expect(newColumn.getByRole("link", { name: NAME })).toHaveCount(0);
+
+  await page.getByRole("region", { name: "Contacted" }).getByRole("link", { name: NAME }).click();
+  await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
+  await expect(page.getByText("Moved from New to Contacted")).toBeVisible();
+
+  // Lost needs a reason: the app asks for it and then completes the move.
+  await page.getByLabel("Move to stage").selectOption({ label: "Lost" });
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Mark as lost" })).toBeVisible();
+  await expectNoA11yViolations(page, "mark as lost (en)");
+  await page.getByLabel("Why was this lead lost?").selectOption({ label: "Price too high" });
+  await page.getByRole("button", { name: "Mark as lost" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
+  await expect(page.getByText("Reason lost: Price too high")).toBeVisible();
+  await expect(page.getByText("Moved from Contacted to Lost (Price too high)")).toBeVisible();
+  await expectNoA11yViolations(page, "lead page with history (en)");
+
+  await page.getByLabel("Move to stage").selectOption({ label: "Won" });
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(page.getByText("Moved from Lost to Won")).toBeVisible();
+  await expect(page.getByText("Reason lost:")).toHaveCount(0);
+});
+
+test("the manager edits the lead and renames a pipeline stage", async ({ page }) => {
   await signIn(page, USERS.sales);
   await page.goto(`/t/blacker/leads?q=${encodeURIComponent(NAME)}`);
   await page.getByRole("link", { name: NAME }).click();
   await page.getByRole("link", { name: "Edit" }).click();
   await expect(page.getByLabel("Budget from (INR)")).toHaveValue("1500000");
-  await page.getByLabel("Status").selectOption({ label: "Won" });
   await page.getByLabel("City").fill("");
   await page.getByRole("button", { name: "Save lead" }).click();
   await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
-  await expect(page.getByText("Won", { exact: true })).toBeVisible();
   await expect(page.getByText("3BHK · Anna Nagar", { exact: true })).toBeVisible();
 
+  await page.goto("/t/blacker/settings");
+  await page.getByRole("link", { name: "Pipeline settings" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pipeline" })).toBeVisible();
+  await expectNoA11yViolations(page, "pipeline settings (en)");
+  await page.getByLabel("New stage name").fill("Measurement");
+  await page.getByRole("button", { name: "Add stage" }).click();
+  const stages = page.getByRole("table", { name: "Stages" });
+  await expect(stages.getByRole("row").nth(8)).toContainText("Measurement"); // after Negotiation, before Won
+  await page.getByRole("button", { name: "Move Measurement up" }).click();
+  await expect(stages.getByRole("row").nth(7)).toContainText("Measurement");
+  // Won holds this test's lead, so it cannot be removed; the empty stage can.
+  await page.getByRole("button", { name: "Remove Won" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "at least one open, one won and one lost" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Remove Measurement" }).click();
+  await expect(stages.getByText("Measurement")).toHaveCount(0);
+});
+
+test("the manager deletes the lead", async ({ page }) => {
+  await signIn(page, USERS.sales);
+  await page.goto(`/t/blacker/leads?q=${encodeURIComponent(NAME)}`);
+  await page.getByRole("link", { name: NAME }).click();
   await page.getByText("Delete lead").click();
   await page.getByRole("button", { name: "Yes, delete it" }).click();
   await page.waitForURL(/\/t\/blacker\/leads$/);

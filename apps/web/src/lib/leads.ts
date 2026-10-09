@@ -16,9 +16,50 @@ export interface Lead {
   budgetCurrency: string | null;
   notes: string | null;
   status: "open" | "won" | "lost";
+  stage: StageRef & { id: string; kind: "open" | "won" | "lost" };
+  lostReason: (StageRef & { id: string }) | null;
   owner: { userId: string; name: string | null; email: string } | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** A stage or lost reason: `key` for the ones a workspace starts with (translated), `name` once the workspace names it. */
+export interface StageRef {
+  key: string | null;
+  name: string | null;
+}
+
+export interface Stage extends StageRef {
+  id: string;
+  kind: "open" | "won" | "lost";
+  position: number;
+  leads: number;
+}
+
+export interface Pipeline {
+  stages: Stage[];
+  lostReasons: (StageRef & { id: string; active: boolean })[];
+}
+
+export interface StageEvent {
+  id: string;
+  at: string;
+  from: StageRef | null;
+  to: StageRef;
+  lostReason: StageRef | null;
+  by: { name: string | null; email: string } | null;
+}
+
+interface Labels {
+  (key: string): string;
+  has: (key: string) => boolean;
+}
+
+/** The workspace's own name for a stage or reason, else the translated standard one, else the raw key. */
+export function refLabel(ref: StageRef, group: "stages" | "lostReasons", t: Labels): string {
+  if (ref.name) return ref.name;
+  const key = `${group}.${ref.key ?? ""}`;
+  return ref.key && t.has(key) ? t(key) : (ref.key ?? "");
 }
 
 export interface LeadPage {

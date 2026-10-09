@@ -36,18 +36,19 @@ export const createLeadBody = z
   );
 
 export const updateLeadBody = z
-  .object({
-    ...fields,
-    name: fields.name.optional(),
-    source: fields.source.optional(),
-    status: z.enum(LEAD_STATUSES).optional(),
-  })
+  .object({ ...fields, name: fields.name.optional(), source: fields.source.optional() })
   .strict()
   .refine((b) => Object.keys(b).length > 0, { message: "Nothing to change" });
+
+/** Moving a lead along the pipeline. A lost stage needs one of the workspace's active lost reasons. */
+export const moveLeadBody = z
+  .object({ stageId: z.uuid(), lostReasonId: z.uuid().nullable().optional() })
+  .strict();
 
 export const leadListQuery = z.object({
   q: z.string().trim().max(200).optional(),
   status: z.enum(LEAD_STATUSES).optional(),
+  stageId: z.uuid().optional(),
   source: z.enum(LEAD_SOURCES).optional(),
   owner: z.union([z.literal("me"), z.literal("unassigned"), z.uuid()]).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -69,14 +70,36 @@ export const leadResponse = z.object({
   budgetCurrency: z.string().length(3).nullable(),
   notes: z.string().nullable(),
   status: z.enum(LEAD_STATUSES),
+  stage: z.object({
+    id: z.uuid(),
+    key: z.string().nullable(),
+    name: z.string().nullable(),
+    kind: z.enum(LEAD_STATUSES),
+  }),
+  lostReason: z.object({ id: z.uuid(), key: z.string().nullable(), name: z.string().nullable() }).nullable(),
   owner: z.object({ userId: z.uuid(), name: z.string().nullable(), email: z.string() }).nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
 
+const label = z.object({ key: z.string().nullable(), name: z.string().nullable() });
+export const leadHistory = z.object({
+  items: z.array(
+    z.object({
+      id: z.uuid(),
+      at: z.iso.datetime(),
+      from: label.nullable(),
+      to: label,
+      lostReason: label.nullable(),
+      by: z.object({ name: z.string().nullable(), email: z.string() }).nullable(),
+    }),
+  ),
+});
+
 export const leadPage = z.object({ items: z.array(leadResponse), nextCursor: z.string().nullable() });
 
 export type CreateLeadBody = z.infer<typeof createLeadBody>;
+export type MoveLeadBody = z.infer<typeof moveLeadBody>;
 export type UpdateLeadBody = z.infer<typeof updateLeadBody>;
 export type LeadListQuery = z.infer<typeof leadListQuery>;
 export type LeadResponse = z.infer<typeof leadResponse>;

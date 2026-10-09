@@ -15,8 +15,6 @@ export interface LeadFormProps {
   currency: string;
   sources: readonly string[];
   propertyTypes: readonly string[];
-  /** Offered only when editing. */
-  statuses?: readonly string[];
   /** Offered only to people who may assign leads. */
   members?: { userId: string; label: string }[];
   cancelHref: string;
@@ -180,13 +178,6 @@ export function LeadForm(props: LeadFormProps) {
       </Card>
 
       <Card className="flex flex-col gap-5">
-        {props.statuses
-          ? select(
-              "status",
-              t("status"),
-              props.statuses.map((s) => ({ value: s, label: t(`statuses.${s}`) })),
-            )
-          : null}
         {field("notes", t("notes"), ({ id, describedBy, invalid }) => (
           <textarea
             id={id}

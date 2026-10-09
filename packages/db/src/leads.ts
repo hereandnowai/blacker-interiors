@@ -20,6 +20,9 @@ export interface LeadRow {
   budgetCurrency: string | null;
   notes: string | null;
   status: LeadStatus;
+  /** Where the lead is in the pipeline. `key` is set for the stages every tenant starts with, `name` once renamed. */
+  stage: { id: string; key: string | null; name: string | null; kind: LeadStatus };
+  lostReason: { id: string; key: string | null; name: string | null } | null;
   owner: { userId: string; name: string | null; email: string } | null;
   createdAt: Date;
   updatedAt: Date;
@@ -33,6 +36,7 @@ export interface LeadFilter {
   /** Free text: every word must match the start of a word in name, phone, e-mail, configuration, locality or city. */
   q?: string;
   status?: LeadStatus;
+  stageId?: string;
   source?: LeadSource;
   /** A member's user id, or "unassigned". */
   owner?: string;
@@ -55,6 +59,13 @@ interface Raw {
   budget_currency: string | null;
   notes: string | null;
   status: string;
+  stage_id: string;
+  stage_key: string | null;
+  stage_name: string | null;
+  stage_kind: string;
+  lost_reason_id: string | null;
+  lost_reason_key: string | null;
+  lost_reason_name: string | null;
   owner_user_id: string | null;
   owner_name: string | null;
   owner_email: string | null;
@@ -87,6 +98,10 @@ export async function findLeads(tx: TenantTx, filter: LeadFilter): Promise<LeadR
     where.push(Prisma.sql`l.owner_user_id = ${filter.visibleToOwner}::uuid`);
   }
   if (filter.status) where.push(Prisma.sql`l.status = ${filter.status}`);
+  if (filter.stageId) {
+    assertUuid(filter.stageId, "stage id");
+    where.push(Prisma.sql`l.stage_id = ${filter.stageId}::uuid`);
+  }
   if (filter.source) where.push(Prisma.sql`l.source = ${filter.source}`);
   if (filter.owner === "unassigned") where.push(Prisma.sql`l.owner_user_id IS NULL`);
   else if (filter.owner) {
@@ -110,8 +125,13 @@ export async function findLeads(tx: TenantTx, filter: LeadFilter): Promise<LeadR
   const rows = await tx.$queryRaw<Raw[]>`
     SELECT l.id, l.name, l.phone, l.email, l.source, l.property_type, l.configuration, l.locality, l.city,
            l.budget_min_minor, l.budget_max_minor, l.budget_currency, l.notes, l.status, l.owner_user_id,
-           u.display_name AS owner_name, u.email AS owner_email, l.created_at, l.updated_at
-      FROM app.leads l LEFT JOIN platform.users u ON u.id = l.owner_user_id
+           u.display_name AS owner_name, u.email AS owner_email, l.created_at, l.updated_at,
+           s.id AS stage_id, s.key AS stage_key, s.name AS stage_name, s.kind AS stage_kind,
+           r.id AS lost_reason_id, r.key AS lost_reason_key, r.name AS lost_reason_name
+      FROM app.leads l
+      JOIN app.pipeline_stages s ON s.tenant_id = l.tenant_id AND s.id = l.stage_id
+      LEFT JOIN app.lost_reasons r ON r.tenant_id = l.tenant_id AND r.id = l.lost_reason_id
+      LEFT JOIN platform.users u ON u.id = l.owner_user_id
      WHERE ${Prisma.join(where, " AND ")}
      ORDER BY l.created_at DESC, l.id DESC
      LIMIT ${limit}`;
@@ -130,6 +150,10 @@ export async function findLeads(tx: TenantTx, filter: LeadFilter): Promise<LeadR
     budgetCurrency: r.budget_currency?.trim() ?? null,
     notes: r.notes,
     status: r.status as LeadStatus,
+    stage: { id: r.stage_id, key: r.stage_key, name: r.stage_name, kind: r.stage_kind as LeadStatus },
+    lostReason: r.lost_reason_id
+      ? { id: r.lost_reason_id, key: r.lost_reason_key, name: r.lost_reason_name }
+      : null,
     owner:
       r.owner_user_id && r.owner_email
         ? { userId: r.owner_user_id, name: r.owner_name, email: r.owner_email }

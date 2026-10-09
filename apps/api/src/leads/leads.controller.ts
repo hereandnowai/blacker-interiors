@@ -13,7 +13,14 @@ import {
   Query,
 } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
-import { findLeads, type LeadRow, type TenantTx } from "@designos/db";
+import {
+  findLeads,
+  getPipeline,
+  leadStageHistory,
+  moveLead,
+  type LeadRow,
+  type TenantTx,
+} from "@designos/db";
 import { z } from "zod";
 import { RequirePermissions } from "../auth/access.js";
 import { AuditEntity } from "../audit/audit.decorators.js";
@@ -24,13 +31,16 @@ import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 import {
   createLeadBody,
+  leadHistory,
   leadListQuery,
   leadPage,
   leadResponse,
+  moveLeadBody,
   updateLeadBody,
   type CreateLeadBody,
   type LeadListQuery,
   type LeadResponse,
+  type MoveLeadBody,
   type UpdateLeadBody,
 } from "./leads.dto.js";
 
@@ -123,6 +133,7 @@ export class LeadsController {
         ...(v.seesAll ? {} : { visibleToOwner: v.userId }),
         ...(q.q ? { q: q.q } : {}),
         ...(q.status ? { status: q.status } : {}),
+        ...(q.stageId ? { stageId: q.stageId } : {}),
         ...(q.source ? { source: q.source } : {}),
         ...(owner ? { owner } : {}),
         ...(cursor ? { cursor } : {}),
@@ -168,9 +179,13 @@ export class LeadsController {
       const defaults = await this.tenantDefaults(tx);
       if (owner) await this.assertMember(tx, owner);
       const hasBudget = body.budgetMinMinor != null || body.budgetMaxMinor != null;
+      // A new lead starts in the first open stage (creating the default pipeline for a workspace that has none yet).
+      const first = (await getPipeline(tx, tenantId)).stages.find((s) => s.kind === "open");
+      if (!first) throw new Error("The pipeline has no open stage");
       const row = await tx.leads.create({
         data: {
           tenant_id: tenantId,
+          stage_id: first.id,
           name: body.name,
           phone: this.phone(body.phone, defaults.region) ?? null,
           email: body.email?.toLowerCase() ?? null,
@@ -248,13 +263,63 @@ export class LeadsController {
             : {}),
           ...(body.notes !== undefined ? { notes: body.notes } : {}),
           ...(body.ownerUserId !== undefined ? { owner_user_id: body.ownerUserId } : {}),
-          ...(body.status !== undefined ? { status: body.status } : {}),
         },
         select: { id: true },
       });
       const [lead] = await findLeads(tx, { id });
       if (!lead) throw new Error("Updated lead is not readable");
       return toResponse(lead);
+    });
+  }
+
+  /** Moves the lead to another pipeline stage and records the move in its history. */
+  @RequirePermissions("leads.read", "leads.write")
+  @AuditEntity({ type: "lead" })
+  @Post(":id/move")
+  @HttpCode(200)
+  @ApiZodBody(moveLeadBody)
+  @ApiZodResponse(200, leadResponse)
+  async move(
+    @Param("id", idParam) id: string,
+    @ZodBody(moveLeadBody) body: MoveLeadBody,
+  ): Promise<LeadResponse> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      await this.visible(tx, id);
+      const result = await moveLead(tx, {
+        leadId: id,
+        toStageId: body.stageId,
+        lostReasonId: body.lostReasonId ?? null,
+        userId: v.userId,
+      });
+      if (result === "unknown_stage") {
+        throw new BadRequestException({
+          code: "invalid_stage",
+          message: "This stage does not exist",
+          details: { field: "stageId" },
+        });
+      }
+      if (result === "lost_reason_required" || result === "unknown_lost_reason") {
+        throw new BadRequestException({
+          code: result === "lost_reason_required" ? "lost_reason_required" : "invalid_lost_reason",
+          message: "Choose why the lead was lost",
+          details: { field: "lostReasonId" },
+        });
+      }
+      const [lead] = await findLeads(tx, { id });
+      if (!lead) throw new Error("Moved lead is not readable");
+      return toResponse(lead);
+    });
+  }
+
+  @RequirePermissions("leads.read")
+  @Get(":id/history")
+  @ApiZodResponse(200, leadHistory)
+  async history(@Param("id", idParam) id: string): Promise<z.infer<typeof leadHistory>> {
+    return this.tdb.run(async (tx) => {
+      await this.visible(tx, id);
+      const events = await leadStageHistory(tx, id);
+      return { items: events.map((e) => ({ ...e, at: e.at.toISOString() })) };
     });
   }
 

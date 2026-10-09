@@ -15,8 +15,17 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
+import { LeadsViewSwitch } from "@/components/leads-view-switch";
 import { apiFetch, getMe, rawApi } from "@/lib/api";
-import { budgetText, memberLabel, propertyText, type LeadPage, type Member } from "@/lib/leads";
+import {
+  budgetText,
+  memberLabel,
+  propertyText,
+  refLabel,
+  type LeadPage,
+  type Member,
+  type Pipeline,
+} from "@/lib/leads";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("leads"))("title") };
@@ -29,7 +38,14 @@ export default async function LeadsPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ q?: string; status?: string; source?: string; owner?: string; cursor?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    status?: string;
+    stageId?: string;
+    source?: string;
+    owner?: string;
+    cursor?: string;
+  }>;
 }) {
   const { slug } = await params;
   const q = await searchParams;
@@ -41,7 +57,7 @@ export default async function LeadsPage({
 
   const query = new URLSearchParams({ limit: "25" });
   const filters = new URLSearchParams();
-  for (const key of ["q", "status", "source", "owner"] as const) {
+  for (const key of ["q", "status", "stageId", "source", "owner"] as const) {
     const value = q[key]?.trim();
     if (value) {
       query.set(key, value);
@@ -50,6 +66,7 @@ export default async function LeadsPage({
   }
   if (q.cursor) query.set("cursor", q.cursor);
   const page = await apiFetch<LeadPage>(`/leads?${query.toString()}`, { tenant: slug, returnTo: base });
+  const pipeline = await apiFetch<Pipeline>("/pipeline", { tenant: slug, returnTo: base });
   const membersResult = seesAll ? await rawApi<{ items: Member[] }>("/members", slug) : null;
   const members = membersResult?.status === 200 ? (membersResult.body as { items: Member[] }).items : [];
   const date = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium" });
@@ -62,11 +79,14 @@ export default async function LeadsPage({
         title={t("title")}
         description={t("subtitle")}
         actions={
-          me.permissions.includes("leads.write") ? (
-            <Link href={`${base}/new`} className={buttonClass("primary")}>
-              {t("add")}
-            </Link>
-          ) : undefined
+          <>
+            <LeadsViewSwitch slug={slug} current="list" />
+            {me.permissions.includes("leads.write") ? (
+              <Link href={`${base}/new`} className={buttonClass("primary")}>
+                {t("add")}
+              </Link>
+            ) : null}
+          </>
         }
       />
       <form method="get" role="search" className="mb-6 flex flex-wrap items-end gap-4">
@@ -88,6 +108,16 @@ export default async function LeadsPage({
             {LEAD_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {t(`statuses.${s}`)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t("stage")} htmlFor="stageId">
+          <select id="stageId" name="stageId" defaultValue={q.stageId ?? ""} className={inputClass}>
+            <option value="">{t("any")}</option>
+            {pipeline.stages.map((stage) => (
+              <option key={stage.id} value={stage.id}>
+                {refLabel(stage, "stages", t)}
               </option>
             ))}
           </select>
@@ -138,7 +168,7 @@ export default async function LeadsPage({
               <Th>{t("budget")}</Th>
               <Th>{t("source")}</Th>
               <Th>{t("owner")}</Th>
-              <Th>{t("status")}</Th>
+              <Th>{t("stage")}</Th>
               <Th>{t("added")}</Th>
             </tr>
           </thead>
@@ -169,7 +199,7 @@ export default async function LeadsPage({
                   )}
                 </Td>
                 <Td>
-                  <Badge tone={STATUS_TONE[lead.status]}>{t(`statuses.${lead.status}`)}</Badge>
+                  <Badge tone={STATUS_TONE[lead.status]}>{refLabel(lead.stage, "stages", t)}</Badge>
                 </Td>
                 <Td>
                   <time dateTime={lead.createdAt}>{date.format(new Date(lead.createdAt))}</time>

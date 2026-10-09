@@ -178,13 +178,13 @@ describe("leads: read", () => {
 });
 
 describe("leads: update and delete", () => {
-  it("updates fields, clears them with null, re-normalises the phone and changes status", async () => {
+  it("updates fields, clears them with null and re-normalises the phone", async () => {
     const created = await call("post", "/leads", EXEC)
       .send({ name: "Edit Me", phone: "9840011223", city: "Chennai", budgetMaxMinor: 5000 })
       .expect(201);
     const id = created.body.id as string;
     const res = await call("patch", `/leads/${id}`, EXEC)
-      .send({ name: "Edited", phone: "+971 50 765 4321", city: null, budgetMaxMinor: null, status: "won" })
+      .send({ name: "Edited", phone: "+971 50 765 4321", city: null, budgetMaxMinor: null })
       .expect(200);
     expect(res.body).toMatchObject({
       name: "Edited",
@@ -192,8 +192,11 @@ describe("leads: update and delete", () => {
       city: null,
       budgetMaxMinor: null,
       budgetCurrency: null,
-      status: "won",
+      status: "open",
+      stage: { key: "new", kind: "open" },
     });
+    // The status follows the pipeline stage now; it cannot be set directly.
+    await call("patch", `/leads/${id}`, EXEC).send({ status: "won" }).expect(400);
     expect(new Date(res.body.updatedAt as string).getTime()).toBeGreaterThanOrEqual(
       new Date(created.body.updatedAt as string).getTime(),
     );

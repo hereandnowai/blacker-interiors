@@ -11,6 +11,34 @@ datasource db {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model activities {
+  id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String       @db.Uuid
+  lead_id          String       @db.Uuid
+  kind             String
+  summary          String?
+  due_at           DateTime?    @db.Timestamptz(6)
+  done_at          DateTime?    @db.Timestamptz(6)
+  assignee_user_id String?      @db.Uuid
+  location_text    String?
+  latitude         Decimal?     @db.Decimal(9, 6)
+  longitude        Decimal?     @db.Decimal(9, 6)
+  reminded_at      DateTime?    @db.Timestamptz(6)
+  created_at       DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime     @default(now()) @db.Timestamptz(6)
+  created_by       String?      @db.Uuid
+  memberships      memberships? @relation(fields: [tenant_id, assignee_user_id], references: [tenant_id, user_id], onDelete: NoAction, onUpdate: NoAction)
+  tenants          tenants      @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  leads            leads        @relation(fields: [tenant_id, lead_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, lead_id, created_at(sort: Desc)], map: "activities_lead_idx")
+  @@index([tenant_id, assignee_user_id, due_at], map: "activities_open_idx", where: raw("(done_at IS NULL)"))
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model audit_events {
   id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id     String   @db.Uuid
@@ -100,6 +128,7 @@ model leads {
   created_by        String?                  @db.Uuid
   stage_id          String                   @db.Uuid
   lost_reason_id    String?                  @db.Uuid
+  activities        activities[]
   lead_stage_events lead_stage_events[]
   currencies        currencies?              @relation(fields: [budget_currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
   lost_reasons      lost_reasons?            @relation(fields: [tenant_id, lost_reason_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "leads_lost_reason_fk")
@@ -161,18 +190,19 @@ model magic_links {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model memberships {
-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id  String   @db.Uuid
-  user_id    String   @db.Uuid
-  role_id    String   @db.Uuid
-  status     String   @default("active")
-  created_at DateTime @default(now()) @db.Timestamptz(6)
-  updated_at DateTime @default(now()) @db.Timestamptz(6)
-  created_by String?  @db.Uuid
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String       @db.Uuid
+  user_id    String       @db.Uuid
+  role_id    String       @db.Uuid
+  status     String       @default("active")
+  created_at DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at DateTime     @default(now()) @db.Timestamptz(6)
+  created_by String?      @db.Uuid
+  activities activities[]
   leads      leads[]
-  tenants    tenants  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  roles      roles    @relation(fields: [tenant_id, role_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
-  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  tenants    tenants      @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  roles      roles        @relation(fields: [tenant_id, role_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  users      users        @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([tenant_id, user_id])
   @@schema("app")
@@ -360,6 +390,7 @@ model tenants {
   created_at                       DateTime            @default(now()) @db.Timestamptz(6)
   updated_at                       DateTime            @default(now()) @db.Timestamptz(6)
   created_by                       String?             @db.Uuid
+  activities                       activities[]
   audit_events                     audit_events[]
   consents                         consents[]
   lead_stage_events                lead_stage_events[]

@@ -1,9 +1,12 @@
-import { buttonClass, Card, PageHeader } from "@designos/ui";
+import { INTL_TAG, type Locale } from "@designos/i18n";
+import { Badge, buttonClass, Card, focusRing, PageHeader } from "@designos/ui";
 import { ScrollText, SlidersHorizontal, UserPlus, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { PrivacyConsentBanner } from "@/components/consent-banner";
-import { getMe } from "@/lib/api";
+import { completeActivity } from "@/lib/activity-actions";
+import type { FollowUp, FollowUpList } from "@/lib/activities";
+import { apiFetch, getMe } from "@/lib/api";
 import { getSession } from "@/lib/session";
 
 function QuickLink({
@@ -40,6 +43,76 @@ function QuickLink({
   );
 }
 
+/**
+ * The signed-in person's follow-ups: what is overdue and what is due today, soonest first, each with a way to mark it
+ * done. Later ones are only counted; they show on their lead.
+ */
+async function MyDay({ slug, canWrite }: { slug: string; canWrite: boolean }) {
+  const t = await getTranslations("activities");
+  const locale = (await getLocale()) as Locale;
+  const list = await apiFetch<FollowUpList>("/follow-ups", { tenant: slug, returnTo: `/t/${slug}` });
+  const when = new Intl.DateTimeFormat(INTL_TAG[locale], {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: list.timezone,
+  });
+  const now = list.items.filter((f) => f.bucket !== "later");
+  const later = list.items.length - now.length;
+  const item = (f: FollowUp) => {
+    const due = when.format(new Date(f.dueAt));
+    return (
+      <li key={f.id} className="flex flex-wrap items-center gap-3 border-t border-line py-3 first:border-t-0">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/t/${slug}/leads/${f.lead.id}`}
+              className={`rounded font-semibold text-ink underline-offset-4 hover:underline ${focusRing}`}
+            >
+              {f.lead.name}
+            </Link>
+            <Badge tone={f.bucket === "overdue" ? "bad" : "neutral"}>
+              {t(f.bucket === "overdue" ? "overdue" : "today")}
+            </Badge>
+          </p>
+          <p className="text-ink-soft">
+            {t(`kinds.${f.kind}`)}
+            {f.summary ? `: ${f.summary}` : ""}
+          </p>
+          <p className="text-sm text-muted">
+            <time dateTime={f.dueAt}>{t("due", { when: due })}</time>
+          </p>
+        </div>
+        {canWrite ? (
+          <form action={completeActivity}>
+            <input type="hidden" name="slug" value={slug} />
+            <input type="hidden" name="id" value={f.id} />
+            <button
+              type="submit"
+              aria-label={t("markDoneLabel", { what: `${f.lead.name}, ${t(`kinds.${f.kind}`)}` })}
+              className={buttonClass("secondary")}
+            >
+              {t("markDone")}
+            </button>
+          </form>
+        ) : null}
+      </li>
+    );
+  };
+  return (
+    <Card aria-labelledby="my-day" className="mb-7">
+      <h2 id="my-day" className="mb-1 text-lg font-bold text-ink">
+        {t("myDay.title")}
+      </h2>
+      {now.length === 0 ? (
+        <p className="text-muted">{t("myDay.empty")}</p>
+      ) : (
+        <ul className="flex flex-col">{now.map(item)}</ul>
+      )}
+      {later > 0 ? <p className="mt-2 text-sm text-muted">{t("myDay.later", { count: later })}</p> : null}
+    </Card>
+  );
+}
+
 export default async function Dashboard({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const t = await getTranslations();
@@ -55,6 +128,9 @@ export default async function Dashboard({ params }: { params: Promise<{ slug: st
         description={t("dashboard.yourRole", { role: roleLabel })}
       />
       <PrivacyConsentBanner slug={slug} />
+      {me.permissions.includes("leads.read") ? (
+        <MyDay slug={slug} canWrite={me.permissions.includes("leads.write")} />
+      ) : null}
       <h2 className="mb-3 text-lg font-bold text-ink">{t("dashboard.quickLinks")}</h2>
       <ul className="grid gap-4 sm:grid-cols-2">
         {me.permissions.includes("leads.read") ? (

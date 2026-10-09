@@ -140,3 +140,21 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
     dnd-kit); fewer dependencies, same result on desktop, and the form covers phones.
   - A stage with leads or history cannot be removed, and a pipeline keeps at least one open, one won and one lost
     stage. New stages are open stages placed before Won and Lost. Permission: `pipeline.manage` (owner, sales manager).
+- 2026-10-10, S4 part 1, activities and follow-ups (done in code): migration `0010_activities.sql` (one table for what
+  happened and for follow-ups still to do, with RLS, a place for visits and meetings, and coordinates as
+  `numeric(9,6)`); `findActivities` and `openFollowUps` in `packages/db`; `ActivitiesController` (`GET` and `POST
+  /leads/:id/activities`, `PATCH` and `DELETE /activities/:id`, `POST /activities/:id/complete`, `GET /follow-ups`);
+  the lead page now has the details on one side and the activity on the other (a form to log or plan, the follow-ups
+  to do, and one timeline that also carries the stage changes); "My day" on the dashboard (overdue and due today, with
+  "Mark done"); time-zone helpers in `packages/i18n` so a time is typed and shown on the workspace's clock. Tests: 10
+  database tests plus the isolation suite, 12 API tests, unit tests for the time helpers, and an end-to-end test (note, planned site visit, My
+  day, mark done, Arabic).
+- Decisions taken in S4 part 1:
+  - A follow-up is a planned call, meeting, site visit, WhatsApp chat or e-mail with a due time; marking it done keeps
+    the same entry, so the timeline shows when it was planned and when it was done. A note is only ever logged.
+  - No new permissions: whoever may see a lead sees its activities, and `leads.write` adds and changes them. A
+    follow-up goes to the person who creates it; giving it to someone else needs `leads.assign`. An entry can be
+    removed by its author or by someone with `leads.delete`.
+  - "My day" lists only follow-ups on leads the person can open. A sales executive who is given a follow-up on a lead
+    they do not own will not see it until the lead is theirs (assignment rules arrive in S5).
+  - WhatsApp is a type that can be logged by hand; the one-click `wa.me` link that logs itself comes with S9 (Q24).

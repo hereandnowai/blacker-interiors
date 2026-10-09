@@ -126,6 +126,64 @@ test("the manager moves the lead on the board and its page, records why it was l
   await expect(page.getByText("Reason lost:")).toHaveCount(0);
 });
 
+test("the manager logs a note, plans a site visit, finds it on My day and marks it done", async ({
+  page,
+}) => {
+  await signIn(page, USERS.sales);
+  await page.goto(`/t/blacker/leads?q=${encodeURIComponent(NAME)}`);
+  await page.getByRole("link", { name: NAME }).click();
+  const activity = page.getByRole("region", { name: "Activity", exact: true });
+  const save = activity.getByRole("button", { name: "Save", exact: true });
+
+  // A note needs text; once saved it is on the timeline and the form is empty again.
+  await activity.getByLabel("Type").selectOption({ label: "Note" });
+  await save.click();
+  await expect(activity.getByText("Write the note.")).toBeVisible();
+  await activity.getByLabel("Summary").fill("Prefers teak and a quiet study.");
+  await save.click();
+  const timeline = activity.getByRole("region", { name: "Timeline" });
+  await expect(timeline.getByText("Prefers teak and a quiet study.")).toBeVisible();
+  await expect(activity.getByLabel("Summary")).toHaveValue("");
+
+  // A follow-up needs a time. One hour ago on the workspace's clock (India, UTC+5:30) makes it overdue at once.
+  await activity.getByLabel("Type").selectOption({ label: "Site visit" });
+  await activity.getByLabel("Follow-up to do").check();
+  await save.click();
+  await expect(activity.getByText("Choose the date and time for the follow-up.")).toBeVisible();
+  const anHourAgo = new Date(Date.now() + 4.5 * 3_600_000).toISOString().slice(0, 16);
+  await activity.getByLabel("Date and time").fill(anHourAgo);
+  await activity.getByLabel("Summary").fill("Measure the kitchen");
+  await activity.getByLabel("Place").fill("12 Lake View Road, Anna Nagar");
+  await save.click();
+  const todo = activity.getByRole("region", { name: "To do" });
+  await expect(todo.getByText("Measure the kitchen")).toBeVisible();
+  await expect(todo.getByText("Place: 12 Lake View Road, Anna Nagar")).toBeVisible();
+  await expect(todo.getByText("Overdue")).toBeVisible();
+  await expectNoA11yViolations(page, "lead page with activity (en)");
+
+  await page.goto("/t/blacker");
+  const myDay = page.getByRole("region", { name: "My day" });
+  await expect(myDay.getByRole("link", { name: NAME })).toBeVisible();
+  await expect(myDay.getByText("Site visit: Measure the kitchen")).toBeVisible();
+  await expectNoA11yViolations(page, "dashboard with My day (en)");
+  await myDay.getByRole("button", { name: `Mark done: ${NAME}, Site visit` }).click();
+  await expect(myDay.getByRole("link", { name: NAME })).toHaveCount(0);
+
+  // Done follow-ups move from "To do" to the timeline, which also carries the stage changes.
+  await page.goto(`/t/blacker/leads?q=${encodeURIComponent(NAME)}`);
+  await page.getByRole("link", { name: NAME }).click();
+  await expect(page.getByText("No follow-ups planned.")).toBeVisible();
+  const history = page.getByRole("region", { name: "Timeline" });
+  await expect(history.getByText("Measure the kitchen")).toBeVisible();
+  await expect(history.getByText("Moved from Lost to Won")).toBeVisible();
+
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expectNoA11yViolations(page, "lead page with activity (ar)");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
 test("the manager edits the lead and renames a pipeline stage", async ({ page }) => {
   await signIn(page, USERS.sales);
   await page.goto(`/t/blacker/leads?q=${encodeURIComponent(NAME)}`);

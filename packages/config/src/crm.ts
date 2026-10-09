@@ -28,3 +28,10 @@ export type LeadPropertyType = (typeof LEAD_PROPERTY_TYPES)[number];
 
 export const LEAD_STATUSES = ["open", "won", "lost"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
+
+/** What can be logged on a lead or planned as a follow-up (migration 0010). A note is only ever logged. */
+export const ACTIVITY_KINDS = ["call", "note", "meeting", "site_visit", "whatsapp", "email"] as const;
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
+
+/** Kinds that can carry a place. */
+export const ACTIVITY_KINDS_WITH_PLACE = ["site_visit", "meeting"] as const satisfies readonly ActivityKind[];

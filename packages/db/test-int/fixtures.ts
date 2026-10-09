@@ -80,6 +80,14 @@ export const FIXTURES: Record<string, Builder> = {
       [t, lead],
     );
   },
+  activities: async (ctx, t, tag) => {
+    const lead = await one(ctx, "INSERT INTO app.leads(tenant_id,name) VALUES ($1,$2)", [t, `Called ${tag}`]);
+    return one(
+      ctx,
+      "INSERT INTO app.activities(tenant_id,lead_id,kind,summary,done_at) VALUES ($1,$2,'call',$3,now())",
+      [t, lead, `Spoke to ${tag}`],
+    );
+  },
   audit_events: (ctx, t, tag) =>
     one(
       ctx,

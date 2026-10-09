@@ -3,6 +3,9 @@ import { Badge, buttonClass, Card, DescriptionList, focusRing, inputClass, PageH
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
+import { ActivityForm } from "@/components/activity-form";
+import { LeadTimeline } from "@/components/lead-timeline";
+import { ACTIVITY_KINDS, type ActivityList } from "@/lib/activities";
 import { deleteLead, moveLead } from "@/lib/lead-actions";
 import { apiFetch, getMe } from "@/lib/api";
 import {
@@ -11,6 +14,7 @@ import {
   propertyText,
   refLabel,
   type Lead,
+  type Member,
   type Pipeline,
   type StageEvent,
 } from "@/lib/leads";
@@ -26,15 +30,27 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
   const base = `/t/${slug}/leads`;
   const returnTo = `${base}/${id}`;
   const t = await getTranslations("leads");
+  const ta = await getTranslations("activities");
   const locale = (await getLocale()) as Locale;
   const me = await getMe(slug, returnTo);
   const lead = await apiFetch<Lead>(`/leads/${encodeURIComponent(id)}`, { tenant: slug, returnTo });
-  const [pipeline, history] = await Promise.all([
+  const canWrite = me.permissions.includes("leads.write");
+  // Follow-ups can be given to someone else only by a person who may assign leads and may see the member list.
+  const canAssign = me.permissions.includes("leads.assign") && me.permissions.includes("users.read");
+  const [pipeline, history, activities, members] = await Promise.all([
     apiFetch<Pipeline>("/pipeline", { tenant: slug, returnTo }),
     apiFetch<{ items: StageEvent[] }>(`/leads/${lead.id}/history`, { tenant: slug, returnTo }),
+    apiFetch<ActivityList>(`/leads/${lead.id}/activities`, { tenant: slug, returnTo }),
+    canWrite && canAssign
+      ? apiFetch<{ items: Member[] }>("/members", { tenant: slug, returnTo })
+      : Promise.resolve(null),
   ]);
-  const canWrite = me.permissions.includes("leads.write");
-  const when = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium", timeStyle: "short" });
+  // Times are shown on the workspace's clock, not the server's.
+  const when = new Intl.DateTimeFormat(INTL_TAG[locale], {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: activities.timezone,
+  });
   const property = propertyText(lead);
   const notSet = <span className="font-normal text-muted">{t("notSet")}</span>;
   const ltr = (value: string | null) => (value ? <span dir="ltr">{value}</span> : notSet);
@@ -63,136 +79,143 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
           </>
         }
       />
-      <div className="flex max-w-3xl flex-col gap-5">
-        <Card aria-labelledby="lead-stage">
-          <h2 id="lead-stage" className="mb-3 text-lg font-bold text-ink">
-            {t("stage")}
-          </h2>
-          <ol className="flex flex-wrap gap-2">
-            {pipeline.stages.map((stage, index) => {
-              const current = stage.id === lead.stage.id;
-              const done = currentIndex >= 0 && index < currentIndex && stage.kind === "open";
-              return (
-                <li
-                  key={stage.id}
-                  aria-current={current ? "step" : undefined}
-                  className={`rounded-full border px-3 py-1.5 text-sm ${
-                    current
-                      ? "border-accent bg-accent font-semibold text-on-accent"
-                      : done
-                        ? "border-tint bg-tint font-semibold text-ink-soft"
-                        : "border-line-strong bg-surface text-muted"
-                  }`}
-                >
-                  {refLabel(stage, "stages", t)}
-                </li>
-              );
-            })}
-          </ol>
-          {lead.lostReason ? (
-            <p className="mt-3 text-ink-soft">
-              {t("lostReason")}:{" "}
-              <span className="font-semibold">{refLabel(lead.lostReason, "lostReasons", t)}</span>
-            </p>
-          ) : null}
-          {canWrite ? (
-            <form action={moveLead} className="mt-4 flex flex-wrap items-end gap-3">
-              <input type="hidden" name="slug" value={slug} />
-              <input type="hidden" name="id" value={lead.id} />
-              <input type="hidden" name="back" value="lead" />
-              <div className="flex flex-col gap-1">
-                <label htmlFor="stageId" className="text-sm font-semibold text-ink">
-                  {t("moveTo")}
-                </label>
-                <select id="stageId" name="stageId" defaultValue={lead.stage.id} className={inputClass}>
-                  {pipeline.stages.map((stage) => (
-                    <option key={stage.id} value={stage.id}>
-                      {refLabel(stage, "stages", t)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <button type="submit" className={buttonClass("secondary")}>
-                {t("move")}
-              </button>
-            </form>
-          ) : null}
-        </Card>
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-5">
+          <Card aria-labelledby="lead-stage">
+            <h2 id="lead-stage" className="mb-3 text-lg font-bold text-ink">
+              {t("stage")}
+            </h2>
+            <ol className="flex flex-wrap gap-2">
+              {pipeline.stages.map((stage, index) => {
+                const current = stage.id === lead.stage.id;
+                const done = currentIndex >= 0 && index < currentIndex && stage.kind === "open";
+                return (
+                  <li
+                    key={stage.id}
+                    aria-current={current ? "step" : undefined}
+                    className={`rounded-full border px-3 py-1.5 text-sm ${
+                      current
+                        ? "border-accent bg-accent font-semibold text-on-accent"
+                        : done
+                          ? "border-tint bg-tint font-semibold text-ink-soft"
+                          : "border-line-strong bg-surface text-muted"
+                    }`}
+                  >
+                    {refLabel(stage, "stages", t)}
+                  </li>
+                );
+              })}
+            </ol>
+            {lead.lostReason ? (
+              <p className="mt-3 text-ink-soft">
+                {t("lostReason")}:{" "}
+                <span className="font-semibold">{refLabel(lead.lostReason, "lostReasons", t)}</span>
+              </p>
+            ) : null}
+            {canWrite ? (
+              <form action={moveLead} className="mt-4 flex flex-wrap items-end gap-3">
+                <input type="hidden" name="slug" value={slug} />
+                <input type="hidden" name="id" value={lead.id} />
+                <input type="hidden" name="back" value="lead" />
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="stageId" className="text-sm font-semibold text-ink">
+                    {t("moveTo")}
+                  </label>
+                  <select id="stageId" name="stageId" defaultValue={lead.stage.id} className={inputClass}>
+                    {pipeline.stages.map((stage) => (
+                      <option key={stage.id} value={stage.id}>
+                        {refLabel(stage, "stages", t)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button type="submit" className={buttonClass("secondary")}>
+                  {t("move")}
+                </button>
+              </form>
+            ) : null}
+          </Card>
 
-        <Card>
-          <h2 className="mb-4 text-lg font-bold text-ink">{t("details")}</h2>
-          <DescriptionList
-            items={[
-              { label: t("phone"), value: ltr(lead.phone) },
-              { label: t("email"), value: ltr(lead.email) },
-              { label: t("source"), value: t(`sources.${lead.source}`) },
-              { label: t("owner"), value: lead.owner ? memberLabel(lead.owner) : t("unassigned") },
-              {
-                label: t("propertyType"),
-                value: lead.propertyType ? t(`propertyTypes.${lead.propertyType}`) : notSet,
-              },
-              { label: t("configuration"), value: lead.configuration ?? notSet },
-              { label: t("locality"), value: lead.locality ?? notSet },
-              { label: t("city"), value: lead.city ?? notSet },
-              { label: t("budget"), value: budgetText(lead, locale, t) ?? notSet },
-              {
-                label: t("added"),
-                value: <time dateTime={lead.createdAt}>{when.format(new Date(lead.createdAt))}</time>,
-              },
-              {
-                label: t("updated"),
-                value: <time dateTime={lead.updatedAt}>{when.format(new Date(lead.updatedAt))}</time>,
-              },
-            ]}
+          <Card>
+            <h2 className="mb-4 text-lg font-bold text-ink">{t("details")}</h2>
+            <DescriptionList
+              items={[
+                { label: t("phone"), value: ltr(lead.phone) },
+                { label: t("email"), value: ltr(lead.email) },
+                { label: t("source"), value: t(`sources.${lead.source}`) },
+                { label: t("owner"), value: lead.owner ? memberLabel(lead.owner) : t("unassigned") },
+                {
+                  label: t("propertyType"),
+                  value: lead.propertyType ? t(`propertyTypes.${lead.propertyType}`) : notSet,
+                },
+                { label: t("configuration"), value: lead.configuration ?? notSet },
+                { label: t("locality"), value: lead.locality ?? notSet },
+                { label: t("city"), value: lead.city ?? notSet },
+                { label: t("budget"), value: budgetText(lead, locale, t) ?? notSet },
+                {
+                  label: t("added"),
+                  value: <time dateTime={lead.createdAt}>{when.format(new Date(lead.createdAt))}</time>,
+                },
+                {
+                  label: t("updated"),
+                  value: <time dateTime={lead.updatedAt}>{when.format(new Date(lead.updatedAt))}</time>,
+                },
+              ]}
+            />
+          </Card>
+          <Card>
+            <h2 className="mb-2 text-lg font-bold text-ink">{t("notes")}</h2>
+            {lead.notes ? <p className="whitespace-pre-line text-ink">{lead.notes}</p> : <p>{notSet}</p>}
+          </Card>
+          {me.permissions.includes("leads.delete") ? (
+            <details className="rounded-xl border border-line bg-surface p-5">
+              <summary className={`cursor-pointer rounded font-semibold text-bad ${focusRing}`}>
+                {t("delete")}
+              </summary>
+              <p className="mt-3 text-ink-soft">{t("deleteConfirm")}</p>
+              <form action={deleteLead} className="mt-4">
+                <input type="hidden" name="slug" value={slug} />
+                <input type="hidden" name="id" value={lead.id} />
+                <button type="submit" className={buttonClass("secondary", "border-bad text-bad")}>
+                  {t("deleteYes")}
+                </button>
+              </form>
+            </details>
+          ) : null}
+        </div>
+        <Card aria-labelledby="lead-activity" className="min-w-0">
+          <h2 id="lead-activity" className="mb-4 text-lg font-bold text-ink">
+            {ta("title")}
+          </h2>
+          {canWrite ? (
+            <details className="mb-6 rounded-lg border border-line p-4" open>
+              <summary className={`cursor-pointer rounded font-semibold text-ink ${focusRing}`}>
+                {ta("addTitle")}
+              </summary>
+              <div className="mt-4">
+                <ActivityForm
+                  slug={slug}
+                  leadId={lead.id}
+                  kinds={ACTIVITY_KINDS}
+                  timezone={activities.timezone}
+                  me={me.userId}
+                  {...(members
+                    ? { members: members.items.map((m) => ({ userId: m.userId, label: memberLabel(m) })) }
+                    : {})}
+                />
+              </div>
+            </details>
+          ) : null}
+          <LeadTimeline
+            slug={slug}
+            leadId={lead.id}
+            activities={activities.items}
+            stageEvents={history.items}
+            format={(iso) => when.format(new Date(iso))}
+            canWrite={canWrite}
+            canRemove={(a) => a.createdBy === me.userId || me.permissions.includes("leads.delete")}
           />
         </Card>
-        <Card>
-          <h2 className="mb-2 text-lg font-bold text-ink">{t("notes")}</h2>
-          {lead.notes ? <p className="whitespace-pre-line text-ink">{lead.notes}</p> : <p>{notSet}</p>}
-        </Card>
-        <Card aria-labelledby="lead-history">
-          <h2 id="lead-history" className="mb-2 text-lg font-bold text-ink">
-            {t("history")}
-          </h2>
-          {history.items.length === 0 ? (
-            <p className="text-muted">{t("historyEmpty")}</p>
-          ) : (
-            <ol className="flex flex-col">
-              {history.items.map((event) => (
-                <li key={event.id} className="border-t border-line py-3 first:border-t-0 first:pt-0">
-                  <p className="font-semibold text-ink">
-                    {event.from
-                      ? t("historyMoved", {
-                          from: refLabel(event.from, "stages", t),
-                          to: refLabel(event.to, "stages", t),
-                        })
-                      : t("historyStarted", { to: refLabel(event.to, "stages", t) })}
-                    {event.lostReason ? ` (${refLabel(event.lostReason, "lostReasons", t)})` : ""}
-                  </p>
-                  <p className="text-sm text-muted">
-                    {event.by ? `${memberLabel(event.by)} · ` : ""}
-                    <time dateTime={event.at}>{when.format(new Date(event.at))}</time>
-                  </p>
-                </li>
-              ))}
-            </ol>
-          )}
-        </Card>
-        {me.permissions.includes("leads.delete") ? (
-          <details className="rounded-xl border border-line bg-surface p-5">
-            <summary className={`cursor-pointer rounded font-semibold text-bad ${focusRing}`}>
-              {t("delete")}
-            </summary>
-            <p className="mt-3 text-ink-soft">{t("deleteConfirm")}</p>
-            <form action={deleteLead} className="mt-4">
-              <input type="hidden" name="slug" value={slug} />
-              <input type="hidden" name="id" value={lead.id} />
-              <button type="submit" className={buttonClass("secondary", "border-bad text-bad")}>
-                {t("deleteYes")}
-              </button>
-            </form>
-          </details>
-        ) : null}
       </div>
     </>
   );

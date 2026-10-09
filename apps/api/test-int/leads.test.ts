@@ -161,7 +161,9 @@ describe("leads: read", () => {
     expect(await q("q=anna+nag")).toEqual(["Meena Subramanian"]);
     expect(await q("q=98842")).toEqual(["Meena Subramanian"]);
     expect(await q("source=walk_in")).toEqual(["Walk-in, nobody yet"]);
-    expect(await q("owner=unassigned")).toEqual(["Walk-in, nobody yet"]);
+    // Other suites share this database and leave unassigned leads of their own, so the filters are combined.
+    expect(await q("owner=unassigned&source=walk_in")).toEqual(["Walk-in, nobody yet"]);
+    expect(await q("owner=unassigned&source=referral")).toEqual([]);
     expect(await q("owner=me", EXEC2)).toEqual(["For Ravi"]);
     const first = await call("get", "/leads?limit=1", MANAGER).expect(200);
     expect(first.body.items).toHaveLength(1);

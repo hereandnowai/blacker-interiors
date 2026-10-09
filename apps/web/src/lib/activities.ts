@@ -1,0 +1,39 @@
+import "server-only";
+
+export const ACTIVITY_KINDS = ["call", "note", "meeting", "site_visit", "whatsapp", "email"] as const;
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
+
+export interface Activity {
+  id: string;
+  leadId: string;
+  kind: ActivityKind;
+  summary: string | null;
+  dueAt: string | null;
+  doneAt: string | null;
+  assignee: { userId: string; name: string | null; email: string } | null;
+  location: { text: string | null; latitude: number | null; longitude: number | null } | null;
+  by: { name: string | null; email: string } | null;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface ActivityList {
+  items: Activity[];
+  /** The workspace's time zone: due times are typed and shown on its clock. */
+  timezone: string;
+}
+
+export interface FollowUp extends Activity {
+  dueAt: string;
+  lead: { id: string; name: string };
+  bucket: "overdue" | "today" | "later";
+}
+
+export interface FollowUpList {
+  items: FollowUp[];
+  timezone: string;
+}
+
+/** A follow-up that is still to do and whose time has passed. */
+export const isOverdue = (a: Pick<Activity, "dueAt" | "doneAt">, now = Date.now()): boolean =>
+  a.doneAt === null && a.dueAt !== null && new Date(a.dueAt).getTime() < now;

@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
+import { ActivitiesController } from "./activities/activities.controller.js";
 import { AuditInterceptor } from "./audit/audit.interceptor.js";
 import { AccessGuard } from "./auth/access.guard.js";
 import { AllExceptionsFilter } from "./common/http-exception.filter.js";
@@ -39,6 +40,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     ConsentController,
     LeadsController,
     PipelineController,
+    ActivitiesController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AccessGuard },

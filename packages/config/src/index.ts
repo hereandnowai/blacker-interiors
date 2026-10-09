@@ -28,9 +28,12 @@ export {
   type ConsentPurpose,
 } from "./consent.js";
 export {
+  ACTIVITY_KINDS,
+  ACTIVITY_KINDS_WITH_PLACE,
   LEAD_PROPERTY_TYPES,
   LEAD_SOURCES,
   LEAD_STATUSES,
+  type ActivityKind,
   type LeadPropertyType,
   type LeadSource,
   type LeadStatus,

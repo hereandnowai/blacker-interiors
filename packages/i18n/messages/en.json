@@ -269,8 +269,6 @@
     "stage": "Stage",
     "moveTo": "Move to stage",
     "move": "Move",
-    "history": "Stage history",
-    "historyEmpty": "No stage changes yet.",
     "historyMoved": "Moved from {from} to {to}",
     "historyStarted": "Moved to {to}",
     "lostReason": "Reason lost",
@@ -340,6 +338,60 @@
       "lastOfKind": "A pipeline needs at least one open, one won and one lost stage.",
       "nameRequired": "Enter a name.",
       "generic": "The change could not be saved. Please try again."
+    }
+  },
+  "activities": {
+    "title": "Activity",
+    "addTitle": "Add to this lead",
+    "kind": "Type",
+    "kinds": {
+      "call": "Call",
+      "note": "Note",
+      "meeting": "Meeting",
+      "site_visit": "Site visit",
+      "whatsapp": "WhatsApp",
+      "email": "E-mail"
+    },
+    "mode": "Done or to do?",
+    "modeDone": "It happened",
+    "modePlanned": "Follow-up to do",
+    "when": "Date and time",
+    "whenHint": "Leave empty if it just happened. Times are on the workspace clock ({zone}).",
+    "summary": "Summary",
+    "place": "Place",
+    "placeHint": "For a site visit or a meeting.",
+    "assignee": "Who will do it",
+    "save": "Save",
+    "followUps": "To do",
+    "followUpsEmpty": "No follow-ups planned.",
+    "timeline": "Timeline",
+    "timelineEmpty": "Nothing has happened on this lead yet.",
+    "due": "Due {when}",
+    "wasDue": "Planned for {when}",
+    "overdue": "Overdue",
+    "today": "Today",
+    "for": "For {name}",
+    "markDone": "Mark done",
+    "markDoneLabel": "Mark done: {what}",
+    "remove": "Remove",
+    "removeLabel": "Remove: {what}",
+    "removeConfirm": "Yes, remove it",
+    "errors": {
+      "summary": "Please fix the highlighted fields.",
+      "summaryRequired": "Write the note.",
+      "whenRequired": "Choose the date and time for the follow-up.",
+      "whenInvalid": "Enter a valid date and time.",
+      "whenFuture": "This time is in the future. Choose “Follow-up to do” to plan it.",
+      "noteNotPlanned": "A note cannot be a follow-up. Choose another type.",
+      "assignForbidden": "You are not allowed to give follow-ups to other people.",
+      "assigneeInvalid": "Choose an active member of this workspace.",
+      "tooLong": "This text is too long.",
+      "generic": "This could not be saved. Please try again."
+    },
+    "myDay": {
+      "title": "My day",
+      "empty": "Nothing to follow up right now.",
+      "later": "Coming up later: {count}"
     }
   }
 }

@@ -13,3 +13,5 @@ export KEYCLOAK_JWKS_URI=http://127.0.0.1:58080/realms/designos/protocol/openid-
 export KEYCLOAK_ALLOWED_AZP=designos-web KEYCLOAK_CLIENT_ID=designos-web KEYCLOAK_CLIENT_SECRET=dev-web-client-secret
 export PUBLIC_URL=http://localhost:3400 API_INTERNAL_URL=http://127.0.0.1:3401 API_PORT=3401
 export SESSION_SECRET=ZGV2LW9ubHktc2Vzc2lvbi1zZWNyZXQtMzItYnl0ZXM=
+# Map tiles: blank tiles from the mock provider, so development and the end-to-end tests never call a tile server.
+export MAP_TILES_PROVIDER="${MAP_TILES_PROVIDER:-mock}"

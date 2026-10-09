@@ -39,3 +39,4 @@ export {
   type CrmSettings,
   type RemindersRaised,
 } from "./sla.js";
+export { consumeQuota, type QuotaResult } from "./quota.js";

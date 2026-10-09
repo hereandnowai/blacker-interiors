@@ -1,13 +1,15 @@
 import { Global, Module } from "@nestjs/common";
 import { loadEnv, type Env } from "@designos/config";
 import { createDb, type Db } from "@designos/db";
+import { createTileProvider, type TileProvider } from "@designos/integrations-maps";
 import { Redis } from "ioredis";
 import { createAccessTokenVerifier, createRemoteKeys } from "@designos/auth";
 import { KeycloakPrincipalResolver } from "./auth/keycloak-principal.resolver.js";
 import { TenantDb } from "./tenancy/tenant-db.service.js";
 import { TenantResolver } from "./tenancy/tenant-resolver.js";
 import { createMetrics, initTracing, type Metrics, type Tracing } from "@designos/observability";
-import { DB, ENV, METRICS, PRINCIPAL_RESOLVER, TRACING, VALKEY } from "./tokens.js";
+import { createValkeyTileCache, type TileCache } from "./map/tile-cache.js";
+import { DB, ENV, MAP_TILES, METRICS, PRINCIPAL_RESOLVER, TILE_CACHE, TRACING, VALKEY } from "./tokens.js";
 
 @Global()
 @Module({
@@ -67,8 +69,36 @@ import { DB, ENV, METRICS, PRINCIPAL_RESOLVER, TRACING, VALKEY } from "./tokens.
       useFactory: (env: Env): Tracing =>
         initTracing({ serviceName: "designos-api", endpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT }),
     },
+    {
+      provide: MAP_TILES,
+      inject: [ENV],
+      useFactory: (env: Env): TileProvider | null =>
+        createTileProvider({
+          provider: env.MAP_TILES_PROVIDER,
+          urlTemplate: env.MAP_TILES_URL,
+          attribution: env.MAP_TILES_ATTRIBUTION,
+          // Tile servers ask to be told who is calling; the platform's own address says so without a fixed hostname.
+          userAgent: `DesignOS (+https://${env.hosts.platform})`,
+        }),
+    },
+    {
+      provide: TILE_CACHE,
+      inject: [VALKEY],
+      useFactory: (valkey: Redis): TileCache => createValkeyTileCache(valkey),
+    },
     TenantDb,
   ],
-  exports: [ENV, DB, VALKEY, TenantResolver, PRINCIPAL_RESOLVER, TenantDb, METRICS, TRACING],
+  exports: [
+    ENV,
+    DB,
+    VALKEY,
+    TenantResolver,
+    PRINCIPAL_RESOLVER,
+    TenantDb,
+    METRICS,
+    TRACING,
+    MAP_TILES,
+    TILE_CACHE,
+  ],
 })
 export class CoreModule {}

@@ -86,6 +86,21 @@ export const envSchema = z
           .filter(Boolean),
       ),
     LANGSMITH_TRACING: z.literal("false").default("false"),
+
+    /**
+     * Map tiles (PRD 4.5 Maps). `http` asks a tile server (OpenStreetMap's, or a self-hosted one), `mock` serves blank
+     * tiles for tests, `off` leaves the map out and the app shows the address text only.
+     */
+    MAP_TILES_PROVIDER: z.enum(["off", "mock", "http"]).default("off"),
+    /** Tile address with `{z}`, `{x}` and `{y}`. Needed for `http`. */
+    MAP_TILES_URL: z.string().optional(),
+    MAP_TILES_ATTRIBUTION: z.string().min(1).max(200).default("© OpenStreetMap contributors"),
+    /** Tiles one workspace may fetch from the tile server in a day; tiles already cached do not count. */
+    MAP_TILES_DAILY_CAP: z.coerce.number().int().min(0).max(1_000_000).default(3_000),
+  })
+  .refine((e) => e.MAP_TILES_PROVIDER !== "http" || Boolean(e.MAP_TILES_URL), {
+    message: "MAP_TILES_URL is required when MAP_TILES_PROVIDER is http",
+    path: ["MAP_TILES_URL"],
   })
   .transform((e) => {
     const base = e.PLATFORM_BASE_DOMAIN.toLowerCase();

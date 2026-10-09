@@ -4782,6 +4782,61 @@
           "crm"
         ]
       }
+    },
+    "/map/config": {
+      "get": {
+        "operationId": "MapController_config",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "attribution": {
+                      "type": "string"
+                    },
+                    "maxZoom": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "attribution",
+                    "maxZoom"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "map"
+        ]
+      }
+    },
+    "/map/tiles/{z}/{x}/{y}": {
+      "get": {
+        "operationId": "MapController_tile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The tile image"
+          }
+        },
+        "tags": [
+          "map"
+        ]
+      }
     }
   },
   "info": {

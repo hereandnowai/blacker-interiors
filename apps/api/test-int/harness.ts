@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import type { NestExpressApplication } from "@nestjs/platform-express";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModuleBuilder } from "@nestjs/testing";
 import { seed } from "@designos/db";
 import pg from "pg";
 import request from "supertest";
@@ -28,7 +28,14 @@ export interface Harness {
  * Boots the real application against the test database with the seeds applied. Authentication is replaced by a header
  * naming the user; everything behind it (tenant resolution, guard, permissions from the database, audit) is real.
  */
-export async function startApp(): Promise<Harness> {
+export async function startApp(
+  options: {
+    /** Extra environment for this app instance (for example a low quota). */
+    env?: Record<string, string>;
+    /** Replace providers, for example an external service by a fake. */
+    configure?: (builder: TestingModuleBuilder) => TestingModuleBuilder;
+  } = {},
+): Promise<Harness> {
   const users = new Map<string, string>();
   const pool = new pg.Pool({ connectionString: urls.platform, max: 2 });
   const resolver: PrincipalResolver = {
@@ -53,16 +60,17 @@ export async function startApp(): Promise<Harness> {
     S3_SECRET_ACCESS_KEY: "x",
     TENANT_CACHE_TTL_SECONDS: "0",
     LOG_LEVEL: "silent",
+    ...options.env,
   });
   await seed(urls.platform);
   for (const r of (await pool.query("SELECT id, email FROM platform.users")).rows)
     users.set(r.email as string, r.id as string);
 
   const { AppModule } = await import("../src/app.module.js");
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+  const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PRINCIPAL_RESOLVER)
-    .useValue(resolver)
-    .compile();
+    .useValue(resolver);
+  const moduleRef = await (options.configure?.(builder) ?? builder).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
   configureApp(app);
   await app.init();

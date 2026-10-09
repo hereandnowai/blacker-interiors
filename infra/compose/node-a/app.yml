@@ -24,6 +24,12 @@ x-backend-env: &backend-env
   KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/designos/protocol/openid-connect/certs
   METRICS_TOKEN: ${METRICS_TOKEN:-}
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+  # Map tiles (PRD 4.5 Maps). The API fetches, caches and meters them; browsers never call the tile server.
+  # MAP_TILES_PROVIDER=off in the env file leaves the map out (address text only). For a self-hosted tile server,
+  # change MAP_TILES_URL here: it cannot come from the env file, because compose would read {z} as its own syntax.
+  MAP_TILES_PROVIDER: ${MAP_TILES_PROVIDER:-http}
+  MAP_TILES_URL: "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+  MAP_TILES_DAILY_CAP: ${MAP_TILES_DAILY_CAP:-3000}
 services:
   api:
     <<: *service

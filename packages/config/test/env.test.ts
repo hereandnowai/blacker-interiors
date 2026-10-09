@@ -57,3 +57,24 @@ describe("loadEnv", () => {
     expect(() => loadEnv({ ...base, LANGSMITH_TRACING: "true" })).toThrow(/LANGSMITH_TRACING/); // langsmith-check-exempt
   });
 });
+
+describe("map tiles", () => {
+  it("is off unless configured, and needs an address for a real tile server", () => {
+    const off = loadEnv(base);
+    expect([off.MAP_TILES_PROVIDER, off.MAP_TILES_DAILY_CAP]).toEqual(["off", 3000]);
+    expect(off.MAP_TILES_ATTRIBUTION).toContain("OpenStreetMap");
+    expect(loadEnv({ ...base, MAP_TILES_PROVIDER: "mock" }).MAP_TILES_PROVIDER).toBe("mock");
+    const http = loadEnv({
+      ...base,
+      MAP_TILES_PROVIDER: "http",
+      MAP_TILES_URL: "https://tiles.example.test/{z}/{x}/{y}.png",
+      MAP_TILES_DAILY_CAP: "500",
+    });
+    expect([http.MAP_TILES_URL, http.MAP_TILES_DAILY_CAP]).toEqual([
+      "https://tiles.example.test/{z}/{x}/{y}.png",
+      500,
+    ]);
+    expect(() => loadEnv({ ...base, MAP_TILES_PROVIDER: "http" })).toThrow(/MAP_TILES_URL/);
+    expect(() => loadEnv({ ...base, MAP_TILES_PROVIDER: "google" })).toThrow();
+  });
+});

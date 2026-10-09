@@ -4,3 +4,6 @@ export const VALKEY = Symbol("VALKEY");
 export const PRINCIPAL_RESOLVER = Symbol("PRINCIPAL_RESOLVER");
 export const METRICS = Symbol("METRICS");
 export const TRACING = Symbol("TRACING");
+/** Map tile provider (`null` when maps are off) and the cache in front of it. */
+export const MAP_TILES = Symbol("MAP_TILES");
+export const TILE_CACHE = Symbol("TILE_CACHE");

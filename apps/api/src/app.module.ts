@@ -10,6 +10,7 @@ import { CrmSettingsController } from "./crm/crm-settings.controller.js";
 import { CoreModule } from "./core.module.js";
 import { HealthController } from "./health/health.controller.js";
 import { LeadsController } from "./leads/leads.controller.js";
+import { MapController } from "./map/map.controller.js";
 import { MetricsController } from "./health/metrics.controller.js";
 import { PipelineController } from "./pipeline/pipeline.controller.js";
 import { MeController, PlatformController } from "./platform/platform.controller.js";
@@ -43,6 +44,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     PipelineController,
     ActivitiesController,
     CrmSettingsController,
+    MapController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AccessGuard },

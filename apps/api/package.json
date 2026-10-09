@@ -21,6 +21,7 @@
     "@designos/config": "workspace:*",
     "@designos/db": "workspace:*",
     "@designos/i18n": "workspace:*",
+    "@designos/integrations-maps": "workspace:*",
     "@designos/observability": "workspace:*",
     "@nestjs/common": "12.1.2",
     "@nestjs/core": "12.1.2",

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useActionState, type ReactNode } from "react";
 import { saveLead } from "@/lib/lead-actions";
+import { useFormSubmit } from "@/lib/use-form-submit";
 import type { LeadField, LeadFormState } from "@/lib/lead-form-state";
 
 export interface LeadFormProps {
@@ -30,6 +31,7 @@ export function LeadForm(props: LeadFormProps) {
     errors: {},
     values: props.initial,
   });
+  const submit = useFormSubmit(action);
   const v = (key: string): string => state.values[key] ?? "";
   const error = (field: LeadField): string | undefined => {
     const key = state.errors[field];
@@ -120,7 +122,7 @@ export function LeadForm(props: LeadFormProps) {
   );
 
   return (
-    <form action={action} noValidate className="flex max-w-3xl flex-col gap-5">
+    <form action={action} onSubmit={submit} noValidate className="flex max-w-3xl flex-col gap-5">
       <input type="hidden" name="slug" value={props.slug} />
       {props.id ? <input type="hidden" name="id" value={props.id} /> : null}
       {state.errors.form ? (

@@ -33,9 +33,11 @@ test("a sales manager adds a lead, sees what needs fixing, and finds the lead in
   await page.getByLabel("Name", { exact: true }).fill(NAME);
   await page.getByLabel("Phone").fill("12345");
   await page.getByLabel("Locality").fill("Anna Nagar");
+  await page.getByLabel("Property type").selectOption({ label: "Villa" });
   await page.getByRole("button", { name: "Save lead" }).click();
   await expect(page.getByText("Enter a valid phone number")).toBeVisible();
   await expect(page.getByLabel("Locality")).toHaveValue("Anna Nagar");
+  await expect(page.getByLabel("Property type")).toHaveValue("villa"); // choices survive too, not only text
   await expectNoA11yViolations(page, "lead form with errors (en)");
 
   await page.getByLabel("Phone").fill("98842 25678");
@@ -158,12 +160,16 @@ test("the manager logs a note, plans a site visit, finds it on My day and marks 
   await activity.getByLabel("Follow-up to do").check();
   await save.click();
   await expect(activity.getByText("Choose the date and time for the follow-up.")).toBeVisible();
+  // What was chosen is still chosen after the form came back.
+  await expect(activity.getByLabel("Type")).toHaveValue("site_visit");
+  await expect(activity.getByLabel("Follow-up to do")).toBeChecked();
   const anHourAgo = new Date(Date.now() + 4.5 * 3_600_000).toISOString().slice(0, 16);
   await activity.getByLabel("Date and time").fill(anHourAgo);
   await activity.getByLabel("Summary").fill("Measure the kitchen");
   await activity.getByLabel("Place").fill("12 Lake View Road, Anna Nagar");
   await save.click();
   const todo = activity.getByRole("region", { name: "To do" });
+  await expect(todo.getByText("Site visit", { exact: true })).toBeVisible();
   await expect(todo.getByText("Measure the kitchen")).toBeVisible();
   await expect(todo.getByText("Place: 12 Lake View Road, Anna Nagar")).toBeVisible();
   await expect(todo.getByText("Overdue")).toBeVisible();

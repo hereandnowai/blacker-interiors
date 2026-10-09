@@ -4,6 +4,7 @@ import { buttonClass, focusRing, inputClass } from "@designos/ui";
 import { useTranslations } from "next-intl";
 import { useActionState, useState, useSyncExternalStore, type ReactNode } from "react";
 import { saveActivity } from "@/lib/activity-actions";
+import { useFormSubmit } from "@/lib/use-form-submit";
 import { KINDS_WITH_PLACE, type ActivityField, type ActivityFormState } from "@/lib/activity-form-state";
 
 export interface ActivityFormProps {
@@ -31,6 +32,7 @@ export function ActivityForm(props: ActivityFormProps) {
     values: {},
     saved: 0,
   });
+  const submit = useFormSubmit(action);
   const interactive = useSyncExternalStore(
     subscribe,
     () => true,
@@ -75,7 +77,7 @@ export function ActivityForm(props: ActivityFormProps) {
   };
 
   return (
-    <form key={state.saved} action={action} noValidate className="flex flex-col gap-4">
+    <form key={state.saved} action={action} onSubmit={submit} noValidate className="flex flex-col gap-4">
       <input type="hidden" name="slug" value={props.slug} />
       <input type="hidden" name="leadId" value={props.leadId} />
       <input type="hidden" name="tz" value={props.timezone} />

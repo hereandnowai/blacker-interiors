@@ -3,6 +3,7 @@
 import { buttonClass, Card, focusRing, inputClass } from "@designos/ui";
 import { useTranslations } from "next-intl";
 import { useActionState } from "react";
+import { useFormSubmit } from "@/lib/use-form-submit";
 import { saveWorkingHours } from "@/lib/working-hours-actions";
 import type { WorkingHoursField, WorkingHoursState } from "@/lib/working-hours-state";
 
@@ -24,6 +25,7 @@ export function WorkingHoursForm(props: WorkingHoursFormProps) {
     values: props.initial,
     saved: false,
   });
+  const submit = useFormSubmit(action);
   const error = (field: WorkingHoursField): string | undefined => {
     const key = state.errors[field];
     return key ? t(`errors.${key}`, { line: state.badLine ?? 0 }) : undefined;
@@ -40,7 +42,7 @@ export function WorkingHoursForm(props: WorkingHoursFormProps) {
   const label = "text-sm font-semibold text-ink";
 
   return (
-    <form action={action} noValidate className="flex max-w-3xl flex-col gap-5">
+    <form action={action} onSubmit={submit} noValidate className="flex max-w-3xl flex-col gap-5">
       <input type="hidden" name="slug" value={props.slug} />
       {state.errors.form ? (
         <p role="alert" className="rounded-lg bg-bad-tint p-3 font-semibold text-bad">

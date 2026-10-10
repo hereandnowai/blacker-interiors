@@ -126,3 +126,19 @@ addendum to ADR-0004); Playwright's Chromium
     one goes to the central half.
   - Arabic amounts choose the noun's form from the number (درهم واحد, درهمان, خمسة دراهم, خمسة عشر درهمًا). The
     number word itself is not yet made to agree with feminine nouns (روبية, هللة): part of the native review (Q42).
+- 2026-10-10, S3 (done): the warnings as pure rules (`warnings.ts`): a stated quantity that is not what the
+  measurements give, a line at zero, serial numbers missing, out of order or used twice, a charged line against a
+  term that excludes the same work, a quote and a plan that name different references, and low margin where costs
+  are known. The reference estimate with its printed terms raises exactly the PRD 12.1 warnings: two areas (4 x 2
+  is 8, stated 15; 4 x 4 is 16, stated 8), the Hydraulic COT at zero, serial 6 missing, 12 before 10, three term
+  conflicts (civil works, granite, transport) and 213/4 against 216/4. The UAE fixture (`UAE_216_4`) gives the
+  figures worked out independently with a decimal script: 79,336.96 before tax, VAT 3,966.85, payable 83,303.81,
+  split 49,982.29 / 24,991.14 / 8,330.38. 66 tests in the engine; coverage 99% of lines, 94% of branches.
+- **Exit criteria 1, 2 (at engine level) and 3 hold.** Next: S4, the catalogue.
+- Decisions taken in S3:
+  - A warning never changes a figure and never blocks; it names the line it is about.
+  - One term-conflict warning per line (the first term that excludes it), listing the words they share.
+  - "Accessories will be charged extra" in the reference's terms is not treated as contradicting the accessories
+    line: "accessories" is not among the default words (P2-Q9), because the PRD's expected warnings do not list it.
+    A workspace can add it.
+  - The quote's margin is taken over the lines whose cost is known only.

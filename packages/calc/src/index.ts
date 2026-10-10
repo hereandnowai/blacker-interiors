@@ -53,3 +53,10 @@ export {
   type TaxRegime,
   type TaxResult,
 } from "./tax.js";
+export {
+  DEFAULT_CONFLICT_KEYWORDS,
+  DEFAULT_EXCLUSION_MARKERS,
+  quoteWarnings,
+  type QuoteWarning,
+  type WarningOptions,
+} from "./warnings.js";

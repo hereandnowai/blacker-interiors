@@ -73,9 +73,15 @@ yet. With `main` up to date in `~/designos/repo`, recreate only the `seaweedfs` 
 (`infra/compose/node-a/data.yml`), with the decrypted env file, the same way the data stack was started
 (`~/designos/dc.sh` does the decrypting). Postgres and Valkey are not touched.
 
-The exact command is not written here on purpose: `dc.sh` lives on Node A, not in this repository, and the link to
-Node A has been waiting for a new Tailscale sign-in since 2026-10-10, so it could not be read to quote it
-correctly. Ask for it once the link works again.
+The command, run from the Mac (checked on 2026-10-11 with a dry run: it makes the `seaweedfs` container again and
+touches nothing else):
+
+```
+ssh hn@ai '~/designos/dc.sh -f data.yml up -d --no-deps seaweedfs'
+```
+
+Then deploy once more (`ssh hn@ai '~/designos/deploy.sh <sha>'`, the same version is fine), so that the API and
+the worker start from the newer `app.yml` (the worker's 1 GB, the newer settings).
 
 Afterwards, ask for a PDF and look at the worker's log: there must be no "refused to store" line.
 

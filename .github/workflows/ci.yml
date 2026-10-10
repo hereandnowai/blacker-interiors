@@ -9,9 +9,29 @@ jobs:
   guards:
     runs-on: ubuntu-latest
     permissions: { contents: read, issues: write }
+    outputs:
+      infra: ${{ steps.scope.outputs.infra }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
+      # Actions minutes are a free-tier quota (2,000 a month). The infrastructure proofs below (OpenTofu, compose,
+      # replication, backup, failover) take about a third of a run and do not depend on application code, so on a
+      # feature branch they run only when a push touches infrastructure, workflows, guards or the pinned versions.
+      # They always run on main, on pull requests, and when the previous commit is not known.
+      - name: Decide whether the infrastructure proofs need to run
+        id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          infra=true
+          if [ "$GITHUB_REF" != "refs/heads/main" ] && [ "$GITHUB_EVENT_NAME" = "push" ] \
+            && [ -n "$BEFORE" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            # No pipe here: with pipefail, a grep that stops early would make the whole test fail.
+            if ! grep -qE '^(infra/|\.github/|tooling/|docs/dependencies\.md$)' <<<"$changed"; then infra=false; fi
+          fi
+          echo "infra=$infra" >> "$GITHUB_OUTPUT"
+          echo "infrastructure proofs: $infra"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version-file: .nvmrc, cache: pnpm }
@@ -54,6 +74,7 @@ jobs:
   tofu:
     runs-on: ubuntu-latest
     needs: guards
+    if: needs.guards.outputs.infra == 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: opentofu/setup-opentofu@v1
@@ -71,6 +92,7 @@ jobs:
   workflows:
     runs-on: ubuntu-latest
     needs: guards
+    if: needs.guards.outputs.infra == 'true'
     steps:
       - uses: actions/checkout@v4
       - name: Workflow files are valid (actionlint)
@@ -78,6 +100,7 @@ jobs:
   compose:
     runs-on: ubuntu-latest
     needs: guards
+    if: needs.guards.outputs.infra == 'true'
     steps:
       - uses: actions/checkout@v4
       - name: Edge, app and staging compose files parse and meet the host policy
@@ -88,6 +111,7 @@ jobs:
   replication:
     runs-on: ubuntu-latest
     needs: guards
+    if: needs.guards.outputs.infra == 'true'
     steps:
       - uses: actions/checkout@v4
       - name: Primary and standby streaming replication, lag metric, filer.sync and promotion
@@ -95,6 +119,7 @@ jobs:
   failover-drill:
     runs-on: ubuntu-latest
     needs: guards
+    if: needs.guards.outputs.infra == 'true'
     steps:
       - uses: actions/checkout@v4
       - name: Failover and failback with the real scripts (mock Cloudflare, real databases)
@@ -102,6 +127,7 @@ jobs:
   postgres-image:
     runs-on: ubuntu-latest
     needs: guards
+    if: needs.guards.outputs.infra == 'true'
     steps:
       - uses: actions/checkout@v4
       - name: Postgres with pgBackRest builds and reports its version

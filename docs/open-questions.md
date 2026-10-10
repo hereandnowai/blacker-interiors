@@ -73,7 +73,7 @@ Fill the Answer column; unanswered blocking items stop Phase 0 planning.
 | Q11 | Approved: Valkey. | None. |
 | Q12 | Approved with change: launch India + UAE; en + ta + ar complete; hi later; architecture global. | None. |
 | D6 | Hybrid: prospect confirms AI-read room list in a simple form, instant deck watermarked "Indicative, subject to site measurement", prices as ranges; staff verification in the editor mandatory before any firm deck, BOQ or quote. | None. |
-| Q32 | Default accepted: REMOVE for Phases 0 and 1; decision before Phase 3 planning; docs keep both options workable. | Decision before Phase 3. |
+| Q32 | **Decided by the owner, 2026-10-10: REMOVE all local models.** His words: "don't use ollama or local model from mac, you can use groq model from cloud with groq api key" and "please leave stable diffusion and build the app using three.js, konva and playwright" (in answer to "Shall I leave Stable Diffusion out?"). So: no Ollama, no Mac worker, no Stable Diffusion on Node A, no NVIDIA toolkit, no `local_only` policy. Room visuals come from designer uploads and catalogue moodboards; the design tools are Konva (2D), Three.js (3D) and Playwright (deck). | Closed. Google AI Studio was not mentioned, so the approved model list is unchanged (Rule 3). |
 | Q33 | Agreed. Ticket text drafted in `docs/legal/groq-support-ticket.md`; AI enabled for Blacker only until a written answer; ZDR on from day one. | Owner sends the ticket and records the reply. |
 | Q34 | Agreed: manual mode for EEA/CH/UK tenants until legal review of the Groq DPA. | Legal review before the first such tenant. |
 | Q35 | Agreed and extended: AI Studio only for authenticated staff; visitors and client-portal users Groq-only or manual. | None. |

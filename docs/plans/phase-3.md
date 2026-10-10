@@ -1,0 +1,163 @@
+# Phase 3 plan: floor plan, design studio, deck, client portal, custom hostnames, AI
+
+Status: written on 2026-10-10 with defaults, under the owner's standing instruction of 2026-10-09 ("build all the
+remaining phases and do not stop"). Nothing here waits for approval; the questions in section 5 have a default each,
+and an answer from the owner at any time changes the default. No code is written yet: Phase 5 is being built in the
+same working tree, and Phase 3 starts when that work is at a clean point (section 7, first risk).
+Scope: PRD section 11 Phase 3 (M3 floor plan intake, M4 design studio, M5 design deck, M6 client portal, PRD
+sections 7 and 8, custom hostnames from section 5).
+
+**What unblocked it.** The owner closed Q32 on 2026-10-10: no local models at all. His words: "don't use ollama or
+local model from mac, you can use groq model from cloud with groq api key" and "please leave stable diffusion and
+build the app using three.js, konva and playwright". So:
+
+- No Ollama, no Mac worker, no Stable Diffusion on Node A, no NVIDIA toolkit, no `local_only` AI policy.
+- The design tools are Konva (drawing the plan in 2D), Three.js (the 3D view) and Playwright (printing the deck).
+  All three are MIT or Apache-2.0 and already recorded in `docs/dependencies.md`.
+- Pictures of rooms come from the designer's uploads and catalogue moodboards. The app makes no AI pictures.
+- AI (reading a floor plan, writing text) is the cloud chain in `config/ai-models.allowlist.json`, unchanged. The
+  owner named Groq and did not mention Google AI Studio, so nothing is removed (Rule 3); see P3-Q1.
+
+**The order is deliberate: design first, AI last.** Slices S1 to S8 need no AI and no key. They give the whole
+manual path, which the PRD requires anyway (every AI feature must work with AI off). AI is then added on top as a
+quicker way to fill in the same data.
+
+## 1. What you get at the end
+
+1. **A floor plan in the app.** Upload a PDF, a picture or a DXF, or start blank. Trace the walls and rooms on
+   top of it, or just type a list of rooms with their length and width. Set the scale from one known measurement.
+2. **The plan in 3D.** Walls are raised from the plan; catalogue items (wardrobe, kitchen units) are placed against
+   walls, and the app warns when something does not fit or blocks a door.
+3. **A design per project.** Style, colours and budget tier; choices room by room (modules, finishes, lighting,
+   ceiling, flooring, walls); pictures per room; versions, with a review inside the firm before the client sees it.
+4. **A first estimate by itself.** The placed modules and the room measurements become a draft quote at your rate
+   card (arithmetic in `packages/calc`, never AI). Staff check it before the client sees it.
+5. **The design deck as a PDF and a link**: cover, about the firm, floor plan, top view, room pages, materials,
+   budget, timeline, terms, contact. In your branding and the client's language. You see when it was opened.
+6. **A client portal.** The client signs in with a link sent to them (no password) and sees their projects, decks,
+   quotes and invoices; chooses between options per room and sees the price change; pins comments on pictures;
+   approves room by room; downloads PDFs; sees how to pay.
+7. **Your own web address** for the portal and decks (for example `design.blackerinteriors.com`), set up from a
+   screen that shows the two DNS records to add and waits until they work.
+8. **AI as a helper, where allowed:** it reads an uploaded plan into a room list for staff to check, and drafts
+   text for the deck. Personal details on the plan are blurred on our own server before anything is sent out.
+9. **The self-serve generator.** A visitor on your address uploads a plan, confirms the rooms, picks a style, sees
+   a budget range and downloads an "Indicative" deck after giving contact details. A lead is created with it.
+
+**Exit criteria** (PRD 11):
+
+1. `reference/WhatsApp Image 2026-10-03 at 22.20.58.jpeg` (the reference floor plan) is processed in manual mode
+   and in AI mode.
+2. The deck is comparable to `reference/01-10-26 - Mrs. Sangeetha Sathish -Interior Final Views.pdf`.
+3. The self-serve flow on a test custom hostname creates a lead.
+4. The AI fallback test passes (PRD 12.2), and the fixtures of PRD 12.3 (domains) and 12.4 (AI compliance) pass.
+5. The eval harness runs against the eval set and stores its results.
+6. The usual: two workspaces; every new table with row-level security and an isolation test; every change
+   audited; English, Tamil and Arabic, right-to-left included; accessibility checks; works with AI policy "off";
+   zero-cost audit; demo.
+
+## 2. What is not in Phase 3
+
+- AI pictures of rooms, photoreal renders, full CAD editing (PRD 13, and Q32). If renders are wanted later, Blender
+  in its own container is the route; it would need its own decision.
+- An in-app assistant and search by meaning (PRD 7.2 marks both "later"). Catalogue search stays keyword search.
+- LangGraph, LangChain agents, LangSmith (forbidden or not approved; CLAUDE.md).
+- In the portal: the schedule and site photos appear when Phase 5 has them; paying by card (no gateway in v1);
+  signing inside the portal (P4-Q16 stands: the contract is signed elsewhere and the copy attached).
+- Sending e-mail from the workspace's own domain (ADR-0009 leaves it for later).
+- Custom hostnames on staging (ADR-0009: production only) and apex domains.
+- The general project document store (M16): PRD 11 puts it in no phase. See P3-Q12.
+
+## 3. Slices
+
+| # | Slice | What you see |
+|---|---|---|
+| S1 | **Tidy after Q32.** The `local_only` policy goes (migration, API, screens, messages); the PRD, ADR-0006, ADR-0011 and `docs/non-negotiables.md` lose their "if Q32 keeps local models" wording. No model ID is touched. | Nothing new; the AI setting has three values. |
+| S2 | **Geometry engine.** `packages/floorplan`: the plan as JSON Schema (ADR-0005) with generated Zod; areas, valid shapes, scale from one measurement, a room list turned into a plan, walls raised into 3D shapes, snapping to walls, clearance checks. Pure, test-first, above 90% coverage. | Nothing on screen; the fixtures pass. |
+| S3 | **Floor plan intake.** `floor_plans`, `rooms`, `openings`, `assets`; upload of PDF, PNG, JPG, DXF (PDF pages turned into pictures and DXF read in the worker); start blank; the room list form. | A plan on a project, from a file or from a typed list. |
+| S4 | **2D editor (Konva).** Trace walls and rooms over the picture, doors and windows, scale calibration, "verified by staff". Everything the canvas does can also be done from the room table with the keyboard. | Draw and check a plan. |
+| S5 | **3D view (Three.js).** Walls raised from the plan, top view, catalogue modules placed against walls with warnings; "take a picture" saves a view as a room picture. | Walk around the flat. |
+| S6 | **Design studio.** Style library (the nine styles of M4), palettes, material boards; room-by-room choices; pictures per room from uploads and catalogue moodboards; design versions with internal review. | A design ready for review. |
+| S7 | **First estimate.** A draft quote (Phase 2's quote) from the placed modules and room measurements at the rate card; staff review. Engine in `packages/calc`. | "Make estimate" on a design. |
+| S8 | **Deck.** `decks`, `deck_versions`, `deck_views`; templates in `packages/pdf-templates`, printed by the worker's Playwright; lockable sections; share by link, e-mail or WhatsApp click-to-chat; opens, time per page, downloads. | Download and share the deck. |
+| S9 | **Client portal.** Sign-in by link; projects, decks, quotes, invoices; options per room with live price; pinned comments; approval per room; downloads; how to pay. | The client's own view. |
+| S10 | **Custom hostnames.** `packages/integrations/cloudflare` with a stand-in; the set-up screen; worker job `hostname-poll`; the cap of 100 in `QuotaCounter`; an unverified address answers 404 (PRD 12.3). | Your own address, once the DNS records are in. |
+| S11 | **AI: first checks and the worker.** The four checks of Q39 against the approved models only (`docs/evals/spikes.md`); `apps/ai-worker` (Python 3.12, LangChain) on the `ai` queue; `packages/ai` (queueing, prompts); Pydantic generated from the same schema; `AiJob`, `AiUsage`, `AiConsent`, `TenantAiKey`, `AiPlan`; the router with shared allowances, per-workspace caps, fair sharing, cache by file, circuit breaker; the CI checks of Rule 4. Tested with stand-in providers (PRD 12.2, 12.4). | AI settings and a usage view; no feature yet. |
+| S12 | **Consent and blurring.** The consent screen; crop to the plan; Tesseract and patterns in `apps/worker` blur names, phones, e-mails, addresses and ID numbers; staff adjust the boxes; a doubtful result goes to staff, never to the cloud. | "Before we send this" screens. |
+| S13 | **AI reads the plan, AI writes text.** `floorplan.read` with one repair pass, then the next model, then manual; low-confidence items highlighted in the editor; `text.generate` for deck wording; `moderation.check` for uploads; the eval harness (`AiEvalRun`). | "Read with AI" on an uploaded plan. |
+| S14 | **Self-serve generator.** The public flow and the embeddable widget on the workspace's address: crop, consent, upload, confirm rooms, pick styles, budget range, contact details, the "Indicative" deck, a lead in the pipeline. Groq steps only for visitors. | A stranger gets a deck; you get a lead. |
+| S15 | **Exit.** End-to-end tests for both workspaces and with AI off; zero-cost audit; demo; docs. | Demo walkthrough. |
+
+## 4. New dependencies (licences recorded in `docs/dependencies.md` before they are added)
+
+All of these are already listed there as planned; versions are pinned when each is added.
+
+| What | Why | Licence |
+|---|---|---|
+| Konva, react-konva | the 2D plan editor | MIT |
+| Three.js, `@react-three/fiber`, `@react-three/drei` | the 3D view | MIT |
+| dxf-parser | reading DXF files | MIT |
+| pdfjs-dist | turning a PDF page into a picture | Apache-2.0 |
+| tesseract.js with its language data (eng, tam, hin, ara) | finding personal text to blur, on our server; not an AI provider (Q40) | Apache-2.0 |
+| json-schema-to-zod, datamodel-code-generator | TypeScript and Python checks generated from one schema | MIT |
+| langchain-core, langchain-groq, langchain-google-genai, pydantic, bullmq (Python) | the AI worker (ADR-0012) | MIT |
+| Cloudflare for SaaS (free allowance: 100 hostnames) | custom hostnames | Cloudflare terms; needs a payment method on file |
+
+A check against bots for the public generator (ALTCHA, self-hosted, is the default named in `docs/dependencies.md`)
+is added in S14. Nothing paid, and no AI provider other than the two approved.
+
+## 5. Questions for the owner (each has a default that applies until you say otherwise)
+
+| # | Question | Default |
+|---|---|---|
+| P3-Q1 | You said "use groq model from cloud". Does Google AI Studio (`gemma-4-26b-a4b-it`) stay as the second provider for staff? | Yes: the approved list stays exactly as it is, because Rule 3 forbids removing a model without your written word. To make it Groq only, say so; I then write the change in `docs/model-changes.md` first. |
+| P3-Q2 | Where do the AI keys go? | On Node A in `~/designos/secrets/prod.sops.env`, as `GROQ_API_KEY` (and `GOOGLE_API_KEY` if P3-Q1 stays yes); steps come in a runbook with S11. For the first checks on the Mac: a file outside the repository, `~/designos-keys/ai.env`. Never in chat, never in git. Until a key exists everything is built and tested with stand-ins and AI stays off. |
+| P3-Q3 | How do pictures of the 3D view get into the deck? The deck is printed on the server, where 3D drawing is slow and not dependable. | The floor plan and the top view in the deck are drawn from the plan's own measurements (sharp at any size). Pictures in perspective are taken by the designer in the 3D view ("take a picture") and kept as room pictures. |
+| P3-Q4 | What does a catalogue item look like in 3D? | A plain box of the item's width, depth and height in its finish colour. The catalogue item gets these three measurements. No library of 3D models in v1. |
+| P3-Q5 | What is in the style library on day one? | The nine styles of the PRD by name, each with a colour palette. No pictures are bundled (no stock photographs, so no licences to track): moodboard pictures are yours to upload. |
+| P3-Q6 | How does a client sign in? | A link by e-mail, good for 15 minutes and for one use; they then stay signed in on that device for 30 days. Staff can also copy a link to send on WhatsApp. Clients are not Keycloak users; an ADR is written with S9. E-mail must be switched on (Brevo, Q50) for the e-mailed link. |
+| P3-Q7 | Which address is the test custom hostname? | A subdomain you control. `design.blackerinteriors.com` needs a CNAME and a TXT record at Blacker's DNS provider. Until then the stand-in is used and exit criterion 3 is shown on the platform address. |
+| P3-Q8 | Which plans are the eval set (Q30)? | The reference plan only. More plans that you own, with personal details removed, make the measurements meaningful; send them when you can. |
+| P3-Q9 | How many plans may a visitor and a workspace send to AI in a day? | 3 per visitor and 30 per workspace per day, both settings. At the limit the visitor is offered "our staff will complete your plan". |
+| P3-Q10 | How is the budget range in the "Indicative" deck worked out? | The first estimate (S7) at the chosen budget tier, shown as a range of 10% below to 15% above, never as one figure. The two percentages are a workspace setting. Arithmetic in `packages/calc`. |
+| P3-Q11 | Which text does AI write in Phase 3? | Wording for the deck's room pages, and a short summary of a lead. Drafts of follow-up messages and translations come after, if you want them. Without AI the same fields are typed by hand. |
+| P3-Q12 | Module M16 (project documents, version history, watermarks on shared files) is in no phase of PRD 11. Where does it go? | Not built in Phase 3. Plans, pictures and decks are kept as their own records with versions. Tell me the phase and it is planned there. |
+| P3-Q13 | What is recorded when a client opens a deck? | The link used, when, which pages and for how long, and downloads. No name unless they are signed in to the portal. The deck's page says so in one line. |
+| P3-Q14 | The allow-list file still has a note that mentions Stable Diffusion "if Q32 keeps local models". | Left as it is: the file is the single source of truth under Rule 3 and I do not touch it without your word, even for a note. Say "reword the note" and it is done with an entry in `docs/model-changes.md`. |
+
+## 6. What I need from you during the phase
+
+- Nothing for S1 to S8.
+- For S9: e-mail switched on (the Brevo account, `docs/runbooks/email.md`), or links are copied by staff.
+- For S10: Cloudflare for SaaS switched on for the zone (it asks for a payment method; the first 100 hostnames are
+  free) and an API token for it; the DNS records at the test address (P3-Q7).
+- For S11 onwards: a Groq API key from your one Groq account, with Zero Data Retention switched on; the Google AI
+  Studio key if P3-Q1 stays yes; the Groq ticket of Q33 sent (`docs/legal/groq-support-ticket.md`). AI stays on for
+  Blacker only until Groq answers in writing.
+- Blacker's logo, brand colour and "about the firm" wording for the deck (Q15), and a few of your own room
+  pictures and moodboards.
+- Deploys, as before.
+
+## 7. Risks
+
+- **Two sessions in one working tree.** Phase 5 is being built here while this plan is written. Phase 3 code starts
+  only when that session is at a clean point, and takes the next free migration number then (0041 at the time of
+  writing, and moving).
+- **It is the largest phase**: fifteen slices, a second language (Python) and a second worker. The design half
+  (S1 to S8) is useful on its own and is finished first.
+- **GitHub Actions minutes**: about 1,470 of 2,000 were used by 2026-10-10. The Python tests add a job. Pushes are
+  batched; the self-hosted runner on Node A is the lasting fix.
+- **3D in a test browser** is slow and can differ between machines. The geometry is tested as numbers in
+  `packages/floorplan`; the screen tests only check that the view opens and that placing a module warns correctly.
+- **`qwen/qwen3.8-27b` is a preview model on Groq** and may be withdrawn. Nothing switches by itself: a proposal
+  is written to `docs/model-proposals/` and the feature falls back to the next approved model or to manual.
+- **How well AI reads a plan is unknown** until the eval harness has run. Staff verification stays mandatory
+  before any firm deck, estimate or quote, whatever the result.
+- **The portal and the generator are open to the internet.** Sign-in links, upload limits, the bot check and the
+  per-hostname content policy are tested as security features, and uploads are checked before staff see them.
+- **Docker is not available on the development Mac**, so the AI worker with a real queue, and the object store,
+  are first exercised in CI.
+
+## 8. Progress log
+
+- 2026-10-10: plan written. Q32 closed by the owner (no local models; Konva, Three.js, Playwright). No code yet.

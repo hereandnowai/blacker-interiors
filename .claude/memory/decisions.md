@@ -47,3 +47,6 @@ The Sentry CLI (`sentry`, Functional Source License) came in through `@sentry/no
 
 ## 2026-10-10: Infrastructure proofs in CI only when infrastructure changes (feature branches)
 About 930 of the month's 2,000 Actions minutes were used in ten days. The OpenTofu, compose, replication, backup and failover jobs do not depend on application code, so on a feature branch they run only for pushes that touch `infra/`, `.github/`, `tooling/` or `docs/dependencies.md`; always on `main` and pull requests. The lasting fix is the self-hosted runner on Node A.
+
+## 2026-10-10: No local models (Q32 closed); design is Konva, Three.js and Playwright
+The owner chose REMOVE: no Ollama, no Mac worker, no Stable Diffusion on Node A, no `local_only` AI policy. AI is the cloud chain only (the approved list is unchanged; he named Groq and said nothing about Google AI Studio, so nothing was removed under Rule 3). Room pictures come from designer uploads and catalogue moodboards; the plan is drawn in Konva, shown in 3D with Three.js, and the deck is printed by Playwright. Rejected: Stable Diffusion 1.5 on Node A (6 GB card, shared machine, modest pictures that are not the client's real room). Blender as a separate container is the route if photoreal renders are ever wanted (out of scope for v1, PRD 13).

@@ -68,7 +68,13 @@ export default async function CatalogPage({
           </>
         }
       />
-      <form role="search" method="get" className="mb-5 flex flex-wrap items-end gap-3">
+      <form
+        // Starts afresh with the filters of the address: "Reset" also clears what was typed and not applied.
+        key={`${text}|${category ?? ""}|${show}`}
+        role="search"
+        method="get"
+        className="mb-5 flex flex-wrap items-end gap-3"
+      >
         <Field label={t("search")} htmlFor="catalog-q">
           <input
             id="catalog-q"

@@ -25,6 +25,14 @@ const FULL = {
   contractPrefix: "BIC",
   dueDays: 10,
   financialYearStartMonth: null,
+  ledgers: {
+    sales: "Sales - Interiors",
+    cgst: "CGST",
+    sgst: "SGST",
+    igst: "IGST",
+    vat: "VAT",
+    rounding: "Round Off",
+  },
 };
 
 beforeAll(async () => {

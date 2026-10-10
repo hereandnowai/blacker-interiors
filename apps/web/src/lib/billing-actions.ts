@@ -63,6 +63,15 @@ export async function saveBillingSettings(
   if (!/^\d{1,3}$/.test(dueDays) || Number(dueDays) > 365) return { error: "dueDays" };
   const month = read(formData, "financialYearStartMonth");
   if (month !== "" && !/^([1-9]|1[0-2])$/.test(month)) return { error: "generic" };
+  const ledgers = {
+    sales: read(formData, "ledgerSales"),
+    cgst: read(formData, "ledgerCgst"),
+    sgst: read(formData, "ledgerSgst"),
+    igst: read(formData, "ledgerIgst"),
+    vat: read(formData, "ledgerVat"),
+    rounding: read(formData, "ledgerRounding"),
+  };
+  if (!Object.values(ledgers).every((name) => name !== "" && name.length <= 100)) return { error: "ledger" };
   const result = await rawApi<unknown>("/billing-settings", slug, {
     method: "PUT",
     body: {
@@ -74,6 +83,7 @@ export async function saveBillingSettings(
       contractPrefix,
       dueDays: Number(dueDays),
       financialYearStartMonth: month === "" ? null : Number(month),
+      ledgers,
     },
   });
   if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);

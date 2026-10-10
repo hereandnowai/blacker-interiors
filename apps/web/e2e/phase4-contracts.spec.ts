@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations, signIn, USERS } from "./helpers";
 
@@ -454,6 +455,29 @@ test("the signed contract is invoiced by milestone, and the invoice is issued wi
   await expect(paidRow).toContainText("Not due");
   await expectNoA11yViolations(page, "invoices that are due (en)");
 
+  // For the accountant: the month's invoices as a spreadsheet file and as vouchers for Tally.
+  const exports = page.getByRole("region", { name: "For your accountant" });
+  const csvFile = page.waitForEvent("download");
+  await exports.getByRole("button", { name: "Invoices and credit notes (CSV)" }).click();
+  const csv = await csvFile;
+  expect(csv.suggestedFilename()).toMatch(/^invoices-\d{4}-\d\d-01-to-\d{4}-\d\d-\d\d\.csv$/);
+  const sheet = await readFile(await csv.path(), "utf8");
+  expect(sheet).toContain("Type,Number,Date,");
+  expect(sheet).toContain(`Tax invoice,${number},`);
+  expect(sheet).toContain(CLIENT);
+  const xmlFile = page.waitForEvent("download");
+  await exports.getByRole("button", { name: "Vouchers for Tally (XML)" }).click();
+  const xml = await xmlFile;
+  expect(xml.suggestedFilename()).toMatch(/^tally-\d{4}-\d\d-01-to-\d{4}-\d\d-\d\d\.xml$/);
+  const vouchers = await readFile(await xml.path(), "utf8");
+  expect(vouchers).toContain(`<VOUCHERNUMBER>${number}</VOUCHERNUMBER>`);
+  expect(vouchers).toContain(`<PARTYLEDGERNAME>${CLIENT}</PARTYLEDGERNAME>`);
+  // Days the wrong way round are sent back with the reason.
+  await exports.getByLabel("From").fill("2026-12-31");
+  await exports.getByLabel("To", { exact: true }).fill("2026-01-01");
+  await exports.getByRole("button", { name: "Payments (CSV)" }).click();
+  await expect(exports.getByRole("alert")).toContainText("Choose a first day that is not after the last");
+
   // An invoice raised by mistake is taken back with a credit note; its milestone is then free again.
   await page.goto(contractUrl);
   const DISPATCH = "After dispatch of materials from the factory";
@@ -505,6 +529,8 @@ test("the owner fills in the billing settings, and is told what is still missing
   await expect(lacking).toContainText("The HSN or SAC code of your work.");
   await expect(page.getByLabel("Tax invoices")).toHaveValue("INV");
   await expect(page.getByLabel("Days until an invoice is due")).toHaveValue("7");
+  await expect(page.getByLabel("Sales ledger")).toHaveValue("Sales");
+  await expect(page.getByLabel("Rounding ledger")).toHaveValue("Round Off");
   await expectNoA11yViolations(page, "billing settings (en)");
 
   // A UPI ID without the name shown to the payer is half a way to pay.

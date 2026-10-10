@@ -1,5 +1,16 @@
 import { formatMoney, INTL_TAG, type Locale } from "@designos/i18n";
-import { Badge, buttonClass, Card, focusRing, PageHeader, Table, Td, Th } from "@designos/ui";
+import {
+  Badge,
+  buttonClass,
+  Card,
+  Field,
+  focusRing,
+  inputClass,
+  PageHeader,
+  Table,
+  Td,
+  Th,
+} from "@designos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { forbidden } from "next/navigation";
@@ -42,17 +53,19 @@ interface Due {
 /**
  * What is due (PRD M10: ageing). The issued invoices of the projects the reader can see that are not paid in full,
  * oldest due date first, with how long each has been due and the totals per age band. Every amount comes from the
- * API, which gets it from the engine; nothing is added up here.
+ * API, which gets it from the engine; nothing is added up here. Below it, for those who bill: the exports for the
+ * accountant, for a range of days.
  */
 export default async function InvoicesPage({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ all?: string }>;
+  searchParams: Promise<{ all?: string; export?: string }>;
 }) {
   const { slug } = await params;
-  const all = (await searchParams).all === "1";
+  const asked = await searchParams;
+  const all = asked.all === "1";
   const base = `/t/${slug}/invoices`;
   const returnTo = all ? `${base}?all=1` : base;
   const t = await getTranslations("invoices");
@@ -153,6 +166,65 @@ export default async function InvoicesPage({
           </tbody>
         </Table>
       )}
+      {me.permissions.includes("invoices.write") ? (
+        <Card aria-labelledby="invoices-export" className="mt-8 flex max-w-3xl flex-col gap-3">
+          <h2 id="invoices-export" className="text-lg font-bold text-ink">
+            {t("export.title")}
+          </h2>
+          <p className="text-ink-soft">{t("export.intro")}</p>
+          {asked.export === "range" ? (
+            <p role="alert" className="rounded-lg bg-bad-tint p-3 font-semibold text-bad">
+              {t("export.range")}
+            </p>
+          ) : null}
+          {/* A plain form: each button asks for one file, which the browser saves. */}
+          <form method="get" action={`${base}/export`} className="flex flex-col gap-3">
+            <div className="flex flex-wrap gap-3">
+              <Field label={t("export.from")} htmlFor="export-from">
+                <input
+                  id="export-from"
+                  name="from"
+                  type="date"
+                  required
+                  defaultValue={`${due.today.slice(0, 8)}01`}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label={t("export.to")} htmlFor="export-to">
+                <input
+                  id="export-to"
+                  name="to"
+                  type="date"
+                  required
+                  defaultValue={due.today}
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <button type="submit" name="kind" value="invoices" className={buttonClass("secondary")}>
+                {t("export.invoices")}
+              </button>
+              <button type="submit" name="kind" value="payments" className={buttonClass("secondary")}>
+                {t("export.payments")}
+              </button>
+              <button type="submit" name="kind" value="tally" className={buttonClass("secondary")}>
+                {t("export.tally")}
+              </button>
+            </div>
+          </form>
+          {me.permissions.includes("tenant.settings.update") ? (
+            <p className="text-sm text-muted">
+              <Link
+                href={`/t/${slug}/settings/billing`}
+                className={`rounded underline underline-offset-4 ${focusRing}`}
+              >
+                {t("export.ledgers")}
+              </Link>
+            </p>
+          ) : null}
+        </Card>
+      ) : null}
     </>
   );
 }

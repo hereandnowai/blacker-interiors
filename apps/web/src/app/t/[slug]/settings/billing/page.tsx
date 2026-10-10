@@ -28,6 +28,7 @@ interface Billing {
     contractPrefix: string;
     dueDays: number;
     financialYearStartMonth: number | null;
+    ledgers: { sales: string; cgst: string; sgst: string; igst: string; vat: string; rounding: string };
   };
   financialYearStartMonth: number;
   missing: ("taxNumber" | "payment" | "serviceCode")[];
@@ -43,12 +44,13 @@ const ERRORS = [
   "bankCode",
   "prefix",
   "dueDays",
+  "ledger",
   "generic",
 ] as const;
 
 /**
- * Billing settings (Phase 4 S5): the firm's tax number, how it is paid, how its documents are numbered and when an
- * invoice falls due. Invoices and contracts take these from here. Nothing is required: what is empty is left off
+ * Billing settings (Phase 4 S5): the firm's tax number, how it is paid, how its documents are numbered, when an
+ * invoice falls due, and what the accounting program calls the ledgers an export posts to. Invoices and contracts take these from here. Nothing is required: what is empty is left off
  * the documents, and this page says what an invoice would lack. Only someone who looks after the workspace's
  * settings changes them.
  */
@@ -212,6 +214,19 @@ export default async function BillingSettingsPage({
             required: true,
             narrow: true,
           })}
+        </Card>
+
+        <Card aria-labelledby="billing-ledgers" className="flex flex-col gap-3">
+          <h2 id="billing-ledgers" className="text-lg font-bold text-ink">
+            {t("ledgers.title")}
+          </h2>
+          <p className="text-ink-soft">{t("ledgers.intro")}</p>
+          {text("ledgerSales", t("ledgers.sales"), s.ledgers.sales, { max: 100, required: true })}
+          {text("ledgerCgst", t("ledgers.cgst"), s.ledgers.cgst, { max: 100, required: true })}
+          {text("ledgerSgst", t("ledgers.sgst"), s.ledgers.sgst, { max: 100, required: true })}
+          {text("ledgerIgst", t("ledgers.igst"), s.ledgers.igst, { max: 100, required: true })}
+          {text("ledgerVat", t("ledgers.vat"), s.ledgers.vat, { max: 100, required: true })}
+          {text("ledgerRounding", t("ledgers.rounding"), s.ledgers.rounding, { max: 100, required: true })}
         </Card>
         <div>
           <button type="submit" className={buttonClass("primary")}>

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ContractValue, InvoiceDetails } from "@designos/config";
+import { exportDocuments, exportPayments } from "../src/billing-export.js";
 import { createDb } from "../src/client.js";
 import { cancelInvoice, createInvoice, deleteInvoice, findInvoices, issueInvoice } from "../src/invoices.js";
 import { raiseInvoiceReminders } from "../src/notifications.js";
@@ -302,5 +303,65 @@ describe("reminders that an invoice is due", () => {
     expect(await remind("2026-12-31")).toBe(0);
     expect(await db.withTenant(T2, (tx) => raiseInvoiceReminders(tx, "2026-12-10"))).toBe(0);
     await expect(remind("10/12/2026")).rejects.toThrow(/date/);
+  });
+});
+
+describe("what the accountant's exports are made of", () => {
+  const OCTOBER = { from: "2026-10-01", to: "2026-10-31" };
+
+  it("is the tax invoices and credit notes dated within the days asked for, of this workspace only", async () => {
+    const docs = await db.withTenant(T1, (tx) => exportDocuments(tx, OCTOBER));
+    // Issued on 2026-10-10 above: three tax invoices (one of them cancelled since). No proforma, no draft.
+    expect(docs.map((d) => [d.type, d.number, d.status])).toEqual([
+      ["tax_invoice", "INV/26-27/0001", "cancelled"],
+      ["tax_invoice", "INV/26-27/0002", "issued"],
+      ["tax_invoice", "INV/26-27/0003", "issued"],
+    ]);
+    expect(docs[1]).toMatchObject({
+      date: "2026-10-10",
+      againstNumber: null,
+      projectName: "216/4",
+      contractNumber: "C-INV-1",
+      currency: "INR",
+      amounts: AMOUNTS,
+      details: DETAILS,
+      reason: null,
+    });
+    expect(
+      await db.withTenant(T1, (tx) => exportDocuments(tx, { from: "2026-10-11", to: "2026-10-31" })),
+    ).toEqual([]);
+    expect(await db.withTenant(T2, (tx) => exportDocuments(tx, OCTOBER))).toEqual([]);
+    expect(await db.withTenant(T2, (tx) => exportPayments(tx, OCTOBER))).toEqual([]);
+    await expect(
+      db.withTenant(T1, (tx) => exportDocuments(tx, { from: "2026-10-01'; --", to: "2026-10-31" })),
+    ).rejects.toThrow(/not a date/);
+  });
+
+  it("is only of the projects a person is on, for someone who does not see them all", async () => {
+    const tag = randomUUID().slice(0, 6);
+    const user = await one("INSERT INTO platform.users(email, display_name) VALUES ($1,$1)", [
+      `member-${tag}@inv.example`,
+    ]);
+    const roleId = (
+      await pool.query(
+        "INSERT INTO app.roles(tenant_id,key,name,is_system) VALUES ($1,$2,$2,false) RETURNING id",
+        [T1, `exports-${tag}`],
+      )
+    ).rows[0].id as string;
+    await pool.query(
+      "INSERT INTO app.memberships(tenant_id,user_id,role_id,status) VALUES ($1,$2,$3,'active')",
+      [T1, user, roleId],
+    );
+    const seen = () => db.withTenant(T1, (tx) => exportDocuments(tx, { ...OCTOBER, memberUserId: user }));
+    expect(await seen()).toEqual([]);
+    expect(await db.withTenant(T1, (tx) => exportPayments(tx, { ...OCTOBER, memberUserId: user }))).toEqual(
+      [],
+    );
+    await pool.query("INSERT INTO app.project_members(tenant_id,project_id,user_id) VALUES ($1,$2,$3)", [
+      T1,
+      project,
+      user,
+    ]);
+    expect(await seen()).toHaveLength(3);
   });
 });

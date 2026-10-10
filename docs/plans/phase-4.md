@@ -86,7 +86,7 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
 | P4-Q8 | Who does what. | The accounts role raises invoices, records payments and exports; the owner and the sales manager can too; a sales executive sees the invoices of their own projects. Contracts follow quotes: whoever may write quotes prepares a contract, whoever may approve quotes sends it for signature. |
 | P4-Q9 | Credit notes. | A credit note takes back a whole invoice or part of it, with its own number and the same tax split as the invoice it refers to. |
 | P4-Q10 | Rounding of an invoice. | An invoice is for exactly the amount the quote's payment schedule printed for its milestone (for the reference quote: 12,76,780.80, 6,38,390.40 and 2,12,796.80). The quote's rounding to the rupee is shared over the invoices and shown as its own small line, so that every column of the invoices adds up to the contract. Invoices are not rounded again one by one. |
-| P4-Q11 | Tally. | Sales vouchers with the party ledger named after the client, one sales ledger, and one ledger each for CGST, SGST, IGST and rounding; the ledger names are editable. **The accountant should try the first export in a test company.** |
+| P4-Q11 | Tally. | Sales vouchers with the party ledger named after the client, one sales ledger, and one ledger each for CGST, SGST, IGST, VAT and rounding; the ledger names are editable (Settings, Billing). A credit note is a Credit Note voucher. Payments are not sent to Tally (they are in the CSV). **The accountant should try the first export in a test company.** |
 | P4-Q12 | Reminders. | Staff are told (in the app, and by e-mail or push by their own choices) three days before an invoice is due, on the day, and every seven days after. Nothing is sent to the client automatically in Phase 4. |
 | P4-Q13 | Can a signed contract be cancelled? | No. A contract can be cancelled (with a reason) until it is signed; after that its value changes through a change order, and what was invoiced is taken back with credit notes. A cancelled contract stays on record, and its quote can get a new one. |
 | P4-Q14 | The wording of your contracts. | Blacker starts with a short sample ("Interior works agreement (sample wording)": parties, scope as in the quote, price, payment, changes). **It is a place to start, not legal advice and not your terms.** Please replace it with wording your lawyer agrees, under Settings, Contract templates. Other workspaces start without a template. |
@@ -262,4 +262,15 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   runs every 15 minutes and takes each workspace on its own day; an invoice is reminded of once a day
   (`invoices.last_reminder_on`). Nothing is sent to the client. Still to come in S7: the exports and the money of
   a contract and a project at a glance.
+- 2026-10-10, S7 part 3, the accountant's exports (done in code): on the **Invoices** page, those who bill choose
+  a range of days (a year at most) and save three files: tax invoices and credit notes as CSV (one row each, a
+  credit note in the negative, each tax in its own column), payments as CSV (one taken back is listed with the
+  reason), and the same invoices and credit notes as Tally vouchers in XML (P4-Q11). API: `GET /exports/invoices.csv`,
+  `/exports/payments.csv`, `/exports/tally.xml` (`invoices.write`; only the projects the reader can see; 5,000
+  documents a file). The ledger names are six new fields in the billing settings (defaults Sales, CGST, SGST,
+  IGST, VAT, Round Off; a sales tax posts to the VAT ledger). Text cells are guarded against spreadsheet formulas;
+  the files start with the UTF-8 mark so that Tamil and Arabic names open correctly. Proformas and drafts are not
+  exported. Not checked against a real Tally: the accountant should import the first file into a test company
+  (P4-Q11). Also fixed here: the catalogue's filter form now starts afresh on "Reset" (a flaky E2E step).
+  Still to come in S7: the money of a contract and a project at a glance.
 

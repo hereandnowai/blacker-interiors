@@ -235,6 +235,17 @@ export const billingSettingsSchema = z
     dueDays: z.number().int().min(0).max(365),
     /** The month the financial year starts in; null: by the workspace's country (April in India, January elsewhere). */
     financialYearStartMonth: optional(z.number().int().min(1).max(12)),
+    /** The names the accounting program has for the ledgers an export posts to (P4-Q11). */
+    ledgers: z
+      .object({
+        sales: plain(100),
+        cgst: plain(100),
+        sgst: plain(100),
+        igst: plain(100),
+        vat: plain(100),
+        rounding: plain(100),
+      })
+      .strict(),
   })
   .strict();
 export type BillingSettings = z.infer<typeof billingSettingsSchema>;
@@ -248,6 +259,7 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
   contractPrefix: DEFAULT_CONTRACT_PREFIX,
   dueDays: 7,
   financialYearStartMonth: null,
+  ledgers: { sales: "Sales", cgst: "CGST", sgst: "SGST", igst: "IGST", vat: "VAT", rounding: "Round Off" },
 };
 
 /** The settings as they are kept, with the defaults where nothing (or something that no longer fits) is kept. */
@@ -364,3 +376,15 @@ export function ageing(dueDate: string | null, today: string): { daysOverdue: nu
     days === 0 ? "not_due" : days <= 30 ? "d1_30" : days <= 60 ? "d31_60" : days <= 90 ? "d61_90" : "over_90";
   return { daysOverdue: days, bucket };
 }
+
+const isDay = (text: string): boolean => z.iso.date().safeParse(text).success;
+
+/** The days an export covers: both ends count, the first is not after the last, and it is a year at most. */
+export const exportRangeSchema = z
+  .object({ from: z.iso.date(), to: z.iso.date() })
+  .strict()
+  .refine((range) => range.from <= range.to, { message: "The first day is after the last" })
+  // What is not a date at all has been said already; it is not counted.
+  .refine((range) => !isDay(range.from) || !isDay(range.to) || daysBetween(range.from, range.to) <= 366, {
+    message: "An export covers a year at most",
+  });

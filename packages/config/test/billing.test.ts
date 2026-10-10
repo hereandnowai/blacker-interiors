@@ -21,6 +21,7 @@ import {
   financialYearStartFor,
   formatContractNumber,
   formatDocumentNumber,
+  exportRangeSchema,
 } from "../src/index.js";
 
 describe("financial years", () => {
@@ -145,6 +146,7 @@ describe("billing settings", () => {
     contractPrefix: "C",
     dueDays: 7,
     financialYearStartMonth: null,
+    ledgers: { sales: "Sales", cgst: "CGST", sgst: "SGST", igst: "IGST", vat: "VAT", rounding: "Round Off" },
   };
 
   it("start empty, with the usual prefixes and a week to pay", () => {
@@ -208,5 +210,27 @@ describe("how long an invoice has been due", () => {
     expect(ageing("2026-08-10", "2026-10-10").bucket).toBe("d61_90"); // 61 days
     expect(ageing("2026-07-12", "2026-10-10").bucket).toBe("d61_90"); // 90 days
     expect(ageing("2026-07-11", "2026-10-10")).toEqual({ daysOverdue: 91, bucket: "over_90" });
+  });
+});
+
+describe("the days an export covers", () => {
+  const ok = (from: string, to: string): boolean => exportRangeSchema.safeParse({ from, to }).success;
+
+  it("are two real dates, the first not after the last", () => {
+    expect(ok("2026-04-01", "2026-04-01")).toBe(true);
+    expect(ok("2026-04-01", "2027-03-31")).toBe(true);
+    expect(ok("2026-04-02", "2026-04-01")).toBe(false);
+    expect(ok("yesterday", "2026-04-01")).toBe(false);
+    expect(ok("2026-02-30", "2026-04-01")).toBe(false);
+    expect(ok("2026-04-01", "")).toBe(false);
+    expect(exportRangeSchema.safeParse({ from: "2026-04-01" }).success).toBe(false);
+    expect(exportRangeSchema.safeParse({ from: "2026-04-01", to: "2026-04-02", all: "1" }).success).toBe(
+      false,
+    );
+  });
+
+  it("are a year at most", () => {
+    expect(ok("2026-04-01", "2027-04-02")).toBe(true);
+    expect(ok("2026-04-01", "2027-04-03")).toBe(false);
   });
 });

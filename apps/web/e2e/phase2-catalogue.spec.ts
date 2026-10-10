@@ -32,6 +32,10 @@ test("sales reads the catalogue and the rate card, without costs and without way
   await expect(table).toContainText("Granite, mid variant");
   await expect(table).toContainText("granite"); // its tag
   await page.getByRole("link", { name: "Reset" }).click();
+  // The filters are empty again before the next one is chosen.
+  await page.waitForURL(/\/t\/blacker\/catalog$/);
+  await expect(page.getByLabel("Search")).toHaveValue("");
+  await expect(table).toContainText("Wardrobe");
   await page.getByLabel("Category").selectOption({ label: "Finish" });
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(table).toContainText("Edge banding (matt / glossy)");

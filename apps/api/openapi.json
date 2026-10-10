@@ -38493,6 +38493,50 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "ledgers": {
+                          "type": "object",
+                          "properties": {
+                            "sales": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "cgst": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "sgst": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "igst": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "vat": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "rounding": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            }
+                          },
+                          "required": [
+                            "sales",
+                            "cgst",
+                            "sgst",
+                            "igst",
+                            "vat",
+                            "rounding"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -38503,7 +38547,8 @@
                         "prefixes",
                         "contractPrefix",
                         "dueDays",
-                        "financialYearStartMonth"
+                        "financialYearStartMonth",
+                        "ledgers"
                       ],
                       "additionalProperties": false
                     },
@@ -38703,6 +38748,50 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "ledgers": {
+                    "type": "object",
+                    "properties": {
+                      "sales": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "cgst": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "sgst": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "igst": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "vat": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "rounding": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      }
+                    },
+                    "required": [
+                      "sales",
+                      "cgst",
+                      "sgst",
+                      "igst",
+                      "vat",
+                      "rounding"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -38713,7 +38802,8 @@
                   "prefixes",
                   "contractPrefix",
                   "dueDays",
-                  "financialYearStartMonth"
+                  "financialYearStartMonth",
+                  "ledgers"
                 ],
                 "additionalProperties": false
               }
@@ -38885,6 +38975,50 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "ledgers": {
+                          "type": "object",
+                          "properties": {
+                            "sales": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "cgst": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "sgst": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "igst": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "vat": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            },
+                            "rounding": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            }
+                          },
+                          "required": [
+                            "sales",
+                            "cgst",
+                            "sgst",
+                            "igst",
+                            "vat",
+                            "rounding"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -38895,7 +39029,8 @@
                         "prefixes",
                         "contractPrefix",
                         "dueDays",
-                        "financialYearStartMonth"
+                        "financialYearStartMonth",
+                        "ledgers"
                       ],
                       "additionalProperties": false
                     },
@@ -45007,6 +45142,48 @@
         "responses": {
           "200": {
             "description": "The PDF"
+          }
+        },
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/exports/invoices.csv": {
+      "get": {
+        "operationId": "ExportsController_invoices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Tax invoices and credit notes dated within the range"
+          }
+        },
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/exports/payments.csv": {
+      "get": {
+        "operationId": "ExportsController_payments",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Payments that arrived within the range"
+          }
+        },
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/exports/tally.xml": {
+      "get": {
+        "operationId": "ExportsController_tally",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Tax invoices and credit notes as Tally vouchers to import"
           }
         },
         "tags": [

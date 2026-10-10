@@ -190,6 +190,7 @@ export {
   DEFAULT_CONTRACT_PREFIX,
   DEFAULT_DOCUMENT_PREFIX,
   DOCUMENT_NUMBER_MAX,
+  exportRangeSchema,
   financialYearOf,
   financialYearStartFor,
   formatContractNumber,

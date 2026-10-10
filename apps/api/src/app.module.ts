@@ -21,6 +21,7 @@ import { MeController, PlatformController } from "./platform/platform.controller
 import { ProjectsController } from "./projects/projects.controller.js";
 import { PublicEnquiryController } from "./public/enquiry.controller.js";
 import { BillingSettingsController } from "./billing/billing-settings.controller.js";
+import { ExportsController } from "./billing/exports.controller.js";
 import { InvoicesController } from "./billing/invoices.controller.js";
 import { PaymentsController } from "./billing/payments.controller.js";
 import { ContractTemplatesController } from "./contracts/contract-templates.controller.js";
@@ -73,6 +74,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     BillingSettingsController,
     InvoicesController,
     PaymentsController,
+    ExportsController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AccessGuard },

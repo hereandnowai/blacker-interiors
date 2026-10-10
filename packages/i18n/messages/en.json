@@ -2284,6 +2284,10 @@
     "orders": {
       "title": "Purchase orders",
       "about": "What has been ordered from whom, what waits for approval, and what is still to come."
+    },
+    "rfqs": {
+      "title": "Requests for prices",
+      "about": "What you asked vendors to price, their answers side by side, and the order made from the one you take."
     }
   },
   "vendors": {
@@ -2539,7 +2543,8 @@
       "unit_differs": "Its unit is not the unit of its catalogue item."
     },
     "onOrder": "On order",
-    "onItsWay": "On its way"
+    "onItsWay": "On its way",
+    "askPrices": "Ask vendors for prices"
   },
   "purchaseOrderPdf": {
     "docTitle": "Purchase order {number}",
@@ -2687,7 +2692,8 @@
       "errors": {
         "prefix": "A prefix is 1 to 6 letters and digits.",
         "limit": "The limit is a number."
-      }
+      },
+      "prefixRfq": "Prefix of requests for prices"
     },
     "errors": {
       "vendor": "Choose a vendor.",
@@ -2744,6 +2750,137 @@
       "backOf": "{item}: packs to send back (of {packs} arrived)",
       "from": "From which place",
       "return": "Record what went back"
+    }
+  },
+  "rfqs": {
+    "title": "Requests for prices",
+    "subtitle": "What you asked vendors to price, and what they answered. Open a request to see the answers side by side.",
+    "backToBuying": "Back to buying",
+    "back": "Back to requests for prices",
+    "addOne": "Ask for prices",
+    "newTitle": "Ask for prices",
+    "newIntro": "List what you need and tick the vendors you ask. You send the request to them yourself, as you do today; what they answer is recorded here and set side by side.",
+    "fromProject": "The list starts with what this project still has to order. Change it as you need.",
+    "noVendors": "There are no vendors yet. Add them under Buying; you can ask them on this request afterwards.",
+    "create": "Save the request",
+    "status": "State",
+    "anyStatus": "Any state",
+    "apply": "Show",
+    "reset": "Reset",
+    "empty": "Nothing has been asked yet.",
+    "noMatch": "No request is in that state.",
+    "request": "Request",
+    "lines": "Lines",
+    "answers": "Answers",
+    "answered": "{answered} of {asked} answered",
+    "statuses": {
+      "open": "Open",
+      "closed": "Closed"
+    },
+    "fields": {
+      "project": "For the project",
+      "noProject": "Not for one project",
+      "neededBy": "Needed by",
+      "lines": "What is needed",
+      "linesNote": "Choose an item and type how much of it you need, in the item's own unit. A line without an item is left out.",
+      "item": "Line {n}: item",
+      "noItem": "No item",
+      "quantity": "Line {n}: how much is needed",
+      "quantityHint": "How much",
+      "vendors": "Vendors asked",
+      "vendorsNote": "More can be added once the request is saved.",
+      "notes": "Notes"
+    },
+    "details": "About this request",
+    "created": "Asked on",
+    "item": "Item",
+    "needed": "Needed",
+    "openProject": "Open the project",
+    "compare": {
+      "title": "The answers side by side",
+      "intro": "Each answer is worked out for what you need: the whole packs that cover it, at the vendor's price, before tax.",
+      "total": "Comes to, before tax",
+      "leadTime": "Delivers in",
+      "days": "{days, plural, one {# day} other {# days}}",
+      "lowest": "Lowest",
+      "cheapest": "Lowest in all",
+      "partial": "Not every line",
+      "notPriced": "No price",
+      "packs": "{packs, plural, one {# pack} other {# packs}} at {price}"
+    },
+    "asked": {
+      "title": "Vendors asked",
+      "none": "No vendor has been asked yet.",
+      "statuses": {
+        "asked": "No answer yet",
+        "answered": "Answered",
+        "declined": "Cannot supply"
+      },
+      "answeredOn": "Answered on {date}",
+      "order": "Purchase order made from this answer",
+      "draftOrder": "Draft order",
+      "makeOrder": "Make a purchase order",
+      "makeOrderFor": "Make a purchase order for {vendor}",
+      "record": "Record the answer",
+      "change": "Change the answer",
+      "remove": "Take off the request",
+      "removeFor": "Take {vendor} off the request",
+      "openVendor": "Open the vendor"
+    },
+    "answer": {
+      "intro": "Type the price of a pack ({currency}, before tax) for each line the vendor priced, and what a pack holds when it is not one of the item's own unit. Leave the price empty for a line it did not price.",
+      "priceOf": "{item}: price of a pack ({currency})",
+      "priceHint": "Price of a pack",
+      "packSizeOf": "{item}: what a pack holds",
+      "packSizeHint": "Pack holds",
+      "packLabelOf": "{item}: what the vendor calls a pack",
+      "packLabelHint": "Name of the pack",
+      "answeredOn": "Answered on",
+      "leadDays": "Delivers in (days)",
+      "note": "Note",
+      "declined": "This vendor cannot supply",
+      "save": "Save the answer"
+    },
+    "add": {
+      "title": "Ask one more vendor",
+      "vendor": "Vendor",
+      "choose": "Choose a vendor",
+      "submit": "Add to the request"
+    },
+    "steps": {
+      "title": "What next",
+      "close": "Close the request",
+      "closeHint": "Nothing more is asked, answered or ordered on a closed request. It can be opened again.",
+      "reopen": "Open it again",
+      "delete": "Delete the request",
+      "deleteIntro": "The request and its answers are removed. This cannot be undone.",
+      "deleteYes": "Yes, delete it"
+    },
+    "errors": {
+      "date": "That is not a date.",
+      "quantity": "A quantity is a number of more than nothing, with up to three decimals.",
+      "lines_none": "A request needs at least one line.",
+      "lines_many": "A request takes up to 50 lines.",
+      "vendors_many": "A request takes up to 10 vendors.",
+      "vendor": "Choose a vendor.",
+      "vendor_off": "This vendor is switched off.",
+      "no_such_vendor": "That vendor is not there any more.",
+      "no_such_item": "One of the items is not in the catalogue any more.",
+      "no_such_project": "That project is not there any more.",
+      "no_such_line": "The request has changed since the page was loaded. Look at it again.",
+      "already_asked": "This vendor was asked already.",
+      "price": "A price is a number, like 2400 or 2400.50.",
+      "packSize": "What a pack holds is a number of more than nothing.",
+      "leadDays": "The days are a whole number up to 365.",
+      "prices_none": "Type at least one price, or tick that the vendor cannot supply.",
+      "rfq_closed": "This request is closed. Open it again first.",
+      "rfq_open": "This request is open already.",
+      "rfq_answer_in_use": "A purchase order was made from this answer, so it stays as it is.",
+      "rfq_in_use": "A purchase order was made from this request: close it instead.",
+      "rfq_no_prices": "This vendor has given no prices.",
+      "rfq_answer_invalid": "These figures cannot be worked out. Check the prices and packs.",
+      "purchase_order_invalid": "The order cannot be worked out from this answer. Check its prices and packs.",
+      "generic": "That did not work. Try again."
     }
   }
 }

@@ -174,13 +174,14 @@ export async function updateVendor(
 }
 
 /**
- * Removes a vendor with its prices. False when it is not there; "in_use" when purchase orders name it, which keep
- * their vendor: it is then switched off instead.
+ * Removes a vendor with its prices. False when it is not there; "in_use" when purchase orders or requests for
+ * prices name it, which keep their vendor: it is then switched off instead.
  */
 export async function deleteVendor(tx: TenantTx, id: string): Promise<boolean | "in_use"> {
   assertUuid(id, "vendor id");
   const used = await tx.$queryRaw<{ used: boolean }[]>`
-    SELECT EXISTS (SELECT 1 FROM app.purchase_orders WHERE vendor_id = ${id}::uuid) AS used`;
+    SELECT EXISTS (SELECT 1 FROM app.purchase_orders WHERE vendor_id = ${id}::uuid)
+        OR EXISTS (SELECT 1 FROM app.rfq_vendors WHERE vendor_id = ${id}::uuid) AS used`;
   if (used[0]?.used) return "in_use";
   const gone = await tx.$executeRaw`DELETE FROM app.vendors WHERE id = ${id}::uuid`;
   return gone > 0;

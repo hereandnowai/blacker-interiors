@@ -14,6 +14,9 @@ import {
   recipeSchema,
   reorderLevelSchema,
   returnPurchaseOrderSchema,
+  rfqAnswerSchema,
+  rfqSchema,
+  rfqVendorSchema,
   stockMovementSchema,
   stockTransferSchema,
   updateStockLocationSchema,
@@ -220,8 +223,17 @@ describe("buying settings", () => {
       approvalLimit: "40000",
     });
     expect(purchasingSettingsFrom({ approvalLimit: -1 })).toEqual(DEFAULT_PURCHASING_SETTINGS);
+    // Settings kept before requests for prices had a prefix of their own get the usual one.
     const kept = { prefixes: { purchase_order: "BPO", goods_receipt: "G" }, approvalLimit: null };
-    expect(purchasingSettingsFrom(kept)).toEqual(kept);
+    expect(purchasingSettingsFrom(kept)).toEqual({ ...kept, prefixes: { ...kept.prefixes, rfq: "RFQ" } });
+    const whole = {
+      prefixes: { purchase_order: "BPO", goods_receipt: "G", rfq: "ASK" },
+      approvalLimit: null,
+    };
+    expect(purchasingSettingsFrom(whole)).toEqual(whole);
+    expect(ok(purchasingSettingsSchema, { ...whole, prefixes: { ...whole.prefixes, rfq: "TOO-LONG" } })).toBe(
+      false,
+    );
   });
 });
 
@@ -296,5 +308,81 @@ describe("purchase orders", () => {
     expect(ok(goodsReturnSchema, { lines: [...lines, ...lines], locationId: PLACE, reason: "Damaged" })).toBe(
       false,
     );
+  });
+});
+
+describe("requests for prices", () => {
+  const line = { catalogItemId: ITEM, quantity: "20" };
+
+  it("list what is needed, and may name a project, a date and the vendors that are asked", () => {
+    expect(rfqSchema.parse({ lines: [line] })).toEqual({ lines: [line], vendorIds: [] });
+    expect(
+      rfqSchema.parse({
+        projectId: PROJECT,
+        neededBy: "2026-11-15",
+        notes: "  For the kitchen  ",
+        lines: [line, { catalogItemId: PLACE, quantity: "2.5" }],
+        vendorIds: [PLACE, PROJECT],
+      }),
+    ).toMatchObject({ projectId: PROJECT, neededBy: "2026-11-15", notes: "For the kitchen" });
+    expect(rfqSchema.parse({ lines: [line], notes: " " }).notes).toBeNull();
+    for (const bad of [
+      {},
+      { lines: [] },
+      { lines: [{ ...line, quantity: "0" }] },
+      { lines: [{ ...line, quantity: "1.2345" }] },
+      { lines: [{ ...line, price: 1 }] },
+      { lines: [line], neededBy: "soon" },
+      { lines: [line], vendorIds: [PLACE, PLACE] },
+      { lines: [line], vendorIds: ["x"] },
+      { lines: Array.from({ length: 51 }, () => line) },
+      {
+        lines: [line],
+        vendorIds: Array.from({ length: 11 }, (_, i) => `${PLACE.slice(0, -2)}${String(10 + i)}`),
+      },
+      { lines: [line], more: true },
+    ])
+      expect(ok(rfqSchema, bad), JSON.stringify(bad)).toBe(false);
+    expect(ok(rfqVendorSchema, { vendorId: PLACE })).toBe(true);
+    expect(ok(rfqVendorSchema, { vendorId: "x" })).toBe(false);
+    expect(ok(rfqVendorSchema, {})).toBe(false);
+  });
+
+  it("are answered with the price of a pack for some lines, or declined", () => {
+    expect(rfqAnswerSchema.parse({ offers: [{ lineId: ITEM, priceMinor: 240000 }] })).toEqual({
+      declined: false,
+      offers: [{ lineId: ITEM, priceMinor: 240000, packSize: "1" }],
+    });
+    expect(
+      rfqAnswerSchema.parse({
+        answeredOn: "2026-10-08",
+        leadDays: 4,
+        note: " Delivery included ",
+        offers: [{ lineId: ITEM, priceMinor: 125000, packSize: "50", packLabel: "Box of 50" }],
+      }),
+    ).toMatchObject({ leadDays: 4, note: "Delivery included", offers: [{ packSize: "50" }] });
+    expect(rfqAnswerSchema.parse({ declined: true, note: "Out of stock" })).toEqual({
+      declined: true,
+      note: "Out of stock",
+      offers: [],
+    });
+    for (const bad of [
+      {},
+      { offers: [] },
+      { declined: true, offers: [{ lineId: ITEM, priceMinor: 1 }] },
+      { offers: [{ lineId: ITEM, priceMinor: -1 }] },
+      { offers: [{ lineId: ITEM, priceMinor: 1.5 }] },
+      { offers: [{ lineId: ITEM, priceMinor: 1, packSize: "0" }] },
+      { offers: [{ lineId: "x", priceMinor: 1 }] },
+      {
+        offers: [
+          { lineId: ITEM, priceMinor: 1 },
+          { lineId: ITEM, priceMinor: 2 },
+        ],
+      },
+      { offers: [{ lineId: ITEM, priceMinor: 1 }], leadDays: 366 },
+      { offers: [{ lineId: ITEM, priceMinor: 1 }], answeredOn: "yesterday" },
+    ])
+      expect(ok(rfqAnswerSchema, bad), JSON.stringify(bad)).toBe(false);
   });
 });

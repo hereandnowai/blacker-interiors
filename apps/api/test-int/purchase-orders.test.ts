@@ -115,7 +115,11 @@ describe("buying settings", () => {
   it("say how orders are numbered and up to what amount they go out without approval", async () => {
     const seen = await call("get", "/purchasing-settings", BUYER).expect(200);
     expect(seen.body).toEqual({
-      settings: { prefixes: { purchase_order: "BPO", goods_receipt: "GRN" }, approvalLimit: "40000" },
+      // Requests for prices keep their usual prefix when none is sent.
+      settings: {
+        prefixes: { purchase_order: "BPO", goods_receipt: "GRN", rfq: "RFQ" },
+        approvalLimit: "40000",
+      },
       currency: "INR",
       approvalLimit: "40000",
     });

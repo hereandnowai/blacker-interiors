@@ -327,7 +327,9 @@ test("a recipe turns an accepted quote into the list of materials the project ne
   await expect(cells.nth(1)).toContainText("44 ");
   await expect(cells.nth(1)).toContainText("The work itself uses 40 ");
   await expect(cells.nth(2)).toHaveText(/^0 /);
-  await expect(cells.nth(4)).toHaveText(/^44 /);
+  // Nothing is on order for it, so all 44 are still to order.
+  await expect(cells.nth(4)).toHaveText(/^0 /);
+  await expect(cells.nth(5)).toHaveText(/^44 /);
   await expectNoA11yViolations(page, "materials a project needs (en)");
   await page.getByRole("button", { name: "العربية" }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
@@ -459,4 +461,120 @@ test("the owner orders from a vendor's price list, downloads the order and place
   await page.getByText("Remove the vendor", { exact: true }).click();
   await page.getByRole("button", { name: "Yes, remove" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Purchase orders name this vendor" })).toBeVisible();
+});
+
+/**
+ * Requests for prices (Phase 5 S4). What is needed is put to several vendors; each answer is worked out for the
+ * quantity that is needed (whole packs that cover it), so a lower price for a bigger pack does not pass for the
+ * cheaper one. A draft purchase order is made from the answer that is taken, and the request is then closed.
+ */
+test("the owner asks two vendors for prices, compares the answers and orders from the cheaper", async ({
+  page,
+}, testInfo) => {
+  const FIRST = `Asked first ${RUN}-${String(testInfo.retry)}`;
+  const SECOND = `Asked second ${RUN}-${String(testInfo.retry)}`;
+  await signIn(page, USERS.admin);
+  await page.waitForURL(/\/t\/blacker$/);
+  for (const name of [FIRST, SECOND]) {
+    await page.goto("/t/blacker/buying/vendors/new");
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await page.getByRole("button", { name: "Add the vendor" }).click();
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  }
+
+  await page.goto("/t/blacker/buying");
+  await page.getByRole("link", { name: "Requests for prices", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Requests for prices" })).toBeVisible();
+  await page.getByRole("link", { name: "Ask for prices" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Ask for prices" })).toBeVisible();
+  await page.getByRole("button", { name: "Save the request" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "A request needs at least one line." }),
+  ).toBeVisible();
+  const edge = await page
+    .getByLabel("Line 1: item")
+    .getByRole("option", { name: /^Edge banding/ })
+    .getAttribute("value");
+  await page.getByLabel("Line 1: item").selectOption(edge ?? "");
+  await page.getByLabel("Line 1: how much is needed").fill("100");
+  await page.getByLabel(FIRST).check();
+  await page.getByLabel(SECOND).check();
+  await page.getByLabel("Notes").fill("For the wardrobes.");
+  await page.getByRole("button", { name: "Save the request" }).click();
+  await page.waitForURL(/\/t\/blacker\/buying\/rfqs\/[0-9a-f-]{36}$/);
+  const rfqUrl = page.url();
+  await expect(page.getByRole("heading", { level: 1, name: /^RFQ\/\d\d-\d\d\/\d{4}$/ })).toBeVisible();
+  const number = (await page.getByRole("heading", { level: 1 }).innerText()).trim();
+  await expect(page.getByText("0 of 2 answered")).toBeVisible();
+  await expect(page.getByRole("region", { name: "The answers side by side" })).toHaveCount(0);
+
+  // The first sells it by the roll of 32 at 2,400: four rolls cover 100. The second sells it loose at 85 each.
+  const first = page.getByRole("region", { name: FIRST });
+  await first.getByText("Record the answer", { exact: true }).click();
+  await first.getByRole("button", { name: "Save the answer" }).click();
+  await expect(first.getByRole("alert")).toContainText("Type at least one price");
+  await first.getByLabel(/: price of a pack \(INR\)$/).fill("2400");
+  await first.getByLabel(/: what a pack holds$/).fill("32");
+  await first.getByLabel(/: what the vendor calls a pack$/).fill("Roll of 32");
+  await first.getByLabel("Delivers in (days)").fill("4");
+  await first.getByRole("button", { name: "Save the answer" }).click();
+  await expect(first).toContainText("Answered on");
+  const second = page.getByRole("region", { name: SECOND });
+  await second.getByText("Record the answer", { exact: true }).click();
+  await second.getByLabel(/: price of a pack \(INR\)$/).fill("85");
+  await second.getByRole("button", { name: "Save the answer" }).click();
+  await expect(second).toContainText("Answered on");
+  await expect(page.getByText("2 of 2 answered")).toBeVisible();
+
+  const compare = page.getByRole("region", { name: "The answers side by side" });
+  const priced = compare.getByRole("row").filter({ hasText: "Edge banding" });
+  await expect(priced).toContainText("4 packs at ₹2,400");
+  await expect(priced).toContainText("Roll of 32");
+  await expect(priced).toContainText("100 packs at ₹85");
+  const total = compare.getByRole("row").filter({ hasText: "Comes to, before tax" });
+  await expect(total.getByRole("cell").nth(0)).toContainText("₹9,600");
+  await expect(total.getByRole("cell").nth(0)).not.toContainText("Lowest in all");
+  await expect(total.getByRole("cell").nth(1)).toContainText("₹8,500");
+  await expect(total.getByRole("cell").nth(1)).toContainText("Lowest in all");
+  await expect(compare.getByRole("row").filter({ hasText: "Delivers in" })).toContainText("4 days");
+  await expectNoA11yViolations(page, "request for prices with answers (en)");
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("heading", { level: 2, name: "الإجابات جنبًا إلى جنب" })).toBeVisible();
+  await expectNoA11yViolations(page, "request for prices with answers (ar)");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+  // A draft order from the cheaper answer: a hundred at 85, for the vendor that gave it.
+  await second.getByRole("button", { name: `Make a purchase order for ${SECOND}` }).click();
+  await page.waitForURL(/\/t\/blacker\/buying\/orders\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Draft order" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Details" })).toContainText(SECOND);
+  const line = page
+    .getByRole("region", { name: "Lines" })
+    .getByRole("row")
+    .filter({ hasText: "Edge banding" });
+  await expect(line).toContainText("₹85");
+  await expect(line).toContainText("₹8,500");
+
+  // The request shows the order, keeps the answer it came from, and can be closed but not deleted.
+  await page.goto(rfqUrl);
+  await expect(second).toContainText("Purchase order made from this answer");
+  await expect(second.getByRole("link", { name: "Draft order" })).toBeVisible();
+  await expect(second.getByText("Change the answer", { exact: true })).toHaveCount(0);
+  await expect(second.getByRole("button", { name: /^Make a purchase order/ })).toHaveCount(0);
+  await expect(page.getByText("Delete the request", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Close the request" }).click();
+  await expect(page.getByText("Closed", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Make a purchase order/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open it again" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Back to requests for prices" }).click();
+  const listed = page
+    .getByRole("table", { name: "Requests for prices" })
+    .getByRole("row")
+    .filter({ hasText: number });
+  await expect(listed).toContainText("Closed");
+  await expect(listed).toContainText("2 of 2 answered");
+  await expectNoA11yViolations(page, "requests for prices (en)");
 });

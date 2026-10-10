@@ -117,7 +117,10 @@ export interface Order extends OrderSummary {
 }
 
 export interface PurchasingSettings {
-  settings: { prefixes: { purchase_order: string; goods_receipt: string }; approvalLimit: string | null };
+  settings: {
+    prefixes: { purchase_order: string; goods_receipt: string; rfq: string };
+    approvalLimit: string | null;
+  };
   currency: string;
   approvalLimit: string;
 }

@@ -114,6 +114,8 @@ code on what is already there. No outside service is called by anything in this 
 | P5-Q19 | Stock places. | One "Main store" to start with, and every project's site as a place of its own. More stores can be added. Stock moves between places by a transfer. |
 | P5-Q20 | Units for materials. | Each material has one unit it is kept in (sheet, sq.ft, running ft, piece, kg, litre...). A vendor may sell in another unit with a fixed conversion (for example a box of 50). Quantities have up to three decimals. |
 | P5-Q21 | May more arrive than was ordered? | No: a delivery is recorded up to what is still to come on each line. If the vendor sends more and you keep it, order the extra with another purchase order. |
+| P5-Q22 | How are vendors' answers compared? | By what each comes to for what you need, before tax: the whole packs that cover each quantity, at the vendor's price. A lower price for a bigger pack is therefore not taken for the cheaper one. The program marks the lowest; you choose. Delivery time is shown beside it and is not weighed in. |
+| P5-Q23 | Does the program send the request to the vendors? | No. You send it yourself, as today (phone, WhatsApp, e-mail), and record who was asked and what each answered. Sending by e-mail can follow once e-mail is set up. An answer does not change the vendor's own price list. |
 
 ## 6. What I need from you during the phase
 
@@ -192,3 +194,17 @@ code on what is already there. No outside service is called by anything in this 
   and the moving average of what is on hand (`stockCost` in the engine; P5-Q2). A project's Materials page now
   also says what is **on order** for it and what is still to order. Migration `0044_goods_receipts.sql`.
   This meets exit criterion 1 at API level (`apps/api/test-int/goods-receipts.test.ts`).
+- 2026-10-10, S4 part 2, asking for prices (done in code): **Buying > Requests for prices**. A request lists
+  what is needed, in each item's own unit, for a project or for none, with the day it is needed and the vendors
+  that are asked; it gets its number at once (`RFQ/26-27/0001`; the prefix is set with the other buying
+  settings). Opened from a project's Materials page (**Ask vendors for prices**), it starts with what that
+  project still has to order. For each vendor you record its answer: the price of a pack and what a pack holds
+  for the lines it priced, in how many days it delivers, a note, or that it cannot supply. The page then sets
+  the answers side by side, worked out for what you need (`offerValue` in the engine: whole packs that cover
+  each quantity, times the price of a pack, before tax), and marks the lowest per line and the lowest in all
+  among the answers that price every line (P5-Q22). **Make a purchase order** turns an answer into a draft order
+  for that vendor and the request's project, with the packs and prices of the answer; from there it is an order
+  like any other (where it goes, tax, approval). An answer an order was made from stays as it is; deleting or
+  cancelling that order frees it. A request is closed when it is done with and can be opened again; one no
+  order was made from can be deleted. The program does not write to the vendors (P5-Q23). Migration
+  `0045_rfqs.sql`; no new permissions (`purchases.read` and `.write`); no new dependency.

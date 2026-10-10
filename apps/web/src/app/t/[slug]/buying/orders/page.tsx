@@ -200,6 +200,18 @@ export default async function OrdersPage({
                   className={`${inputClass} w-36`}
                 />
               </Field>
+              <Field label={t("settings.prefixRfq")} htmlFor="buying-prefix-rfq">
+                <input
+                  id="buying-prefix-rfq"
+                  name="prefixRfq"
+                  required
+                  maxLength={6}
+                  defaultValue={settings.settings.prefixes.rfq}
+                  autoComplete="off"
+                  dir="ltr"
+                  className={`${inputClass} w-36`}
+                />
+              </Field>
               <Field label={t("settings.limit", { currency: settings.currency })} htmlFor="buying-limit">
                 <input
                   id="buying-limit"

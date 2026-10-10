@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Buying (PRD M11): the way in to everything about what the firm buys. It lists what the reader may open; more is
- * added here as the phase goes on (stock, purchase orders, goods received).
+ * added here as the phase goes on (stock, requests for prices, purchase orders, goods received).
  */
 export default async function BuyingPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -23,7 +23,10 @@ export default async function BuyingPage({ params }: { params: Promise<{ slug: s
       ? [{ href: `${base}/vendors`, title: t("vendors.title"), about: t("vendors.about") }]
       : []),
     ...(me.permissions.includes("purchases.read")
-      ? [{ href: `${base}/orders`, title: t("orders.title"), about: t("orders.about") }]
+      ? [
+          { href: `${base}/rfqs`, title: t("rfqs.title"), about: t("rfqs.about") },
+          { href: `${base}/orders`, title: t("orders.title"), about: t("orders.about") },
+        ]
       : []),
     ...(me.permissions.includes("stock.read")
       ? [{ href: `${base}/stock`, title: t("stock.title"), about: t("stock.about") }]

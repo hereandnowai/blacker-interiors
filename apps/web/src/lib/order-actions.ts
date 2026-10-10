@@ -257,20 +257,21 @@ export async function removeOrder(formData: FormData): Promise<void> {
   redirect(base);
 }
 
-/** Saves how orders are numbered and up to what amount they go out without approval. */
+/** Saves how orders, goods received and requests for prices are numbered, and the approval limit. */
 export async function saveBuyingSettings(_previous: OrderState, formData: FormData): Promise<OrderState> {
   const slug = read(formData, "slug");
   if (!SLUG.test(slug)) notFound();
   const page = `/t/${slug}/buying/orders`;
   const order = read(formData, "prefixOrder");
   const receipt = read(formData, "prefixReceipt");
-  if (!/^[A-Za-z0-9]{1,6}$/.test(order) || !/^[A-Za-z0-9]{1,6}$/.test(receipt)) return { error: "prefix" };
+  const rfq = read(formData, "prefixRfq");
+  if (![order, receipt, rfq].every((prefix) => /^[A-Za-z0-9]{1,6}$/.test(prefix))) return { error: "prefix" };
   const limit = read(formData, "approvalLimit").replace(/,/g, "");
   if (limit !== "" && !/^\d{1,12}(\.\d{1,3})?$/.test(limit)) return { error: "limit" };
   const result = await rawApi<unknown>("/purchasing-settings", slug, {
     method: "PUT",
     body: {
-      prefixes: { purchase_order: order, goods_receipt: receipt },
+      prefixes: { purchase_order: order, goods_receipt: receipt, rfq },
       approvalLimit: limit === "" ? null : limit,
     },
   });

@@ -1,4 +1,4 @@
-import { Badge, focusRing, PageHeader, Table, Td, Th } from "@designos/ui";
+import { Badge, buttonClass, focusRing, PageHeader, Table, Td, Th } from "@designos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { forbidden } from "next/navigation";
@@ -66,7 +66,21 @@ export default async function ProjectMaterialsPage({
       >
         {t("back")}
       </Link>
-      <PageHeader title={t("title")} description={project.name} />
+      <PageHeader
+        title={t("title")}
+        description={project.name}
+        actions={
+          // What is still to order can be put to vendors as it stands.
+          me.permissions.includes("purchases.write") && need.needs.some((n) => n.toOrder !== "0") ? (
+            <Link
+              href={`/t/${slug}/buying/rfqs/new?project=${project.id}`}
+              className={buttonClass("secondary")}
+            >
+              {t("askPrices")}
+            </Link>
+          ) : undefined
+        }
+      />
       {need.quotes.length === 0 ? (
         <p className="max-w-3xl text-muted">{t("noQuote")}</p>
       ) : (

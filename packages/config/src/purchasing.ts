@@ -42,12 +42,14 @@ const prefix = z
 export const PURCHASING_SETTINGS_KEY = "purchasing";
 
 /**
- * How purchase orders and goods received are numbered, and the amount (in the workspace's own currency, in major
+ * How purchase orders, goods received and requests for prices are numbered, and the amount (in the workspace's own currency, in major
  * units) up to which an order goes out without approval (P5-Q3). Null: by the workspace's country.
  */
 export const purchasingSettingsSchema = z
   .object({
-    prefixes: z.object({ purchase_order: prefix, goods_receipt: prefix }).strict(),
+    prefixes: z
+      .object({ purchase_order: prefix, goods_receipt: prefix, rfq: prefix.default("RFQ") })
+      .strict(),
     approvalLimit: z
       .string()
       .trim()
@@ -58,7 +60,7 @@ export const purchasingSettingsSchema = z
 export type PurchasingSettings = z.infer<typeof purchasingSettingsSchema>;
 
 export const DEFAULT_PURCHASING_SETTINGS: PurchasingSettings = {
-  prefixes: { purchase_order: "PO", goods_receipt: "GRN" },
+  prefixes: { purchase_order: "PO", goods_receipt: "GRN", rfq: "RFQ" },
   approvalLimit: null,
 };
 
@@ -166,3 +168,68 @@ export type GoodsReturnInput = z.infer<typeof goodsReturnSchema>;
 
 /** Why an order is closed although not everything came. */
 export const closePurchaseOrderSchema = z.object({ reason: text(1000) }).strict();
+
+/** A request for prices is open while answers are collected, and closed when it is done with. */
+export const RFQ_STATUSES = ["open", "closed"] as const;
+export type RfqStatus = (typeof RFQ_STATUSES)[number];
+/** A vendor that was asked has not answered yet, has answered, or has said it cannot supply. */
+export const RFQ_VENDOR_STATUSES = ["asked", "answered", "declined"] as const;
+export type RfqVendorStatus = (typeof RFQ_VENDOR_STATUSES)[number];
+export const RFQ_LINES_MAX = 50;
+export const RFQ_VENDORS_MAX = 10;
+
+/** A request for prices: what is needed (in each item's own unit), for which project, by when, from whom. */
+export const rfqSchema = z
+  .object({
+    projectId: z.uuid().nullable().optional(),
+    neededBy: z.iso.date().nullable().optional(),
+    notes: clearable(text(2000)),
+    lines: z
+      .array(z.object({ catalogItemId: z.uuid(), quantity }).strict())
+      .min(1)
+      .max(RFQ_LINES_MAX),
+    vendorIds: z
+      .array(z.uuid())
+      .max(RFQ_VENDORS_MAX)
+      .refine((ids) => new Set(ids).size === ids.length, { message: "A vendor is asked once" })
+      .default([]),
+  })
+  .strict();
+export type RfqInput = z.infer<typeof rfqSchema>;
+
+/** One more vendor to ask. */
+export const rfqVendorSchema = z.object({ vendorId: z.uuid() }).strict();
+
+/**
+ * A vendor's answer: for the lines it can supply, the price of a pack (minor units, before tax) and what a pack
+ * holds. `declined` says it cannot supply at all; the offers are then left out.
+ */
+export const rfqAnswerSchema = z
+  .object({
+    declined: z.boolean().default(false),
+    answeredOn: z.iso.date().optional(),
+    leadDays: z.number().int().min(0).max(365).nullable().optional(),
+    note: clearable(text(1000)),
+    offers: z
+      .array(
+        z
+          .object({
+            lineId: z.uuid(),
+            priceMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+            packSize: quantity.default("1"),
+            packLabel: clearable(text(60)),
+          })
+          .strict(),
+      )
+      .max(RFQ_LINES_MAX)
+      .refine((offers) => new Set(offers.map((o) => o.lineId)).size === offers.length, {
+        message: "A line is priced once",
+      })
+      .default([]),
+  })
+  .strict()
+  .refine((b) => b.declined !== b.offers.length > 0, {
+    message: "An answer prices at least one line, unless the vendor declined",
+    path: ["offers"],
+  });
+export type RfqAnswerInput = z.infer<typeof rfqAnswerSchema>;

@@ -88,12 +88,16 @@ export {
   type OpenShares,
 } from "./change-order.js";
 export {
+  offerValue,
+  packsToCover,
   packsToUnits,
   PurchaseError,
   purchaseOrderValue,
   stockCost,
   unitPriceOfPack,
   type CostMovement,
+  type OfferLine,
+  type OfferValue,
   type PurchaseLine,
   type PurchaseOrderValue,
   type PurchaseTax,

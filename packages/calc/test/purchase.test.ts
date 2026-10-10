@@ -3,6 +3,8 @@ import {
   CalcError,
   money,
   moneyToFixed,
+  offerValue,
+  packsToCover,
   packsToUnits,
   PurchaseError,
   purchaseOrderValue,
@@ -229,5 +231,48 @@ describe("stockCost", () => {
   it("refuses a cost in another currency and a movement that is not a quantity", () => {
     expect(() => stockCost([{ quantity: "1", unitCost: money(100n, "AED") }], "INR")).toThrow(PurchaseError);
     expect(() => stockCost([{ quantity: "some" }], "INR")).toThrow(PurchaseError);
+  });
+});
+
+describe("packsToCover", () => {
+  it("is the whole packs that hold at least what is needed", () => {
+    expect(packsToCover("100", "32")).toBe("4"); // 3.125 sheets
+    expect(packsToCover("96", "32")).toBe("3"); // exactly three
+    expect(packsToCover("96.001", "32")).toBe("4");
+    expect(packsToCover("49.125", "50")).toBe("1");
+    expect(packsToCover("0.5", "1")).toBe("1");
+    expect(packsToCover("7", "1")).toBe("7");
+    expect(packsToCover("1", "0.3")).toBe("4"); // 3.33...
+    expect(packsToCover("0.001", "999")).toBe("1");
+  });
+
+  it("refuses what is not a quantity of more than nothing", () => {
+    expect(() => packsToCover("0", "32")).toThrow(PurchaseError);
+    expect(() => packsToCover("10", "0")).toThrow(PurchaseError);
+    expect(() => packsToCover("some", "32")).toThrow(PurchaseError);
+  });
+});
+
+describe("offerValue", () => {
+  it("is the whole packs for each line at the price of a pack, added up before tax", () => {
+    // 100 sq.ft of plywood and 49.125 hinges: four sheets at 2,400.00 and one box of 50 at 1,250.50.
+    const sheets = offerValue("INR", [
+      { id: "ply", needed: "100", price: "2400", packSize: "32" },
+      { id: "hinge", needed: "49.125", price: "1250.50", packSize: "50" },
+    ]);
+    expect(sheets.lines.map((l) => [l.id, l.packs, moneyToFixed(l.amount)])).toEqual([
+      ["ply", "4", "9600.00"],
+      ["hinge", "1", "1250.50"],
+    ]);
+    expect(moneyToFixed(sheets.total)).toBe("10850.50");
+  });
+
+  it("shows that a lower price for a larger pack is not always the cheaper answer", () => {
+    // 40 sq.ft needed. By the sheet of 32 at 2,400.00: two sheets, 4,800.00. By the square foot at 80.00: 3,200.00.
+    const bySheet = offerValue("INR", [{ id: "ply", needed: "40", price: "2400", packSize: "32" }]);
+    const byFoot = offerValue("INR", [{ id: "ply", needed: "40", price: "80", packSize: "1" }]);
+    expect(moneyToFixed(bySheet.total)).toBe("4800.00"); // 75.00 a sq.ft, but 64 sq.ft are bought
+    expect(moneyToFixed(byFoot.total)).toBe("3200.00");
+    expect(offerValue("AED", []).total).toEqual(money(0n, "AED"));
   });
 });

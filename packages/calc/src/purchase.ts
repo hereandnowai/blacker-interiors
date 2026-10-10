@@ -178,3 +178,51 @@ export function stockCost(movements: readonly CostMovement[], currency: string):
   if (average === null || last === null) return null;
   return { last, average: moneyFromDecimal(average, currency) };
 }
+
+/**
+ * How many whole packs cover a quantity: 100 sq.ft from sheets of 32 take 4 sheets. A vendor sells whole packs,
+ * so what is needed is rounded up to the next one.
+ */
+export function packsToCover(needed: string, packSize: string): string {
+  const packs = quantity(needed, "The quantity needed").div(quantity(packSize, "A pack's size"), 9, "up");
+  return packs.round(0, "up").toFixed(0);
+}
+
+/** What a vendor offered for one line of a request: the price of a pack, and what a pack holds. */
+export interface OfferLine {
+  id: string;
+  /** How much of the item is needed, in the item's own unit. */
+  needed: string;
+  /** The price of one pack before tax, in major units. */
+  price: string;
+  /** How many of the item's own unit one pack holds. */
+  packSize: string;
+}
+
+export interface OfferValue {
+  /** Per line: the whole packs that cover what is needed, and what they come to. */
+  lines: { id: string; packs: string; amount: Money }[];
+  /** All the lines together, before tax. */
+  total: Money;
+}
+
+/**
+ * What a vendor's answer to a request for prices comes to, before tax: for each line the whole packs that cover
+ * what is needed, at the price of a pack. Answers are compared by this total, so that a vendor with a lower
+ * price for a larger pack is not taken for the cheaper one when more would have to be bought.
+ */
+export function offerValue(currency: string, lines: readonly OfferLine[]): OfferValue {
+  const covered = lines.map((line) => ({ ...line, packs: packsToCover(line.needed, line.packSize) }));
+  const worth = purchaseOrderValue({
+    currency,
+    lines: covered.map((line) => ({ id: line.id, packs: line.packs, price: line.price })),
+  });
+  return {
+    lines: covered.map((line, i) => ({
+      id: line.id,
+      packs: line.packs,
+      amount: worth.lines[i]?.amount ?? moneyFromDecimal("0", currency),
+    })),
+    total: worth.amounts.total,
+  };
+}

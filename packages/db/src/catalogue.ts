@@ -198,11 +198,12 @@ export async function updateCatalogItem(
 /** Removes an item and its prices. An item that should only stop being offered is switched off instead. */
 export async function deleteCatalogItem(tx: TenantTx, id: string): Promise<boolean | "in_use"> {
   assertUuid(id, "item id");
-  // The stock ledger and purchase orders are never rewritten: an item that has ever been in stock or on an order
-  // stays, and is switched off instead.
+  // The stock ledger and purchase orders are never rewritten: an item that has ever been in stock, on an order or
+  // on a request for prices stays, and is switched off instead.
   const used = await tx.$queryRaw<{ used: boolean }[]>`
     SELECT EXISTS (SELECT 1 FROM app.stock_movements WHERE catalog_item_id = ${id}::uuid)
-        OR EXISTS (SELECT 1 FROM app.purchase_order_lines WHERE catalog_item_id = ${id}::uuid) AS used`;
+        OR EXISTS (SELECT 1 FROM app.purchase_order_lines WHERE catalog_item_id = ${id}::uuid)
+        OR EXISTS (SELECT 1 FROM app.rfq_lines WHERE catalog_item_id = ${id}::uuid) AS used`;
   if (used[0]?.used) return "in_use";
   const gone = await tx.catalog_items.deleteMany({ where: { id } });
   return gone.count > 0;

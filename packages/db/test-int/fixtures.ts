@@ -53,6 +53,40 @@ async function goodsChain(
   return { receipt, line, item, place };
 }
 
+/** A request for prices with one line and one vendor that was asked. */
+async function rfqChain(
+  ctx: Ctx,
+  t: string,
+  tag: string,
+): Promise<{ rfq: string; line: string; asked: string }> {
+  const some = (): string => Math.random().toString(36).slice(2, 8);
+  const vendor = await one(ctx, "INSERT INTO app.vendors(tenant_id,name) VALUES ($1,$2)", [
+    t,
+    `Asked ${tag} ${some()}`,
+  ]);
+  const item = await one(
+    ctx,
+    "INSERT INTO app.catalog_items(tenant_id,name,category,pricing,unit) VALUES ($1,$2,'material','unit','sheet')",
+    [t, `Asked for ${tag} ${some()}`],
+  );
+  const rfq = await one(ctx, "INSERT INTO app.rfqs(tenant_id,number,currency) VALUES ($1,$2,'INR')", [
+    t,
+    `R-${tag.slice(0, 6)}-${some()}`,
+  ]);
+  const line = await one(
+    ctx,
+    `INSERT INTO app.rfq_lines(tenant_id,rfq_id,position,catalog_item_id,description,unit,quantity)
+     VALUES ($1,$2,0,$3,'Plywood','sheet',10)`,
+    [t, rfq, item],
+  );
+  const asked = await one(ctx, "INSERT INTO app.rfq_vendors(tenant_id,rfq_id,vendor_id) VALUES ($1,$2,$3)", [
+    t,
+    rfq,
+    vendor,
+  ]);
+  return { rfq, line, asked };
+}
+
 export const FIXTURES: Record<string, Builder> = {
   roles: (ctx, t, tag) =>
     one(ctx, "INSERT INTO app.roles(tenant_id,key,name) VALUES ($1,$2,$3)", [t, `r-${tag}`, `Role ${tag}`]),
@@ -381,6 +415,17 @@ export const FIXTURES: Record<string, Builder> = {
       `INSERT INTO app.purchase_order_lines(tenant_id,purchase_order_id,position,catalog_item_id,description,unit,packs,price_minor,amount_minor)
        VALUES ($1,$2,0,$3,'Board','sheet',12,240000,2880000)`,
       [t, order, item],
+    );
+  },
+  rfqs: async (ctx, t, tag) => (await rfqChain(ctx, t, tag)).rfq,
+  rfq_lines: async (ctx, t, tag) => (await rfqChain(ctx, t, tag)).line,
+  rfq_vendors: async (ctx, t, tag) => (await rfqChain(ctx, t, tag)).asked,
+  rfq_offers: async (ctx, t, tag) => {
+    const r = await rfqChain(ctx, t, tag);
+    return one(
+      ctx,
+      "INSERT INTO app.rfq_offers(tenant_id,rfq_vendor_id,rfq_line_id,price_minor) VALUES ($1,$2,$3,100)",
+      [t, r.asked, r.line],
     );
   },
   goods_receipts: async (ctx, t, tag) => (await goodsChain(ctx, t, tag)).receipt,

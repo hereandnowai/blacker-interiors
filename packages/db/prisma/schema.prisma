@@ -139,6 +139,7 @@ model catalog_items {
   price_list_items                                                                        price_list_items[]
   purchase_order_lines                                                                    purchase_order_lines[]
   quote_lines                                                                             quote_lines[]
+  rfq_lines                                                                               rfq_lines[]
   stock_movements                                                                         stock_movements[]
   stock_reorder_levels                                                                    stock_reorder_levels?
   vendor_prices                                                                           vendor_prices[]
@@ -888,6 +889,7 @@ model projects {
   leads             leads?                   @relation(fields: [tenant_id, source_lead_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   purchase_orders   purchase_orders[]
   quotes            quotes[]
+  rfqs              rfqs[]
   stock_locations   stock_locations?
   stock_movements   stock_movements[]
 
@@ -1003,6 +1005,7 @@ model purchase_orders {
   tenants              tenants                @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   projects             projects?              @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   vendors              vendors                @relation(fields: [tenant_id, vendor_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  rfq_vendors          rfq_vendors[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id, project_id], map: "purchase_orders_project_idx", where: raw("(project_id IS NOT NULL)"))
@@ -1218,6 +1221,104 @@ model quotes {
   @@schema("app")
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model rfq_lines {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String        @db.Uuid
+  rfq_id          String        @db.Uuid
+  position        Int
+  catalog_item_id String        @db.Uuid
+  description     String
+  unit            String
+  quantity        Decimal       @db.Decimal(14, 3)
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime      @default(now()) @db.Timestamptz(6)
+  created_by      String?       @db.Uuid
+  catalog_items   catalog_items @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tenants         tenants       @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  rfqs            rfqs          @relation(fields: [tenant_id, rfq_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  rfq_offers      rfq_offers[]
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, rfq_id, position])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model rfq_offers {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id     String      @db.Uuid
+  rfq_vendor_id String      @db.Uuid
+  rfq_line_id   String      @db.Uuid
+  price_minor   BigInt
+  pack_size     Decimal     @default(1) @db.Decimal(14, 3)
+  pack_label    String?
+  created_at    DateTime    @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime    @default(now()) @db.Timestamptz(6)
+  created_by    String?     @db.Uuid
+  tenants       tenants     @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  rfq_lines     rfq_lines   @relation(fields: [tenant_id, rfq_line_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  rfq_vendors   rfq_vendors @relation(fields: [tenant_id, rfq_vendor_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, rfq_vendor_id, rfq_line_id])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model rfq_vendors {
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id         String           @db.Uuid
+  rfq_id            String           @db.Uuid
+  vendor_id         String           @db.Uuid
+  status            String           @default("asked")
+  answered_on       DateTime?        @db.Date
+  lead_days         Int?
+  note              String?
+  purchase_order_id String?          @db.Uuid
+  created_at        DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime         @default(now()) @db.Timestamptz(6)
+  created_by        String?          @db.Uuid
+  rfq_offers        rfq_offers[]
+  tenants           tenants          @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  purchase_orders   purchase_orders? @relation(fields: [tenant_id, purchase_order_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  rfqs              rfqs             @relation(fields: [tenant_id, rfq_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  vendors           vendors          @relation(fields: [tenant_id, vendor_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, rfq_id, vendor_id])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model rfqs {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String        @db.Uuid
+  number      String
+  status      String        @default("open")
+  project_id  String?       @db.Uuid
+  currency    String        @db.Char(3)
+  needed_by   DateTime?     @db.Date
+  notes       String?
+  created_at  DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime      @default(now()) @db.Timestamptz(6)
+  created_by  String?       @db.Uuid
+  rfq_lines   rfq_lines[]
+  rfq_vendors rfq_vendors[]
+  currencies  currencies    @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  tenants     tenants       @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects    projects?     @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, project_id], map: "rfqs_project_idx", where: raw("(project_id IS NOT NULL)"))
+  @@schema("app")
+}
+
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model role_permissions {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1412,6 +1513,7 @@ model vendors {
   updated_at      DateTime                 @default(now()) @db.Timestamptz(6)
   created_by      String?                  @db.Uuid
   purchase_orders purchase_orders[]
+  rfq_vendors     rfq_vendors[]
   vendor_prices   vendor_prices[]
   tenants         tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
@@ -1557,6 +1659,10 @@ model tenants {
   quote_templates                  quote_templates[]
   quote_versions                   quote_versions[]
   quotes                           quotes[]
+  rfq_lines                        rfq_lines[]
+  rfq_offers                       rfq_offers[]
+  rfq_vendors                      rfq_vendors[]
+  rfqs                             rfqs[]
   role_permissions                 role_permissions[]
   roles                            roles[]
   stock_locations                  stock_locations[]
@@ -1621,6 +1727,7 @@ model currencies {
   projects        projects[]
   purchase_orders purchase_orders[]
   quote_versions  quote_versions[]
+  rfqs            rfqs[]
   stock_movements stock_movements[]
   vendor_prices   vendor_prices[]
   tenants         tenants[]

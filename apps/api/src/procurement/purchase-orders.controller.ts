@@ -228,6 +228,115 @@ export async function readPurchasingSettings(tx: TenantTx): Promise<PurchasingSe
   return purchasingSettingsFrom(row?.value);
 }
 
+/** What the workspace is and how it is taxed, as buying needs it. */
+export async function buyingWorkspace(tx: TenantTx, tenantId: string) {
+  const row = await tx.tenants.findUnique({
+    where: { id: tenantId },
+    select: { name: true, region: true, timezone: true, base_currency: true, tax_profile: true },
+  });
+  if (!row) throw new Error("The workspace is not readable");
+  return {
+    name: row.name,
+    region: row.region.trim().toUpperCase(),
+    timezone: row.timezone,
+    currency: row.base_currency.trim(),
+    taxProfile: (row.tax_profile ?? {}) as Record<string, unknown>,
+  };
+}
+
+/** The tax a purchase carries: the workspace's regime and rate, and how the order says the vendor stands. */
+function purchaseTax(profile: Record<string, unknown>, treatment: PurchaseTaxTreatment): PurchaseTax {
+  const context = taxContextFromProfile(profile, null);
+  return {
+    regime: context.regime,
+    defaultRate: context.defaultRate,
+    sameState: treatment !== "other_state",
+    charged: treatment !== "none",
+  };
+}
+
+/** What is typed, checked against what is there, with every amount worked out by the engine. */
+export async function purchaseOrderWrite(
+  tx: TenantTx,
+  v: { tenantId: string; userId: string | null },
+  body: PurchaseOrderInput,
+): Promise<PurchaseOrderWrite> {
+  const tenant = await buyingWorkspace(tx, v.tenantId);
+  const [vendor] = await findVendors(tx, { id: body.vendorId });
+  if (!vendor) throw new BadRequestException({ code: "no_such_vendor", message: "There is no such vendor" });
+  if (!vendor.active)
+    throw new ConflictException({ code: "vendor_off", message: "This vendor is switched off" });
+  if (body.projectId) {
+    const [project] = await findProjects(tx, { id: body.projectId });
+    if (!project)
+      throw new BadRequestException({ code: "no_such_project", message: "There is no such project" });
+  }
+  let deliverTo: string | null = null;
+  if (body.deliverToLocationId) {
+    const [place] = await findStockLocations(tx, { id: body.deliverToLocationId });
+    if (!place) throw new BadRequestException({ code: "no_such_place", message: "There is no such place" });
+    deliverTo = place.id;
+  } else if (body.deliverToSiteOfProjectId) {
+    deliverTo = await ensureSite(tx, {
+      tenantId: v.tenantId,
+      userId: v.userId,
+      projectId: body.deliverToSiteOfProjectId,
+    });
+    if (!deliverTo)
+      throw new BadRequestException({ code: "no_such_project", message: "There is no such project" });
+  }
+  const items = new Map<string, { name: string; unit: string }>();
+  for (const id of new Set(body.lines.map((line) => line.catalogItemId))) {
+    const [item] = await findCatalogItems(tx, { id });
+    if (!item)
+      throw new BadRequestException({ code: "no_such_item", message: "The catalogue has no such item" });
+    items.set(id, { name: item.name, unit: item.unit });
+  }
+  let worth;
+  try {
+    worth = purchaseOrderValue({
+      currency: tenant.currency,
+      tax: purchaseTax(tenant.taxProfile, body.taxTreatment),
+      lines: body.lines.map((line, index) => ({
+        id: String(index),
+        packs: line.packs,
+        // The price as the engine reads it: major units, written from the minor units that were sent.
+        price: moneyToFixed(money(BigInt(line.priceMinor), tenant.currency)),
+        taxRate: line.taxRate ?? null,
+      })),
+    });
+  } catch (err) {
+    if (!(err instanceof CalcError)) throw err;
+    throw new BadRequestException({
+      code: "purchase_order_invalid",
+      message: err.message,
+      details: { problem: err.code, line: Number(err.lineId) },
+    });
+  }
+  return {
+    vendorId: vendor.id,
+    projectId: body.projectId ?? null,
+    deliverTo,
+    currency: tenant.currency,
+    taxTreatment: body.taxTreatment,
+    amounts: storedAmounts(worth.amounts),
+    expectedOn: body.expectedOn ?? null,
+    notes: body.notes ?? null,
+    lines: body.lines.map((line, index) => ({
+      catalogItemId: line.catalogItemId,
+      description: items.get(line.catalogItemId)?.name ?? "",
+      unit: items.get(line.catalogItemId)?.unit ?? "no",
+      packSize: line.packSize,
+      packLabel: line.packLabel ?? null,
+      packs: line.packs,
+      priceMinor: line.priceMinor,
+      taxRate: line.taxRate ?? null,
+      amountMinor: Number(worth.lines[index]?.amount.minor ?? 0n),
+      vendorCode: line.vendorCode ?? null,
+    })),
+  };
+}
+
 const notFound = (what: string): NotFoundException =>
   new NotFoundException({ code: "not_found", message: `${what} not found` });
 const wrongState = (): ConflictException =>
@@ -263,19 +372,8 @@ export class PurchaseOrdersController {
     };
   }
 
-  private async tenant(tx: TenantTx) {
-    const row = await tx.tenants.findUnique({
-      where: { id: this.viewer().tenantId },
-      select: { name: true, region: true, timezone: true, base_currency: true, tax_profile: true },
-    });
-    if (!row) throw new Error("The workspace is not readable");
-    return {
-      name: row.name,
-      region: row.region.trim().toUpperCase(),
-      timezone: row.timezone,
-      currency: row.base_currency.trim(),
-      taxProfile: (row.tax_profile ?? {}) as Record<string, unknown>,
-    };
+  private tenant(tx: TenantTx) {
+    return buyingWorkspace(tx, this.viewer().tenantId);
   }
 
   /** The limit as it applies, in minor units of the workspace's currency. */
@@ -286,17 +384,6 @@ export class PurchaseOrdersController {
   ): { text: string; minor: number } {
     const text = settings.approvalLimit ?? defaultApprovalLimit(region);
     return { text, minor: Number(moneyFromDecimal(text, currency).minor) };
-  }
-
-  /** The tax a purchase carries: the workspace's regime and rate, and how the order says the vendor stands. */
-  private tax(profile: Record<string, unknown>, treatment: PurchaseTaxTreatment): PurchaseTax {
-    const context = taxContextFromProfile(profile, null);
-    return {
-      regime: context.regime,
-      defaultRate: context.defaultRate,
-      sameState: treatment !== "other_state",
-      charged: treatment !== "none",
-    };
   }
 
   private async order(tx: TenantTx, id: string): Promise<PurchaseOrderRow> {
@@ -418,84 +505,8 @@ export class PurchaseOrdersController {
     };
   }
 
-  /** What is typed, checked against what is there, with every amount worked out by the engine. */
-  private async written(tx: TenantTx, body: PurchaseOrderInput): Promise<PurchaseOrderWrite> {
-    const v = this.viewer();
-    const tenant = await this.tenant(tx);
-    const [vendor] = await findVendors(tx, { id: body.vendorId });
-    if (!vendor)
-      throw new BadRequestException({ code: "no_such_vendor", message: "There is no such vendor" });
-    if (!vendor.active)
-      throw new ConflictException({ code: "vendor_off", message: "This vendor is switched off" });
-    if (body.projectId) {
-      const [project] = await findProjects(tx, { id: body.projectId });
-      if (!project)
-        throw new BadRequestException({ code: "no_such_project", message: "There is no such project" });
-    }
-    let deliverTo: string | null = null;
-    if (body.deliverToLocationId) {
-      const [place] = await findStockLocations(tx, { id: body.deliverToLocationId });
-      if (!place) throw new BadRequestException({ code: "no_such_place", message: "There is no such place" });
-      deliverTo = place.id;
-    } else if (body.deliverToSiteOfProjectId) {
-      deliverTo = await ensureSite(tx, {
-        tenantId: v.tenantId,
-        userId: v.userId,
-        projectId: body.deliverToSiteOfProjectId,
-      });
-      if (!deliverTo)
-        throw new BadRequestException({ code: "no_such_project", message: "There is no such project" });
-    }
-    const items = new Map<string, { name: string; unit: string }>();
-    for (const id of new Set(body.lines.map((line) => line.catalogItemId))) {
-      const [item] = await findCatalogItems(tx, { id });
-      if (!item)
-        throw new BadRequestException({ code: "no_such_item", message: "The catalogue has no such item" });
-      items.set(id, { name: item.name, unit: item.unit });
-    }
-    let worth;
-    try {
-      worth = purchaseOrderValue({
-        currency: tenant.currency,
-        tax: this.tax(tenant.taxProfile, body.taxTreatment),
-        lines: body.lines.map((line, index) => ({
-          id: String(index),
-          packs: line.packs,
-          // The price as the engine reads it: major units, written from the minor units that were sent.
-          price: moneyToFixed(money(BigInt(line.priceMinor), tenant.currency)),
-          taxRate: line.taxRate ?? null,
-        })),
-      });
-    } catch (err) {
-      if (!(err instanceof CalcError)) throw err;
-      throw new BadRequestException({
-        code: "purchase_order_invalid",
-        message: err.message,
-        details: { problem: err.code, line: Number(err.lineId) },
-      });
-    }
-    return {
-      vendorId: vendor.id,
-      projectId: body.projectId ?? null,
-      deliverTo,
-      currency: tenant.currency,
-      taxTreatment: body.taxTreatment,
-      amounts: storedAmounts(worth.amounts),
-      expectedOn: body.expectedOn ?? null,
-      notes: body.notes ?? null,
-      lines: body.lines.map((line, index) => ({
-        catalogItemId: line.catalogItemId,
-        description: items.get(line.catalogItemId)?.name ?? "",
-        unit: items.get(line.catalogItemId)?.unit ?? "no",
-        packSize: line.packSize,
-        packLabel: line.packLabel ?? null,
-        packs: line.packs,
-        priceMinor: line.priceMinor,
-        taxRate: line.taxRate ?? null,
-        amountMinor: Number(worth.lines[index]?.amount.minor ?? 0n),
-        vendorCode: line.vendorCode ?? null,
-      })),
-    };
+  private written(tx: TenantTx, body: PurchaseOrderInput): Promise<PurchaseOrderWrite> {
+    return purchaseOrderWrite(tx, this.viewer(), body);
   }
 
   @RequirePermissions("purchases.read")

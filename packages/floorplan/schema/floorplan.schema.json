@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "floorplan.schema.json",
+  "title": "FloorPlan",
+  "description": "A floor plan (ADR-0005). All lengths are whole micrometres; the origin is the top left corner and y grows downwards, as on a picture; angles are in degrees.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "units", "source", "scale", "levels", "verification"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "format": "uuid" },
+    "units": { "const": "um" },
+    "source": { "$ref": "#/$defs/Source" },
+    "titleBlock": { "$ref": "#/$defs/TitleBlock" },
+    "scale": { "$ref": "#/$defs/Scale" },
+    "levels": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/Level" } },
+    "verification": { "$ref": "#/$defs/Verification" }
+  },
+  "$defs": {
+    "Pt": {
+      "description": "A point, in whole micrometres.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "integer", "minimum": -1000000000, "maximum": 1000000000 },
+        "y": { "type": "integer", "minimum": -1000000000, "maximum": 1000000000 }
+      }
+    },
+    "Provenance": {
+      "description": "Where a thing on the plan came from. The model and the job are recorded for what AI read.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["by"],
+      "properties": {
+        "by": { "enum": ["ai", "manual", "dxf", "form"] },
+        "model": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "jobId": { "type": "string", "format": "uuid" },
+        "editedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Source": {
+      "description": "What the plan was made from: a file that was uploaded, a drawing started blank, or a typed list of rooms.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["image", "pdf", "dxf", "manual", "form"] },
+        "assetId": { "type": "string", "format": "uuid" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "pageIndex": { "type": "integer", "minimum": 0, "maximum": 999 }
+      }
+    },
+    "TitleBlock": {
+      "description": "What the drawing says about itself, as text: its reference, the kind of flat and the area it states.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "planRef": { "type": "string", "maxLength": 200 },
+        "bhk": { "type": "string", "maxLength": 200 },
+        "statedAreaText": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "Scale": {
+      "description": "How big a pixel of the picture is in the real flat, once one known length was pointed out.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["uncalibrated", "calibrated"] },
+        "umPerPixel": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000000000 },
+        "calibratedFrom": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pixelLength", "realLengthUm"],
+          "properties": {
+            "pixelLength": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000000 },
+            "realLengthUm": { "type": "integer", "minimum": 1, "maximum": 1000000000 }
+          }
+        }
+      }
+    },
+    "Wall": {
+      "description": "A wall, by its centre line and its thickness.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "start", "end", "thicknessUm", "kind", "provenance"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "start": { "$ref": "#/$defs/Pt" },
+        "end": { "$ref": "#/$defs/Pt" },
+        "thicknessUm": { "type": "integer", "minimum": 1000, "maximum": 2000000 },
+        "kind": { "enum": ["external", "internal", "partition"] },
+        "provenance": { "$ref": "#/$defs/Provenance" }
+      }
+    },
+    "Room": {
+      "description": "A room, by its outline. Its area is worked out from the outline and is not kept here.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "type", "polygon", "provenance"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "type": {
+          "enum": [
+            "living",
+            "dining",
+            "kitchen",
+            "bedroom",
+            "master_bedroom",
+            "toilet",
+            "balcony",
+            "utility",
+            "pooja",
+            "study",
+            "foyer",
+            "passage",
+            "ots",
+            "other"
+          ]
+        },
+        "polygon": { "type": "array", "minItems": 3, "maxItems": 200, "items": { "$ref": "#/$defs/Pt" } },
+        "statedDimensions": {
+          "description": "The size as the drawing states it, as text, and what that text comes to.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["text"],
+          "properties": {
+            "text": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "widthUm": { "type": "integer", "minimum": 1, "maximum": 1000000000 },
+            "heightUm": { "type": "integer", "minimum": 1, "maximum": 1000000000 }
+          }
+        },
+        "adjacentRoomIds": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "provenance": { "$ref": "#/$defs/Provenance" }
+      }
+    },
+    "Opening": {
+      "description": "A door, a window or an arch in a wall, by how far along the wall it starts and how wide it is.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "wallId", "kind", "offsetUm", "widthUm", "provenance"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "wallId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "kind": { "enum": ["door", "window", "arch", "sliding"] },
+        "offsetUm": { "type": "integer", "minimum": 0, "maximum": 1000000000 },
+        "widthUm": { "type": "integer", "minimum": 1000, "maximum": 100000000 },
+        "heightUm": { "type": "integer", "minimum": 1000, "maximum": 100000000 },
+        "sillUm": { "type": "integer", "minimum": 0, "maximum": 100000000 },
+        "swing": { "enum": ["in", "out"] },
+        "hinge": { "enum": ["left", "right"] },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "provenance": { "$ref": "#/$defs/Provenance" }
+      }
+    },
+    "Fixture": {
+      "description": "Something fixed that is drawn on the plan, by its outline.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "polygon", "provenance"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "type": { "enum": ["wc", "basin", "sink", "hob", "wardrobe"] },
+        "polygon": { "type": "array", "minItems": 3, "maxItems": 50, "items": { "$ref": "#/$defs/Pt" } },
+        "provenance": { "$ref": "#/$defs/Provenance" }
+      }
+    },
+    "Level": {
+      "description": "One floor of the flat.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["walls", "rooms", "openings", "fixtures"],
+      "properties": {
+        "walls": { "type": "array", "maxItems": 2000, "items": { "$ref": "#/$defs/Wall" } },
+        "rooms": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/Room" } },
+        "openings": { "type": "array", "maxItems": 2000, "items": { "$ref": "#/$defs/Opening" } },
+        "fixtures": { "type": "array", "maxItems": 2000, "items": { "$ref": "#/$defs/Fixture" } }
+      }
+    },
+    "Verification": {
+      "description": "Whether a person has checked the plan. Only a verified plan feeds an estimate or a deck.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["draft", "ai_unverified", "verified"] },
+        "verifiedBy": { "type": "string", "format": "uuid" },
+        "verifiedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

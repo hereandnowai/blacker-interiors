@@ -27,4 +27,18 @@ for bad in bad-licences.json bad-licences-and.json; do
 done
 LICENCES_JSON="$root/tooling/fixtures/good-licences.json" bash "$root/tooling/check-licences.sh" >/dev/null || { echo "FAIL: check-licences refused good-licences.json"; exit 1; }
 echo "ok: check-licences passes on good-licences.json"
+# schema freshness: the clean copy passes; a generated file edited by hand fails, and so does a schema changed without generating again
+mkdir -p "$tmp/packages/floorplan/src"
+cp -R "$root/packages/floorplan/schema" "$root/packages/floorplan/scripts" "$tmp/packages/floorplan/"
+cp -R "$root/packages/floorplan/src/generated" "$tmp/packages/floorplan/src/"
+( cd "$tmp"
+  bash tooling/check-schema-freshness.sh >/dev/null || { echo "FAIL: check-schema-freshness refused the clean copy"; exit 1; }
+  echo "ok: check-schema-freshness passes on the clean copy"
+  echo "// edited by hand" >> packages/floorplan/src/generated/floorplan.ts
+  if bash tooling/check-schema-freshness.sh >/dev/null 2>&1; then echo "FAIL: check-schema-freshness accepted a generated file edited by hand"; exit 1; else echo "ok: check-schema-freshness fails on a generated file edited by hand"; fi
+  node packages/floorplan/scripts/generate.mjs
+  python3 - <<'PY'
+import json; p="packages/floorplan/schema/floorplan.schema.json"; d=json.load(open(p)); d["properties"]["note"]={"type":"string","maxLength":10}; json.dump(d, open(p,"w"), indent=2)
+PY
+  if bash tooling/check-schema-freshness.sh >/dev/null 2>&1; then echo "FAIL: check-schema-freshness accepted a schema that was changed without generating again"; exit 1; else echo "ok: check-schema-freshness fails on a schema changed without generating again"; fi )
 echo "GUARD SELF-TESTS PASSED"

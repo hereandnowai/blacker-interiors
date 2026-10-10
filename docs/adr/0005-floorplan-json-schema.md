@@ -27,3 +27,27 @@ Source: PRD.md, CLAUDE.md, reference/
 **Alternatives.** IFC/BIM subset (far too heavy); storing only raster plus annotations (no geometry for 3D/BOQ); letting the AI emit wall coordinates (tested poorly in practice, brittle).
 
 **Verification.** Schema round-trip tests; reference plan hand-digitised as a fixture with expected room areas (e.g. 10' x 12' = 120 sq.ft); draft-to-plan conversion test; a plan with `ai_unverified` status is rejected by the BOQ and deck services.
+
+**Addendum (2026-10-10, Phase 3 S2).** Built as decided, with these differences, each for a stated reason:
+
+- **The Zod checks are written by our own generator**, `packages/floorplan/scripts/generate.mjs` (plain Node, no
+  dependency), not by `json-schema-to-zod`: that tool does not follow `$ref` by itself and would need a second
+  library to do so. Ours reads only the JSON Schema keywords our schemas use and stops at any other, so nothing a
+  schema says is silently left out of the checks. The generated file is committed
+  (`packages/floorplan/src/generated/floorplan.ts`, which also carries the JSON Schema itself for prompts), and
+  the guard `tooling/check-schema-freshness.sh` fails when it is not what the schema generates or was edited by
+  hand. Pydantic for `apps/ai-worker` is generated from the same schema when that worker exists (S11).
+- **A room's area is never in the plan's data**, not even as a computed field: `roomAreaUm2` works it out from
+  the outline every time, exactly (whole micrometres, areas as big integers, so sums do not drift).
+- **A plan from a typed room list** (`planFromRoomList`) does not know how the rooms lie in the flat: it sets
+  them side by side in rows, each a rectangle of its stated size, with walls around and between them. That gives
+  the areas, a first estimate and a 3D view of each room; the true layout is drawn in the editor.
+- **Placing a module** (`snapToWall`, `placementProblems`): flush against the nearest wall of the room; it warns
+  when the module is wider than the wall, outside the room, over another module, in front of a door (the floor
+  the door swings over), an arch or a sliding door, against a window, or without free floor in front (600 mm
+  unless set otherwise).
+- **Not in this slice:** the smaller `FloorPlanDraft` that AI returns and its conversion (with the AI slices),
+  and reading DXF (with intake, S3).
+- **The reference plan** is a fixture as a room list (`packages/floorplan/test/fixtures/reference-213-4.ts`):
+  each room with the size the drawing states; 10'0" x 12'0" comes to 120.00 sq.ft, and the rooms add up to
+  1,145.16 sq.ft (the title block's 1,715 sft is the saleable area).

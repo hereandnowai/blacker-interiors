@@ -124,6 +124,7 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
 | P3-Q12 | Module M16 (project documents, version history, watermarks on shared files) is in no phase of PRD 11. Where does it go? | Not built in Phase 3. Plans, pictures and decks are kept as their own records with versions. Tell me the phase and it is planned there. |
 | P3-Q13 | What is recorded when a client opens a deck? | The link used, when, which pages and for how long, and downloads. No name unless they are signed in to the portal. The deck's page says so in one line. |
 | P3-Q14 | The allow-list file still has a note that mentions Stable Diffusion "if Q32 keeps local models". | Left as it is: the file is the single source of truth under Rule 3 and I do not touch it without your word, even for a note. Say "reword the note" and it is done with an entry in `docs/model-changes.md`. |
+| P3-Q15 | The reference plan (213/4) is a small picture. Are these the room sizes on your drawing? Balcony 10'9" x 4'; Wash 9'9" x 3'6"; Bed room 10'0" x 12'0"; Dining 10' x 9'4.5"; Kitchen 9'0" x 9'6"; Toilet 6'0" x 9'0"; Bed room 10'0" x 15'0"; Bal 9'9" x 3'3"; passage 13'4.5" x 4'0"; OTS 5'0" x 7'3"; Toilet 5'1.5" x 8'; Living 11'6" x 14'4.5"; entrance 11'3" x 4'7.5"; Toilet 9'0" x 5'0"; Bed room 14'0" x 10'0". | These are used as the test plan. The first toilet's width may be 5'0" instead of 6'0" (hard to read), and the passage and the entrance have a size but no name on the drawing. A sharper copy of the drawing settles it; nothing a client sees depends on these figures. |
 
 ## 6. What I need from you during the phase
 
@@ -169,3 +170,13 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   "not used". Left alone on purpose: `config/ai-models.allowlist.json` with its note (P3-Q14). The "Local models"
   section of `docs/dependencies.md` now says that nothing in it is installed or used; its rows stay as the
   record of what was considered.
+- 2026-10-10, S2, the geometry engine (done in code): a new package `packages/floorplan`. The shape of a plan is
+  defined once, in `schema/floorplan.schema.json` (ADR-0005); the checks the program uses are generated from it
+  (`pnpm --filter @designos/floorplan run generate`) and a guard fails when they are stale or edited by hand.
+  Pure functions, tested first: lengths as they are written on plans (10'0", 9'4.5", 3.2 m) into whole
+  micrometres; exact areas; whether an outline is a plain closed shape; the scale of a traced plan from one known
+  measurement; a plan from a typed room list; the walls that belong to a room; walls raised into boxes for the
+  3D view, cut around doors and windows; putting a module against a wall, and what is wrong with where it stands
+  (too wide, outside the room, over another module, in front of a door or against a window, no free floor in
+  front). 52 tests, coverage above 96%. The reference plan is a fixture as a room list (P3-Q15): its rooms add up
+  to 1,145.16 sq.ft. No new dependency (the generator is our own; ADR-0005 addendum). Nothing on screen yet.

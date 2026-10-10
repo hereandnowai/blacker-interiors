@@ -215,7 +215,7 @@ Exact pins as of 2026-10-04 from PyPI; re-pin only through a reviewed lockfile c
 | opentelemetry-sdk, opentelemetry-exporter-otlp | 1.45.0 | Apache-2.0 | Yes | custom callback handler exports spans |
 | httpx | latest at Phase 3 | BSD-3-Clause | Yes | calls to the internal API |
 | datamodel-code-generator | 0.83.0 | MIT | Yes | JSON Schema to Pydantic in CI |
-| json-schema-to-zod (npm) | latest at Phase 3 | MIT | Yes | JSON Schema to Zod in CI |
+| json-schema-to-zod (npm) | not added | ISC | Yes | not needed: the Zod checks are written by our own generator, `packages/floorplan/scripts/generate.mjs` (ADR-0005 addendum, 2026-10-10) |
 | pytest, pytest-cov, ruff | latest at Phase 3 | MIT | Yes | tests, lint, banned-import rule |
 | Forbidden | n/a | n/a | n/a | LangSmith (service and SDK tracing), LangGraph and `create_agent` in v1 without approval, LlamaIndex, Vercel AI SDK, Genkit, Haystack, direct `groq` / `google-genai` / `openai` / `anthropic` SDK usage |
 

@@ -1,0 +1,25 @@
+{
+  "name": "@designos/floorplan",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A floor plan as data (JSON Schema, with generated checks) and its geometry as pure functions: areas, valid shapes, scale, rooms from a list, walls in 3D, placing modules. No I/O, no clock, no AI",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "node scripts/generate.mjs",
+    "generate:check": "node scripts/generate.mjs --check",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "5.0.3",
+    "typescript": "6.0.3",
+    "vitest": "5.0.3"
+  }
+}

@@ -48,7 +48,7 @@
 - NestJS and the TypeScript worker never call models; `apps/ai-worker` consumes the `ai` queue (BullMQ Python client) and writes results and `AiJob`/`AiUsage` through the API.
 - LangGraph and LangChain agents (`create_agent`) are not used in v1; adding them needs the owner's approval. LangSmith is forbidden: force `LANGSMITH_TRACING=false`; trace via a custom callback handler to OpenTelemetry.
 - Approved models (docs/model-changes.md): Groq `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`; Google AI Studio `gemma-4-26b-a4b-it`. No cloud image model. Prompts in `packages/ai/prompts/*.v1` via `ChatPromptTemplate`; prompt version on every `AiJob`. Parse with `JsonOutputParser` on the fenced block, then Pydantic; `with_structured_output` only behind a flag after a passing spike. One repair pass (`floorplan-repair.v1`), then fall back. Images as base64 content blocks, never the Files API.
-- AI output schemas are JSON Schema in `packages/floorplan`; Zod and Pydantic are generated in CI, never hand-written.
+- AI output schemas are JSON Schema in `packages/floorplan`; Zod and Pydantic are generated from them (Zod by `packages/floorplan/scripts/generate.mjs`, committed and checked in CI), never hand-written.
 - CI fails on `groq`, `google.genai`, `google.generativeai`, `openai`, `anthropic`, `llama_index` or other AI SDK imports outside LangChain integration packages, and on any LangSmith tracing variable.
 
 ## Domains (PRD section 5)
@@ -92,6 +92,7 @@
 - Test: `pnpm run test`; guards `pnpm run guards`; guard self-tests `pnpm run test:guards`; E2E `pnpm run test:e2e` (main and nightly in CI)
 - Lint/typecheck: `pnpm run lint`, `pnpm run typecheck`, `pnpm run format:check`
   - Every workspace package lints itself (`"lint": "eslint ."`); the root pass only covers files outside `apps/` and `packages/`. A new package without a `lint` script is not linted at all, so always add one.
+- Floor plan schema: edit `packages/floorplan/schema/*.schema.json`, then `pnpm --filter @designos/floorplan run generate` (never edit `src/generated/`; the guard `check-schema-freshness` fails on drift)
 - DB migrate/seed: `DATABASE_URL_OWNER=... pnpm --filter @designos/db run migrate`, then `pnpm --filter @designos/db run seed`; schema drift check `pnpm --filter @designos/db run schema:check`
 - Infrastructure checks (no cloud account needed): `bash infra/scripts/validate-compose.sh`, `bash infra/scripts/validate-obs.sh`, `bash infra/scripts/test-wireguard-config.sh`, `bash infra/scripts/test-systemd-units.sh`, and in `infra/tofu/cloudflare` or `infra/tofu/oracle`: `tofu init -backend=false && tofu validate && tofu test`
 - PDFs (ADR-0003): the worker prints with Playwright's Chromium. Once per machine: `pnpm --filter @designos/worker exec playwright-core install --only-shell chromium`; then `pnpm --filter @designos/worker exec tsx src/pdf-selftest.ts` proves the real start-up path can print (English and Arabic).

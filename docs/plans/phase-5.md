@@ -313,3 +313,9 @@ code on what is already there. No outside service is called by anything in this 
   the server once when the network is back). Not offline, as planned (P5-Q14): buying, stock and money.
   Not built: fixing or closing a snag and adding a photo to a snag from the phone page (they work on the
   project's own pages, with a signal).
+- 2026-10-10, S10, exit (done in code): an end-to-end test for the second workspace
+  (`apps/web/e2e/phase5-exit.spec.ts`: the UAE workspace adds a material and a vendor, orders in dirhams with
+  5% VAT, numbered by the calendar year, reads the order right to left, and writes a site log from the page for
+  the phone); the test without a signal (S9); the zero-cost audit (`docs/audits/phase-5-zero-cost-audit.md`:
+  Phase 5 added no dependency and no service) and the demo (`docs/demo/phase-5-demo.md`). Exit criteria 1 to 6
+  are met in code; what needs you is in section 5 of the audit. **Phase 5 is complete in code.**

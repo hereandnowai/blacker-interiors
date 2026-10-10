@@ -16,8 +16,12 @@ let projectId = "";
 let plywood = "";
 let hinge = "";
 
-const call = (method: "get" | "post" | "put" | "patch", path: string, email: string, tenant = "blacker") =>
-  h.http()[method](`/t/${tenant}${path}`).set("Host", PLATFORM).set(h.as(email));
+const call = (
+  method: "get" | "post" | "put" | "patch" | "delete",
+  path: string,
+  email: string,
+  tenant = "blacker",
+) => h.http()[method](`/t/${tenant}${path}`).set("Host", PLATFORM).set(h.as(email));
 /** "Today" in India, where the workspace is. */
 const today = (): string => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 const day = (offset: number): string => {
@@ -270,6 +274,11 @@ describe("stock", () => {
     const theirs = await call("get", `/stock?q=${RUN}`, UAE_ADMIN, "test-interiors").expect(200);
     expect(theirs.body.items).toEqual([]);
     await call("get", `/stock/items/${plywood}`, UAE_ADMIN, "test-interiors").expect(404);
+    // An item that has been in stock is not removed: the ledger keeps pointing at it.
+    expect((await call("delete", `/catalog/items/${plywood}`, ESTIMATOR).expect(409)).body.error.code).toBe(
+      "item_in_use",
+    );
+    expect((await stockOf(plywood)).quantity).toBe("21");
     // An item that never moved has nothing on hand anywhere.
     const unused = await call("post", "/catalog/items", ESTIMATOR)
       .send({ name: `Edge band ${RUN}`, category: "finish", pricing: "running_length", unit: "rft" })
@@ -279,5 +288,7 @@ describe("stock", () => {
       places: [],
       movements: [],
     });
+    // One that never was in stock can go.
+    await call("delete", `/catalog/items/${unused.body.id as string}`, ESTIMATOR).expect(200);
   });
 });

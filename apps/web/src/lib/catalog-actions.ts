@@ -100,6 +100,8 @@ export async function deleteCatalogItem(formData: FormData): Promise<void> {
   const result = await rawApi<{ id: string }>(`/catalog/items/${id}`, slug, { method: "DELETE" });
   if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(base)}`);
   if (result.status === 403) forbidden();
+  // It has been in stock, so it stays: its page says to switch it off instead.
+  if (result.status === 409) redirect(`${base}/${id}/edit?inUse=1`);
   revalidatePath(base);
   redirect(base);
 }

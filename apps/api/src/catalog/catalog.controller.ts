@@ -256,7 +256,14 @@ export class CatalogController {
   @HttpCode(200)
   @ApiZodResponse(200, z.object({ id: z.uuid() }))
   async deleteItem(@Param("id", idParam) id: string): Promise<{ id: string }> {
-    if (!(await this.tdb.run((tx) => deleteCatalogItem(tx, id)))) throw notFound("Item");
+    const gone = await this.tdb.run((tx) => deleteCatalogItem(tx, id));
+    if (gone === "in_use") {
+      throw new ConflictException({
+        code: "item_in_use",
+        message: "This item has been in stock: switch it off instead of removing it",
+      });
+    }
+    if (!gone) throw notFound("Item");
     return { id };
   }
 

@@ -17,7 +17,7 @@ export default async function EditCatalogItemPage({
   searchParams,
 }: {
   params: Promise<{ slug: string; id: string }>;
-  searchParams: Promise<{ recipe?: string }>;
+  searchParams: Promise<{ recipe?: string; inUse?: string }>;
 }) {
   const { slug, id } = await params;
   const said = await searchParams;
@@ -40,6 +40,11 @@ export default async function EditCatalogItemPage({
   return (
     <>
       <PageHeader title={t("editTitle")} description={item.name} />
+      {said.inUse ? (
+        <p role="alert" className="mb-6 max-w-3xl rounded-lg bg-bad-tint p-3 font-semibold text-bad">
+          {t("inUse")}
+        </p>
+      ) : null}
       <CatalogItemForm slug={slug} item={item} defaultUnit={item.unit} />
       <RecipeForm slug={slug} recipe={recipe} materials={materials} saved={said.recipe === "saved"} />
       <details className="mt-7 max-w-3xl rounded-xl border border-line bg-surface p-5">

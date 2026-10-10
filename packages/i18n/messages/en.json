@@ -1150,7 +1150,8 @@
         "amount": "Enter amounts as numbers, for example 1350 or 1350.50.",
         "generic": "Could not save. Try again."
       }
-    }
+    },
+    "inUse": "This item has been in stock, so it cannot be removed. Switch it off instead: it then stays on record and is no longer offered."
   },
   "quotes": {
     "title": "Quotes",

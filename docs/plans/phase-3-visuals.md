@@ -255,3 +255,10 @@ Nothing paid, no account, no outside service at run time: the files are fetched 
   on the `render` queue only), times measured there, and telling the person when a render is done when they
   have left the page (a notification). V6 is the look: materials with texture, daylight from a sky picture,
   bevelled edges, glass in the windows.
+- 2026-10-10, V6 part 1, the look without any downloaded file (done in code): inside Blender every board has
+  its edges eased a little so that they catch the light, cushions are soft at their edges, wood and laminate
+  have a faint grain and cloth a fine weave, the floor is laid in 600 mm tiles, the ceiling lamps give light
+  without showing as white squares, and the picture is developed the way a camera's is (bright places roll off
+  instead of burning out). All of it is worked out from numbers inside Blender. Still open in V6: finishes from
+  texture pictures (the firm's own swatches, PV-Q4, and free ones from a manifest), daylight from a sky picture,
+  glass in the windows, door leaves, and the furnished top view rendered as its own sheet.

@@ -19,6 +19,7 @@ import { MapDisclosure } from "@/components/map-disclosure";
 import { ACTIVITY_KINDS, type Activity, type MapConfig } from "@/lib/activities";
 import { apiFetch, getMe, rawApi } from "@/lib/api";
 import { CONTRACT_STATUS_TONE, type ContractSummary } from "@/lib/contracts";
+import { INVOICE_STATUS_TONE, type InvoiceSummary } from "@/lib/invoices";
 import { memberLabel, type Member, type StageEvent } from "@/lib/leads";
 import { deleteProject, makeProjectLead, removeProjectMember, setProjectMember } from "@/lib/project-actions";
 import { PROJECT_STATUS_TONE, projectBudget, propertyAddress, type ProjectDetail } from "@/lib/projects";
@@ -67,6 +68,15 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   const contracts = me.permissions.includes("contracts.read")
     ? (
         await apiFetch<{ items: ContractSummary[] }>(`/projects/${project.id}/contracts`, {
+          tenant: slug,
+          returnTo,
+        })
+      ).items
+    : [];
+  const ti = await getTranslations("invoices");
+  const invoices = me.permissions.includes("invoices.read")
+    ? (
+        await apiFetch<{ items: InvoiceSummary[] }>(`/projects/${project.id}/invoices`, {
           tenant: slug,
           returnTo,
         })
@@ -308,6 +318,37 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
                     <span className="basis-full text-sm text-muted">
                       {tc("fromQuote", { number: c.quoteNumber, n: c.quoteVersionNo })}
                       {c.title ? ` · ${c.title}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+          {invoices.length > 0 ? (
+            <Card aria-labelledby="project-invoices">
+              <h2 id="project-invoices" className="mb-2 text-lg font-bold text-ink">
+                {ti("title")}
+              </h2>
+              <ul className="flex flex-col">
+                {invoices.map((invoice) => (
+                  <li
+                    key={invoice.id}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line py-3 first:border-t-0"
+                  >
+                    <Link
+                      href={`/t/${slug}/invoices/${invoice.id}`}
+                      className={`rounded font-semibold text-ink underline-offset-4 hover:underline ${focusRing}`}
+                    >
+                      {invoice.number ?? ti(`draftOf.${invoice.kind}`)}
+                    </Link>
+                    <Badge tone={INVOICE_STATUS_TONE[invoice.status]}>
+                      {ti(`statuses.${invoice.status}`)}
+                    </Badge>
+                    <span className="ms-auto text-ink">
+                      {formatMoney(invoice.totalMinor, invoice.currency, locale)}
+                    </span>
+                    <span className="basis-full text-sm text-muted">
+                      {ti(`kinds.${invoice.kind}`)} · {invoice.label} · {invoice.contractNumber}
                     </span>
                   </li>
                 ))}

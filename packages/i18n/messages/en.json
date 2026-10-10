@@ -1866,5 +1866,104 @@
       "dueDays": "The days until an invoice is due are a number from 0 to 365.",
       "generic": "That did not work. Please try again."
     }
+  },
+  "invoices": {
+    "title": "Invoices",
+    "back": "Back to the project",
+    "openContract": "Contract {number}",
+    "kinds": {
+      "tax_invoice": "Tax invoice",
+      "proforma": "Proforma"
+    },
+    "draftOf": {
+      "tax_invoice": "Draft tax invoice",
+      "proforma": "Draft proforma"
+    },
+    "statuses": {
+      "draft": "Draft",
+      "issued": "Issued",
+      "part_paid": "Partly paid",
+      "paid": "Paid",
+      "credited": "Credited",
+      "cancelled": "Cancelled"
+    },
+    "raise": "Raise",
+    "raiseFor": {
+      "tax_invoice": "Raise a tax invoice for {name}",
+      "proforma": "Raise a proforma for {name}"
+    },
+    "notRaised": "Not raised",
+    "missing": {
+      "title": "Issued now, this invoice would lack:",
+      "taxNumber": "Your tax registration number.",
+      "payment": "A way to pay you: a UPI ID or a bank account.",
+      "serviceCode": "The HSN or SAC code of your work.",
+      "open": "Open the billing settings",
+      "ask": "Whoever looks after the workspace's settings can fill these in under Settings, Billing."
+    },
+    "amounts": {
+      "title": "Amounts",
+      "taxable": "Taxable amount",
+      "rounding": "Rounding",
+      "total": "Invoice total",
+      "words": "Amount in words"
+    },
+    "says": {
+      "title": "What the invoice says",
+      "issueDate": "Date",
+      "dueDate": "Due",
+      "from": "From",
+      "fromTax": "Your tax number",
+      "to": "To",
+      "toTax": "Client's tax number",
+      "placeOfSupply": "Place of supply",
+      "serviceCode": "HSN or SAC code",
+      "upi": "UPI",
+      "bank": "Bank account",
+      "notes": "Note",
+      "qr": "The PDF carries a UPI QR code for this amount, with the invoice number as the reference."
+    },
+    "history": {
+      "title": "History",
+      "created": "Raised by {name} on {date}.",
+      "issued": "Issued by {name} on {date}.",
+      "cancelled": "Cancelled by {name} on {date}.",
+      "reason": "Reason: {reason}",
+      "someone": "someone"
+    },
+    "issue": {
+      "title": "Issue the invoice",
+      "intro": "Issuing gives the invoice the next number of its series. After that it cannot be changed: a tax invoice is then taken back only with a credit note.",
+      "issueDate": "Invoice date",
+      "dueDate": "Due date (optional)",
+      "dueHint": "Without a due date, the invoice falls due {days} days after its date.",
+      "buyerTaxNumber": "Client's tax number, if they have one (optional)",
+      "notes": "Note on the invoice (optional)",
+      "do": "Issue the invoice"
+    },
+    "cancel": {
+      "title": "Cancel the proforma",
+      "intro": "The proforma keeps its number and is marked as cancelled. The milestone can then get another.",
+      "reason": "Reason",
+      "do": "Cancel the proforma"
+    },
+    "remove": {
+      "title": "Remove the draft",
+      "intro": "A draft has no number yet, so nothing is missing afterwards.",
+      "do": "Yes, remove"
+    },
+    "errors": {
+      "invoice_exists": "This milestone already has such an invoice.",
+      "contract_not_signed": "An invoice is raised for a contract that is signed.",
+      "invoice_wrong_state": "This invoice has moved on since the page was loaded. Look at it again.",
+      "issue_in_future": "An invoice cannot be dated on a day to come.",
+      "due_before_issue": "An invoice cannot fall due before its date.",
+      "number_too_long": "The invoice number would be longer than 16 characters. Shorten the prefix in the billing settings.",
+      "needs_credit_note": "A tax invoice that was issued is taken back with a credit note.",
+      "dates": "One of the dates is not a date.",
+      "buyerTaxNumber": "A tax number is 5 to 20 letters and digits.",
+      "reason": "Say why the proforma is cancelled.",
+      "generic": "That did not work. Please try again."
+    }
   }
 }

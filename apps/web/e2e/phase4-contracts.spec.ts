@@ -10,6 +10,9 @@ const PROJECT = `Contract project ${RUN}`;
 const TEMPLATE = `Villa agreement ${RUN}`;
 const CLAUSE = `Warranty ${RUN}`;
 const SAMPLE = "Interior works agreement (sample wording)";
+// Where the second test leaves the project and its signed contract, for the third.
+let projectUrl = "";
+let contractUrl = "";
 
 /**
  * Contract wording (Phase 4 S3). The sales manager keeps a clause in the library and writes a template with it:
@@ -111,7 +114,7 @@ test("an accepted quote becomes a contract, which is sent and signed", async ({ 
   await page.getByLabel("Project name").fill(PROJECT);
   await page.getByRole("button", { name: "Save project" }).click();
   await expect(page.getByRole("heading", { level: 1, name: PROJECT })).toBeVisible();
-  const projectUrl = page.url();
+  projectUrl = page.url();
   await expect(page.getByRole("region", { name: "Contracts" })).toHaveCount(0);
   await page.getByRole("region", { name: "Quotes" }).getByRole("button", { name: "Start a quote" }).click();
   await page.waitForURL(/\/t\/blacker\/quotes\/[0-9a-f-]{36}$/);
@@ -150,7 +153,7 @@ test("an accepted quote becomes a contract, which is sent and signed", async ({ 
 
   // The contract: the quote's figures, taken apart, and its schedule.
   await page.waitForURL(/\/t\/blacker\/contracts\/[0-9a-f-]{36}$/);
-  const contractUrl = page.url();
+  contractUrl = page.url();
   await expect(page.getByRole("heading", { level: 1, name: /^C-\d{4}-\d{4}: Bedroom works$/ })).toBeVisible();
   const number = ((await page.getByRole("heading", { level: 1 }).innerText()).split(":")[0] ?? "").trim();
   await expect(page.getByText("Draft", { exact: true })).toBeVisible();
@@ -311,4 +314,113 @@ test("an accepted quote becomes a contract, which is sent and signed", async ({ 
   await expectNoA11yViolations(page, "signed contract (ar)");
   await page.getByRole("button", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+});
+
+/**
+ * Invoices (Phase 4 S5). The signed contract is invoiced milestone by milestone: a tax invoice is raised in draft
+ * with the milestone's share of the contract, and issuing it gives it the next number of the financial year.
+ */
+test("the signed contract is invoiced by milestone, and the invoice is issued with a number", async ({
+  page,
+}) => {
+  await signIn(page, USERS.sales);
+  await page.waitForURL(/\/t\/blacker$/);
+  await page.goto(contractUrl);
+  const invoices = page.getByRole("region", { name: "Invoices" });
+  const advance = invoices.getByRole("row").filter({ hasText: "Main advance (60%)" });
+  await expect(advance).toContainText("₹70,800");
+  await expect(invoices.getByRole("row")).toHaveCount(4); // the heading and the three milestones
+  await advance.getByRole("button", { name: "Raise a tax invoice for Main advance" }).click();
+
+  // A draft: no number yet, the milestone's share of the contract, and what it would lack if issued now.
+  await page.waitForURL(/\/t\/blacker\/invoices\/[0-9a-f-]{36}$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Draft tax invoice: Main advance" }),
+  ).toBeVisible();
+  await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+  const amounts = page.getByRole("region", { name: "Amounts" });
+  await expect(amounts).toContainText("Taxable amount");
+  await expect(amounts).toContainText("₹60,000");
+  await expect(amounts).toContainText("CGST 9%");
+  await expect(amounts).toContainText("₹5,400");
+  await expect(amounts).toContainText("Invoice total");
+  await expect(amounts).toContainText("₹70,800");
+  await expect(amounts).toContainText("Seventy thousand eight hundred rupees only");
+  const lacking = page.getByRole("note");
+  await expect(lacking).toContainText("Issued now, this invoice would lack:");
+  await expect(lacking).toContainText("Your tax registration number.");
+  await expectNoA11yViolations(page, "draft invoice (en)");
+
+  // Issued: it has its number, says who it is from and for, and offers nothing more.
+  const issue = page.getByRole("region", { name: "Issue the invoice" });
+  await issue.getByLabel("Client's tax number, if they have one (optional)").fill("33aaacb1234c1z5");
+  await issue.getByLabel("Note on the invoice (optional)").fill("Thank you.");
+  await issue.getByRole("button", { name: "Issue the invoice" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: /^INV\/\d\d-\d\d\/\d{4}: Main advance$/ }),
+  ).toBeVisible();
+  const number = ((await page.getByRole("heading", { level: 1 }).innerText()).split(":")[0] ?? "").trim();
+  await expect(page.getByText("Issued", { exact: true })).toBeVisible();
+  const says = page.getByRole("region", { name: "What the invoice says" });
+  await expect(says).toContainText("Blacker Interiors");
+  await expect(says).toContainText(CLIENT);
+  await expect(says).toContainText("33AAACB1234C1Z5");
+  await expect(says).toContainText("Thank you.");
+  await expect(page.getByRole("region", { name: "History" })).toContainText(/Issued by .+ on .+\./);
+  await expect(issue).toHaveCount(0);
+  await expect(page.locator("details > summary")).toHaveCount(0);
+  await expectNoA11yViolations(page, "issued invoice (en)");
+
+  // The contract shows the number against the milestone; the project lists the invoice.
+  await page.getByRole("link", { name: /^Contract C-/ }).click();
+  await expect(advance.getByRole("link", { name: number })).toBeVisible();
+  await expect(advance).toContainText("Issued");
+  await expect(advance.getByRole("button", { name: "Raise a proforma for Main advance" })).toBeVisible();
+  await page.goto(projectUrl);
+  const listed = page.getByRole("region", { name: "Invoices" }).getByRole("listitem");
+  await expect(listed).toHaveCount(1);
+  await expect(listed).toContainText(number);
+  await expect(listed).toContainText("₹70,800");
+  await expect(listed).toContainText("Tax invoice · Main advance");
+});
+
+/**
+ * Billing settings (Phase 4 S5). The owner says how the firm is paid and what its tax number is; the page lists
+ * what an invoice would still lack. The settings are put back as they were at the end.
+ */
+test("the owner fills in the billing settings, and is told what is still missing", async ({ page }) => {
+  await signIn(page, USERS.admin);
+  await page.waitForURL(/\/t\/blacker$/);
+  await page.goto("/t/blacker/settings");
+  await page.getByRole("link", { name: "Billing", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Billing" })).toBeVisible();
+  const lacking = page.getByRole("note");
+  await expect(lacking).toContainText("Your tax registration number.");
+  await expect(lacking).toContainText("A way to pay you: a UPI ID or a bank account.");
+  await expect(lacking).toContainText("The HSN or SAC code of your work.");
+  await expect(page.getByLabel("Tax invoices")).toHaveValue("INV");
+  await expect(page.getByLabel("Days until an invoice is due")).toHaveValue("7");
+  await expectNoA11yViolations(page, "billing settings (en)");
+
+  // A UPI ID without the name shown to the payer is half a way to pay.
+  await page.getByLabel("Tax registration number (GSTIN, TRN or VAT number)").fill("33aabcu9603r1zm");
+  await page.getByLabel("UPI ID").fill("blacker@okbank");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Give the UPI ID and the name" })).toBeVisible();
+  await page.getByLabel("Name shown to the payer").fill("Blacker Interiors");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Tax registration number (GSTIN, TRN or VAT number)")).toHaveValue(
+    "33AABCU9603R1ZM",
+  );
+  await expect(lacking).not.toContainText("Your tax registration number.");
+  await expect(lacking).not.toContainText("A way to pay you");
+  await expect(lacking).toContainText("The HSN or SAC code of your work.");
+
+  // As it was, for whoever comes next.
+  await page.getByLabel("Tax registration number (GSTIN, TRN or VAT number)").fill("");
+  await page.getByLabel("UPI ID").fill("");
+  await page.getByLabel("Name shown to the payer").fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(lacking).toContainText("Your tax registration number.");
 });

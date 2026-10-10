@@ -193,4 +193,10 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   contract's; the UAE contract's three invoices add up in dirhams with VAT. One table holds an invoice with its
   amounts (no separate `invoice_lines`: an invoice of a milestone has one line per tax rate, which the amounts
   already are). New question P4-Q17.
+- 2026-10-10, S5 part 3, invoice screens (done in code): a signed contract shows an **Invoices** table, one row per
+  line of its payment schedule, with "Raise" for a tax invoice and for a proforma, or the invoice that exists. The
+  invoice page (`/t/<slug>/invoices/<id>`) shows the amounts, what the invoice says once issued, its history, and
+  what it would lack if issued now (with a link to Settings > Billing); it issues a draft (date, due date, the
+  client's tax number, a note), cancels an issued proforma and removes a draft. The project lists its invoices.
+  English, Tamil and Arabic. End-to-end tests for raising and issuing an invoice and for the billing settings.
 

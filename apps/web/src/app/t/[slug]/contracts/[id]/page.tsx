@@ -17,7 +17,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/action-form";
 import { ContractPdf } from "@/components/contract-pdf";
 import { ContractWordingEditor } from "@/components/contract-wording-editor";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getMe } from "@/lib/api";
 import {
   cancelContract,
   deleteContract,
@@ -35,6 +35,8 @@ import {
   type ContractClause,
   type ContractWording,
 } from "@/lib/contracts";
+import { raiseInvoice } from "@/lib/invoice-actions";
+import { INVOICE_KINDS, INVOICE_STATUS_TONE, type InvoiceSummary } from "@/lib/invoices";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("contracts"))("title") };
@@ -51,7 +53,9 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
   const returnTo = `/t/${slug}/contracts/${id}`;
   const t = await getTranslations("contracts");
   const tq = await getTranslations("quotes");
+  const ti = await getTranslations("invoices");
   const locale = (await getLocale()) as Locale;
+  const me = await getMe(slug, returnTo);
   const contract = await apiFetch<Contract>(`/contracts/${encodeURIComponent(id)}`, {
     tenant: slug,
     returnTo,
@@ -68,6 +72,24 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
     "use server";
     return saveContractWording({ slug, id, content: o.content });
   };
+  // A signed contract is invoiced milestone by milestone; one without a schedule is invoiced in one.
+  const invoices =
+    contract.status === "signed" && me.permissions.includes("invoices.read")
+      ? (
+          await apiFetch<{ items: InvoiceSummary[] }>(`/contracts/${contract.id}/invoices`, {
+            tenant: slug,
+            returnTo,
+          })
+        ).items
+      : null;
+  const raises = me.permissions.includes("invoices.write");
+  const milestones =
+    contract.schedule.length > 0
+      ? contract.schedule
+      : [{ label: contract.title ?? contract.number, percent: "100", amountMinor: contract.totalMinor }];
+  const invoiceMessages: Record<string, string> = {};
+  for (const key of ["invoice_exists", "contract_not_signed", "generic"] as const)
+    invoiceMessages[key] = ti(`errors.${key}`);
   const unfilled = contract.documentIssues.unknown.length + contract.documentIssues.empty.length > 0;
   const money = (minor: number): string => formatMoney(minor, contract.currency, locale);
   const when = new Intl.DateTimeFormat(INTL_TAG[locale], {
@@ -356,6 +378,77 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
               </ActionForm>
             ) : null}
           </Card>
+        ) : null}
+
+        {invoices ? (
+          <section aria-labelledby="contract-invoices" className="max-w-4xl">
+            <h2 id="contract-invoices" className="mb-2 text-lg font-bold text-ink">
+              {ti("title")}
+            </h2>
+            <Table caption={ti("title")}>
+              <thead>
+                <tr>
+                  <Th>{tq("schedule.label")}</Th>
+                  <Th>{tq("schedule.amount")}</Th>
+                  {INVOICE_KINDS.map((kind) => (
+                    <Th key={kind}>{ti(`kinds.${kind}`)}</Th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {milestones.map((m, i) => (
+                  <tr key={i}>
+                    <Td>
+                      {m.label} ({m.percent}%)
+                    </Td>
+                    <Td>{money(m.amountMinor)}</Td>
+                    {INVOICE_KINDS.map((kind) => {
+                      const raised = invoices.find(
+                        (x) =>
+                          x.milestone === i &&
+                          x.kind === kind &&
+                          x.status !== "cancelled" &&
+                          x.status !== "credited",
+                      );
+                      return (
+                        <Td key={kind}>
+                          {raised ? (
+                            <span className="flex flex-wrap items-center gap-2">
+                              <Link
+                                href={`/t/${slug}/invoices/${raised.id}`}
+                                className={`rounded font-semibold text-ink underline underline-offset-4 ${focusRing}`}
+                              >
+                                {raised.number ?? ti(`draftOf.${kind}`)}
+                              </Link>
+                              <Badge tone={INVOICE_STATUS_TONE[raised.status]}>
+                                {ti(`statuses.${raised.status}`)}
+                              </Badge>
+                            </span>
+                          ) : raises ? (
+                            <ActionForm action={raiseInvoice} messages={invoiceMessages}>
+                              <input type="hidden" name="slug" value={slug} />
+                              <input type="hidden" name="contractId" value={contract.id} />
+                              <input type="hidden" name="milestone" value={i} />
+                              <input type="hidden" name="kind" value={kind} />
+                              <button
+                                type="submit"
+                                className={buttonClass("secondary", "min-h-9 px-3 text-sm")}
+                                aria-label={ti(`raiseFor.${kind}`, { name: m.label })}
+                              >
+                                {ti("raise")}
+                              </button>
+                            </ActionForm>
+                          ) : (
+                            <span className="text-muted">{ti("notRaised")}</span>
+                          )}
+                        </Td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </section>
         ) : null}
 
         {contract.status === "cancelled" ? null : (

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +20,9 @@ from .allowlist import AllowList, Step
 from .api import Api, ApiError
 from .breaker import CircuitBreaker
 from .metering import Call
+from .models import CallSettings
 from .policy import JobContext
+from .pool import Pool
 from .router import RouterResult, run_task
 
 log = logging.getLogger("designos.ai")
@@ -62,11 +64,14 @@ class ClaimedJob:
 @dataclass
 class Deps:
     approved: AllowList
-    # The chat model of a step, and whether there is a key to call it with at all.
-    model_for: Callable[[Step], Runnable]
+    # The chat model of a step, made the way the task calls its models; and whether there is a key for it at all.
+    model_for: Callable[[Step, CallSettings], Runnable]
     has_key: Callable[[Step], bool]
     breaker: CircuitBreaker
     prompts_dir: Path | None = None
+    # How each task calls its models (config/ai-tasks.json), and the providers' shared allowances.
+    calls: dict[str, CallSettings] = field(default_factory=dict)
+    pool: Pool | None = None
 
 
 def _text(job: ClaimedJob, deps: Deps, prompt: prompts.Prompt) -> RouterResult:
@@ -76,9 +81,10 @@ def _text(job: ClaimedJob, deps: Deps, prompt: prompts.Prompt) -> RouterResult:
         job=job.context,
         prompt=prompt.template,
         inputs=job.input,
-        model_for=deps.model_for,
+        model_for=lambda step: deps.model_for(step, deps.calls.get(job.task, CallSettings())),
         has_key=deps.has_key,
         breaker=deps.breaker,
+        pool=deps.pool,
     )
 
 

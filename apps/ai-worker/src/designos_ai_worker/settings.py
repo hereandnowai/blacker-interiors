@@ -29,6 +29,9 @@ class Settings:
     prompts_dir: Path | None
     # How often the worker looks for waiting jobs when nothing woke it.
     poll_seconds: float
+    # How many calls a minute each provider takes from the platform's one account there.
+    per_minute: dict[str, int]
+    tasks_path: Path | None = None
     queue: str = "ai"
 
 
@@ -56,6 +59,17 @@ def load(env: Mapping[str, str]) -> Settings:
         for provider, name in (("groq", "GROQ_API_KEY"), ("google-ai-studio", "GOOGLE_API_KEY"))
         if value(name)
     }
+    per_minute: dict[str, int] = {}
+    for provider, name, default in (
+        ("groq", "AI_GROQ_MINUTE_CALLS", "20"),
+        ("google-ai-studio", "AI_GOOGLE_MINUTE_CALLS", "10"),
+    ):
+        try:
+            per_minute[provider] = int(value(name) or default)
+        except ValueError as err:
+            raise SettingsError(f"{name} must be a whole number") from err
+        if not 0 <= per_minute[provider] <= 10_000:
+            raise SettingsError(f"{name} must be between 0 and 10000")
     try:
         poll = float(value("AI_POLL_SECONDS") or "30")
     except ValueError as err:
@@ -72,4 +86,6 @@ def load(env: Mapping[str, str]) -> Settings:
         allowlist_path=Path(value("AI_ALLOWLIST_PATH")) if value("AI_ALLOWLIST_PATH") else None,
         prompts_dir=Path(value("AI_PROMPTS_DIR")) if value("AI_PROMPTS_DIR") else None,
         poll_seconds=poll,
+        per_minute=per_minute,
+        tasks_path=Path(value("AI_TASKS_PATH")) if value("AI_TASKS_PATH") else None,
     )

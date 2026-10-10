@@ -21,6 +21,8 @@ def test_reads_what_the_worker_needs():
     assert settings.poll_seconds == 30
     assert settings.queue == "ai"
     assert settings.allowlist_path is None and settings.prompts_dir is None
+    assert settings.tasks_path is None
+    assert settings.per_minute == {"groq": 20, "google-ai-studio": 10}
 
 
 def test_never_shows_a_secret_when_printed():
@@ -31,8 +33,18 @@ def test_never_shows_a_secret_when_printed():
 
 def test_takes_other_places_for_the_files_and_another_pace():
     settings = load(
-        {**BASE, "AI_ALLOWLIST_PATH": "/x/allow.json", "AI_PROMPTS_DIR": "/x/prompts", "AI_POLL_SECONDS": "5"}
+        {
+            **BASE,
+            "AI_ALLOWLIST_PATH": "/x/allow.json",
+            "AI_PROMPTS_DIR": "/x/prompts",
+            "AI_TASKS_PATH": "/x/tasks.json",
+            "AI_POLL_SECONDS": "5",
+            "AI_GROQ_MINUTE_CALLS": "3",
+            "AI_GOOGLE_MINUTE_CALLS": "0",
+        }
     )
+    assert settings.tasks_path == Path("/x/tasks.json")
+    assert settings.per_minute == {"groq": 3, "google-ai-studio": 0}
     assert settings.allowlist_path == Path("/x/allow.json")
     assert settings.prompts_dir == Path("/x/prompts")
     assert settings.poll_seconds == 5
@@ -48,6 +60,8 @@ def test_takes_other_places_for_the_files_and_another_pace():
         ({"PUBLIC_URL": "designos.example.test"}, "PUBLIC_URL must be an http or https address"),
         ({"AI_POLL_SECONDS": "often"}, "must be a number"),
         ({"AI_POLL_SECONDS": "0"}, "between 1 and 3600"),
+        ({"AI_GROQ_MINUTE_CALLS": "many"}, "AI_GROQ_MINUTE_CALLS must be a whole number"),
+        ({"AI_GOOGLE_MINUTE_CALLS": "-1"}, "AI_GOOGLE_MINUTE_CALLS must be between 0 and 10000"),
     ],
 )
 def test_names_what_is_missing_or_wrong_and_never_a_value(change, message):

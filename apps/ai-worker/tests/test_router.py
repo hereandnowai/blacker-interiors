@@ -208,3 +208,56 @@ def test_answers_are_read_from_a_fenced_block_plain_json_or_pieces():
     for wrong in ("no json here", '{"rooms": "bedroom"}', "```json\n[1, 2]\n```"):
         with pytest.raises(InvalidOutput):
             parse_as(Rooms, wrong)
+
+
+def test_a_model_the_provider_rate_limited_is_reported_to_the_shared_allowance():
+    from designos_ai_worker.pool import Pool
+
+    pool = Pool(per_minute={"groq": 9, "google-ai-studio": 9}, take_daily=lambda provider: True)
+    groq, google = scripted(ProviderError(429)), scripted(GOOD, GOOD)
+    model_for, _ = models(groq=groq, google_ai_studio=google)
+    first = run_task(
+        approved=APPROVED,
+        job=JOB,
+        prompt=PROMPT,
+        inputs={"text": "a flat"},
+        model_for=model_for,
+        breaker=CircuitBreaker(),
+        schema=Rooms,
+        pool=pool,
+    )
+    assert first.outcome == "fallback"
+    # The next job does not ask the rate-limited model again within the minute: it goes straight to the next.
+    again = run_task(
+        approved=APPROVED,
+        job=JOB,
+        prompt=PROMPT,
+        inputs={"text": "a flat"},
+        model_for=model_for,
+        breaker=CircuitBreaker(),
+        schema=Rooms,
+        pool=pool,
+    )
+    assert again.outcome == "fallback" and len(groq.seen) == 1 and len(google.seen) == 2
+    assert [c.provider for c in again.calls] == ["google-ai-studio"]
+
+
+def test_calls_that_failed_count_for_more_than_calls_that_were_held_back():
+    from designos_ai_worker.pool import Pool
+
+    # Groq's allowance is used up for today; Google AI Studio is called and fails.
+    pool = Pool(per_minute={"groq": 9, "google-ai-studio": 9}, take_daily=lambda provider: provider != "groq")
+    groq, google = scripted("never asked"), scripted(ProviderError(500))
+    model_for, _ = models(groq=groq, google_ai_studio=google)
+    result = run_task(
+        approved=APPROVED,
+        job=JOB,
+        prompt=PROMPT,
+        inputs={"text": "a flat"},
+        model_for=model_for,
+        breaker=CircuitBreaker(),
+        schema=Rooms,
+        pool=pool,
+    )
+    assert (result.outcome, result.blocked) == ("final", "all_failed")
+    assert groq.seen == [] and len(result.calls) == 1

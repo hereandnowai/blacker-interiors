@@ -30,6 +30,9 @@ const QUOTA_TEXT = {
   "email:send": "email_send",
   "render:draft": "render_draft",
   "render:final": "render_final",
+  "ai:text.generate": "ai_text",
+  "ai:floorplan.read": "ai_floorplan",
+  "ai:moderation.check": "ai_moderation",
 } as const;
 
 const fill = (template: string, values: Record<string, string>): string =>

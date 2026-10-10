@@ -7,6 +7,8 @@ from designos_ai_worker import allowlist, main
 from designos_ai_worker.api import Api, ApiError
 from designos_ai_worker.breaker import CircuitBreaker
 from designos_ai_worker.loop import Waker
+from designos_ai_worker.models import CallSettings
+from designos_ai_worker.pool import Pool
 from designos_ai_worker.settings import load
 from designos_ai_worker.worker import ClaimedJob, Deps, drain, process
 
@@ -49,7 +51,7 @@ def deps_with(groq, google=None, keys=("groq", "google-ai-studio"), **more) -> D
     by_provider = {"groq": groq, "google-ai-studio": google or scripted()}
     return Deps(
         approved=APPROVED,
-        model_for=lambda step: by_provider[step.provider],
+        model_for=lambda step, how: by_provider[step.provider],
         has_key=lambda step: step.provider in keys,
         breaker=CircuitBreaker(),
         **more,
@@ -169,11 +171,11 @@ def test_takes_jobs_until_none_waits_and_hands_back_one_that_broke():
     api = StubApi([raw_job(id="a"), raw_job(id="b"), raw_job(id="c")])
     deps = deps_with(scripted("One.", "Three."))
 
-    def model_for(step, inner=deps.model_for, seen=[]):  # noqa: B006  (counts across calls on purpose)
+    def model_for(step, how, inner=deps.model_for, seen=[]):  # noqa: B006  (counts across calls on purpose)
         seen.append(step)
         if len(seen) == 2:
             raise RuntimeError("something unforeseen with a secret in its message")
-        return inner(step)
+        return inner(step, how)
 
     # The second job breaks while its chain is put together.
     deps.model_for = model_for
@@ -257,7 +259,17 @@ def test_wires_the_worker_from_its_settings_without_calling_anyone():
     assert deps.has_key(FIRST) is True
     google = next(s for s in APPROVED.chain("text.generate", "staff") if s.provider == "google-ai-studio")
     assert deps.has_key(google) is False
-    assert type(deps.model_for(FIRST)).__name__ == "ChatGroq"
+    # Each task calls its models the way config/ai-tasks.json says.
+    how = deps.calls["text.generate"]
+    model = deps.model_for(FIRST, how)
+    assert type(model).__name__ == "ChatGroq"
+    assert (model.max_tokens, model.reasoning_effort, model.request_timeout) == (
+        how.max_output_tokens,
+        how.reasoning_effort,
+        how.timeout_seconds,
+    )
+    assert set(deps.calls) == set(APPROVED.chains) - {"image.concept"}
+    assert deps.pool is not None
     api.close()
 
 
@@ -291,3 +303,48 @@ def test_a_job_without_what_it_must_have_is_not_guessed_at(missing):
     del raw[missing]
     with pytest.raises(KeyError):
         ClaimedJob.from_api(raw)
+
+
+def test_a_task_calls_its_models_the_way_its_settings_say():
+    asked = []
+
+    def model_for(step, how):
+        asked.append(how)
+        return scripted("Words.")
+
+    deps = deps_with(scripted())
+    deps.model_for = model_for
+    deps.calls = {"text.generate": CallSettings(timeout_seconds=12, max_output_tokens=345, reasoning_effort="low")}
+    assert process(ClaimedJob.from_api(raw_job()), deps)["outcome"] == "ok"
+    assert asked[0] == CallSettings(timeout_seconds=12, max_output_tokens=345, reasoning_effort="low")
+    # A task without settings of its own gets the usual ones.
+    deps.calls = {}
+    process(ClaimedJob.from_api(raw_job()), deps)
+    assert asked[-1] == CallSettings()
+
+
+def test_the_shared_allowance_is_asked_before_every_call_and_a_used_up_one_ends_by_hand():
+    taken = []
+    pool = Pool(per_minute={"groq": 5, "google-ai-studio": 5}, take_daily=lambda p: taken.append(p) or True)
+    report = process(ClaimedJob.from_api(raw_job()), deps_with(scripted("Words."), pool=pool))
+    assert report["outcome"] == "ok" and taken == ["groq"]
+    # Today's allowance is used up at every provider: nobody is called, and the reason says so.
+    groq = scripted("never asked")
+    used_up = Pool(per_minute={"groq": 5, "google-ai-studio": 5}, take_daily=lambda p: False)
+    report = process(ClaimedJob.from_api(raw_job()), deps_with(groq, pool=used_up))
+    assert (report["outcome"], report["reason"], report["calls"]) == ("final", "pool_used", [])
+    assert groq.seen == []
+
+
+def test_a_job_is_handed_back_when_the_allowance_cannot_be_asked_about():
+    def away(provider):
+        raise ApiError("the API could not be reached: ConnectError")
+
+    api = StubApi([raw_job(id="a")])
+    groq = scripted("never asked")
+    assert (
+        drain(api, deps_with(groq, pool=Pool(per_minute={"groq": 5, "google-ai-studio": 5}, take_daily=away))) == 1
+    )
+    # Not sent to the manual path for something that is the API's trouble: handed back to be tried again.
+    assert api.finished == [] and api.released == [("a", "tenant-1", "ApiError")]
+    assert groq.seen == []

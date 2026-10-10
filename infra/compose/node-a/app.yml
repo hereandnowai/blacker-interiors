@@ -63,6 +63,11 @@ x-backend-env: &backend-env
   # AI (ADR-0011, ADR-0012). What lets the Python AI worker into the API. Empty means the API has no address for
   # it at all, which is how it is until the `ai-worker` service below is wanted. See docs/runbooks/ai.md.
   AI_WORKER_TOKEN: ${AI_WORKER_TOKEN:-}
+  AI_GROQ_DAILY_CALLS: ${AI_GROQ_DAILY_CALLS:-800}
+  AI_GOOGLE_DAILY_CALLS: ${AI_GOOGLE_DAILY_CALLS:-800}
+  AI_FLOORPLAN_MONTHLY_CAP: ${AI_FLOORPLAN_MONTHLY_CAP:-60}
+  AI_TEXT_MONTHLY_CAP: ${AI_TEXT_MONTHLY_CAP:-300}
+  AI_MODERATION_MONTHLY_CAP: ${AI_MODERATION_MONTHLY_CAP:-600}
 services:
   api:
     <<: *service
@@ -127,6 +132,8 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       AI_POLL_SECONDS: ${AI_POLL_SECONDS:-30}
+      AI_GROQ_MINUTE_CALLS: ${AI_GROQ_MINUTE_CALLS:-20}
+      AI_GOOGLE_MINUTE_CALLS: ${AI_GOOGLE_MINUTE_CALLS:-10}
       LANGSMITH_TRACING: "false"
     depends_on:
       api: { condition: service_healthy }

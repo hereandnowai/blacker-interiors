@@ -21,6 +21,7 @@ from .breaker import CircuitBreaker
 from .metering import Call, UsageRecorder
 from .parsing import InvalidOutput, parse_as, text_of
 from .policy import JobContext, select
+from .pool import Pool
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -38,6 +39,10 @@ class RouterResult[T: BaseModel]:
     calls: list[Call] = field(default_factory=list)
 
 
+class HeldBack(Exception):
+    """A step that was not called because the provider's shared allowance has no room for it now."""
+
+
 def breaker_key(step: Step) -> str:
     return f"{step.provider}:{step.model}"
 
@@ -53,12 +58,15 @@ def run_task[T: BaseModel](
     schema: type[T] | None = None,
     repair: ChatPromptTemplate | None = None,
     has_key: Callable[[Step], bool] | None = None,
+    pool: Pool | None = None,
 ) -> RouterResult[T]:
     """Runs a task for a job. `schema` is what the answer must be; without one the answer is plain text.
 
     `repair`, when given, is tried once with the same model after an answer that is not what was asked for: it
     is handed the answer and what was wrong with it. `has_key` says whether a step can be called at all: a
-    provider this installation has no key for is left out, as if it were not in the chain.
+    provider this installation has no key for is left out, as if it were not in the chain. `pool` is asked just
+    before every call whether the provider's shared allowance has room for it; a step it holds back is passed
+    over, and a model the provider rate-limited is reported to it.
     """
     selection = select(approved, job)
     final = approved.finals.get(job.task, "manual")
@@ -77,11 +85,24 @@ def run_task[T: BaseModel](
 
     recorder = UsageRecorder()
     answered: dict[str, Any] = {}
+    held: list[str] = []
+    broken: list[Exception] = []
 
     def runnable_for(step: Step) -> Runnable:
         model = model_for(step).with_config(metadata={"provider": step.provider, "model": step.model})
 
         def run(values: dict[str, Any], config: RunnableConfig) -> Any:
+            if broken:
+                raise broken[0]
+            if pool is not None:
+                try:
+                    why = pool.enter(step)
+                except Exception as err:  # noqa: BLE001  (kept, and raised again once the chain has unwound)
+                    broken.append(err)
+                    raise
+                if why:
+                    held.append(why)
+                    raise HeldBack(why)
             message = (prompt | model).invoke(values, config)
             repaired = False
             if schema is None:
@@ -113,6 +134,13 @@ def run_task[T: BaseModel](
         value = chain.invoke(inputs, {"callbacks": [recorder]})
     except Exception:  # noqa: BLE001  (whatever the last model raised, the person gets the final path)
         value = None
+    if broken:
+        # The allowance could not be asked about (the API was away): not a reason to send the person to the manual
+        # path. The job is handed back and tried again.
+        raise broken[0]
+    for call in recorder.calls:
+        if pool is not None and call.error_class == "rate_limited":
+            pool.rate_limited(Step(call.provider, call.model))
     for call in recorder.calls:
         key = f"{call.provider}:{call.model}"
         if call.outcome == "ok":
@@ -124,7 +152,8 @@ def run_task[T: BaseModel](
         return RouterResult(
             "final",
             final=final,
-            blocked="all_failed",
+            # Nobody was called at all: say what held the calls back rather than "all failed".
+            blocked=held[-1] if held and not recorder.calls else "all_failed",
             region_excluded=selection.region_excluded,
             calls=recorder.calls,
         )

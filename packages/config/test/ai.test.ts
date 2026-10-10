@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   AI_JOB_STATUSES,
+  AI_REFUSALS,
   AI_OUTCOMES,
   AI_TASKS,
   PROMPT_VERSION,
   aiCallSchema,
   finishAiJobSchema,
   releaseAiJobSchema,
+  takeAiPoolSchema,
 } from "../src/ai.js";
 import { loadAllowlist, repoAllowlistPath } from "../src/ai-allowlist.js";
 
@@ -60,6 +62,13 @@ describe("AI job rules", () => {
     expect(finishAiJobSchema.parse(final)).toMatchObject({ finalPath: "manual", reason: "no_provider" });
     expect(finishAiJobSchema.safeParse({ tenantId: TENANT, outcome: "final" }).success).toBe(false);
     expect(finishAiJobSchema.safeParse({ ...final, finalPath: "Do it by hand" }).success).toBe(false);
+  });
+
+  it("counts a call against one of the two providers only", () => {
+    expect(takeAiPoolSchema.parse({ provider: "groq" })).toEqual({ provider: "groq" });
+    expect(takeAiPoolSchema.safeParse({ provider: "elsewhere" }).success).toBe(false);
+    expect(takeAiPoolSchema.safeParse({ provider: "groq", units: 5 }).success).toBe(false);
+    expect(AI_REFUSALS).toContain("allowance_used");
   });
 
   it("takes a short note of what broke when a job is handed back", () => {

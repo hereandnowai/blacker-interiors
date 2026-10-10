@@ -97,3 +97,12 @@ def test_a_refusal_is_not_asked_again():
     api, _ = api_with(lambda request: httpx.Response(404, json={"error": {"code": "not_found"}}))
     with pytest.raises(ApiError, match="404 not_found"):
         api.claim()
+
+
+def test_asks_for_a_call_s_worth_of_the_shared_allowance():
+    answers = [{"allowed": True, "used": 1, "cap": 2}, {"allowed": False, "used": 2, "cap": 2}]
+    api, seen = api_with(lambda request: httpx.Response(200, json=answers.pop(0)))
+    assert api.take("groq") is True
+    assert api.take("groq") is False
+    assert seen[0].url.path == "/internal/ai/pool"
+    assert json.loads(seen[0].content) == {"provider": "groq"}

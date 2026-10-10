@@ -452,6 +452,7 @@ export {
   aiCallSchema,
   finishAiJobSchema,
   releaseAiJobSchema,
+  takeAiPoolSchema,
   type AiCall,
   type AiJobStatus,
   type AiOutcome,
@@ -460,4 +461,5 @@ export {
   type AiTask,
   type FinishAiJobInput,
   type ReleaseAiJobInput,
+  type TakeAiPoolInput,
 } from "./ai.js";

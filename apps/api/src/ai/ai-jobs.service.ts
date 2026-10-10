@@ -14,8 +14,10 @@ import {
 } from "@designos/config";
 import {
   answerAiJobFrom,
+  consumeQuota,
   createAiJob,
   findSameAiAnswer,
+  notifyQuotaWarning,
   refuseAiJob,
   type AiJobRow,
   type NewAiJob,
@@ -105,6 +107,15 @@ export class AiJobs {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
+  /** How many jobs of a task a workspace may have answered in a month. */
+  monthlyCap(task: AiTask): number {
+    return task === "floorplan.read"
+      ? this.env.AI_FLOORPLAN_MONTHLY_CAP
+      : task === "text.generate"
+        ? this.env.AI_TEXT_MONTHLY_CAP
+        : this.env.AI_MODERATION_MONTHLY_CAP;
+  }
+
   /** What a task falls back to when nobody answers (manual, feature hidden, held for staff). */
   finalPath(task: AiTask): string {
     return this.approved.chains[task]?.final ?? "manual";
@@ -147,7 +158,34 @@ export class AiJobs {
               : null;
       if (refusal) return refuseAiJob(tx, { ...job, finalPath: this.finalPath(q.task), reason: refusal });
       const same = await findSameAiAnswer(tx, { task: q.task, inputHash: job.inputHash });
-      return same ? answerAiJobFrom(tx, job, same) : createAiJob(tx, job);
+      if (same) return answerAiJobFrom(tx, job, same);
+      // The workspace's allowance for the month, counted only for a question that would really be asked.
+      const period = new Date().toISOString().slice(0, 7);
+      const quota = await consumeQuota(tx, {
+        tenantId,
+        scope: "ai",
+        key: q.task,
+        period,
+        cap: this.monthlyCap(q.task),
+      });
+      if (!quota.allowed)
+        return refuseAiJob(tx, { ...job, finalPath: this.finalPath(q.task), reason: "allowance_used" });
+      // Those who look after the workspace are told once at 80%, and once when the last one is used.
+      const usedUp = quota.used === quota.cap;
+      if (quota.crossed80 || usedUp) {
+        await tx.audit_events.create({
+          data: {
+            tenant_id: tenantId,
+            actor_kind: "system",
+            action: usedUp ? "system.quota.used_up" : "system.quota.80_percent",
+            entity_type: "quota",
+            entity_id: `ai:${q.task}:${period}`,
+            after: { used: quota.used, cap: quota.cap },
+          },
+        });
+        await notifyQuotaWarning(tx, { scope: "ai", key: q.task, used: quota.used, cap: quota.cap });
+      }
+      return createAiJob(tx, job);
     });
     if (made.status === "waiting") {
       // The rows are the queue; this only wakes the worker. If the wake-up is lost, its regular look finds the job.

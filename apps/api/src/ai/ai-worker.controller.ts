@@ -1,4 +1,12 @@
-import { Controller, HttpCode, Inject, Param, Post, UnprocessableEntityException } from "@nestjs/common";
+import {
+  Controller,
+  HttpCode,
+  Inject,
+  Logger,
+  Param,
+  Post,
+  UnprocessableEntityException,
+} from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import {
   AI_AUDIENCES,
@@ -6,17 +14,20 @@ import {
   approvedModelRefs,
   finishAiJobSchema,
   releaseAiJobSchema,
+  takeAiPoolSchema,
   type Allowlist,
+  type Env,
   type FinishAiJobInput,
   type ReleaseAiJobInput,
+  type TakeAiPoolInput,
 } from "@designos/config";
-import { claimNextAiJob, finishAiJob, releaseAiJob, type Db } from "@designos/db";
+import { claimNextAiJob, consumePoolQuota, finishAiJob, releaseAiJob, type Db } from "@designos/db";
 import { z } from "zod";
 import { AiWorkerOnly } from "../auth/access.js";
 import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
 import { ZodValidationPipe } from "../common/zod.js";
 import { requestContext } from "../tenancy/tenant-context.js";
-import { AI_ALLOWLIST, DB } from "../tokens.js";
+import { AI_ALLOWLIST, DB, ENV } from "../tokens.js";
 
 const idParam = new ZodValidationPipe(z.uuid());
 
@@ -51,10 +62,12 @@ const claimView = z.object({
 @Controller("internal/ai")
 export class AiWorkerController {
   private readonly refs: ReadonlySet<string>;
+  private readonly log = new Logger("AiPool");
 
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(AI_ALLOWLIST) approved: Allowlist,
+    @Inject(ENV) private readonly env: Env,
   ) {
     this.refs = approvedModelRefs(approved);
   }
@@ -82,6 +95,31 @@ export class AiWorkerController {
       return taken;
     });
     return { job };
+  }
+
+  /**
+   * One call's worth of a provider's daily allowance, shared by every workspace (the platform has one account at
+   * each provider). The worker asks before it calls; when the day's allowance is used up it does not call. The
+   * counter belongs to no workspace, so it is kept with the platform role.
+   */
+  @Post("pool")
+  @HttpCode(200)
+  @ApiZodBody(takeAiPoolSchema)
+  async pool(
+    @ZodBody(takeAiPoolSchema) body: TakeAiPoolInput,
+  ): Promise<{ allowed: boolean; used: number; cap: number }> {
+    const cap = body.provider === "groq" ? this.env.AI_GROQ_DAILY_CALLS : this.env.AI_GOOGLE_DAILY_CALLS;
+    const period = new Date().toISOString().slice(0, 10);
+    const quota = await this.db.asPlatform(
+      "the AI worker counts a call against the shared daily allowance",
+      (tx) => consumePoolQuota(tx, { scope: "ai", key: body.provider, period, cap }),
+    );
+    if (quota.crossed80)
+      this.log.warn(
+        { provider: body.provider, used: quota.used, cap: quota.cap },
+        "the AI allowance for the whole installation is at 80% for today",
+      );
+    return { allowed: quota.allowed, used: quota.used, cap: quota.cap };
   }
 
   /**

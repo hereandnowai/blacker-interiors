@@ -1,0 +1,8 @@
+{
+  "$comment": "How each AI task calls its models: how long it may take, how much it may write and how hard it thinks. No model is named here; which models are called, and in which order, is in ai-models.allowlist.json alone (Rule 3). Read by apps/ai-worker.",
+  "tasks": {
+    "floorplan.read": { "timeoutSeconds": 90, "maxOutputTokens": 4000, "reasoningEffort": "high" },
+    "text.generate": { "timeoutSeconds": 30, "maxOutputTokens": 800, "reasoningEffort": "low" },
+    "moderation.check": { "timeoutSeconds": 30, "maxOutputTokens": 400, "reasoningEffort": "low" }
+  }
+}

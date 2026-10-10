@@ -176,6 +176,19 @@ export const envSchema = z
      * exist. A long random text, the same in the worker's settings; it is not a provider's key.
      */
     AI_WORKER_TOKEN: z.string().min(32).max(200).optional(),
+    /**
+     * How many jobs of each task a workspace may have answered in a calendar month (UTC). They only ration what the
+     * free tiers allow; at the cap the task goes on by hand (PRD 7.6). An answer taken from an earlier one is free.
+     */
+    AI_FLOORPLAN_MONTHLY_CAP: z.coerce.number().int().min(0).max(100_000).default(60),
+    AI_TEXT_MONTHLY_CAP: z.coerce.number().int().min(0).max(100_000).default(300),
+    AI_MODERATION_MONTHLY_CAP: z.coerce.number().int().min(0).max(100_000).default(600),
+    /**
+     * How many calls a day (UTC) the whole installation may make to each provider with the platform's one account
+     * there. Set them below what the provider's console shows for the free tier.
+     */
+    AI_GROQ_DAILY_CALLS: z.coerce.number().int().min(0).max(1_000_000).default(800),
+    AI_GOOGLE_DAILY_CALLS: z.coerce.number().int().min(0).max(1_000_000).default(800),
     /** Where the prompt files are, when not in `packages/ai/prompts` (tests). */
     AI_PROMPTS_DIR: z.string().min(1).optional(),
     /**

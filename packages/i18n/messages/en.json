@@ -904,7 +904,10 @@
       "email_send": "E-mails sent today: {used} of {cap} used. When they run out, notifications still show here in the app.",
       "other": "{used} of {cap} used.",
       "render_draft": "Draft renders today: {used} of {cap} used. When they run out, a picture can still be taken of the 3D view.",
-      "render_final": "Final renders today: {used} of {cap} used. When they run out, quick drafts and pictures of the 3D view still work."
+      "render_final": "Final renders today: {used} of {cap} used. When they run out, quick drafts and pictures of the 3D view still work.",
+      "ai_text": "Texts written by AI this month: {used} of {cap} used. When they run out, texts are written by hand.",
+      "ai_floorplan": "Floor plans read by AI this month: {used} of {cap} used. When they run out, plans are entered by hand.",
+      "ai_moderation": "Uploads checked by AI this month: {used} of {cap} used. When they run out, staff check them."
     },
     "email": {
       "subject": {

@@ -88,7 +88,13 @@ const consent = (email: string, decision: "granted" | "declined") =>
 
 beforeAll(async () => {
   h = await startApp({
-    env: { AI_WORKER_TOKEN: TOKEN, AI_PROMPTS_DIR: PROMPTS },
+    // Small allowances, so that the end of each can be reached.
+    env: {
+      AI_WORKER_TOKEN: TOKEN,
+      AI_PROMPTS_DIR: PROMPTS,
+      AI_MODERATION_MONTHLY_CAP: "5",
+      AI_GROQ_DAILY_CALLS: "3",
+    },
     configure: (b) => b.overrideProvider(JOB_QUEUE).useValue(queue),
   });
   await h.addUser(DESIGNER, "Deepa Designer", "blacker", "designer");
@@ -97,6 +103,8 @@ beforeAll(async () => {
     tenants.set(row.slug as string, row.id as string);
   const approved = h.app.get<Allowlist>(AI_ALLOWLIST);
   [first = "", second = ""] = approved.providers.groq.models;
+  // The counters start from nothing, whatever an earlier run left.
+  await h.pool.query("DELETE FROM platform.quota_counters WHERE scope = 'ai'");
   await drain();
 });
 
@@ -453,6 +461,81 @@ describe("asking AI", () => {
       "waiting",
       "waiting",
       "failed",
+    ]);
+  });
+
+  it("stops at the workspace's allowance for the month, and says so at 80% and when the last one is used", async () => {
+    const counter = (key: string) =>
+      h.pool
+        .query(
+          "SELECT used::int, cap::int FROM platform.quota_counters WHERE scope = 'ai' AND key = $1 AND tenant_id = $2",
+          [key, tenants.get("blacker")],
+        )
+        .then((r) => r.rows[0] as { used: number; cap: number } | undefined);
+    // An answer taken from an earlier one costs nothing.
+    const before = await counter("text.generate");
+    expect((await ask(DESIGNER)).outcome).toBe("cached");
+    expect(await counter("text.generate")).toEqual(before);
+
+    await h.pool.query("DELETE FROM platform.quota_counters WHERE scope = 'ai' AND key = 'moderation.check'");
+    const since = (await h.pool.query("SELECT now() AS at")).rows[0].at as Date;
+    const check = (n: number) =>
+      ask(DESIGNER, {
+        task: "moderation.check",
+        promptVersion: "moderation.v1",
+        input: { room: `Upload ${RUN} ${String(n)}` },
+      });
+    for (const n of [1, 2, 3, 4, 5]) expect((await check(n)).status).toBe("waiting");
+    expect(await counter("moderation.check")).toEqual({ used: 5, cap: 5 });
+    const refused = await check(6);
+    expect(refused).toMatchObject({ status: "final", finalPath: "staff_review", reason: "allowance_used" });
+    expect(await counter("moderation.check")).toEqual({ used: 5, cap: 5 });
+    // Told twice, to those who look after the workspace: at four of five, and at five of five.
+    const told = await h.pool.query(
+      `SELECT DISTINCT detail FROM app.notifications
+        WHERE kind = 'quota_warning' AND subject = 'ai:moderation.check' AND created_at >= $1 ORDER BY detail`,
+      [since],
+    );
+    expect(told.rows.map((r) => r.detail)).toEqual([
+      { used: 4, cap: 5 },
+      { used: 5, cap: 5 },
+    ]);
+    const audit = await h.pool.query(
+      `SELECT action, after FROM app.audit_events
+        WHERE entity_type = 'quota' AND entity_id LIKE 'ai:moderation.check:%' AND created_at >= $1 ORDER BY created_at`,
+      [since],
+    );
+    expect(audit.rows).toEqual([
+      { action: "system.quota.80_percent", after: { used: 4, cap: 5 } },
+      { action: "system.quota.used_up", after: { used: 5, cap: 5 } },
+    ]);
+    await drain();
+  });
+
+  it("counts every call against the provider's allowance that all workspaces share", async () => {
+    await worker("/pool", null).send({ provider: "groq" }).expect(404);
+    await worker("/pool").send({ provider: "elsewhere" }).expect(400);
+    for (const used of [1, 2, 3])
+      expect((await worker("/pool").send({ provider: "groq" }).expect(200)).body).toEqual({
+        allowed: true,
+        used,
+        cap: 3,
+      });
+    expect((await worker("/pool").send({ provider: "groq" }).expect(200)).body).toEqual({
+      allowed: false,
+      used: 3,
+      cap: 3,
+    });
+    // The other provider has its own.
+    const google = await worker("/pool").send({ provider: "google-ai-studio" }).expect(200);
+    expect(google.body).toMatchObject({ allowed: true, used: 1 });
+    // The counter belongs to no workspace.
+    const rows = await h.pool.query(
+      "SELECT tenant_id, key, used::int FROM platform.quota_counters WHERE scope = 'ai' AND tenant_id IS NULL ORDER BY key",
+    );
+    expect(rows.rows).toEqual([
+      { tenant_id: null, key: "google-ai-studio", used: 1 },
+      { tenant_id: null, key: "groq", used: 3 },
     ]);
   });
 

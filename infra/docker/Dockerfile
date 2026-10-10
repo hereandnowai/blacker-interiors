@@ -93,7 +93,8 @@ FROM python:3.12-slim-bookworm AS ai-worker
 ARG UV_VERSION=0.11.12
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOME=/tmp \
     UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/repo/apps/ai-worker/.venv \
-    AI_ALLOWLIST_PATH=/repo/config/ai-models.allowlist.json AI_PROMPTS_DIR=/repo/packages/ai/prompts \
+    AI_ALLOWLIST_PATH=/repo/config/ai-models.allowlist.json AI_TASKS_PATH=/repo/config/ai-tasks.json \
+    AI_PROMPTS_DIR=/repo/packages/ai/prompts \
     LANGSMITH_TRACING=false
 RUN pip install --no-cache-dir "uv==${UV_VERSION}"
 WORKDIR /repo/apps/ai-worker
@@ -101,7 +102,7 @@ COPY apps/ai-worker/pyproject.toml apps/ai-worker/uv.lock apps/ai-worker/.python
 RUN uv sync --frozen --no-dev --no-install-project --no-cache
 COPY apps/ai-worker/src ./src
 RUN uv sync --frozen --no-dev --no-cache --compile-bytecode
-COPY config/ai-models.allowlist.json /repo/config/ai-models.allowlist.json
+COPY config/ai-models.allowlist.json config/ai-tasks.json /repo/config/
 COPY packages/ai/prompts /repo/packages/ai/prompts
 USER nobody
 CMD [".venv/bin/python", "-m", "designos_ai_worker.main"]

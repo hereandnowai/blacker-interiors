@@ -69,5 +69,12 @@ class Api:
         body = {"tenantId": tenant_id, "error": (error or "error")[:500]}
         return self._post(f"/jobs/{job_id}/release", body).get("status")
 
+    def take(self, provider: str) -> bool:
+        """One call's worth of a provider's daily allowance, which every workspace shares.
+
+        False when the day's allowance is used up.
+        """
+        return bool(self._post("/pool", {"provider": provider}).get("allowed"))
+
     def close(self) -> None:
         self._client.close()

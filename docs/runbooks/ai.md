@@ -30,6 +30,13 @@ If any is not true, the job ends at once on the manual path and says why. Nobody
 | `GROQ_API_KEY` | AI worker only | Your Groq key (free tier, Zero Data Retention switched on in the Groq console). |
 | `GOOGLE_API_KEY` | AI worker only | Your Google AI Studio key. Leave it out and Google AI Studio is never called. |
 | `AI_POLL_SECONDS` | AI worker | How often it looks for waiting jobs when nothing woke it. Default 30. |
+| `AI_GROQ_MINUTE_CALLS`, `AI_GOOGLE_MINUTE_CALLS` | AI worker | Calls a minute to each provider, for all workspaces together. Defaults 20 and 10. When the minute is full the worker waits; nothing is refused. |
+| `AI_GROQ_DAILY_CALLS`, `AI_GOOGLE_DAILY_CALLS` | API | Calls a day (UTC) to each provider, for all workspaces together. Default 800 each. When the day is used up the provider is not called. |
+| `AI_FLOORPLAN_MONTHLY_CAP`, `AI_TEXT_MONTHLY_CAP`, `AI_MODERATION_MONTHLY_CAP` | API | What one workspace may use in a month (UTC). Defaults 60, 300 and 600. |
+
+Set the four provider numbers a little below what each provider's console shows for your free account (question
+P3-Q18 in `docs/plans/phase-3.md`). How long a task may take and how much it may write is in
+`config/ai-tasks.json`; that file names no model.
 
 Keys are never put in chat, in git or in a log. The API, the ordinary worker and the web app never see a
 provider's key.
@@ -97,6 +104,9 @@ settings file and deploy: from then on every job ends at once on the manual path
 | The worker's log says "looking for jobs failed: the API answered 404" | The token differs between the API and the worker, or the API has none. |
 | "the API could not be reached" | The API is restarting or down. The worker tries again by itself. |
 | Jobs end with the reason `no_key` | The worker has no key for any provider the job may use. |
+| Jobs end with `allowance_used` | The workspace has used its month's allowance for that task. It is told at 80% and at 100%. |
+| Jobs end with `pool_used` | The day's shared allowance at every provider the job may use is used up. It starts again at midnight UTC. |
+| Jobs end with `rate_limited` | The provider said "too many" within the last minute for every model the job may use. |
 | Jobs end with `all_failed` | Every model that could be asked failed (rate limit, time-out). `app.ai_usage` shows each try. |
 | Jobs stay "running" | The worker died in the middle. After 15 minutes the job is handed out again, three times at most. |
 | The API refuses a report with `unapproved_model` | The worker named a model that is not in the approved file. This must never happen; stop the worker and look. |

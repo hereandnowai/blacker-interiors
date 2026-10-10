@@ -13,11 +13,12 @@ import signal
 
 from bullmq import Worker
 
-from . import allowlist
+from . import allowlist, calls
 from .api import Api
 from .breaker import CircuitBreaker
 from .loop import Waker
 from .models import build_chat_model
+from .pool import Pool
 from .settings import Settings, SettingsError, load
 from .worker import Deps, drain
 
@@ -29,10 +30,12 @@ def wire(settings: Settings) -> tuple[Api, Deps]:
     api = Api(settings.api_url, host=settings.platform_host, token=settings.worker_token)
     deps = Deps(
         approved=approved,
-        model_for=lambda step: build_chat_model(approved, step, keys=settings.keys),
+        model_for=lambda step, how: build_chat_model(approved, step, keys=settings.keys, settings=how),
         has_key=lambda step: bool(settings.keys.get(step.provider)),
         breaker=CircuitBreaker(),
         prompts_dir=settings.prompts_dir,
+        calls=calls.load(settings.tasks_path),
+        pool=Pool(per_minute=settings.per_minute, take_daily=api.take),
     )
     return api, deps
 

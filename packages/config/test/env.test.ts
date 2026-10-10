@@ -189,4 +189,19 @@ describe("the AI worker's way in", () => {
     expect(loadEnv({ ...base, AI_WORKER_TOKEN: "t".repeat(40) }).AI_WORKER_TOKEN).toHaveLength(40);
     expect(() => loadEnv({ ...base, AI_WORKER_TOKEN: "short" })).toThrow();
   });
+
+  it("has an allowance for every task and every provider, which a setting can change", () => {
+    const usual = loadEnv({ ...base });
+    expect([
+      usual.AI_FLOORPLAN_MONTHLY_CAP,
+      usual.AI_TEXT_MONTHLY_CAP,
+      usual.AI_MODERATION_MONTHLY_CAP,
+    ]).toEqual([60, 300, 600]);
+    expect([usual.AI_GROQ_DAILY_CALLS, usual.AI_GOOGLE_DAILY_CALLS]).toEqual([800, 800]);
+    expect(loadEnv({ ...base, AI_TEXT_MONTHLY_CAP: "0", AI_GROQ_DAILY_CALLS: "25" })).toMatchObject({
+      AI_TEXT_MONTHLY_CAP: 0,
+      AI_GROQ_DAILY_CALLS: 25,
+    });
+    expect(() => loadEnv({ ...base, AI_GOOGLE_DAILY_CALLS: "-1" })).toThrow();
+  });
 });

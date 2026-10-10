@@ -87819,6 +87819,44 @@
         ]
       }
     },
+    "/internal/ai/pool": {
+      "post": {
+        "operationId": "AiWorkerController_pool",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "groq",
+                      "google-ai-studio"
+                    ]
+                  }
+                },
+                "required": [
+                  "provider"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ai-worker"
+        ]
+      }
+    },
     "/internal/ai/jobs/{id}/finish": {
       "post": {
         "operationId": "AiWorkerController_finish",

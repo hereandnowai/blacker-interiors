@@ -171,7 +171,6 @@ test("sales builds a quote from the catalogue, sees it worked out while typing, 
  */
 test("a discount above the limit sends the quote for approval instead of out", async ({ page }) => {
   await signIn(page, USERS.estimator);
-  await page.waitForURL(/\/t\/blacker$/);
   await page.goto(quoteUrl);
   const steps = page.getByRole("region", { name: "Next steps" });
   await expect(steps.getByRole("button", { name: "Issue the quote" })).toBeEnabled();
@@ -236,7 +235,6 @@ test("it is issued, changed in a new version that is compared with the first, an
   page,
 }) => {
   await signIn(page, USERS.estimator);
-  await page.waitForURL(/\/t\/blacker$/);
   // The author was told what was decided.
   await page.goto("/t/blacker/notifications?show=unread");
   await expect(
@@ -355,7 +353,9 @@ test("the owner sets the quote number prefix, the validity and the discount limi
   await page.getByRole("button", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 
-  // Back to the default, which the other tests count on.
+  // Back to the default, which the other tests count on. (Opened afresh, so that "Saved." is this save's.)
+  await page.goto("/t/blacker/settings/quotes");
+  await expect(page.getByText("Saved.", { exact: true })).toHaveCount(0);
   await page.getByLabel("Days a new quote is valid").fill("15");
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();

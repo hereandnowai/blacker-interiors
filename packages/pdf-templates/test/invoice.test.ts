@@ -180,4 +180,24 @@ describe("the invoice as a page", () => {
     expect(html).not.toContain("<img src=x");
     expect(html).toContain("&lt;b&gt;Advance&lt;/b&gt;");
   });
+
+  it("is a credit note under its own heading, against the invoice it takes back, with the reason", () => {
+    const words = text(
+      page({
+        kind: "credit_note",
+        number: "CN/26-27/0001",
+        against: { number: "INV/26-27/0001", date: "2026-10-10", reason: "The loft was left out" },
+        dueDate: null,
+        upi: null,
+        bank: null,
+        notes: null,
+      }),
+    );
+    expect(words).toContain("CREDIT NOTE");
+    expect(words).toContain("Credit note no.: CN/26-27/0001");
+    expect(words).toContain("Against invoice: INV/26-27/0001 (10 October 2026)");
+    expect(words).toContain("Reason The loft was left out");
+    expect(words).not.toContain("Invoice no.:");
+    expect(words).not.toContain("Scan to pay");
+  });
 });

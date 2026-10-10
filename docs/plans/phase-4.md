@@ -230,4 +230,13 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   invoice to zero"). What is paid is not credited (P4-Q19, new). Migration `0034_credit_notes.sql`,
   `packages/db/src/credit-notes.ts`, `POST /invoices/:id/credit-notes`, and the credit notes on the invoice's
   Payments card. Still to come in S6: the receipt and the credit note as PDFs, and retention.
+- 2026-10-10, S6 part 3, receipts and credit notes as PDFs (done in code): a **receipt** (who paid how much, how,
+  on which day, the reference, for which invoice; `ReceiptDocument`) and a **credit note** (laid out as the invoice
+  it takes back, under its own heading, with the invoice's number and the reason, its amounts as amounts of more
+  than nothing). Both are printed through `document-pdf` (kinds `receipt` and `credit_note`, migration `0035`).
+  The part every printed document shares in the API (ask, where it stands, hand out the file, forget a damaged
+  one) is one service now, `apps/api/src/common/printed-documents.ts`; the quote's, the contract's and the
+  invoice's endpoints still carry their own copy and can move to it later. Each payment and each credit note on
+  the invoice page has a "PDF" button. With this, all four documents of PRD M10 exist: proforma, tax invoice,
+  receipt, credit note. Still to come in S6: retention.
 

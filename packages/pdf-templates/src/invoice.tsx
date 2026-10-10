@@ -15,8 +15,10 @@ import { Band, DOCUMENT_CSS, Foot, type Letterhead } from "./letterhead.js";
 export interface InvoiceDocumentInput {
   locale: Locale;
   letterhead: Letterhead;
-  kind: "tax_invoice" | "proforma";
+  kind: "tax_invoice" | "proforma" | "credit_note";
   number: string;
+  /** For a credit note: the invoice it takes back, and why. Its amounts are given as amounts of more than nothing. */
+  against?: { number: string; date: string; reason: string } | null;
   /** The invoice's date and the day it falls due (`2026-10-10`). */
   issueDate: string;
   dueDate: string | null;
@@ -140,7 +142,7 @@ export function InvoiceDocument({ input }: { input: InvoiceDocumentInput }) {
             </div>
             <div className="facts">
               <div>
-                {t.number}: {ltr(input.number)}
+                {input.kind === "credit_note" ? t.creditNumber : t.number}: {ltr(input.number)}
               </div>
               <div>
                 {t.date}: {date(input.issueDate)}
@@ -148,6 +150,11 @@ export function InvoiceDocument({ input }: { input: InvoiceDocumentInput }) {
               {input.dueDate ? (
                 <div>
                   {t.due}: {date(input.dueDate)}
+                </div>
+              ) : null}
+              {input.against ? (
+                <div>
+                  {t.againstInvoice}: {ltr(input.against.number)} ({date(input.against.date)})
                 </div>
               ) : null}
               <div>
@@ -230,6 +237,13 @@ export function InvoiceDocument({ input }: { input: InvoiceDocumentInput }) {
                 </div>
               ) : null}
             </section>
+          ) : null}
+
+          {input.against ? (
+            <div className="block">
+              <h2>{t.reason}</h2>
+              <p dir="auto">{input.against.reason}</p>
+            </div>
           ) : null}
 
           {input.notes ? (

@@ -63,6 +63,13 @@ export async function findCreditNotes(tx: TenantTx, invoiceId: string): Promise<
   return rows.map(toRow);
 }
 
+/** One credit note by its id; null when it is not there. */
+export async function getCreditNote(tx: TenantTx, id: string): Promise<CreditNoteRow | null> {
+  assertUuid(id, "credit note id");
+  const rows = await tx.$queryRaw<Raw[]>`SELECT ${COLUMNS} FROM app.credit_notes WHERE id = ${id}::uuid`;
+  return rows[0] ? toRow(rows[0]) : null;
+}
+
 /**
  * Issues a credit note for an invoice the caller holds locked: it gets the next number of its series in the period
  * (through `number`, which is handed the count), and the invoice is set to the state the caller worked out.

@@ -67,6 +67,7 @@ export {
   createCreditNote,
   CREDIT_NOTE_COUNTER_KEY,
   findCreditNotes,
+  getCreditNote,
   type CreditNoteRow,
 } from "./credit-notes.js";
 export {

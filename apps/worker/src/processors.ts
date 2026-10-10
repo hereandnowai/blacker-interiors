@@ -36,9 +36,11 @@ import {
   renderContractHtml,
   renderInvoiceHtml,
   renderQuoteHtml,
+  renderReceiptHtml,
   type ContractDocumentInput,
   type InvoiceDocumentInput,
   type QuoteDocumentInput,
+  type ReceiptDocumentInput,
 } from "@designos/pdf-templates";
 import type { JobData } from "./jobs.js";
 import { countPdfPages, type PdfPrinter } from "./pdf-printer.js";
@@ -495,6 +497,21 @@ const PAGES: Record<DocumentKind, (input: unknown, logo: string | null) => { htm
       const { document } = input as StoredInvoiceInput;
       return {
         html: renderInvoiceHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
+        locale: document.locale,
+      };
+    },
+    // A credit note is laid out as the invoice it takes back is, under its own heading.
+    credit_note: (input, logo) => {
+      const { document } = input as StoredInvoiceInput;
+      return {
+        html: renderInvoiceHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
+        locale: document.locale,
+      };
+    },
+    receipt: (input, logo) => {
+      const { document } = input as { document: ReceiptDocumentInput };
+      return {
+        html: renderReceiptHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
         locale: document.locale,
       };
     },

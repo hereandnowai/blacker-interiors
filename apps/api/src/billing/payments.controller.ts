@@ -25,6 +25,7 @@ import {
   financialYearOf,
   formatDocumentNumber,
   INVOICE_STATUSES,
+  invoiceDetailsSchema,
   PAYMENT_METHODS,
   recordPaymentSchema,
   safeFileName,
@@ -42,22 +43,35 @@ import {
   findInvoices,
   findPayments,
   findProjects,
+  getCreditNote,
   lockInvoice,
   recordPayment,
   voidPayment,
   type AttachmentRow,
+  type CreditNoteRow,
   type InvoiceRow,
   type PaymentRow,
   type TenantTx,
 } from "@designos/db";
+import { LOCALES, type Locale } from "@designos/i18n/locales";
+import { amountInWords, wordsSystemFor } from "@designos/i18n/words";
 import type { ObjectStore } from "@designos/integrations-storage";
+import type { InvoiceDocumentInput, ReceiptDocumentInput } from "@designos/pdf-templates";
 import { createHash, randomUUID } from "node:crypto";
 import type { Response } from "express";
 import { z } from "zod";
 import { RequirePermissions } from "../auth/access.js";
 import { AuditEntity } from "../audit/audit.decorators.js";
 import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
+import {
+  printedFileName,
+  PrintedDocuments,
+  printedView,
+  printRequest,
+  type PrintedView,
+} from "../common/printed-documents.js";
 import { ZodValidationPipe } from "../common/zod.js";
+import { readLetterhead } from "../letterhead/letterhead.controller.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 import { STORAGE } from "../tokens.js";
@@ -140,6 +154,7 @@ export class PaymentsController {
   constructor(
     @Inject(TenantDb) private readonly tdb: TenantDb,
     @Inject(STORAGE) private readonly storage: ObjectStore,
+    @Inject(PrintedDocuments) private readonly printed: PrintedDocuments,
   ) {}
 
   private viewer() {
@@ -641,5 +656,192 @@ export class PaymentsController {
     });
     await this.storage.delete(stale).catch(() => undefined);
     return view;
+  }
+
+  /** The language to print in, the letterhead, and what an issued invoice says about the firm and the client. */
+  private async printing(tx: TenantTx, invoice: InvoiceRow, asked: Locale | undefined) {
+    const details = invoiceDetailsSchema.safeParse(invoice.details);
+    if (!details.success || !invoice.number || !invoice.issueDate)
+      throw new ConflictException({ code: "invoice_not_issued", message: "The invoice was never issued" });
+    const tenant = await tx.tenants.findUnique({
+      where: { id: this.viewer().tenantId },
+      select: { default_locale: true, region: true },
+    });
+    const locale = asked ?? LOCALES.find((l) => l === tenant?.default_locale) ?? "en";
+    const { letterhead, logo } = await readLetterhead(tx);
+    return {
+      locale,
+      d: details.data,
+      number: invoice.number,
+      issueDate: invoice.issueDate,
+      letterhead: { name: details.data.seller.name, logo: null, ...letterhead },
+      logo: logo ? { key: logo.key, sha256: logo.sha256, contentType: logo.contentType } : null,
+      words: (minor: number): string =>
+        amountInWords(BigInt(minor), invoice.currency, wordsSystemFor(locale, tenant?.region ?? "")),
+    };
+  }
+
+  /** Asks for the receipt of a payment as a PDF. A payment that was taken back has no receipt to hand out. */
+  @RequirePermissions("invoices.read")
+  @AuditEntity({ type: "receipt_document" })
+  @Post("payments/:id/pdf")
+  @HttpCode(202)
+  @ApiZodBody(printRequest)
+  @ApiZodResponse(202, printedView, "Accepted")
+  async receiptPdf(
+    @Param("id", idParam) id: string,
+    @ZodBody(printRequest) body: z.infer<typeof printRequest>,
+  ): Promise<PrintedView> {
+    return this.tdb.run(async (tx) => {
+      const { payment, invoice } = await this.payment(tx, id);
+      if (payment.voidedAt) {
+        throw new ConflictException({ code: "payment_voided", message: "This payment was taken back" });
+      }
+      const p = await this.printing(tx, invoice, body.locale);
+      const document: ReceiptDocumentInput = {
+        locale: p.locale,
+        letterhead: p.letterhead,
+        number: payment.receiptNumber,
+        paidOn: payment.paidOn,
+        currency: payment.currency,
+        amountMinor: payment.amountMinor,
+        amountInWords: p.words(payment.amountMinor),
+        method: payment.method,
+        reference: payment.reference,
+        from: { name: p.d.buyer.name, lines: p.d.buyer.lines },
+        seller: { taxNumber: p.d.seller.taxNumber },
+        invoice: { number: p.number, date: p.issueDate },
+        notes: payment.notes,
+      };
+      const row = await this.printed.request(tx, {
+        kind: "receipt",
+        entityId: id,
+        locale: p.locale,
+        input: { document, logo: p.logo },
+      });
+      return this.printed.view(row, printedFileName(payment.receiptNumber, p.locale, "receipt"));
+    });
+  }
+
+  @RequirePermissions("invoices.read")
+  @Get("payments/:id/pdf/:documentId")
+  @ApiZodResponse(200, printedView)
+  async receiptPdfState(
+    @Param("id", idParam) id: string,
+    @Param("documentId", idParam) documentId: string,
+  ): Promise<PrintedView> {
+    return this.tdb.run(async (tx) => {
+      const { payment } = await this.payment(tx, id);
+      const row = await this.printed.find(tx, "receipt", id, documentId);
+      return this.printed.view(row, printedFileName(payment.receiptNumber, row.locale, "receipt"));
+    });
+  }
+
+  @RequirePermissions("invoices.read")
+  @Get("payments/:id/pdf/:documentId/file")
+  @ApiProduces("application/pdf")
+  @ApiResponse({ status: 200, description: "The PDF" })
+  async receiptPdfFile(
+    @Param("id", idParam) id: string,
+    @Param("documentId", idParam) documentId: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const { payment, row } = await this.tdb.run(async (tx) => ({
+      payment: (await this.payment(tx, id)).payment,
+      row: await this.printed.find(tx, "receipt", id, documentId),
+    }));
+    return this.printed.send(res, row, printedFileName(payment.receiptNumber, row.locale, "receipt"));
+  }
+
+  private async creditNote(tx: TenantTx, id: string): Promise<{ note: CreditNoteRow; invoice: InvoiceRow }> {
+    const note = await getCreditNote(tx, id);
+    if (!note || !(await this.sees(tx, note.projectId)))
+      throw new NotFoundException({ code: "not_found", message: "Credit note not found" });
+    return { note, invoice: await this.invoice(tx, note.invoiceId) };
+  }
+
+  /** Asks for a credit note as a PDF: laid out like the invoice it takes back, with its own number and the reason. */
+  @RequirePermissions("invoices.read")
+  @AuditEntity({ type: "credit_note_document" })
+  @Post("credit-notes/:id/pdf")
+  @HttpCode(202)
+  @ApiZodBody(printRequest)
+  @ApiZodResponse(202, printedView, "Accepted")
+  async creditNotePdf(
+    @Param("id", idParam) id: string,
+    @ZodBody(printRequest) body: z.infer<typeof printRequest>,
+  ): Promise<PrintedView> {
+    return this.tdb.run(async (tx) => {
+      const { note, invoice } = await this.creditNote(tx, id);
+      const p = await this.printing(tx, invoice, body.locale);
+      // On paper a credit note states what it takes back as amounts of more than nothing.
+      const document: InvoiceDocumentInput = {
+        locale: p.locale,
+        letterhead: p.letterhead,
+        kind: "credit_note",
+        number: note.number,
+        against: { number: p.number, date: p.issueDate, reason: note.reason },
+        issueDate: note.issueDate,
+        dueDate: null,
+        currency: note.currency,
+        seller: { taxNumber: p.d.seller.taxNumber },
+        buyer: p.d.buyer,
+        placeOfSupply: p.d.placeOfSupply,
+        contractNumber: p.d.contractNumber,
+        label: invoice.label,
+        serviceCode: p.d.serviceCode,
+        amounts: {
+          groups: note.amounts.groups.map((group) => ({
+            rate: group.rate,
+            taxableMinor: -group.taxableMinor,
+            components: group.components.map((c) => ({ ...c, amountMinor: -c.amountMinor })),
+          })),
+          taxableMinor: -note.amounts.taxableMinor,
+          roundingMinor: -note.amounts.roundingMinor,
+          totalMinor: -note.amounts.totalMinor,
+        },
+        amountInWords: p.words(-note.totalMinor),
+        upi: null,
+        bank: null,
+        notes: null,
+      };
+      const row = await this.printed.request(tx, {
+        kind: "credit_note",
+        entityId: id,
+        locale: p.locale,
+        input: { document, logo: p.logo },
+      });
+      return this.printed.view(row, printedFileName(note.number, p.locale, "credit-note"));
+    });
+  }
+
+  @RequirePermissions("invoices.read")
+  @Get("credit-notes/:id/pdf/:documentId")
+  @ApiZodResponse(200, printedView)
+  async creditNotePdfState(
+    @Param("id", idParam) id: string,
+    @Param("documentId", idParam) documentId: string,
+  ): Promise<PrintedView> {
+    return this.tdb.run(async (tx) => {
+      const { note } = await this.creditNote(tx, id);
+      const row = await this.printed.find(tx, "credit_note", id, documentId);
+      return this.printed.view(row, printedFileName(note.number, row.locale, "credit-note"));
+    });
+  }
+
+  @RequirePermissions("invoices.read")
+  @Get("credit-notes/:id/pdf/:documentId/file")
+  @ApiProduces("application/pdf")
+  @ApiResponse({ status: 200, description: "The PDF" })
+  async creditNotePdfFile(
+    @Param("id", idParam) id: string,
+    @Param("documentId", idParam) documentId: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const { note, row } = await this.tdb.run(async (tx) => ({
+      note: (await this.creditNote(tx, id)).note,
+      row: await this.printed.find(tx, "credit_note", id, documentId),
+    }));
+    return this.printed.send(res, row, printedFileName(note.number, row.locale, "credit-note"));
   }
 }

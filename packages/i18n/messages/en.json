@@ -1970,7 +1970,8 @@
     "docTitle": "Invoice {number}",
     "heading": {
       "tax_invoice": "TAX INVOICE",
-      "proforma": "PROFORMA INVOICE"
+      "proforma": "PROFORMA INVOICE",
+      "credit_note": "CREDIT NOTE"
     },
     "to": "To",
     "taxNumber": "Tax number",
@@ -1995,7 +1996,10 @@
     "bankName": "Bank",
     "bankCode": "Bank code",
     "notes": "Notes",
-    "forCompany": "For {name}"
+    "forCompany": "For {name}",
+    "creditNumber": "Credit note no.",
+    "againstInvoice": "Against invoice",
+    "reason": "Reason"
   },
   "payments": {
     "title": "Payments",
@@ -2068,7 +2072,26 @@
       "intro": "A credit note takes back all or part of what is still open on this invoice, with the invoice's own tax split. It gets a number of its own and cannot be changed afterwards. What has been paid is not credited: take the payment back first.",
       "amount": "Amount to take back ({currency})",
       "reason": "Reason",
-      "do": "Issue the credit note"
-    }
+      "do": "Issue the credit note",
+      "pdf": "Credit note as PDF",
+      "pdfLabel": "Download credit note {number} as a PDF"
+    },
+    "receiptPdf": "Receipt as PDF",
+    "receiptPdfLabel": "Download receipt {number} as a PDF"
+  },
+  "receiptPdf": {
+    "docTitle": "Receipt {number}",
+    "heading": "RECEIPT",
+    "from": "Received from",
+    "number": "Receipt no.",
+    "date": "Date",
+    "received": "Received with thanks the sum of",
+    "amountInWords": "Amount in words",
+    "method": "Paid by",
+    "reference": "Reference",
+    "invoice": "For invoice",
+    "ourTaxNumber": "Our tax number",
+    "notes": "Note",
+    "forCompany": "For {name}"
   }
 }

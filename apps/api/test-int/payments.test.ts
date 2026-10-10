@@ -1,6 +1,7 @@
 import { createMemoryStore } from "@designos/integrations-storage";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { STORAGE } from "../src/tokens.js";
+import type { JobQueue } from "../src/imports/job-queue.js";
+import { JOB_QUEUE, STORAGE } from "../src/tokens.js";
 import { PLATFORM, startApp, type Harness } from "./harness.js";
 
 let h: Harness;
@@ -11,6 +12,15 @@ const OUTSIDER = "pay-outsider@blacker.example";
 const UAE_ADMIN = "admin@test-interiors.example";
 const RUN = String(Date.now()).slice(-6);
 const store = createMemoryStore();
+/** Stands in for the worker's queue. */
+const queued: { name: string; data: Record<string, unknown> }[] = [];
+const queue: JobQueue = {
+  enqueue: (name, data) => {
+    queued.push({ name, data });
+    return Promise.resolve();
+  },
+  close: () => Promise.resolve(),
+};
 let projectId = "";
 let contractId = "";
 let invoiceId = "";
@@ -29,7 +39,9 @@ const pay = (email: string, body: Record<string, unknown>, id = invoiceId) =>
 const PDF = Buffer.from("%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n");
 
 beforeAll(async () => {
-  h = await startApp({ configure: (b) => b.overrideProvider(STORAGE).useValue(store) });
+  h = await startApp({
+    configure: (b) => b.overrideProvider(STORAGE).useValue(store).overrideProvider(JOB_QUEUE).useValue(queue),
+  });
   await h.addUser(MANAGER, "Mani Manager", "blacker", "sales_manager");
   await h.addUser(ACCOUNTS, "Anil Accounts", "blacker", "accounts");
   const exec = await h.addUser(EXEC, "Asha Exec", "blacker", "sales_executive");
@@ -387,5 +399,128 @@ describe("credit notes", () => {
       [second],
     );
     expect(audit.rows.map((r) => (r.after as { status: string }).status)).toEqual(["issued", "credited"]);
+  });
+});
+
+describe("receipts and credit notes as PDFs", () => {
+  const kept = async (documentId: string) =>
+    (await h.pool.query("SELECT kind, entity_id, input FROM app.documents WHERE id=$1", [documentId]))
+      .rows[0] as {
+      kind: string;
+      entity_id: string;
+      input: { document: Record<string, unknown>; logo: unknown };
+    };
+
+  it("a receipt says from whom how much arrived, how, and for which invoice; a payment taken back has none", async () => {
+    const payments = (await call("get", `/invoices/${invoiceId}/payments`, EXEC).expect(200)).body.items as {
+      id: string;
+      receiptNumber: string;
+      amountMinor: number;
+      voided: unknown;
+    }[];
+    const live = payments.find((p) => !p.voided && p.amountMinor === 50000);
+    const taken = payments.find((p) => p.voided);
+    const asked = await call("post", `/payments/${live?.id ?? ""}/pdf`, EXEC)
+      .send({})
+      .expect(202);
+    expect(asked.body).toMatchObject({
+      status: "pending",
+      locale: "en",
+      fileName: `${(live?.receiptNumber ?? "").replace(/\//g, "-")}-en.pdf`,
+    });
+    expect(queued.at(-1)).toEqual({
+      name: "document-pdf",
+      data: { tenantId: expect.any(String), documentId: asked.body.id },
+    });
+    const row = await kept(asked.body.id as string);
+    expect(row.kind).toBe("receipt");
+    expect(row.entity_id).toBe(live?.id);
+    expect(row.input.document).toMatchObject({
+      number: live?.receiptNumber,
+      paidOn: today(),
+      currency: "INR",
+      amountMinor: 50000,
+      amountInWords: "Five hundred rupees only",
+      method: "upi",
+      from: { name: "Payment Sangeetha" },
+    });
+    expect((row.input.document.invoice as { number: string }).number).toMatch(/^INV\//);
+    // The same again is the same document; its state is read back; another workspace and an outsider see none of it.
+    expect(
+      (
+        await call("post", `/payments/${live?.id ?? ""}/pdf`, ACCOUNTS)
+          .send({})
+          .expect(202)
+      ).body.id,
+    ).toBe(asked.body.id);
+    const state = await call(
+      "get",
+      `/payments/${live?.id ?? ""}/pdf/${asked.body.id as string}`,
+      EXEC,
+    ).expect(200);
+    expect(state.body.status).toBe("pending");
+    expect(
+      (await call("get", `/payments/${live?.id ?? ""}/pdf/${asked.body.id as string}/file`, EXEC).expect(409))
+        .body.error.code,
+    ).toBe("not_ready");
+    await call("post", `/payments/${live?.id ?? ""}/pdf`, OUTSIDER)
+      .send({})
+      .expect(404);
+    await call("post", `/payments/${live?.id ?? ""}/pdf`, UAE_ADMIN, "test-interiors")
+      .send({})
+      .expect(404);
+    expect(
+      (
+        await call("post", `/payments/${taken?.id ?? ""}/pdf`, EXEC)
+          .send({})
+          .expect(409)
+      ).body.error.code,
+    ).toBe("payment_voided");
+  });
+
+  it("a credit note is laid out like its invoice, with what it takes back as amounts of more than nothing", async () => {
+    const invoices = (await call("get", `/contracts/${contractId}/invoices`, EXEC).expect(200)).body
+      .items as {
+      id: string;
+      status: string;
+      number: string | null;
+    }[];
+    const credited = invoices.find((i) => i.status === "credited");
+    const notes = (await call("get", `/invoices/${credited?.id ?? ""}/payments`, EXEC).expect(200)).body
+      .credits as {
+      id: string;
+      number: string;
+      totalMinor: number;
+    }[];
+    const part = notes.find((n) => n.totalMinor === -11800);
+    const asked = await call("post", `/credit-notes/${part?.id ?? ""}/pdf`, EXEC)
+      .send({ locale: "ta" })
+      .expect(202);
+    expect(asked.body).toMatchObject({
+      locale: "ta",
+      fileName: `${(part?.number ?? "").replace(/\//g, "-")}-ta.pdf`,
+    });
+    const row = await kept(asked.body.id as string);
+    expect(row.kind).toBe("credit_note");
+    expect(row.input.document).toMatchObject({
+      kind: "credit_note",
+      number: part?.number,
+      against: { number: credited?.number, reason: "The loft was left out" },
+      amounts: { taxableMinor: 10000, totalMinor: 11800 },
+      upi: null,
+      bank: null,
+      buyer: { name: "Payment Sangeetha" },
+    });
+    const state = await call(
+      "get",
+      `/credit-notes/${part?.id ?? ""}/pdf/${asked.body.id as string}`,
+      EXEC,
+    ).expect(200);
+    expect(state.body.fileName).toBe(asked.body.fileName);
+    await call("post", `/credit-notes/${part?.id ?? ""}/pdf`, OUTSIDER)
+      .send({})
+      .expect(404);
+    // A receipt's document is not reached through a credit note, nor the other way round.
+    await call("get", `/payments/${part?.id ?? ""}/pdf/${asked.body.id as string}`, EXEC).expect(404);
   });
 });

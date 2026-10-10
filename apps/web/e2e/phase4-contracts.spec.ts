@@ -407,6 +407,10 @@ test("the signed contract is invoiced by milestone, and the invoice is issued wi
   await expect(received).toContainText(`Reference: UTR${RUN}`);
   await expect(payments).toContainText("₹50,000");
   await expect(payments).toContainText("₹20,800");
+  // Its receipt, as a PDF named after its number.
+  const receipt = page.waitForEvent("download", { timeout: 120_000 });
+  await received.getByRole("button", { name: /^Download receipt RCT/ }).click();
+  expect((await receipt).suggestedFilename()).toMatch(/^RCT-\d\d-\d\d-\d{4}-en\.pdf$/);
   // The same reference again is usually the same money typed twice: it is taken only when that is meant.
   await expect(payments.getByLabel("Amount (INR)")).toHaveValue("20800");
   await payments.getByLabel("Reference (UTR, cheque or transfer number)").fill(`UTR${RUN}`);
@@ -453,6 +457,9 @@ test("the signed contract is invoiced by milestone, and the invoice is issued wi
   await expect(settle).toContainText(/CN\/\d\d-\d\d\/\d{4}/);
   await expect(settle).toContainText("Raised too early");
   await expect(settle).toContainText("Taken back by credit notes");
+  const creditPdf = page.waitForEvent("download", { timeout: 120_000 });
+  await settle.getByRole("button", { name: /^Download credit note CN/ }).click();
+  expect((await creditPdf).suggestedFilename()).toMatch(/^CN-\d\d-\d\d-\d{4}-en\.pdf$/);
   await page.getByRole("link", { name: /^Contract C-/ }).click();
   await expect(dispatch.getByRole("button", { name: `Raise a tax invoice for ${DISPATCH}` })).toBeVisible();
 });

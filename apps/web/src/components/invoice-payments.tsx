@@ -2,6 +2,7 @@ import { formatMoney, INTL_TAG, minorToInput, type Locale } from "@designos/i18n
 import { Badge, buttonClass, Card, Field, focusRing, inputClass } from "@designos/ui";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/action-form";
+import { BillingPdfButton } from "@/components/billing-pdf-button";
 import {
   issueCreditNote,
   recordPayment,
@@ -133,7 +134,16 @@ export async function InvoicePayments({
               ) : null}
               {p.voided ? (
                 <p className="text-sm text-ink-soft">{t("voidedBecause", { reason: p.voided.reason })}</p>
-              ) : null}
+              ) : (
+                <BillingPdfButton
+                  slug={slug}
+                  kind="receipt"
+                  id={p.id}
+                  invoiceId={payments.invoiceId}
+                  label={t("receiptPdf")}
+                  name={t("receiptPdfLabel", { number: p.receiptNumber })}
+                />
+              )}
               {p.proofs.length > 0 ? (
                 <ul className="mt-1 flex flex-col gap-1 text-sm">
                   {p.proofs.map((file) => (
@@ -331,6 +341,14 @@ export async function InvoicePayments({
                 <p dir="auto" className="text-sm text-ink-soft">
                   {c.reason}
                 </p>
+                <BillingPdfButton
+                  slug={slug}
+                  kind="credit_note"
+                  id={c.id}
+                  invoiceId={payments.invoiceId}
+                  label={t("credit.pdf")}
+                  name={t("credit.pdfLabel", { number: c.number })}
+                />
               </li>
             ))}
           </ul>

@@ -5,6 +5,7 @@ import { createTileProvider, type TileProvider } from "@designos/integrations-ma
 import { Redis } from "ioredis";
 import { createAccessTokenVerifier, createRemoteKeys } from "@designos/auth";
 import { KeycloakPrincipalResolver } from "./auth/keycloak-principal.resolver.js";
+import { PrintedDocuments } from "./common/printed-documents.js";
 import { TenantDb } from "./tenancy/tenant-db.service.js";
 import { TenantResolver } from "./tenancy/tenant-resolver.js";
 import { createMetrics, initTracing, type Metrics, type Tracing } from "@designos/observability";
@@ -126,6 +127,7 @@ import {
         }),
     },
     TenantDb,
+    PrintedDocuments,
   ],
   exports: [
     ENV,
@@ -134,6 +136,7 @@ import {
     TenantResolver,
     PRINCIPAL_RESOLVER,
     TenantDb,
+    PrintedDocuments,
     METRICS,
     TRACING,
     MAP_TILES,

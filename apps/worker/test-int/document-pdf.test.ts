@@ -1,7 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createDb, seed } from "@designos/db";
 import { createMemoryStore } from "@designos/integrations-storage";
-import type { ContractDocumentInput, InvoiceDocumentInput } from "@designos/pdf-templates";
+import type {
+  ContractDocumentInput,
+  InvoiceDocumentInput,
+  ReceiptDocumentInput,
+} from "@designos/pdf-templates";
 import pg from "pg";
 import { extractText, getDocumentProxy } from "unpdf";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -295,5 +299,81 @@ describe("document-pdf", () => {
       `tenants/${tenantId}/invoices/${INVOICE}/${plain.rows[0].id as string}.pdf`,
     );
     expect(file?.body.length ?? 0).toBeGreaterThan((without?.body.length ?? 0) + 1000);
+  });
+
+  it("prints a receipt, and a credit note under its own heading", async () => {
+    const letterhead = contract().letterhead;
+    const receipt: ReceiptDocumentInput = {
+      locale: "en",
+      letterhead,
+      number: "RCT/26-27/0001",
+      paidOn: "2026-10-12",
+      currency: "INR",
+      amountMinor: 50000000,
+      amountInWords: "Five lakh rupees only",
+      method: "upi",
+      reference: "UTR123456",
+      from: { name: "Mrs. Sangeetha", lines: ["216/4, Golden opulence"] },
+      seller: { taxNumber: "33AABCU9603R1ZM" },
+      invoice: { number: "INV/26-27/0001", date: "2026-10-10" },
+      notes: null,
+    };
+    const note: InvoiceDocumentInput = {
+      locale: "en",
+      letterhead,
+      kind: "credit_note",
+      number: "CN/26-27/0001",
+      against: { number: "INV/26-27/0001", date: "2026-10-10", reason: "The loft was left out" },
+      issueDate: "2026-10-14",
+      dueDate: null,
+      currency: "INR",
+      seller: { taxNumber: "33AABCU9603R1ZM" },
+      buyer: { name: "Mrs. Sangeetha", lines: [], taxNumber: null },
+      placeOfSupply: "TN",
+      contractNumber: "C-2026-0001",
+      label: "Main advance",
+      serviceCode: null,
+      amounts: {
+        groups: [
+          {
+            rate: "18",
+            taxableMinor: 10000,
+            components: [
+              { name: "CGST", rate: "9", amountMinor: 900 },
+              { name: "SGST", rate: "9", amountMinor: 900 },
+            ],
+          },
+        ],
+        taxableMinor: 10000,
+        roundingMinor: 0,
+        totalMinor: 11800,
+      },
+      amountInWords: "One hundred and eighteen rupees only",
+      upi: null,
+      bank: null,
+      notes: null,
+    };
+    const printed = async (kind: string, document: unknown): Promise<string> => {
+      const made = await pool.query(
+        "INSERT INTO app.documents(tenant_id,kind,entity_id,locale,input,input_hash) VALUES ($1,$2,$3,'en',$4::jsonb,$5) RETURNING id",
+        [tenantId, kind, INVOICE, JSON.stringify({ document, logo: null }), sha(Buffer.from(randomUUID()))],
+      );
+      const id = made.rows[0].id as string;
+      expect(await print(id)).toMatchObject({ status: "printed", pages: 1 });
+      const file = await store.get(`tenants/${tenantId}/${kind}s/${INVOICE}/${id}.pdf`);
+      return textOf(file?.body ?? new Uint8Array());
+    };
+    const receiptText = await printed("receipt", receipt);
+    expect(receiptText).toContain("RECEIPT");
+    expect(receiptText).toContain("Receipt no.: RCT/26-27/0001");
+    expect(receiptText).toContain("Received with thanks the sum of ₹5,00,000");
+    expect(receiptText).toContain("UTR123456");
+    expect(receiptText).toContain("INV/26-27/0001 (10 October 2026)");
+    const noteText = await printed("credit_note", note);
+    expect(noteText).toContain("CREDIT NOTE");
+    expect(noteText).toContain("Credit note no.: CN/26-27/0001");
+    expect(noteText).toContain("Against invoice: INV/26-27/0001 (10 October 2026)");
+    expect(noteText).toContain("The loft was left out");
+    expect(noteText).toContain("₹118");
   });
 });

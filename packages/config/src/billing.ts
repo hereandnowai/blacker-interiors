@@ -107,6 +107,10 @@ export const DEFAULT_DOCUMENT_PREFIX: Record<BillingDocument, string> = {
 export const INVOICE_STATUSES = ["draft", "issued", "part_paid", "paid", "credited", "cancelled"] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 
+/** The kinds of invoice that are raised against a milestone: one that asks for money, and the tax document. */
+export const INVOICE_KINDS = ["tax_invoice", "proforma"] as const;
+export type InvoiceKind = (typeof INVOICE_KINDS)[number];
+
 export const PAYMENT_METHODS = ["upi", "bank_transfer", "cash", "cheque", "card", "other"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
@@ -153,3 +157,153 @@ export function formatContractNumber(prefix: string, year: number, sequence: num
   if (!/^[A-Za-z0-9]{1,8}$/.test(prefix)) throw new Error("A prefix is 1 to 8 letters or digits");
   return `${prefix}-${String(year)}-${String(sequence).padStart(4, "0")}`;
 }
+
+/** Where the workspace's billing settings are kept among its settings. */
+export const BILLING_SETTINGS_KEY = "billing";
+
+const optional = <T extends z.ZodType>(schema: T) => schema.nullable();
+const plain = (max: number) => z.string().trim().min(1).max(max);
+const prefix = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9]{1,6}$/);
+
+/**
+ * What a workspace's invoices need to know about the firm (P4-Q2, P4-Q5, P4-Q7): its tax registration number, how
+ * it is paid, how its documents are numbered and when an invoice falls due. Everything may be empty: a document
+ * then leaves the matter out, and the screens say what is missing.
+ */
+export const billingSettingsSchema = z
+  .object({
+    /** GSTIN in India, TRN in the UAE, a VAT number elsewhere: letters and digits as they are written. */
+    taxNumber: optional(
+      z
+        .string()
+        .trim()
+        .toUpperCase()
+        .regex(/^[A-Z0-9]{5,20}$/),
+    ),
+    /** The HSN or SAC code an invoice line carries (India); none elsewhere. */
+    serviceCode: optional(
+      z
+        .string()
+        .trim()
+        .regex(/^[0-9]{4,8}$/),
+    ),
+    /** A UPI ID to pay to, with the name the payer's app shows. India only. */
+    upi: optional(
+      z
+        .object({
+          address: z
+            .string()
+            .trim()
+            .regex(/^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9.-]{1,63}$/),
+          payeeName: plain(100),
+        })
+        .strict(),
+    ),
+    /** The bank account to transfer to. The code is the IFSC in India, a SWIFT or BIC code elsewhere. */
+    bank: optional(
+      z
+        .object({
+          accountName: plain(100),
+          accountNumber: z
+            .string()
+            .trim()
+            .regex(/^[A-Za-z0-9 ]{4,40}$/),
+          bankName: plain(100),
+          branch: optional(plain(100)),
+          code: optional(
+            z
+              .string()
+              .trim()
+              .toUpperCase()
+              .regex(/^[A-Z0-9]{4,20}$/),
+          ),
+        })
+        .strict(),
+    ),
+    /** The letters each series of documents starts with, and a contract's number. */
+    prefixes: z
+      .object({ tax_invoice: prefix, proforma: prefix, receipt: prefix, credit_note: prefix })
+      .strict(),
+    contractPrefix: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9]{1,8}$/),
+    /** How many days after it is issued an invoice falls due. */
+    dueDays: z.number().int().min(0).max(365),
+    /** The month the financial year starts in; null: by the workspace's country (April in India, January elsewhere). */
+    financialYearStartMonth: optional(z.number().int().min(1).max(12)),
+  })
+  .strict();
+export type BillingSettings = z.infer<typeof billingSettingsSchema>;
+
+export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
+  taxNumber: null,
+  serviceCode: null,
+  upi: null,
+  bank: null,
+  prefixes: { ...DEFAULT_DOCUMENT_PREFIX },
+  contractPrefix: DEFAULT_CONTRACT_PREFIX,
+  dueDays: 7,
+  financialYearStartMonth: null,
+};
+
+/** The settings as they are kept, with the defaults where nothing (or something that no longer fits) is kept. */
+export function billingSettingsFrom(value: unknown): BillingSettings {
+  const whole = billingSettingsSchema.safeParse(value);
+  if (whole.success) return whole.data;
+  // Kept before a field was added: what is there and fits is taken, the rest is the default.
+  const kept = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+  const merged = billingSettingsSchema.safeParse({ ...DEFAULT_BILLING_SETTINGS, ...kept });
+  return merged.success ? merged.data : DEFAULT_BILLING_SETTINGS;
+}
+
+/** Which milestone of a contract an invoice is raised for (counted from zero), and which kind of invoice. */
+export const createInvoiceSchema = z
+  .object({ milestone: z.number().int().min(0).max(11), kind: z.enum(INVOICE_KINDS) })
+  .strict();
+
+/**
+ * What is decided when an invoice is issued: its date (today unless given, never a day to come), when it falls due
+ * (by the workspace's setting unless given), the client's tax number if they have one, and a note for the document.
+ */
+export const issueInvoiceSchema = z
+  .object({
+    issueDate: z.iso.date().optional(),
+    dueDate: z.iso.date().optional(),
+    buyerTaxNumber: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z0-9]{5,20}$/)
+      .nullable()
+      .optional(),
+    notes: z.string().trim().max(2000).nullable().optional(),
+  })
+  .strict();
+
+export const cancelInvoiceSchema = z.object({ reason: z.string().trim().min(1).max(1000) }).strict();
+
+/**
+ * What an issued invoice says besides its amounts, kept as it stood on the day: who issues it, who it is for, where
+ * the supply is made, and how to pay. Anything the workspace had not filled in is null and left off the document.
+ */
+export const invoiceDetailsSchema = z
+  .object({
+    seller: z
+      .object({ name: z.string(), address: z.string().nullable(), taxNumber: z.string().nullable() })
+      .strict(),
+    buyer: z
+      .object({ name: z.string(), lines: z.array(z.string()).max(6), taxNumber: z.string().nullable() })
+      .strict(),
+    placeOfSupply: z.string().nullable(),
+    serviceCode: z.string().nullable(),
+    contractNumber: z.string(),
+    quoteNumber: z.string(),
+    upi: billingSettingsSchema.shape.upi,
+    bank: billingSettingsSchema.shape.bank,
+  })
+  .strict();
+export type InvoiceDetails = z.infer<typeof invoiceDetailsSchema>;

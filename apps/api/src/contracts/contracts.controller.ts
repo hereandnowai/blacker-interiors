@@ -29,7 +29,6 @@ import {
   contractScheduleSchema,
   contractValueSchema,
   createContractSchema,
-  DEFAULT_CONTRACT_PREFIX,
   formatContractNumber,
   MERGE_FIELDS,
   mergeDocument,
@@ -78,6 +77,7 @@ import { RequirePermissions } from "../auth/access.js";
 import { AuditEntity } from "../audit/audit.decorators.js";
 import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
 import { ZodValidationPipe } from "../common/zod.js";
+import { readBillingSettings } from "../billing/billing-settings.controller.js";
 import type { JobQueue } from "../imports/job-queue.js";
 import { readLetterhead } from "../letterhead/letterhead.controller.js";
 import { compute } from "../quotes/quote-model.js";
@@ -430,7 +430,7 @@ export class ContractsController {
         throw new NotFoundException({ code: "template_not_found", message: "Template not found" });
       const year = Number((await this.today(tx)).slice(0, 4));
       const number = formatContractNumber(
-        DEFAULT_CONTRACT_PREFIX,
+        (await readBillingSettings(tx)).contractPrefix,
         year,
         await nextContractSequence(tx, v.tenantId, year),
       );

@@ -92,6 +92,7 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
 | P4-Q14 | The wording of your contracts. | Blacker starts with a short sample ("Interior works agreement (sample wording)": parties, scope as in the quote, price, payment, changes). **It is a place to start, not legal advice and not your terms.** Please replace it with wording your lawyer agrees, under Settings, Contract templates. Other workspaces start without a template. |
 | P4-Q15 | Which files may be attached as a signed copy, and how large? | A PDF, or a photograph as JPEG or PNG; at most 10 MB each; at most 10 files on a contract. Only someone who may send contracts out attaches or removes one. |
 | P4-Q16 | **E-signature through DocuSeal: the free edition cannot be handed a PDF through its API.** Checked on 2026-10-10 on DocuSeal's own pages: sending a PDF (or HTML, or DOCX) for signature through the API is a Pro feature (about 240 USD per user per year, plus 0.20 USD per signed document). The free self-hosted edition has an API and webhooks, but only for templates that were built by hand in DocuSeal's own screen. Your zero-cost rule forbids the paid edition. Which way do you want? (a) Staff open DocuSeal themselves, upload the contract PDF there, send it, and attach the signed copy here: free, works today, two screens. (b) A hand-built "signature page" template in DocuSeal that this app fills in (contract number, value, the PDF's checksum) and sends by itself: free and one click, but the client signs that page, not the contract's own pages. (c) Another free self-hosted tool that takes a PDF through its API (Documenso and OpenSign are candidates; each would need checking and an ADR). (d) Pay for DocuSeal Pro, as an adapter that is off unless you switch it on. | **(a)**: nothing more is built for now. Contracts are signed on paper or in a tool of your choice, and the signed copy is attached (S4 part 1). The adapter package is written once you choose, because (b), (c) and (d) are three different programs. |
+| P4-Q17 | When does an invoice fall due, and what about the client's own tax number? | An invoice falls due 7 days after it is issued; the number of days is a billing setting, and the due date can be typed when an invoice is issued. A client's tax number (GSTIN, TRN) is typed when their invoice is issued and printed on it; clients have no field for it yet. |
 
 ## 6. What I need from you during the phase
 
@@ -173,4 +174,23 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
 - 2026-10-10, S4 part 2, the signing service: **waiting for the owner (P4-Q16)**. The plan assumed DocuSeal's free
   edition could be sent a PDF through its API; it cannot (a paid feature). No adapter was written, so that nothing
   is built on a guess; S4 part 1 covers signing without a service. Exit criterion 4's second half stays open.
+- 2026-10-10, S5 part 1, billing settings (done in code): the firm's tax number, HSN or SAC code, UPI ID, bank
+  account, the prefix of each series and of contracts, the days until an invoice is due and the month the
+  financial year starts in (`packages/config/src/billing.ts`, `GET/PUT /billing-settings`, Settings > Billing).
+  Everything may be empty; the page and the API say what an invoice would lack. Contracts now take their prefix
+  from here (P4-Q1). New permissions `invoices.read` (owner, sales manager, accounts, sales executive) and
+  `invoices.write` (owner, sales manager, accounts), as in P4-Q8.
+- 2026-10-10, S5 part 2, invoices, data and API (done in code): migration `0031_invoices.sql`,
+  `packages/db/src/invoices.ts`, `apps/api/src/billing/invoices.controller.ts`. A proforma or a tax invoice is
+  raised in draft for a line of a signed contract's payment schedule; its amounts are that line's share of the
+  contract's value from `splitValue`. Issuing gives it the next number of its series in the financial year its
+  date falls in (`INV/26-27/0001`; a refused attempt uses no number), its due date, and a copy of what the
+  document says about the firm, the client and how to pay, so that later changes to the settings do not change an
+  issued invoice. An issued invoice in rupees carries the UPI payment text for its QR code. A draft can be
+  removed; an issued proforma can be cancelled with a reason; an issued tax invoice waits for the credit note of
+  S6. **Exit criteria 1 and 2 hold at the API**: the reference estimate's contract of 21,27,968 gives invoices of
+  12,76,780.80, 6,38,390.40 and 2,12,796.80 whose taxable amounts, CGST, SGST and rounding each add up to the
+  contract's; the UAE contract's three invoices add up in dirhams with VAT. One table holds an invoice with its
+  amounts (no separate `invoice_lines`: an invoice of a milestone has one line per tax rate, which the amounts
+  already are). New question P4-Q17.
 

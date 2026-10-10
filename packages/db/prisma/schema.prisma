@@ -262,6 +262,7 @@ model contracts {
   projects           projects       @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   quotes             quotes         @relation(fields: [tenant_id, quote_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   quote_versions     quote_versions @relation(fields: [tenant_id, quote_version_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  invoices           invoices[]
 
   @@unique([tenant_id, quote_id], map: "contracts_quote_idx", where: raw("(status <> 'cancelled'::text)"))
   @@unique([tenant_id, id])
@@ -292,6 +293,46 @@ model documents {
 
   @@unique([tenant_id, kind, entity_id, locale, input_hash], map: "documents_input_idx")
   @@unique([tenant_id, id])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model invoices {
+  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String     @db.Uuid
+  project_id      String     @db.Uuid
+  contract_id     String     @db.Uuid
+  kind            String
+  status          String     @default("draft")
+  number          String?
+  milestone_index Int
+  label           String
+  currency        String     @db.Char(3)
+  amounts         Json
+  total_minor     BigInt
+  issue_date      DateTime?  @db.Date
+  due_date        DateTime?  @db.Date
+  details         Json       @default("{}")
+  notes           String?
+  issued_at       DateTime?  @db.Timestamptz(6)
+  issued_by       String?    @db.Uuid
+  cancelled_at    DateTime?  @db.Timestamptz(6)
+  cancelled_by    String?    @db.Uuid
+  cancel_reason   String?
+  created_at      DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime   @default(now()) @db.Timestamptz(6)
+  created_by      String?    @db.Uuid
+  currencies      currencies @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  contracts       contracts  @relation(fields: [tenant_id, contract_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tenants         tenants    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects        projects   @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, contract_id, kind, milestone_index], map: "invoices_milestone_idx", where: raw("(status <> ALL (ARRAY['cancelled'::text, 'credited'::text]))"))
+  @@unique([tenant_id, id])
+  @@index([tenant_id, due_date], map: "invoices_due_idx", where: raw("(status = ANY (ARRAY['issued'::text, 'part_paid'::text]))"))
+  @@index([tenant_id, project_id], map: "invoices_project_idx")
   @@schema("app")
 }
 
@@ -653,6 +694,7 @@ model projects {
   created_by        String?                  @db.Uuid
   activities        activities[]
   contracts         contracts[]
+  invoices          invoices[]
   notifications     notifications[]
   project_members   project_members[]
   currencies        currencies?              @relation(fields: [budget_currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
@@ -1078,6 +1120,7 @@ model tenants {
   contract_templates               contract_templates?
   contracts                        contracts[]
   documents                        documents[]
+  invoices                         invoices[]
   lead_imports                     lead_imports[]
   lead_stage_events                lead_stage_events[]
   leads                            leads[]
@@ -1150,6 +1193,7 @@ model currencies {
   name           String
   minor_units    Int              @db.SmallInt
   contracts      contracts[]
+  invoices       invoices[]
   leads          leads[]
   price_lists    price_lists[]
   projects       projects[]

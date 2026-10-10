@@ -1811,5 +1811,60 @@
     "signHere": "Signature and date",
     "signedBy": "Signed by {name} on {date}.",
     "draft": "Draft"
+  },
+  "billing": {
+    "open": "Billing",
+    "title": "Billing",
+    "subtitle": "What your invoices and contracts need to know about your firm: your tax number, how you are paid, and how your documents are numbered.",
+    "saved": "Saved.",
+    "save": "Save",
+    "missing": {
+      "title": "An invoice would lack these until you fill them in:",
+      "taxNumber": "Your tax registration number.",
+      "payment": "A way to pay you: a UPI ID or a bank account.",
+      "serviceCode": "The HSN or SAC code of your work."
+    },
+    "tax": {
+      "title": "Tax",
+      "number": "Tax registration number (GSTIN, TRN or VAT number)",
+      "serviceCode": "HSN or SAC code"
+    },
+    "pay": {
+      "title": "How you are paid",
+      "intro": "An invoice shows a UPI QR code when a UPI ID is set, and the bank account when one is set. Leave a part empty to leave it off.",
+      "upi": "UPI",
+      "upiAddress": "UPI ID",
+      "upiName": "Name shown to the payer",
+      "bank": "Bank account",
+      "accountName": "Account name",
+      "accountNumber": "Account number or IBAN",
+      "bankName": "Bank",
+      "branch": "Branch",
+      "code": "IFSC, SWIFT or BIC code"
+    },
+    "numbers": {
+      "title": "Numbers and dates",
+      "intro": "Each series is counted on its own, and starts again with each financial year: INV/26-27/0001.",
+      "tax_invoice": "Tax invoices",
+      "proforma": "Proforma invoices",
+      "receipt": "Receipts",
+      "credit_note": "Credit notes",
+      "contract": "Contracts",
+      "yearStart": "The financial year starts in",
+      "yearStartDefault": "As usual in your country ({month})",
+      "dueDays": "Days until an invoice is due"
+    },
+    "errors": {
+      "taxNumber": "A tax number is 5 to 20 letters and digits.",
+      "serviceCode": "An HSN or SAC code is 4 to 8 digits.",
+      "upi": "That is not a UPI ID. It looks like name@bank.",
+      "upiBoth": "Give the UPI ID and the name shown to the payer, or leave both empty.",
+      "bankAll": "Give the account name, the account number and the bank, or leave the bank account empty.",
+      "bankNumber": "An account number is 4 to 40 letters, digits and spaces.",
+      "bankCode": "A bank code is 4 to 20 letters and digits.",
+      "prefix": "A prefix is letters and digits only: up to 6 for documents, up to 8 for contracts.",
+      "dueDays": "The days until an invoice is due are a number from 0 to 365.",
+      "generic": "That did not work. Please try again."
+    }
   }
 }

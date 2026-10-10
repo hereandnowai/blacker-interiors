@@ -1,5 +1,6 @@
 import { contractValue, type Money, type QuoteResult } from "@designos/calc";
 import type { ContractSchedule, ContractValue } from "@designos/config";
+import { storedAmounts } from "../billing/amounts.js";
 
 /**
  * Between a worked-out quote and what a contract keeps of it (Phase 4 S2). Pure functions: no figure is computed
@@ -13,20 +14,7 @@ const minor = (m: Money): number => {
 };
 
 /** What an accepted quote is worth as a contract: taxable amount per rate, each tax, the rounding, the total. */
-export function valueFromQuote(result: QuoteResult): ContractValue {
-  const value = contractValue(result);
-  return {
-    groups: value.groups.map((group) => ({
-      rate: group.rate,
-      taxableMinor: minor(group.taxable),
-      components: group.components.map((c) => ({ name: c.name, rate: c.rate, amountMinor: minor(c.amount) })),
-    })),
-    taxableMinor: minor(value.taxable),
-    taxMinor: minor(value.tax),
-    roundingMinor: minor(value.rounding),
-    totalMinor: minor(value.total),
-  };
-}
+export const valueFromQuote = (result: QuoteResult): ContractValue => storedAmounts(contractValue(result));
 
 /** The quote's payment schedule with the amounts the engine gave each milestone. */
 export function scheduleFromQuote(

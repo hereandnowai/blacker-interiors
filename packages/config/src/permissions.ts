@@ -54,6 +54,10 @@ export const PERMISSIONS = [
   "contracts.approve",
   /** Keep the workspace's contract templates and its library of clauses. */
   "contracts.templates.manage",
+  // Billing (Phase 4). An invoice is reached through its project. `invoices.write` raises, issues and cancels
+  // invoices and, later, records payments (P4-Q8: accounts, the owner and the sales manager).
+  "invoices.read",
+  "invoices.write",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -108,6 +112,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "contracts.write",
     "contracts.approve",
     "contracts.templates.manage",
+    "invoices.read",
+    "invoices.write",
   ],
   // A sales executive turns their own won lead into a project, and stays on it.
   sales_executive: [
@@ -124,6 +130,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "quotes.write",
     "contracts.read",
     "contracts.write",
+    "invoices.read",
   ],
   // The roles below reach a project when they are put on its team (P1-Q6).
   designer: [...read, "ai.use", "projects.read", "catalog.read", "quotes.read", "contracts.read"],
@@ -166,6 +173,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "catalog.read",
     "quotes.read",
     "contracts.read",
+    "invoices.read",
+    "invoices.write",
   ],
 };
 

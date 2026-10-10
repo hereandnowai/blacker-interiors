@@ -3,6 +3,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   BILLING_DOCUMENTS,
+  billingSettingsFrom,
+  billingSettingsSchema,
+  DEFAULT_BILLING_SETTINGS,
   cancelContractSchema,
   CONTRACT_ACTIONS,
   CONTRACT_STATUSES,
@@ -121,5 +124,63 @@ describe("contracts", () => {
       false,
     );
     expect(cancelContractSchema.safeParse({ reason: "" }).success).toBe(false);
+  });
+});
+
+describe("billing settings", () => {
+  const full = {
+    taxNumber: "33aabcu9603r1zm",
+    serviceCode: "995473",
+    upi: { address: "blacker@okbank", payeeName: "Blacker Interiors" },
+    bank: {
+      accountName: "Blacker Interiors",
+      accountNumber: "0123 4567 8901",
+      bankName: "State Bank of India",
+      branch: null,
+      code: "sbin0001234",
+    },
+    prefixes: { tax_invoice: "INV", proforma: "PI", receipt: "RCT", credit_note: "CN" },
+    contractPrefix: "C",
+    dueDays: 7,
+    financialYearStartMonth: null,
+  };
+
+  it("start empty, with the usual prefixes and a week to pay", () => {
+    expect(billingSettingsSchema.parse(DEFAULT_BILLING_SETTINGS)).toEqual(DEFAULT_BILLING_SETTINGS);
+    expect(DEFAULT_BILLING_SETTINGS).toMatchObject({ taxNumber: null, upi: null, bank: null, dueDays: 7 });
+    expect(DEFAULT_BILLING_SETTINGS.prefixes.tax_invoice).toBe("INV");
+  });
+
+  it("take a tax number and a bank code in capitals, and refuse what cannot be one", () => {
+    const parsed = billingSettingsSchema.parse(full);
+    expect(parsed.taxNumber).toBe("33AABCU9603R1ZM");
+    expect(parsed.bank?.code).toBe("SBIN0001234");
+    for (const bad of [
+      { taxNumber: "33-AABCU" },
+      { serviceCode: "99" },
+      { upi: { address: "not a upi id", payeeName: "x" } },
+      { upi: { address: "blacker@okbank", payeeName: " " } },
+      { bank: { ...full.bank, accountNumber: "12" } },
+      { prefixes: { ...full.prefixes, tax_invoice: "INVOICE-" } },
+      { contractPrefix: "" },
+      { dueDays: -1 },
+      { dueDays: 1.5 },
+      { financialYearStartMonth: 13 },
+      { extra: true },
+    ])
+      expect(billingSettingsSchema.safeParse({ ...full, ...bad }).success, JSON.stringify(bad)).toBe(false);
+  });
+
+  it("read what is kept, with defaults where nothing or something that no longer fits is kept", () => {
+    expect(billingSettingsFrom(undefined)).toEqual(DEFAULT_BILLING_SETTINGS);
+    expect(billingSettingsFrom("billing")).toEqual(DEFAULT_BILLING_SETTINGS);
+    expect(billingSettingsFrom(full).taxNumber).toBe("33AABCU9603R1ZM");
+    // Kept before a field existed: what is there is taken, the rest is the default.
+    expect(billingSettingsFrom({ dueDays: 15, serviceCode: "9954" })).toEqual({
+      ...DEFAULT_BILLING_SETTINGS,
+      dueDays: 15,
+      serviceCode: "9954",
+    });
+    expect(billingSettingsFrom({ dueDays: "soon" })).toEqual(DEFAULT_BILLING_SETTINGS);
   });
 });

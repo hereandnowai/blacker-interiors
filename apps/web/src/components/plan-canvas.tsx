@@ -1,6 +1,6 @@
 "use client";
 
-import type { FloorPlan, Pt } from "@designos/floorplan";
+import { pointAlong, type FloorPlan, type Pt } from "@designos/floorplan";
 import { buttonClass } from "@designos/ui";
 import type Konva from "konva";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -83,6 +83,7 @@ export default function PlanCanvas({
     wall: "#3f4641",
     ink: "#1c1f1d",
     accent: "#1f5c4d",
+    gap: "#ffffff",
   });
   const level = plan.levels[0];
 
@@ -92,6 +93,7 @@ export default function PlanCanvas({
       wall: colour("--color-ink-soft", "#3f4641"),
       ink: colour("--color-ink", "#1c1f1d"),
       accent: colour("--color-accent", "#1f5c4d"),
+      gap: colour("--color-surface", "#ffffff"),
     });
     const el = holder.current;
     if (!el) return;
@@ -193,6 +195,7 @@ export default function PlanCanvas({
         aria-label={labels.canvas}
         data-testid="plan-canvas"
         data-rooms={level?.rooms.length ?? 0}
+        data-openings={level?.openings.length ?? 0}
         className={`overflow-hidden rounded-xl border border-line bg-surface ${tool === "room" ? "cursor-crosshair" : ""}`}
         style={{ height: HEIGHT, touchAction: "none" }}
       >
@@ -250,6 +253,31 @@ export default function PlanCanvas({
                   listening={false}
                 />
               ))}
+              {/* A door or a window is a gap in its wall: light, with a firm line through it for a window. */}
+              {(level?.openings ?? []).map((opening) => {
+                const wall = level?.walls.find((w) => w.id === opening.wallId);
+                if (!wall) return null;
+                const from = pointAlong(wall, opening.offsetUm);
+                const to = pointAlong(wall, opening.offsetUm + opening.widthUm);
+                return [
+                  <Line
+                    key={opening.id}
+                    points={[from.x, from.y, to.x, to.y]}
+                    stroke={colours.gap}
+                    strokeWidth={wall.thicknessUm * 0.8}
+                    listening={false}
+                  />,
+                  <Line
+                    key={`${opening.id}:mark`}
+                    points={[from.x, from.y, to.x, to.y]}
+                    stroke={colours.accent}
+                    strokeWidth={opening.kind === "window" ? 3 : 1}
+                    strokeScaleEnabled={false}
+                    {...(opening.kind === "window" ? {} : { dash: [4, 3] })}
+                    listening={false}
+                  />,
+                ];
+              })}
               {tool === "select"
                 ? (level?.rooms.find((room) => room.id === selected)?.polygon ?? []).map((p, corner) => (
                     <Circle

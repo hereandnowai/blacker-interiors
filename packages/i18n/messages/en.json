@@ -3889,7 +3889,9 @@
     "problems": {
       "title": "This cannot be kept yet:",
       "room_shape": "{name}: its outline crosses itself or has no area",
-      "other": "{name}: it does not fit the plan"
+      "other": "{name}: it does not fit the plan",
+      "opening_outside_wall": "{name}: a door or window does not fit in this wall",
+      "openings_overlap": "{name}: two openings lie over each other"
     },
     "errors": {
       "generic": "That did not work. Please try again.",
@@ -3900,6 +3902,37 @@
       "too_large": "The drawing is too large to keep."
     },
     "save": "Save the drawing",
-    "back": "Back to the plan without saving"
+    "back": "Back to the plan without saving",
+    "openings": {
+      "title": "Doors and windows",
+      "needRoom": "Doors and windows go into the walls of rooms. Add a room first.",
+      "hint": "A new door or window goes into the first wall of the room that is picked. Say which wall it is in, how far from the corner it starts, and how wide it is.",
+      "none": "No door or window yet.",
+      "side": "{room}: {side}",
+      "sides": {
+        "top": "top wall",
+        "right": "right wall",
+        "bottom": "bottom wall",
+        "left": "left wall"
+      },
+      "sideN": "wall {n}",
+      "kinds": {
+        "door": "Door",
+        "window": "Window",
+        "arch": "Arch",
+        "sliding": "Sliding door"
+      },
+      "fields": {
+        "kind": "Opening {n}: what it is",
+        "wall": "Opening {n}: which wall",
+        "from": "Opening {n}: from the corner",
+        "width": "Opening {n}: width"
+      },
+      "removeNamed": "Remove opening {n} ({kind})",
+      "addDoor": "Add a door",
+      "addWindow": "Add a window",
+      "count": "{count, plural, =0 {No doors or windows} one {# door or window} other {# doors and windows}}",
+      "lost": "{count, plural, one {One no longer fitted in its wall and was taken away.} other {# no longer fitted in their walls and were taken away.}} Undo brings it back."
+    }
   }
 }

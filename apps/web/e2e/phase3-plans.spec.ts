@@ -213,6 +213,25 @@ test("the owner draws a blank plan in the editor, from the keyboard and with the
   await page.getByRole("button", { name: "Redo" }).click();
   await expect(total).toHaveText("1 room: 120.00 sq.ft");
 
+  // A door in the hall's top wall, two feet from the corner and three feet wide. One that is too wide is refused.
+  const openings = page.getByRole("region", { name: "Doors and windows" });
+  await expect(openings.getByRole("status")).toHaveText("No doors or windows");
+  await openings.getByRole("button", { name: "Add a door" }).click();
+  await expect(openings.getByRole("status")).toHaveText("1 door or window");
+  await expect(canvas).toHaveAttribute("data-openings", "1");
+  await expect(
+    openings.getByLabel("Opening 1: which wall", { exact: true }).locator("option:checked"),
+  ).toHaveText("Hall: top wall");
+  const doorWidth = openings.getByLabel("Opening 1: width", { exact: true });
+  await openings.getByLabel("Opening 1: from the corner", { exact: true }).fill(`2'`);
+  await openings.getByLabel("Opening 1: from the corner", { exact: true }).press("Enter");
+  await doorWidth.fill(`20'`);
+  await doorWidth.press("Enter");
+  await expect(doorWidth).toHaveAttribute("aria-invalid", "true");
+  await doorWidth.fill(`3'`);
+  await doorWidth.press("Enter");
+  await expect(doorWidth).toHaveValue(`3'0"`);
+
   // With the mouse: a second room is drawn in the empty part of the canvas, to the right of the first.
   await page.getByRole("button", { name: "Show all of it" }).click();
   await page.getByRole("button", { name: "Smaller" }).click();

@@ -1,9 +1,11 @@
 "use client";
 
 import {
+  addOpening,
   addRoom,
   areaIn,
   boxOf,
+  changeOpening,
   changeRoom,
   FloorPlanError,
   levelAreaUm2,
@@ -13,13 +15,17 @@ import {
   normalise,
   parseLength,
   readFloorPlan,
+  removeOpening,
   removeRoom,
   roomAreaUm2,
   ROOM_TYPES,
   setBox,
+  wallIdOf,
+  wallLengthUm,
   wallsFromRooms,
   type Box,
   type FloorPlan,
+  type Opening,
   type Pt,
 } from "@designos/floorplan";
 import { buttonClass, Field, inputClass } from "@designos/ui";
@@ -33,6 +39,11 @@ import { useFormSubmit } from "@/lib/use-form-submit";
 // The canvas draws with the browser's own canvas, which the server does not have.
 const PlanCanvas = dynamic(() => import("./plan-canvas"), { ssr: false });
 
+const OPENING_KINDS: readonly Opening["kind"][] = ["door", "window", "arch", "sliding"];
+/** What a new opening starts as: a door of 900 mm or a window of 1.2 m, 300 mm from the corner. */
+const OPENING_START = { door: 900_000, window: 1_200_000, fromCornerUm: 300_000 } as const;
+const SIDES = ["top", "right", "bottom", "left"] as const;
+
 /** How many plans back "undo" goes. */
 const HISTORY_MAX = 50;
 const KNOWN_ERRORS = ["name", "plan_invalid", "plan_not_a_plan", "plan_other_id", "too_large"];
@@ -42,11 +53,14 @@ function LengthField({
   um,
   unit,
   label,
+  accept,
   onCommit,
 }: {
   um: number;
   unit: LengthUnitCode;
   label: string;
+  /** Whether a length that reads is also one that fits; without it every length that reads is taken. */
+  accept?: (um: number) => boolean;
   onCommit: (um: number) => void;
 }) {
   const shown = lengthText(um, unit);
@@ -61,7 +75,7 @@ function LengthField({
   }
   const commit = (): void => {
     const read = parseLength(text, unit);
-    if (read === null) {
+    if (read === null || (accept && !accept(read))) {
       setBad(true);
       return;
     }
@@ -131,6 +145,7 @@ export function PlanEditor({
   const [future, setFuture] = useState<FloorPlan[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [tool, setTool] = useState<"select" | "room">("select");
+  const [lost, setLost] = useState(0);
   const [state, dispatch, pending] = useActionState<PlanFormState, FormData>(savePlanDrawing, {});
   const submit = useFormSubmit(dispatch);
 
@@ -143,18 +158,46 @@ export function PlanEditor({
   );
   const problems = levelProblems(level);
   const nameOf = (id: string): string => level.rooms.find((room) => room.id === id)?.name ?? id;
+  /** Every side of every room as a wall an opening can be in, with the words that say which one it is. */
+  const sides = level.rooms.flatMap((room) =>
+    normalise(room.polygon).map((_, side) => {
+      const wall = level.walls.find((w) => w.id === wallIdOf(room.id, side));
+      return {
+        wallId: wallIdOf(room.id, side),
+        label: t("openings.side", {
+          room: room.name,
+          side: boxOf(room)
+            ? t(`openings.sides.${SIDES[side] ?? "top"}`)
+            : t("openings.sideN", { n: side + 1 }),
+        }),
+        // A wall starts its own thickness before the room's corner.
+        cornerUm: wall?.thicknessUm ?? 0,
+        lengthUm: wall ? wallLengthUm(wall) : 0,
+      };
+    }),
+  );
+  const sideOf = (wallId: string) => sides.find((side) => side.wallId === wallId);
+  const whereOf = (id: string): string => {
+    const opening = level.openings.find((o) => o.id === id);
+    return opening ? (sideOf(opening.wallId)?.label ?? id) : nameOf(id);
+  };
 
   /** Takes a step: the plan before is kept for "undo", and the walls are put around the rooms as they now are. */
   const apply = (change: (now: FloorPlan) => FloorPlan): void => {
     setPast((before) => [...before.slice(-(HISTORY_MAX - 1)), plan]);
     setFuture([]);
-    setPlan(wallsFromRooms(change(plan)));
+    const changed = change(plan);
+    const next = wallsFromRooms(changed);
+    // A door or a window that no longer fits in its wall goes with the change; that is said, not done silently.
+    setLost((changed.levels[0]?.openings.length ?? 0) - (next.levels[0]?.openings.length ?? 0));
+    setPlan(next);
   };
   const undo = (): void => {
     const before = past[past.length - 1];
     if (!before) return;
     setPast(past.slice(0, -1));
     setFuture([plan, ...future]);
+    setLost(0);
     setPlan(before);
   };
   const redo = (): void => {
@@ -162,6 +205,7 @@ export function PlanEditor({
     if (!next) return;
     setFuture(rest);
     setPast([...past, plan]);
+    setLost(0);
     setPlan(next);
   };
   const add = (polygon: Pt[]): void => {
@@ -191,6 +235,21 @@ export function PlanEditor({
   };
   const box = (id: string, now: Box, patch: Partial<Box>): void => {
     apply((p) => setBox(p, id, { ...now, ...patch }));
+  };
+  /** A door or a window in the first wall of the room that is picked (or of the first room). */
+  const addOpeningOf = (kind: "door" | "window"): void => {
+    const roomId = selected ?? level.rooms[0]?.id;
+    const side = sides.find((s) => s.wallId === wallIdOf(roomId ?? "", 0));
+    if (!side) return;
+    apply(
+      (p) =>
+        addOpening(p, {
+          wallId: side.wallId,
+          kind,
+          offsetUm: side.cornerUm + OPENING_START.fromCornerUm,
+          widthUm: OPENING_START[kind],
+        }).plan,
+    );
   };
 
   return (
@@ -376,13 +435,137 @@ export function PlanEditor({
               {problems.map((problem, i) => (
                 <li key={`${problem.code}:${problem.id}:${String(i)}`}>
                   {t.has(`problems.${problem.code}`)
-                    ? t(`problems.${problem.code}`, { name: nameOf(problem.id) })
-                    : t("problems.other", { name: nameOf(problem.id) })}
+                    ? t(`problems.${problem.code}`, { name: whereOf(problem.id) })
+                    : t("problems.other", { name: whereOf(problem.id) })}
                 </li>
               ))}
             </ul>
           </div>
         ) : null}
+      </section>
+
+      <section aria-labelledby="editor-openings" className="flex flex-col gap-3">
+        <h2 id="editor-openings" className="text-lg font-bold text-ink">
+          {t("openings.title")}
+        </h2>
+        {level.rooms.length === 0 ? (
+          <p className="text-muted">{t("openings.needRoom")}</p>
+        ) : (
+          <>
+            <p className="max-w-3xl text-sm text-ink-soft">{t("openings.hint")}</p>
+            {level.openings.length === 0 ? <p className="text-muted">{t("openings.none")}</p> : null}
+            <ul className="flex flex-col gap-3">
+              {level.openings.map((opening, i) => {
+                const n = i + 1;
+                const corner = sideOf(opening.wallId)?.cornerUm ?? 0;
+                return (
+                  <li
+                    key={opening.id}
+                    className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-3"
+                  >
+                    <select
+                      value={opening.kind}
+                      aria-label={t("openings.fields.kind", { n })}
+                      onChange={(event) => {
+                        const kind = OPENING_KINDS.find((known) => known === event.target.value);
+                        if (kind) apply((p) => changeOpening(p, opening.id, { kind }));
+                      }}
+                      className={`${inputClass} w-40`}
+                    >
+                      {OPENING_KINDS.map((kind) => (
+                        <option key={kind} value={kind}>
+                          {t(`openings.kinds.${kind}`)}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={opening.wallId}
+                      aria-label={t("openings.fields.wall", { n })}
+                      onChange={(event) => {
+                        const to = sideOf(event.target.value);
+                        // It keeps its distance from the corner in the wall it moves to.
+                        if (to)
+                          apply((p) =>
+                            changeOpening(p, opening.id, {
+                              wallId: to.wallId,
+                              offsetUm: opening.offsetUm - corner + to.cornerUm,
+                            }),
+                          );
+                      }}
+                      className={`${inputClass} min-w-48 flex-1`}
+                    >
+                      {sides.map((side) => (
+                        <option key={side.wallId} value={side.wallId}>
+                          {side.label}
+                        </option>
+                      ))}
+                    </select>
+                    <LengthField
+                      um={Math.max(0, opening.offsetUm - corner)}
+                      unit={lengthUnit}
+                      label={t("openings.fields.from", { n })}
+                      accept={(from) =>
+                        from + corner + opening.widthUm <= (sideOf(opening.wallId)?.lengthUm ?? 0)
+                      }
+                      onCommit={(from) => {
+                        apply((p) => changeOpening(p, opening.id, { offsetUm: from + corner }));
+                      }}
+                    />
+                    <LengthField
+                      um={opening.widthUm}
+                      unit={lengthUnit}
+                      label={t("openings.fields.width", { n })}
+                      accept={(widthUm) =>
+                        widthUm >= 1_000 &&
+                        opening.offsetUm + widthUm <= (sideOf(opening.wallId)?.lengthUm ?? 0)
+                      }
+                      onCommit={(widthUm) => {
+                        apply((p) => changeOpening(p, opening.id, { widthUm }));
+                      }}
+                    />
+                    <button
+                      type="button"
+                      aria-label={t("openings.removeNamed", {
+                        n,
+                        kind: t(`openings.kinds.${opening.kind}`),
+                      })}
+                      onClick={() => {
+                        apply((p) => removeOpening(p, opening.id));
+                      }}
+                      className={buttonClass("ghost")}
+                    >
+                      {t("rooms.remove")}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  addOpeningOf("door");
+                }}
+                className={buttonClass("secondary")}
+              >
+                {t("openings.addDoor")}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  addOpeningOf("window");
+                }}
+                className={buttonClass("secondary")}
+              >
+                {t("openings.addWindow")}
+              </button>
+              <p role="status" className="text-ink">
+                {t("openings.count", { count: level.openings.length })}
+                {lost > 0 ? ` ${t("openings.lost", { count: lost })}` : ""}
+              </p>
+            </div>
+          </>
+        )}
       </section>
 
       <form action={dispatch} onSubmit={submit} aria-busy={pending} className="flex flex-col gap-3">

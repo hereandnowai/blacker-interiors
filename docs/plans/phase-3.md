@@ -207,3 +207,10 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   again; a plan that was typed as a list becomes a drawn plan when it is changed here. Not in this part: doors
   and windows on the canvas, a picture under the plan to trace over, and setting the scale from a known length
   (the functions for the last are written and tested: `calibratePlan`).
+- 2026-10-10, S4 part 2a, doors and windows (done in code): in the editor, **Add a door** and **Add a window**
+  put one into the first wall of the room that is picked; each can be changed to an arch or a sliding door, moved
+  to another wall (it keeps its distance from the corner), and given its distance from the corner and its width
+  in the workspace's unit. One that would not fit in its wall is refused where it is typed; when a room is made
+  so small that an opening no longer fits, it is taken away and the page says so (undo brings it back). The
+  canvas and the plan's drawing show openings as gaps in their walls. Still to come in S4: a picture under the
+  plan to trace over, and the scale from a known length.

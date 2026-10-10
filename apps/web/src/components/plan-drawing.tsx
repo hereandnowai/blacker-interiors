@@ -1,4 +1,4 @@
-import { FloorPlanError, readFloorPlan, type FloorPlan, type Room } from "@designos/floorplan";
+import { FloorPlanError, pointAlong, readFloorPlan, type FloorPlan, type Room } from "@designos/floorplan";
 
 /** Lengths in the drawing are millimetres: the plan's micrometres would make needlessly long numbers. */
 const mm = (um: number): number => um / 1000;
@@ -83,6 +83,24 @@ export function PlanDrawing({
           className="stroke-ink-soft"
         />
       ))}
+      {level.openings.map((opening) => {
+        const wall = level.walls.find((w) => w.id === opening.wallId);
+        if (!wall) return null;
+        const from = pointAlong(wall, opening.offsetUm);
+        const to = pointAlong(wall, opening.offsetUm + opening.widthUm);
+        // A door or a window is a gap in its wall.
+        return (
+          <line
+            key={opening.id}
+            x1={mm(from.x)}
+            y1={mm(from.y)}
+            x2={mm(to.x)}
+            y2={mm(to.y)}
+            strokeWidth={mm(wall.thicknessUm) * 0.8}
+            className="stroke-surface"
+          />
+        );
+      })}
       <g aria-hidden="true" textAnchor="middle" className="fill-ink">
         {level.rooms.map((room) => {
           const at = middle(room);

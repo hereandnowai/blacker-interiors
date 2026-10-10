@@ -140,3 +140,6 @@ Konva text inside a layer scaled from micrometres needs a font size in the hundr
 ## 2026-10-10: rehearsing a client screen without Keycloak
 E2E runs only in CI and Actions minutes are short. A client component can be tried locally in the Playwright Chromium: bundle it with the repository's esbuild (`node_modules/.pnpm/esbuild@*/node_modules/esbuild`, JS API with a small plugin that maps `@/` to `apps/web/src` and replaces `@/lib/api`, server actions or `next/dynamic` with stand-ins), serve it from a tiny node server or `page.route`, and drive it with the same selectors as the E2E test. The entry file must sit inside `apps/web` (so that `react` resolves) and is deleted afterwards. Both the offline phone page and the plan editor were proven this way before their CI run.
 
+## 2026-10-10: a CI run that fails within seconds, with no steps, is the Actions allowance
+`gh run view <id>` shows the `guards` job failed with 0 steps and every other job skipped; the annotation says "The job was not started because recent account payments have failed or your spending limit needs to be increased". The 2,000 free minutes of the month are used up (the account's own count runs ahead of one made from job times). Nothing is wrong with the commit. The count starts again on the 1st.
+

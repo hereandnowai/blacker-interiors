@@ -36,7 +36,8 @@
     "leads": "Leads",
     "clients": "Clients",
     "projects": "Projects",
-    "catalog": "Catalogue"
+    "catalog": "Catalogue",
+    "invoices": "Invoices"
   },
   "settings": {
     "title": "Workspace settings",
@@ -1971,6 +1972,30 @@
       "buyerTaxNumber": "A tax number is 5 to 20 letters and digits.",
       "reason": "Say why the proforma is cancelled.",
       "generic": "That did not work. Please try again."
+    },
+    "list": {
+      "subtitle": "What is due and overdue: the invoices that are not paid in full, oldest first.",
+      "showAll": "Show paid invoices too",
+      "showOpen": "Show only what is open",
+      "none": "Nothing is due.",
+      "caption": "Invoices",
+      "invoice": "Invoice",
+      "client": "Client and project",
+      "due": "Due",
+      "overdue": "Overdue",
+      "outstanding": "Still to come",
+      "days": "{days, plural, one {# day} other {# days}}",
+      "notDue": "Not due",
+      "dueNow": "Due now: {amount}",
+      "count": "{count, plural, one {# invoice} other {# invoices}}",
+      "bands": {
+        "title": "Still to come, by age",
+        "not_due": "Not due yet",
+        "d1_30": "1 to 30 days overdue",
+        "d31_60": "31 to 60 days overdue",
+        "d61_90": "61 to 90 days overdue",
+        "over_90": "More than 90 days overdue"
+      }
     }
   },
   "invoicePdf": {

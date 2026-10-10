@@ -9,13 +9,26 @@ import {
   NotFoundException,
   Param,
   Post,
+  Query,
   Res,
   ServiceUnavailableException,
   StreamableFile,
 } from "@nestjs/common";
 import { ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
-import { InvoiceError, money, payableNow, retentionOn, splitValue, upiPaymentUri } from "@designos/calc";
 import {
+  InvoiceError,
+  money,
+  payableNow,
+  paymentState,
+  retentionOn,
+  splitValue,
+  subMoney,
+  sumMoney,
+  upiPaymentUri,
+} from "@designos/calc";
+import {
+  ageing,
+  AGEING_BUCKETS,
   cancelInvoiceSchema,
   contractValueSchema,
   createInvoiceSchema,
@@ -33,6 +46,7 @@ import {
   deleteDocuments,
   deleteInvoice,
   findContracts,
+  findInvoiceBalances,
   findInvoices,
   findProjects,
   getDocument,
@@ -117,6 +131,47 @@ const invoiceView = invoiceSummary.extend({
   }),
 });
 type InvoiceView = z.infer<typeof invoiceView>;
+
+/** `all=true` lists the paid invoices too; without it only what is still open. */
+const dueQuery = z.object({ all: z.enum(["true", "false"]).optional() });
+const dueRow = z.object({
+  id: z.uuid(),
+  number: z.string(),
+  status: z.enum(INVOICE_STATUSES),
+  projectId: z.uuid(),
+  projectName: z.string(),
+  clientName: z.string(),
+  contractId: z.uuid(),
+  contractNumber: z.string(),
+  label: z.string(),
+  currency: z.string().length(3),
+  issueDate: z.iso.date(),
+  dueDate: z.iso.date().nullable(),
+  totalMinor: z.number().int(),
+  creditedMinor: z.number().int(),
+  paidMinor: z.number().int(),
+  /** What is still to come in all, and what of it is due now (the rest is held back until handover). */
+  outstandingMinor: z.number().int(),
+  dueNowMinor: z.number().int(),
+  /** How long it has been due today, and the band that is; an invoice with nothing due now is in none. */
+  daysOverdue: z.number().int(),
+  bucket: z.enum(AGEING_BUCKETS),
+});
+const dueList = z.object({
+  /** "Today" on the workspace's calendar: the day the ages are counted to. */
+  today: z.iso.date(),
+  items: z.array(dueRow),
+  /** What is outstanding per currency and band, with the number of invoices in it. */
+  totals: z.array(
+    z.object({
+      currency: z.string().length(3),
+      bucket: z.enum(AGEING_BUCKETS),
+      count: z.number().int(),
+      outstandingMinor: z.number().int(),
+      dueNowMinor: z.number().int(),
+    }),
+  ),
+});
 
 /** In which language to print (the workspace's own unless given). */
 const pdfRequest = z.object({ locale: z.enum(LOCALES).optional() }).strict();
@@ -300,6 +355,85 @@ export class InvoicesController {
         cancelReason: invoice.cancelReason,
       },
     };
+  }
+
+  /**
+   * What is due (PRD M10: ageing): the issued tax invoices of the projects the caller can see that are not paid in
+   * full, oldest due date first, each with what is outstanding and how long it has been due, and the totals per
+   * currency and age band. Every amount is `packages/calc`'s.
+   */
+  @RequirePermissions("invoices.read")
+  @Get("invoices")
+  @ApiZodResponse(200, dueList)
+  async due(
+    @Query(new ZodValidationPipe(dueQuery)) q: z.infer<typeof dueQuery>,
+  ): Promise<z.infer<typeof dueList>> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      const tenant = await tx.tenants.findUnique({ where: { id: v.tenantId }, select: { timezone: true } });
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: tenant?.timezone ?? "UTC" }).format(
+        new Date(),
+      );
+      const rows = await findInvoiceBalances(tx, {
+        ...(v.seesAllProjects ? {} : { memberUserId: v.userId }),
+        all: q.all === "true",
+      });
+      const items = rows.map((r) => {
+        const of = (minor: number) => money(BigInt(minor), r.currency);
+        const state = paymentState(
+          subMoney(of(r.totalMinor), of(r.creditedMinor)),
+          r.paidMinor > 0 ? [of(r.paidMinor)] : [],
+        );
+        const dueNow = payableNow(state.outstanding, of(r.retentionHeldMinor));
+        // An invoice with nothing due now (paid, or only its retention left) is not overdue, whatever its date.
+        const age =
+          dueNow.minor > 0n ? ageing(r.dueDate, today) : { daysOverdue: 0, bucket: "not_due" as const };
+        return {
+          id: r.id,
+          number: r.number,
+          status: r.status,
+          projectId: r.projectId,
+          projectName: r.projectName,
+          clientName: r.clientName,
+          contractId: r.contractId,
+          contractNumber: r.contractNumber,
+          label: r.label,
+          currency: r.currency,
+          issueDate: r.issueDate,
+          dueDate: r.dueDate,
+          totalMinor: r.totalMinor,
+          creditedMinor: r.creditedMinor,
+          paidMinor: r.paidMinor,
+          outstandingMinor: Number(state.outstanding.minor),
+          dueNowMinor: Number(dueNow.minor),
+          ...age,
+        };
+      });
+      const totals = [];
+      for (const currency of [...new Set(items.map((i) => i.currency))].sort()) {
+        for (const bucket of AGEING_BUCKETS) {
+          const inBand = items.filter(
+            (i) => i.currency === currency && i.bucket === bucket && i.outstandingMinor > 0,
+          );
+          if (inBand.length === 0) continue;
+          const sum = (pick: (i: (typeof items)[number]) => number): number =>
+            Number(
+              sumMoney(
+                inBand.map((i) => money(BigInt(pick(i)), currency)),
+                currency,
+              ).minor,
+            );
+          totals.push({
+            currency,
+            bucket,
+            count: inBand.length,
+            outstandingMinor: sum((i) => i.outstandingMinor),
+            dueNowMinor: sum((i) => i.dueNowMinor),
+          });
+        }
+      }
+      return { today, items, totals };
+    });
   }
 
   @RequirePermissions("invoices.read")

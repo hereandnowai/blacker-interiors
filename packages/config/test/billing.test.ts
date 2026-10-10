@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  ageing,
   BILLING_DOCUMENTS,
+  daysBetween,
   billingSettingsFrom,
   billingSettingsSchema,
   DEFAULT_BILLING_SETTINGS,
@@ -182,5 +184,29 @@ describe("billing settings", () => {
       serviceCode: "9954",
     });
     expect(billingSettingsFrom({ dueDays: "soon" })).toEqual(DEFAULT_BILLING_SETTINGS);
+  });
+});
+
+describe("how long an invoice has been due", () => {
+  it("is counted in whole days of the calendar, across months, years and leap days", () => {
+    expect(daysBetween("2026-10-10", "2026-10-10")).toBe(0);
+    expect(daysBetween("2026-10-10", "2026-10-17")).toBe(7);
+    expect(daysBetween("2026-12-25", "2027-01-05")).toBe(11);
+    expect(daysBetween("2028-02-28", "2028-03-01")).toBe(2);
+    expect(daysBetween("2026-10-17", "2026-10-10")).toBe(-7);
+    expect(() => daysBetween("10/10/2026", "2026-10-17")).toThrow(/date/);
+  });
+
+  it("puts an invoice in the band of its days overdue; one that is not due yet is in none", () => {
+    expect(ageing("2026-10-17", "2026-10-10")).toEqual({ daysOverdue: 0, bucket: "not_due" });
+    expect(ageing("2026-10-10", "2026-10-10")).toEqual({ daysOverdue: 0, bucket: "not_due" });
+    expect(ageing(null, "2026-10-10")).toEqual({ daysOverdue: 0, bucket: "not_due" });
+    expect(ageing("2026-10-09", "2026-10-10")).toEqual({ daysOverdue: 1, bucket: "d1_30" });
+    expect(ageing("2026-09-10", "2026-10-10").bucket).toBe("d1_30"); // 30 days
+    expect(ageing("2026-09-09", "2026-10-10").bucket).toBe("d31_60"); // 31 days
+    expect(ageing("2026-08-11", "2026-10-10").bucket).toBe("d31_60"); // 60 days
+    expect(ageing("2026-08-10", "2026-10-10").bucket).toBe("d61_90"); // 61 days
+    expect(ageing("2026-07-12", "2026-10-10").bucket).toBe("d61_90"); // 90 days
+    expect(ageing("2026-07-11", "2026-10-10")).toEqual({ daysOverdue: 91, bucket: "over_90" });
   });
 });

@@ -343,3 +343,24 @@ export const createCreditNoteSchema = z
     reason: z.string().trim().min(1).max(1000),
   })
   .strict();
+
+/** How long an open invoice has been due: not yet, or for so many days (P4-Q12 and the accounts list). */
+export const AGEING_BUCKETS = ["not_due", "d1_30", "d31_60", "d61_90", "over_90"] as const;
+export type AgeingBucket = (typeof AGEING_BUCKETS)[number];
+
+/** The days from one calendar day to another (`2026-10-10`); negative when `to` is the earlier one. */
+export function daysBetween(from: string, to: string): number {
+  const day = (date: string): number => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Not a date: "${date}"`);
+    return Date.parse(`${date}T00:00:00.000Z`);
+  };
+  return Math.round((day(to) - day(from)) / 86_400_000);
+}
+
+/** The days an invoice is overdue today (nothing while it is not due, or has no due date), and the band that is. */
+export function ageing(dueDate: string | null, today: string): { daysOverdue: number; bucket: AgeingBucket } {
+  const days = dueDate === null ? 0 : Math.max(0, daysBetween(dueDate, today));
+  const bucket: AgeingBucket =
+    days === 0 ? "not_due" : days <= 30 ? "d1_30" : days <= 60 ? "d31_60" : days <= 90 ? "d61_90" : "over_90";
+  return { daysOverdue: days, bucket };
+}

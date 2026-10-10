@@ -5,6 +5,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   Package,
+  Receipt,
   ScrollText,
   SlidersHorizontal,
   UserPlus,
@@ -23,6 +24,7 @@ const ICONS = {
   clients: Contact,
   projects: FolderKanban,
   catalog: Package,
+  invoices: Receipt,
   settings: SlidersHorizontal,
   audit: ScrollText,
 } as const satisfies Record<string, LucideIcon>;

@@ -526,3 +526,83 @@ describe("receipts and credit notes as PDFs", () => {
     await call("get", `/payments/${part?.id ?? ""}/pdf/${asked.body.id as string}`, EXEC).expect(404);
   });
 });
+
+describe("what is due", () => {
+  interface Row {
+    id: string;
+    number: string;
+    status: string;
+    clientName: string;
+    projectName: string;
+    outstandingMinor: number;
+    dueNowMinor: number;
+    daysOverdue: number;
+    bucket: string;
+  }
+  const due = async (email: string, query = "", tenant = "blacker") =>
+    (await call("get", `/invoices${query}`, email, tenant).expect(200)).body as {
+      today: string;
+      items: Row[];
+      totals: {
+        currency: string;
+        bucket: string;
+        count: number;
+        outstandingMinor: number;
+        dueNowMinor: number;
+      }[];
+    };
+
+  it("lists the open invoices of the projects one can see, with their age and the totals per band", async () => {
+    // A third milestone-1 invoice was raised above and is a draft; issue it dated 45 days back, due 38 days ago.
+    const all = (await call("get", `/contracts/${contractId}/invoices`, ACCOUNTS).expect(200)).body.items as {
+      id: string;
+      status: string;
+      kind: string;
+    }[];
+    const draft = all.find((i) => i.kind === "tax_invoice" && i.status === "draft")?.id ?? "";
+    const old = await call("post", `/invoices/${draft}/issue`, ACCOUNTS)
+      .send({ issueDate: day(-45), dueDate: day(-38) })
+      .expect(200);
+    await pay(ACCOUNTS, { amount: "72" }, draft).expect(201);
+
+    const list = await due(ACCOUNTS);
+    expect(list.today).toBe(today());
+    const mine = list.items.filter((i) => i.projectName === "Payment 216/4");
+    // The first invoice is paid and the second credited: only this one is open.
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({
+      id: draft,
+      number: old.body.number,
+      status: "part_paid",
+      clientName: "Payment Sangeetha",
+      outstandingMinor: 40000,
+      dueNowMinor: 40000,
+      bucket: "d31_60",
+    });
+    expect(mine[0]?.daysOverdue).toBeGreaterThanOrEqual(37);
+    expect(mine[0]?.daysOverdue).toBeLessThanOrEqual(39);
+    const band = list.totals.find((t) => t.currency === "INR" && t.bucket === "d31_60");
+    expect(band?.count).toBeGreaterThanOrEqual(1);
+    expect(band?.outstandingMinor).toBeGreaterThanOrEqual(40000);
+    // The totals are the rows, band by band.
+    for (const t of list.totals) {
+      const rows = list.items.filter((i) => i.bucket === t.bucket && i.outstandingMinor > 0);
+      expect(rows.reduce((n, i) => n + i.outstandingMinor, 0)).toBe(t.outstandingMinor);
+      expect(rows).toHaveLength(t.count);
+    }
+    // With the paid ones too.
+    const everything = await due(ACCOUNTS, "?all=true");
+    expect(
+      everything.items
+        .filter((i) => i.projectName === "Payment 216/4")
+        .map((i) => i.status)
+        .sort(),
+    ).toEqual(["paid", "part_paid"]);
+    await call("get", "/invoices?all=maybe", ACCOUNTS).expect(400);
+
+    // Someone on the project sees it; someone who is not, and another workspace, do not.
+    expect((await due(EXEC)).items.map((i) => i.id)).toContain(draft);
+    expect((await due(OUTSIDER)).items.map((i) => i.id)).not.toContain(draft);
+    expect((await due(UAE_ADMIN, "", "test-interiors")).items.map((i) => i.id)).not.toContain(draft);
+  });
+});

@@ -169,6 +169,8 @@ export {
   type LogoType,
 } from "./letterhead.js";
 export {
+  ageing,
+  AGEING_BUCKETS,
   BILLING_DOCUMENTS,
   BILLING_SETTINGS_KEY,
   billingSettingsFrom,
@@ -183,6 +185,7 @@ export {
   createContractSchema,
   createCreditNoteSchema,
   createInvoiceSchema,
+  daysBetween,
   DEFAULT_BILLING_SETTINGS,
   DEFAULT_CONTRACT_PREFIX,
   DEFAULT_DOCUMENT_PREFIX,
@@ -200,6 +203,7 @@ export {
   signContractSchema,
   updateContractSchema,
   voidPaymentSchema,
+  type AgeingBucket,
   type BillingDocument,
   type BillingSettings,
   type ContractAction,

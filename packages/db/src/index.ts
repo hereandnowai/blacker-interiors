@@ -82,9 +82,11 @@ export {
   cancelInvoice,
   createInvoice,
   deleteInvoice,
+  findInvoiceBalances,
   findInvoices,
   invoiceCounterKey,
   issueInvoice,
+  type InvoiceBalanceRow,
   type InvoiceRow,
 } from "./invoices.js";
 export {

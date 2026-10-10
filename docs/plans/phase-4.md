@@ -247,4 +247,12 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   invoice. This reads P4-Q4's "billed at handover" as "falls due at handover": a second invoice for the held part
   would charge tax twice. **For the accountant, with P4-Q3.** Migration `0036_retention.sql`, `payableNow` in
   `packages/calc`, `POST /contracts/:id/release-retention`. S6 is complete.
+- 2026-10-10, S7 part 1, what is due (done in code): `GET /invoices` and the page **Invoices** in the main menu
+  (for whoever reads invoices): the issued tax invoices of the projects the reader can see that are not paid in
+  full, oldest due date first, each with what is still to come, what of it is due now (the rest is held back until
+  handover) and how many days it has been due, and the totals per currency and age band (not due, 1 to 30, 31 to
+  60, 61 to 90, more than 90 days). An invoice with nothing due now is not overdue, whatever its date. The bands
+  are in `packages/config/src/billing.ts` (`ageing`), the sums are `packages/calc`'s, and one query brings the
+  invoices with their payments and credit notes summed up (`findInvoiceBalances`). Still to come in S7:
+  reminders (P4-Q12), exports (CSV and Tally XML, P4-Q11), and the money of a contract and a project at a glance.
 

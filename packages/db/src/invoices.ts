@@ -231,3 +231,99 @@ export async function deleteInvoice(tx: TenantTx, id: string): Promise<boolean> 
   const gone = await tx.$executeRaw`DELETE FROM app.invoices WHERE id = ${id}::uuid AND status = 'draft'`;
   return gone > 0;
 }
+
+/** An issued tax invoice with what settles it summed up, and whose it is: a row of the list of what is due. */
+export interface InvoiceBalanceRow {
+  id: string;
+  number: string;
+  status: InvoiceStatus;
+  projectId: string;
+  projectName: string;
+  clientName: string;
+  contractId: string;
+  contractNumber: string;
+  label: string;
+  currency: string;
+  issueDate: string;
+  dueDate: string | null;
+  totalMinor: number;
+  /** What its credit notes took back (an amount of more than nothing), and what was paid (voided payments left out). */
+  creditedMinor: number;
+  paidMinor: number;
+  /** Its share of the contract's retention while that is still held; nothing once it is released. */
+  retentionHeldMinor: number;
+}
+
+/**
+ * Issued tax invoices with their payments and credit notes summed up: those that are still open (issued or partly
+ * paid) unless `all` asks for the paid ones too. `memberUserId` applies the record-level rule for people who only
+ * see the projects they are on. Oldest due date first.
+ */
+export async function findInvoiceBalances(
+  tx: TenantTx,
+  filter: { memberUserId?: string; all?: boolean } = {},
+): Promise<InvoiceBalanceRow[]> {
+  if (filter.memberUserId) assertUuid(filter.memberUserId, "user id");
+  const rows = await tx.$queryRaw<
+    {
+      id: string;
+      number: string;
+      status: string;
+      project_id: string;
+      project_name: string;
+      client_name: string;
+      contract_id: string;
+      contract_number: string;
+      label: string;
+      currency: string;
+      issue_date: string;
+      due_date: string | null;
+      total_minor: bigint;
+      credited_minor: bigint;
+      paid_minor: bigint;
+      retention_held_minor: bigint;
+    }[]
+  >`
+    SELECT i.id, i.number, i.status, i.project_id, p.name AS project_name, cl.name AS client_name,
+           i.contract_id, c.number AS contract_number, i.label, i.currency, i.issue_date::text AS issue_date,
+           i.due_date::text AS due_date, i.total_minor,
+           coalesce((SELECT -sum(n.total_minor) FROM app.credit_notes n
+                      WHERE n.tenant_id = i.tenant_id AND n.invoice_id = i.id), 0)::bigint AS credited_minor,
+           coalesce((SELECT sum(pay.amount_minor) FROM app.payments pay
+                      WHERE pay.tenant_id = i.tenant_id AND pay.invoice_id = i.id AND pay.voided_at IS NULL),
+                    0)::bigint AS paid_minor,
+           CASE WHEN c.retention_released_at IS NULL THEN i.retention_minor ELSE 0 END AS retention_held_minor
+      FROM app.invoices i
+      JOIN app.contracts c ON c.tenant_id = i.tenant_id AND c.id = i.contract_id
+      JOIN app.projects p ON p.tenant_id = i.tenant_id AND p.id = i.project_id
+      JOIN app.clients cl ON cl.tenant_id = p.tenant_id AND cl.id = p.client_id
+     WHERE i.kind = 'tax_invoice'
+       AND ${filter.all ? Prisma.sql`i.status IN ('issued','part_paid','paid')` : Prisma.sql`i.status IN ('issued','part_paid')`}
+       AND ${
+         filter.memberUserId
+           ? Prisma.sql`EXISTS (SELECT 1 FROM app.project_members pm
+                                 WHERE pm.tenant_id = i.tenant_id AND pm.project_id = i.project_id
+                                   AND pm.user_id = ${filter.memberUserId}::uuid)`
+           : Prisma.sql`true`
+       }
+     ORDER BY i.due_date NULLS LAST, i.issue_date, i.id
+     LIMIT 2000`;
+  return rows.map((r) => ({
+    id: r.id,
+    number: r.number,
+    status: r.status as InvoiceStatus,
+    projectId: r.project_id,
+    projectName: r.project_name,
+    clientName: r.client_name,
+    contractId: r.contract_id,
+    contractNumber: r.contract_number,
+    label: r.label,
+    currency: r.currency.trim(),
+    issueDate: r.issue_date,
+    dueDate: r.due_date,
+    totalMinor: Number(r.total_minor),
+    creditedMinor: Number(r.credited_minor),
+    paidMinor: Number(r.paid_minor),
+    retentionHeldMinor: Number(r.retention_held_minor),
+  }));
+}

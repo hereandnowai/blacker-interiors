@@ -443,6 +443,17 @@ test("the signed contract is invoiced by milestone, and the invoice is issued wi
   await expect(listed).toContainText("₹70,800");
   await expect(listed).toContainText("Tax invoice · Main advance");
 
+  // The list of what is due: nothing of this project, since its one invoice is paid.
+  await page.goto("/t/blacker/invoices");
+  await expect(page.getByRole("heading", { level: 1, name: "Invoices" })).toBeVisible();
+  await expect(page.getByRole("link", { name: number })).toHaveCount(0);
+  await page.getByRole("link", { name: "Show paid invoices too" }).click();
+  const paidRow = page.getByRole("row").filter({ hasText: number });
+  await expect(paidRow).toContainText("Paid");
+  await expect(paidRow).toContainText(CLIENT);
+  await expect(paidRow).toContainText("Not due");
+  await expectNoA11yViolations(page, "invoices that are due (en)");
+
   // An invoice raised by mistake is taken back with a credit note; its milestone is then free again.
   await page.goto(contractUrl);
   const DISPATCH = "After dispatch of materials from the factory";

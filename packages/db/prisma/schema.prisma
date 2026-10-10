@@ -331,6 +331,7 @@ model contracts {
   quote_versions        quote_versions      @relation(fields: [tenant_id, quote_version_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   invoices              invoices[]
   production_orders     production_orders[]
+  schedule_tasks        schedule_tasks[]
 
   @@unique([tenant_id, quote_id], map: "contracts_quote_idx", where: raw("(status <> 'cancelled'::text)"))
   @@unique([tenant_id, id])
@@ -958,6 +959,25 @@ model project_members {
   @@schema("app")
 }
 
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model project_schedules {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id    String    @db.Uuid
+  project_id   String    @db.Uuid
+  start_on     DateTime  @db.Date
+  baselined_at DateTime? @db.Timestamptz(6)
+  baselined_by String?   @db.Uuid
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  created_by   String?   @db.Uuid
+  tenants      tenants   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects     projects  @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, project_id])
+  @@schema("app")
+}
+
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model projects {
@@ -988,6 +1008,7 @@ model projects {
   payments          payments[]
   production_orders production_orders[]
   project_members   project_members[]
+  project_schedules project_schedules?
   currencies        currencies?              @relation(fields: [budget_currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
   clients           clients                  @relation(fields: [tenant_id, client_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   tenants           tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -996,6 +1017,7 @@ model projects {
   purchase_orders   purchase_orders[]
   quotes            quotes[]
   rfqs              rfqs[]
+  schedule_tasks    schedule_tasks[]
   stock_locations   stock_locations?
   stock_movements   stock_movements[]
 
@@ -1462,6 +1484,78 @@ model roles {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model schedule_dependencies {
+  id                                                                           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                                                                    String         @db.Uuid
+  task_id                                                                      String         @db.Uuid
+  depends_on_id                                                                String         @db.Uuid
+  gap_days                                                                     Int            @default(0)
+  created_at                                                                   DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at                                                                   DateTime       @default(now()) @db.Timestamptz(6)
+  created_by                                                                   String?        @db.Uuid
+  schedule_tasks_schedule_dependencies_tenant_id_depends_on_idToschedule_tasks schedule_tasks @relation("schedule_dependencies_tenant_id_depends_on_idToschedule_tasks", fields: [tenant_id, depends_on_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tenants                                                                      tenants        @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  schedule_tasks_schedule_dependencies_tenant_id_task_idToschedule_tasks       schedule_tasks @relation("schedule_dependencies_tenant_id_task_idToschedule_tasks", fields: [tenant_id, task_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, task_id, depends_on_id])
+  @@index([tenant_id, depends_on_id], map: "schedule_dependencies_on_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model schedule_tasks {
+  id                                                                                  String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                                                                           String                  @db.Uuid
+  project_id                                                                          String                  @db.Uuid
+  position                                                                            Int
+  name                                                                                String
+  duration_days                                                                       Int
+  not_before                                                                          DateTime?               @db.Date
+  start_on                                                                            DateTime                @db.Date
+  end_on                                                                              DateTime                @db.Date
+  baseline_start                                                                      DateTime?               @db.Date
+  baseline_end                                                                        DateTime?               @db.Date
+  actual_start                                                                        DateTime?               @db.Date
+  actual_end                                                                          DateTime?               @db.Date
+  notes                                                                               String?
+  contract_id                                                                         String?                 @db.Uuid
+  payment_line                                                                        Int?
+  payment_label                                                                       String?
+  created_at                                                                          DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at                                                                          DateTime                @default(now()) @db.Timestamptz(6)
+  created_by                                                                          String?                 @db.Uuid
+  schedule_dependencies_schedule_dependencies_tenant_id_depends_on_idToschedule_tasks schedule_dependencies[] @relation("schedule_dependencies_tenant_id_depends_on_idToschedule_tasks")
+  schedule_dependencies_schedule_dependencies_tenant_id_task_idToschedule_tasks       schedule_dependencies[] @relation("schedule_dependencies_tenant_id_task_idToschedule_tasks")
+  contracts                                                                           contracts?              @relation(fields: [tenant_id, contract_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tenants                                                                             tenants                 @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects                                                                            projects                @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, project_id, position], map: "schedule_tasks_project_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model schedule_templates {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String   @db.Uuid
+  name       String
+  tasks      Json
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  created_by String?  @db.Uuid
+  tenants    tenants  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model stock_locations {
   id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1759,6 +1853,7 @@ model tenants {
   production_orders                production_orders[]
   production_stage_events          production_stage_events[]
   project_members                  project_members[]
+  project_schedules                project_schedules[]
   projects                         projects[]
   properties                       properties[]
   purchase_order_lines             purchase_order_lines[]
@@ -1776,6 +1871,9 @@ model tenants {
   rfqs                             rfqs[]
   role_permissions                 role_permissions[]
   roles                            roles[]
+  schedule_dependencies            schedule_dependencies[]
+  schedule_tasks                   schedule_tasks[]
+  schedule_templates               schedule_templates[]
   stock_locations                  stock_locations[]
   stock_movements                  stock_movements[]
   stock_reorder_levels             stock_reorder_levels[]

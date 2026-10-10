@@ -89,6 +89,8 @@ export function renderNotificationEmail(job: NotificationDelivery, o: { publicUr
     body = fill(m.invoiceDue[job.stage ?? "today"], { ...values, date });
   } else if (job.kind === "dispatch_payment_due") {
     body = fill(m.dispatchPaymentDue, { ...values, line: oneLine(job.note ?? "") });
+  } else if (job.kind === "milestone_payment_due") {
+    body = fill(m.milestonePaymentDue, { ...values, line: oneLine(job.note ?? "") });
   } else if (job.kind === "quote_decided") {
     const note = job.note ? ` ${fill(m.quoteDecision.note, { note: oneLine(job.note) })}` : "";
     body = `${fill(m.quoteDecision[job.decision === "returned" ? "returned" : "approved"], values)}${note}`;

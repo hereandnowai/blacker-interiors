@@ -53,6 +53,37 @@ async function goodsChain(
   return { receipt, line, item, place };
 }
 
+/** A project with a schedule of two tasks. */
+async function scheduleChain(
+  ctx: Ctx,
+  t: string,
+  tag: string,
+): Promise<{ schedule: string; task: string; next: string }> {
+  const some = Math.random().toString(36).slice(2, 8);
+  const client = await one(ctx, "INSERT INTO app.clients(tenant_id,name) VALUES ($1,$2)", [
+    t,
+    `Planned for ${tag} ${some}`,
+  ]);
+  const project = await one(ctx, "INSERT INTO app.projects(tenant_id,name,client_id) VALUES ($1,$2,$3)", [
+    t,
+    `Planned ${tag} ${some}`,
+    client,
+  ]);
+  const schedule = await one(
+    ctx,
+    "INSERT INTO app.project_schedules(tenant_id,project_id,start_on) VALUES ($1,$2,current_date)",
+    [t, project],
+  );
+  const task = (position: number, name: string): Promise<string> =>
+    one(
+      ctx,
+      `INSERT INTO app.schedule_tasks(tenant_id,project_id,position,name,duration_days,start_on,end_on)
+       VALUES ($1,$2,$3,$4,1,current_date,current_date)`,
+      [t, project, position, name],
+    );
+  return { schedule, task: await task(0, "Measure"), next: await task(1, "Design") };
+}
+
 /** A production order of a project of its own. */
 async function productionOrder(ctx: Ctx, t: string, tag: string): Promise<string> {
   const some = Math.random().toString(36).slice(2, 8);
@@ -436,6 +467,21 @@ export const FIXTURES: Record<string, Builder> = {
       [t, order, item],
     );
   },
+  project_schedules: async (ctx, t, tag) => (await scheduleChain(ctx, t, tag)).schedule,
+  schedule_tasks: async (ctx, t, tag) => (await scheduleChain(ctx, t, tag)).task,
+  schedule_dependencies: async (ctx, t, tag) => {
+    const s = await scheduleChain(ctx, t, tag);
+    return one(
+      ctx,
+      "INSERT INTO app.schedule_dependencies(tenant_id,task_id,depends_on_id) VALUES ($1,$2,$3)",
+      [t, s.next, s.task],
+    );
+  },
+  schedule_templates: (ctx, t, tag) =>
+    one(ctx, "INSERT INTO app.schedule_templates(tenant_id,name,tasks) VALUES ($1,$2,'[]'::jsonb)", [
+      t,
+      `Plan ${tag} ${Math.random().toString(36).slice(2, 8)}`,
+    ]),
   production_orders: (ctx, t, tag) => productionOrder(ctx, t, tag),
   production_order_items: async (ctx, t, tag) =>
     one(

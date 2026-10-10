@@ -132,7 +132,7 @@ describe("notification vocabulary", () => {
   it("matches the CHECK constraints of the notification tables and names real permissions", () => {
     // The newest migration that touches the kinds states them for both tables (notifications and preferences).
     const sql = readFileSync(
-      fileURLToPath(new URL("../../db/migrations/0046_production.sql", import.meta.url)),
+      fileURLToPath(new URL("../../db/migrations/0047_schedule.sql", import.meta.url)),
       "utf8",
     );
     const lists = [...sql.matchAll(/CHECK \(kind IN \(([^)]*)\)/g)].map((m) =>

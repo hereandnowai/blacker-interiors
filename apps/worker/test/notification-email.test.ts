@@ -269,3 +269,36 @@ describe("a production order that was dispatched", () => {
     expect(dispatched("ar").subject).toContain("تم الشحن");
   });
 });
+
+describe("a task of the schedule that names a payment and was finished", () => {
+  const CONTRACT = "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a";
+  const finished = (locale = "en") =>
+    renderNotificationEmail(
+      job({
+        kind: "milestone_payment_due",
+        subject: "Handover: Mrs. Sangeetha",
+        leadId: null,
+        projectId: PROJECT,
+        activityKind: null,
+        dueAt: null,
+        note: "On handover",
+        contractId: CONTRACT,
+        to: { address: "anil@blacker.example", name: "Anil", locale },
+      }),
+      at,
+    );
+
+  it("names the payment line that is now to be invoiced, and leads to the contract", () => {
+    const mail = finished();
+    expect(mail.subject).toBe("Finished, payment to invoice: Handover: Mrs. Sangeetha");
+    expect(mail.body).toBe(
+      'Handover: Mrs. Sangeetha is finished. The payment "On handover" of the contract is now to be invoiced.',
+    );
+    expect(mail.url).toBe(`https://designos.example.test/t/blacker/contracts/${CONTRACT}`);
+  });
+
+  it("is written in the reader's language", () => {
+    expect(finished("ta").subject).toContain("முடிந்தது");
+    expect(finished("ar").body).toContain("On handover");
+  });
+});

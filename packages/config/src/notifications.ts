@@ -19,6 +19,8 @@ export const NOTIFICATION_KINDS = [
   "invoice_due",
   /** A production order was dispatched, and a line of its contract's payment schedule is now to be invoiced. */
   "dispatch_payment_due",
+  /** A task of a project's schedule was finished, and the payment line it names is now to be invoiced. */
+  "milestone_payment_due",
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

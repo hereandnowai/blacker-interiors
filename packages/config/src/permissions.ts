@@ -75,6 +75,11 @@ export const PERMISSIONS = [
   // `production.manage` writes them, moves them from stage to stage and keeps their cut lists.
   "production.read",
   "production.manage",
+  // The project schedule (Phase 5). `schedule.read` shows a project's plan; `schedule.manage` writes it, agrees
+  // its baseline and keeps the templates; `schedule.progress` records the days tasks really started and finished.
+  "schedule.read",
+  "schedule.manage",
+  "schedule.progress",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -131,6 +136,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "contracts.templates.manage",
     "invoices.read",
     "invoices.write",
+    "schedule.read",
   ],
   // A sales executive turns their own won lead into a project, and stays on it.
   sales_executive: [
@@ -148,9 +154,18 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "contracts.read",
     "contracts.write",
     "invoices.read",
+    "schedule.read",
   ],
   // The roles below reach a project when they are put on its team (P1-Q6).
-  designer: [...read, "ai.use", "projects.read", "catalog.read", "quotes.read", "contracts.read"],
+  designer: [
+    ...read,
+    "ai.use",
+    "projects.read",
+    "catalog.read",
+    "quotes.read",
+    "contracts.read",
+    "schedule.read",
+  ],
   // The estimator keeps the catalogue and its prices, and writes quotes for the projects they are on.
   estimator: [
     ...read,
@@ -164,6 +179,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "contracts.write",
     "vendors.read",
     "stock.read",
+    "schedule.read",
   ],
   // A project manager runs every project and needs to know who the client is, but does not edit client records.
   project_manager: [
@@ -185,10 +201,20 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "purchases.approve",
     "production.read",
     "production.manage",
+    "schedule.read",
+    "schedule.manage",
+    "schedule.progress",
   ],
   // The site supervisor sees what is in stock, to know what can be sent to the site, but not the catalogue's
   // prices; and where the factory stands with what the site is waiting for.
-  site_supervisor: [...read, "projects.read", "stock.read", "production.read"],
+  site_supervisor: [
+    ...read,
+    "projects.read",
+    "stock.read",
+    "production.read",
+    "schedule.read",
+    "schedule.progress",
+  ],
   // Procurement keeps the vendors and what they charge, keeps the stock, and buys for the projects they are on.
   procurement: [
     ...read,
@@ -201,6 +227,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "purchases.read",
     "purchases.write",
     "production.read",
+    "schedule.read",
   ],
   // Accounts bill every client, so they see all of them; they do not edit them.
   accounts: [
@@ -219,6 +246,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "stock.read",
     "purchases.read",
     "production.read",
+    "schedule.read",
   ],
 };
 

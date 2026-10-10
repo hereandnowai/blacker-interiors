@@ -59,6 +59,7 @@ const KINDS = [
   "quote_decided",
   "invoice_due",
   "dispatch_payment_due",
+  "milestone_payment_due",
 ];
 
 /**

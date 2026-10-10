@@ -287,6 +287,32 @@ export function notifyDispatchPaymentDue(
 }
 
 /**
+ * Tells everyone who bills that a task of a project's schedule was finished and that the line of a contract's
+ * payment schedule it names is now to be invoiced. The invoice is not raised by itself. Nothing is written for a
+ * task that names no payment line. Returns how many people were told.
+ */
+export function notifyMilestonePaymentDue(
+  tx: TenantTx,
+  o: { taskId: string; byUserId: string | null },
+): Promise<number> {
+  assertUuid(o.taskId, "task id");
+  if (o.byUserId) assertUuid(o.byUserId, "user id");
+  return tx.$executeRaw`
+    INSERT INTO app.notifications(tenant_id, user_id, kind, project_id, subject, detail, created_by)
+    SELECT t.tenant_id, r.user_id, 'milestone_payment_due', t.project_id,
+           left(concat_ws(': ', t.name, coalesce(cl.name, p.name)), 300),
+           jsonb_build_object('contractId', t.contract_id, 'taskId', t.id,
+                              'note', left(coalesce(t.payment_label, c.number), 200)),
+           ${o.byUserId}::uuid
+      FROM app.schedule_tasks t
+      JOIN app.projects p ON p.tenant_id = t.tenant_id AND p.id = t.project_id
+      LEFT JOIN app.clients cl ON cl.tenant_id = p.tenant_id AND cl.id = p.client_id
+      JOIN app.contracts c ON c.tenant_id = t.tenant_id AND c.id = t.contract_id
+      JOIN (${membersWith("invoices.write")}) r ON r.tenant_id = t.tenant_id
+     WHERE t.id = ${o.taskId}::uuid AND t.payment_line IS NOT NULL`;
+}
+
+/**
  * The statements `raiseReminders` runs next to its stamps, so that a reminder and its notification are written
  * together or not at all. `due` and `late` are the rows that were just stamped.
  */

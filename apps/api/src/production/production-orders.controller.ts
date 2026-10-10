@@ -42,7 +42,6 @@ import {
   setCutList,
   updateProductionOrder,
   type ProductionOrderRow,
-  type ProductionOrderWrite,
   type TenantTx,
 } from "@designos/db";
 import type { Response } from "express";
@@ -51,6 +50,7 @@ import { RequirePermissions } from "../auth/access.js";
 import { AuditEntity } from "../audit/audit.decorators.js";
 import { financialYearStart, readBillingSettings } from "../billing/billing-settings.controller.js";
 import { milestonesOf } from "../billing/contract-plan.js";
+import { namedPaymentLine } from "../billing/payment-line.js";
 import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
 import { ZodValidationPipe } from "../common/zod.js";
 import { buyingWorkspace, readPurchasingSettings } from "../procurement/purchase-orders.controller.js";
@@ -269,31 +269,6 @@ export class ProductionOrdersController {
       throw new BadRequestException({ code: "no_such_project", message: "There is no such project" });
   }
 
-  /** The payment line an order names, checked against the contract: it is the project's, signed, and has it. */
-  private async payment(
-    tx: TenantTx,
-    projectId: string,
-    body: Pick<ProductionOrderInput, "contractId" | "paymentLine">,
-  ): Promise<Pick<ProductionOrderWrite, "contractId" | "paymentLine" | "paymentLabel">> {
-    if (body.contractId == null || body.paymentLine == null)
-      return { contractId: null, paymentLine: null, paymentLabel: null };
-    const [contract] = await findContracts(tx, { id: body.contractId });
-    if (contract?.projectId !== projectId)
-      throw new BadRequestException({
-        code: "no_such_contract",
-        message: "This project has no such contract",
-      });
-    if (contract.status !== "signed")
-      throw new ConflictException({ code: "contract_not_signed", message: "The contract is not signed" });
-    const line = milestonesOf(contract)[body.paymentLine];
-    if (!line)
-      throw new BadRequestException({
-        code: "no_such_payment_line",
-        message: "The contract's payment schedule has no such line",
-      });
-    return { contractId: contract.id, paymentLine: body.paymentLine, paymentLabel: line.label };
-  }
-
   @RequirePermissions("production.read")
   @Get("production-orders")
   @ApiZodResponse(200, orderList)
@@ -344,7 +319,7 @@ export class ProductionOrdersController {
     const v = this.viewer();
     return this.tdb.run(async (tx) => {
       await this.project(tx, body.projectId);
-      const payment = await this.payment(tx, body.projectId, body);
+      const payment = await namedPaymentLine(tx, body.projectId, body);
       const tenant = await buyingWorkspace(tx, v.tenantId);
       const billing = await readBillingSettings(tx);
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: tenant.timezone }).format(new Date());
@@ -393,7 +368,7 @@ export class ProductionOrdersController {
           code: "project_fixed",
           message: "A production order stays with its project",
         });
-      const payment = await this.payment(tx, before.projectId, body);
+      const payment = await namedPaymentLine(tx, before.projectId, body);
       const changed = await updateProductionOrder(tx, {
         tenantId: v.tenantId,
         userId: v.userId,

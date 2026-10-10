@@ -896,7 +896,8 @@
       "quote_approval_requested": "A quote is waiting for your approval",
       "quote_decided": "A decision on a quote you sent for approval",
       "invoice_due": "An invoice is due",
-      "dispatch_payment_due": "Goods dispatched: a payment is to be invoiced"
+      "dispatch_payment_due": "Goods dispatched: a payment is to be invoiced",
+      "milestone_payment_due": "A milestone is reached: a payment is to be invoiced"
     },
     "quota": {
       "maps_tiles": "Map views today: {used} of {cap} used. When they run out, addresses still show as text.",
@@ -912,7 +913,8 @@
         "quote_approval_requested": "Quote waiting for your approval: {name}",
         "quote_decided": "A decision on your quote: {name}",
         "invoice_due": "Invoice due: {name}",
-        "dispatch_payment_due": "Dispatched, payment to invoice: {name}"
+        "dispatch_payment_due": "Dispatched, payment to invoice: {name}",
+        "milestone_payment_due": "Finished, payment to invoice: {name}"
       },
       "hello": "Hello {name},",
       "body": {
@@ -958,7 +960,8 @@
       "today": "{name} falls due today.",
       "overdue": "{name} has been due since {date} and is not paid in full."
     },
-    "dispatchPaymentDue": "{name} was dispatched. The payment \"{line}\" of its contract is now to be invoiced."
+    "dispatchPaymentDue": "{name} was dispatched. The payment \"{line}\" of its contract is now to be invoiced.",
+    "milestonePaymentDue": "{name} is finished. The payment \"{line}\" of the contract is now to be invoiced."
   },
   "templates": {
     "title": "Message templates",
@@ -3070,6 +3073,138 @@
       "no_location": "That store is not there any more.",
       "no_item": "That material is not in the catalogue any more.",
       "generic": "That did not work. Try again."
+    }
+  },
+  "schedule": {
+    "title": "Schedule",
+    "back": "Back to the project",
+    "aboutProject": "The plan of the work with its dates, the plan as it was agreed, and what really happened.",
+    "openProject": "Open the schedule",
+    "plan": {
+      "title": "The plan",
+      "none": "This project has no schedule yet.",
+      "agreed": "The plan was agreed. The agreed dates stay as they are, beside the plan as it stands now.",
+      "notAgreed": "When the plan is as you want it, agree it: its dates are then kept, so that you can see later what moved.",
+      "agree": "Agree the plan",
+      "changeStart": "Change the first day",
+      "saveStart": "Save the first day"
+    },
+    "facts": {
+      "start": "First day",
+      "end": "Last day, as the plan stands",
+      "agreedEnd": "Last day, as agreed"
+    },
+    "slip": {
+      "late": "{days, plural, one {# day late} other {# days late}}",
+      "early": "{days, plural, one {# day early} other {# days early}}",
+      "onPlan": "On plan"
+    },
+    "template": {
+      "startTitle": "Start from a template",
+      "startIntro": "A template gives the tasks, their working days and what each waits for. You change them afterwards as the project needs.",
+      "which": "Template",
+      "starter": "Interior fit-out, measuring to handover",
+      "tasks": "{count, plural, one {# task} other {# tasks}}",
+      "start": "Start the schedule",
+      "title": "Templates",
+      "name": "Save this schedule as a template named",
+      "save": "Save as a template",
+      "saveNote": "A template keeps the tasks, their working days and what each waits for. Dates, what really happened and payments are not kept.",
+      "remove": "Delete",
+      "removeNamed": "Delete the template {name}"
+    },
+    "chart": {
+      "title": "The schedule",
+      "caption": "The schedule: every task with its dates",
+      "task": "Task",
+      "days": "Working days",
+      "start": "Starts",
+      "end": "Ends",
+      "agreedEnd": "Agreed end",
+      "legend": "What the bars mean",
+      "keys": {
+        "not_started": "Still to come",
+        "in_progress": "Under way",
+        "done": "Finished",
+        "late": "Late",
+        "agreed": "The plan as agreed"
+      }
+    },
+    "milestone": "Milestone",
+    "states": {
+      "not_started": "Not started",
+      "in_progress": "Under way",
+      "done": "Finished"
+    },
+    "late": "Late",
+    "waitsFor": "Waits for: {tasks}",
+    "withGap": "{name} (and {days, plural, one {# working day} other {# working days}} more)",
+    "paymentOn": "When it is finished, the payment \"{line}\" is to be invoiced.",
+    "tasks": {
+      "title": "The tasks",
+      "introPlan": "Open a task to record when it really started and finished, to change it, or to remove it.",
+      "introProgress": "Open a task to record when it really started and finished."
+    },
+    "progress": {
+      "intro": "What really happened. The plan follows: what waits for this task moves with it. Empty both to take them away.",
+      "started": "Really started on",
+      "finished": "Really finished on",
+      "save": "Record it"
+    },
+    "removeTask": "Remove this task",
+    "removeTaskNamed": "Remove the task {name}",
+    "addTitle": "Add a task",
+    "saveTask": "Save the task",
+    "addTask": "Add the task",
+    "fields": {
+      "name": "Task",
+      "days": "Working days",
+      "notBefore": "Not before",
+      "daysNote": "Type 0 working days for a milestone: a day something is reached, such as the handover. The dates are worked out from what the task waits for.",
+      "waitsFor": "Waits for",
+      "waitsForN": "Waits for, {n}",
+      "nothing": "Nothing",
+      "gapN": "Working days to wait after it, {n}",
+      "gapHint": "Days to wait after",
+      "payment": "Payment to invoice when it is finished",
+      "noPayment": "None",
+      "notes": "Notes"
+    },
+    "errors": {
+      "name": "Say what the task is.",
+      "days": "Working days are a whole number, 0 for a milestone.",
+      "date": "That is not a date.",
+      "gap": "The days to wait are a whole number up to 365.",
+      "twice": "A task is waited for once.",
+      "started": "A task that has finished has started: give the day it started.",
+      "order": "A task finishes on or after the day it started.",
+      "template": "Choose a template.",
+      "templateName": "Give the template a name.",
+      "no_such_task": "A task waits for another task of this project, not for itself.",
+      "no_such_contract": "That contract does not belong to this project.",
+      "no_such_payment_line": "The contract's payment schedule has no such line any more.",
+      "contract_not_signed": "The contract is not signed.",
+      "no_such_template": "That template is not there any more.",
+      "schedule_cycle": "These tasks would wait for each other in a circle.",
+      "schedule_invalid": "The plan cannot be worked out from this. Check the days and the dates.",
+      "schedule_full": "A schedule takes up to 300 tasks.",
+      "schedule_empty": "There are no tasks yet.",
+      "schedule_not_empty": "The project already has tasks: a template is for starting.",
+      "baseline_agreed": "The plan was agreed before. The agreed dates stay as they are.",
+      "template_name_taken": "There is a template of that name already.",
+      "progress_in_future": "What has really happened cannot be on a day to come.",
+      "generic": "That did not work. Try again."
+    },
+    "starter": {
+      "measure": "Site measurement",
+      "design": "Design and drawings signed off",
+      "materials": "Materials ordered and delivered",
+      "site_work": "Site work: civil, electrical, false ceiling",
+      "production": "Factory production",
+      "dispatch": "Dispatch to the site",
+      "installation": "Installation",
+      "finishing": "Finishing and cleaning",
+      "handover": "Handover"
     }
   }
 }

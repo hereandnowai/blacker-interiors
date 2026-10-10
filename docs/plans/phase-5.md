@@ -119,6 +119,8 @@ code on what is already there. No outside service is called by anything in this 
 | P5-Q24 | Who runs production? | The project manager and the owner write production orders and move them from stage to stage. Procurement, accounts and the site supervisor can follow them (the site supervisor only for their own projects). There is no separate factory role yet: say if the factory supervisor should have a sign-in of their own. |
 | P5-Q25 | What does the cut list add up? | Per board (a material in a thickness): pieces, area in square metres and edge band in metres, net of the parts as listed. Sizes are typed in millimetres. Offcuts, the saw's cut and how parts sit on boards are not worked out (that comes with the design studio's modules). |
 | P5-Q26 | Who is told when a job is dispatched? | Everyone who bills (accounts, the sales manager, the owner), in the app and by e-mail or push as each has chosen, including the person who dispatched it. It names the payment line and leads to the contract, where the invoice is raised. An order without a payment line tells nobody. |
+| P5-Q27 | What does a schedule start from? | From a template: one of your own (any project's schedule can be saved as one), or the starter that comes with the program: site measurement 2 days, design signed off 6, materials 7, site work 8, factory production 15, dispatch, installation 10, finishing 4, handover. Say what your usual job looks like and the starter becomes that. |
+| P5-Q28 | How does the plan follow what happens? | A task is planned from the day it really started, and ends on the day it really finished; what waits for it moves with it, in working days (your working days and holidays from Settings). The agreed plan (baseline) is taken once, with "Agree the plan", and never changes; tasks added later have no agreed dates. "Late" means not finished and past its planned last day. |
 
 ## 6. What I need from you during the phase
 
@@ -227,3 +229,18 @@ code on what is already there. No outside service is called by anything in this 
   `production.manage` (P5-Q24); a new notification kind `dispatch_payment_due`; no new dependency. This meets
   exit criterion 2 (`apps/api/test-int/production-orders.test.ts`, and end to end in
   `phase4-contracts.spec.ts` and `phase5-production.spec.ts`).
+- 2026-10-10, S7, the schedule (done in code): every project has a **Schedule** page. A schedule starts from a
+  template (your own, or the starter, P5-Q27) or task by task. A task has a name, a number of working days (0 is
+  a milestone), the tasks it waits for (each with a gap in working days) and, if wanted, a day it must not start
+  before. The dates of the whole plan are worked out again after every change by the engine (`planSchedule` in
+  `packages/calc`), in the workspace's working days and holidays; tasks that would wait for each other in a
+  circle are refused. **Agree the plan** keeps the dates as the baseline, once (P5-Q10). Whoever is on site
+  records the days tasks really started and finished; the plan follows, and the page shows the plan as it
+  stands beside the plan as agreed, per task and for the whole project ("3 days late"). The page is a Gantt
+  chart drawn by us as a table: every date is in a cell in words, and the bars show the same dates (plan,
+  agreed plan under it, colour by state), right-to-left in Arabic. A task can name a payment line of a signed
+  contract: when it is finished, those who bill are told (the same way as on dispatch). A project's schedule
+  can be saved as a template. Migration `0047_schedule.sql`; new permissions `schedule.read` (everyone who sees
+  projects), `schedule.manage` (project manager, owner) and `schedule.progress` (also the site supervisor); a
+  new notification kind `milestone_payment_due`; no new dependency. This meets exit criterion 3
+  (`packages/calc/test/plan.test.ts`, `apps/api/test-int/schedule.test.ts`, `phase5-schedule.spec.ts`).

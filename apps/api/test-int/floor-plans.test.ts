@@ -1,4 +1,6 @@
+import { createMemoryStore } from "@designos/integrations-storage";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { STORAGE } from "../src/tokens.js";
 import { PLATFORM, startApp, type Harness } from "./harness.js";
 
 let h: Harness;
@@ -12,6 +14,13 @@ const RUN = String(Date.now()).slice(-6);
 let projectId = "";
 let otherProjectId = "";
 let planId = "";
+const store = createMemoryStore();
+/** The first bytes say what a file is: a PNG, a JPEG, and a PDF. */
+const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(RUN)]);
+const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(RUN)]);
+const pdf = Buffer.from(`%PDF-1.7 ${RUN}`);
+const PICTURE = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const OTHER_PICTURE = "1b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e";
 
 const call = (
   method: "get" | "post" | "put" | "patch" | "delete",
@@ -28,7 +37,7 @@ const ROOMS = [
 ];
 
 beforeAll(async () => {
-  h = await startApp();
+  h = await startApp({ configure: (b) => b.overrideProvider(STORAGE).useValue(store) });
   await h.addUser(DESIGNER, "Deepa Designer", "blacker", "designer");
   await h.addUser(EXEC, "Asha Exec", "blacker", "sales_executive");
   await h.addUser(SITE, "Siva Site", "blacker", "site_supervisor");
@@ -85,7 +94,7 @@ describe("a project's floor plans", () => {
         { key: "r2", name: "Living", type: "living", area: "165.31", stated: `11'6" x 14'4.5"` },
         { key: "r3", name: "Kitchen", type: "kitchen", area: "85.50", stated: `9'0" x 9'6"` },
       ],
-      actions: ["edit", "edit_rooms", "delete", "verify"],
+      actions: ["edit", "edit_rooms", "picture", "delete", "verify"],
     });
     // The document is the plan itself: whole micrometres, the rooms as rectangles with walls around them.
     expect(made.body.data).toMatchObject({
@@ -163,7 +172,7 @@ describe("a project's floor plans", () => {
       roomCount: 0,
       area: "0.00",
       rooms: [],
-      actions: ["edit", "delete", "verify"],
+      actions: ["edit", "picture", "delete", "verify"],
     });
     expect(blank.body.data).toMatchObject({ source: { kind: "manual" }, scale: { status: "uncalibrated" } });
     // Nothing to check yet, and no room list to type again.
@@ -190,7 +199,7 @@ describe("a project's floor plans", () => {
     expect(verified.body).toMatchObject({
       status: "verified",
       verifiedBy: "Deepa Designer",
-      actions: ["edit", "edit_rooms", "delete", "unverify"],
+      actions: ["edit", "edit_rooms", "picture", "delete", "unverify"],
     });
     expect(verified.body.verifiedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(verified.body.data.verification).toMatchObject({
@@ -310,6 +319,7 @@ describe("a project's floor plans", () => {
     expect((await call("get", `/floor-plans/${planId}`, PM).expect(200)).body.actions).toEqual([
       "edit",
       "edit_rooms",
+      "picture",
       "delete",
       "verify",
     ]);
@@ -320,6 +330,69 @@ describe("a project's floor plans", () => {
     await call("get", `/floor-plans/${planId}`, UAE_ADMIN, "test-interiors").expect(404);
     await call("get", `/projects/${projectId}/floor-plans`, UAE_ADMIN, "test-interiors").expect(404);
     await call("get", "/floor-plans/not-an-id", DESIGNER).expect(400);
+  });
+
+  it("carry one picture of the drawing to trace over, which goes when it is replaced or the plan is removed", async () => {
+    const made = await call("post", `/projects/${projectId}/floor-plans`, DESIGNER)
+      .send({ name: "Traced" })
+      .expect(201);
+    const id = made.body.id as string;
+    expect(made.body).toMatchObject({ picture: null, actions: ["edit", "picture", "delete", "verify"] });
+    const upload = (pictureId: string, body: Buffer, type: string, email = DESIGNER) =>
+      call("post", `/floor-plans/${id}/picture/${pictureId}`, email)
+        .set("Content-Type", type)
+        .set("X-File-Name", encodeURIComponent("Plan 213-4.png"))
+        .send(body);
+    const added = await upload(PICTURE, png, "image/png").expect(200);
+    expect(added.body).toMatchObject({
+      sourceKind: "image",
+      status: "draft",
+      picture: { id: PICTURE, fileName: "Plan 213-4.png" },
+    });
+    // Traced at a provisional scale until one known length says the true one.
+    expect(added.body.data).toMatchObject({
+      source: { kind: "image", assetId: PICTURE },
+      scale: { status: "uncalibrated", umPerPixel: 10_000 },
+    });
+    expect(added.body.data.source.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(store.keys().filter((k) => k.includes("floor_plan_source"))).toHaveLength(1);
+    // The picture comes back as it was sent, to whoever sees the project.
+    const file = await call("get", `/floor-plans/${id}/picture/file`, SITE)
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => {
+          done(null, Buffer.concat(chunks));
+        });
+      });
+    expect(file.status).toBe(200);
+    expect(file.headers["content-type"]).toBe("image/png");
+    expect(Buffer.compare(file.body as Buffer, png)).toBe(0);
+    // Sent again, nothing changes; another picture takes its place, and the first is gone from the store.
+    await upload(PICTURE, png, "image/png").expect(200);
+    const replaced = await upload(OTHER_PICTURE, jpeg, "image/jpeg").expect(200);
+    expect(replaced.body.picture).toMatchObject({ id: OTHER_PICTURE, fileName: "Plan 213-4.jpg" });
+    expect(store.keys().filter((k) => k.includes("floor_plan_source"))).toHaveLength(1);
+    // What is not a picture is refused by what it is, not by what it says it is.
+    expect((await upload(PICTURE, pdf, "image/png").expect(400)).body.error.code).toBe("file_kind");
+    expect((await upload(PICTURE, Buffer.alloc(0), "image/png").expect(400)).body.error.code).toBe(
+      "file_missing",
+    );
+    await upload(PICTURE, png, "image/png", SITE).expect(403);
+    await upload(PICTURE, png, "image/png", EXEC).expect(404);
+    // The picture is taken away: what was traced stays, as a plan that is drawn.
+    const without = await call("delete", `/floor-plans/${id}/picture`, DESIGNER).expect(200);
+    expect(without.body).toMatchObject({ sourceKind: "manual", picture: null });
+    expect(without.body.data.source).toEqual({ kind: "manual" });
+    expect(without.body.data.scale).toEqual({ status: "uncalibrated" });
+    expect(store.keys().filter((k) => k.includes("floor_plan_source"))).toHaveLength(0);
+    await call("delete", `/floor-plans/${id}/picture`, DESIGNER).expect(404);
+    await call("get", `/floor-plans/${id}/picture/file`, DESIGNER).expect(404);
+    // A plan that is removed takes its picture with it.
+    await upload(PICTURE, png, "image/png").expect(200);
+    await call("delete", `/floor-plans/${id}`, DESIGNER).expect(204);
+    expect(store.keys().filter((k) => k.includes("floor_plan_source"))).toHaveLength(0);
   });
 
   it("work in the UAE workspace in metres and square metres", async () => {

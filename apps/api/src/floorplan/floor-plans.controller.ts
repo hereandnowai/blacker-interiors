@@ -1,21 +1,31 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   BadRequestException,
+  Body,
   ConflictException,
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Inject,
   NotFoundException,
   Param,
   Post,
   Put,
+  Res,
+  ServiceUnavailableException,
+  StreamableFile,
 } from "@nestjs/common";
-import { ApiResponse, ApiTags } from "@nestjs/swagger";
+import { ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
+import { safeFileName, sniffUploadType } from "@designos/config";
 import {
+  addAttachment,
+  attachmentKey,
   createFloorPlan,
+  deleteAttachment,
   deleteFloorPlan,
+  findAttachments,
   findFloorPlans,
   findProjects,
   FLOOR_PLAN_SOURCES,
@@ -43,6 +53,8 @@ import {
   type FloorPlan,
   type LengthUnit,
 } from "@designos/floorplan";
+import type { ObjectStore } from "@designos/integrations-storage";
+import type { Response } from "express";
 import { z } from "zod";
 import { RequirePermissions } from "../auth/access.js";
 import { AuditEntity } from "../audit/audit.decorators.js";
@@ -50,6 +62,10 @@ import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
 import { ZodValidationPipe } from "../common/zod.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
+import { STORAGE } from "../tokens.js";
+
+/** A plan that is traced starts at this scale, until one known length says the true one: a pixel is a centimetre. */
+const PROVISIONAL_UM_PER_PIXEL = 10_000;
 
 const idParam = new ZodValidationPipe(z.uuid());
 
@@ -108,10 +124,12 @@ const planView = summary.extend({
       stated: z.string().nullable(),
     }),
   ),
+  /** The picture the plan is traced over, if one was added. */
+  picture: z.object({ id: z.uuid(), fileName: z.string() }).nullable(),
   /** The plan itself, in the shape of `packages/floorplan/schema/floorplan.schema.json`. */
   data: z.unknown(),
   /** What the caller may do with it now. */
-  actions: z.array(z.enum(["edit", "edit_rooms", "verify", "unverify", "delete"])),
+  actions: z.array(z.enum(["edit", "edit_rooms", "picture", "verify", "unverify", "delete"])),
 });
 type PlanView = z.infer<typeof planView>;
 
@@ -129,7 +147,10 @@ const notFound = (what = "Floor plan"): NotFoundException =>
 @ApiTags("floor-plans")
 @Controller()
 export class FloorPlansController {
-  constructor(@Inject(TenantDb) private readonly tdb: TenantDb) {}
+  constructor(
+    @Inject(TenantDb) private readonly tdb: TenantDb,
+    @Inject(STORAGE) private readonly storage: ObjectStore,
+  ) {}
 
   private viewer() {
     const ctx = requestContext.require();
@@ -221,8 +242,9 @@ export class FloorPlansController {
     if (v.canWrite) {
       actions.push("edit");
       if (row.sourceKind === "form") actions.push("edit_rooms");
-      actions.push("delete");
+      actions.push("picture", "delete");
     }
+    const [picture] = await findAttachments(tx, { kind: "floor_plan_source", entityId: id });
     if (v.canVerify) actions.push(row.status === "verified" ? "unverify" : "verify");
     return {
       ...this.summary(row, units.areaUnit),
@@ -238,6 +260,7 @@ export class FloorPlansController {
         area: areaIn(um2OfMm2Text(room.areaMm2), units.areaUnit),
         stated: room.statedText,
       })),
+      picture: picture ? { id: picture.id, fileName: picture.fileName } : null,
       data,
       actions,
     };
@@ -438,9 +461,176 @@ export class FloorPlansController {
   @HttpCode(204)
   @ApiResponse({ status: 204, description: "Removed" })
   async remove(@Param("id", idParam) id: string): Promise<void> {
-    await this.tdb.run(async (tx) => {
+    const stale = await this.tdb.run(async (tx) => {
       await this.plan(tx, id);
+      // The plan's picture goes with it: nothing is left behind in the object store.
+      const files = await findAttachments(tx, { kind: "floor_plan_source", entityId: id });
+      const keys: string[] = [];
+      for (const file of files) {
+        const key = await deleteAttachment(tx, { kind: "floor_plan_source", entityId: id, id: file.id });
+        if (key) keys.push(key);
+      }
       if (!(await deleteFloorPlan(tx, id))) throw notFound();
+      return keys;
     });
+    for (const key of stale) await this.storage.delete(key).catch(() => undefined);
+  }
+
+  /**
+   * Puts the drawing as it was received under the plan, to trace over: a JPEG or a PNG as the body of the
+   * request, its name in the `X-File-Name` header (percent-encoded). A plan has one picture; a new one takes the
+   * place of the old. The plan is from then on one made from a picture, at a provisional scale until a known
+   * length says the true one, and it is a draft again.
+   */
+  @RequirePermissions("plans.write")
+  @AuditEntity({ type: "floor_plan" })
+  @Post("floor-plans/:id/picture/:pictureId")
+  @HttpCode(200)
+  @ApiZodResponse(200, planView)
+  async addPicture(
+    @Param("id", idParam) id: string,
+    @Param("pictureId", idParam) pictureId: string,
+    @Body() body: unknown,
+    @Headers("x-file-name") rawName: string | undefined,
+  ): Promise<PlanView> {
+    const v = this.viewer();
+    if (!Buffer.isBuffer(body) || body.length === 0)
+      throw new BadRequestException({
+        code: "file_missing",
+        message: "Send the picture as the body of the request",
+      });
+    const type = sniffUploadType(body);
+    if (type !== "image/jpeg" && type !== "image/png")
+      throw new BadRequestException({ code: "file_kind", message: "The picture is a JPEG or a PNG" });
+    let typed = "";
+    try {
+      typed = decodeURIComponent(rawName ?? "");
+    } catch {
+      typed = "";
+    }
+    const sha256 = createHash("sha256").update(body).digest("hex");
+    const before = await this.tdb.run(async (tx) => {
+      await this.plan(tx, id);
+      const files = await findAttachments(tx, { kind: "floor_plan_source", entityId: id });
+      // The same picture sent again: nothing to do.
+      return files.some((f) => f.id === pictureId) ? await this.view(tx, id) : null;
+    });
+    if (before) return before;
+    const key = attachmentKey(v.tenantId, "floor_plan_source", id, pictureId, type);
+    // The file first, then the row that points at it: a row never points at nothing.
+    await this.storage.put(key, body, type).catch(() => {
+      throw new ServiceUnavailableException({
+        code: "storage_unavailable",
+        message: "The picture cannot be kept right now. Please try again in a moment.",
+      });
+    });
+    try {
+      const { view, stale } = await this.tdb.run(async (tx) => {
+        const { row, data } = await this.plan(tx, id);
+        const stale: string[] = [];
+        for (const old of await findAttachments(tx, { kind: "floor_plan_source", entityId: id })) {
+          const gone = await deleteAttachment(tx, { kind: "floor_plan_source", entityId: id, id: old.id });
+          if (gone) stale.push(gone);
+        }
+        await addAttachment(tx, {
+          id: pictureId,
+          tenantId: v.tenantId,
+          userId: v.userId,
+          kind: "floor_plan_source",
+          entityId: id,
+          fileName: safeFileName(typed, type),
+          contentType: type,
+          bytes: body.length,
+          sha256,
+          objectKey: key,
+          max: 1,
+        });
+        const traced: FloorPlan = {
+          ...data,
+          source: { kind: "image", assetId: pictureId, sha256 },
+          scale:
+            data.scale.umPerPixel === undefined
+              ? { status: "uncalibrated", umPerPixel: PROVISIONAL_UM_PER_PIXEL }
+              : data.scale,
+          verification: { status: "draft" },
+        };
+        await saveFloorPlan(tx, {
+          tenantId: v.tenantId,
+          userId: v.userId,
+          id,
+          plan: this.written(row.name, traced),
+        });
+        return { view: await this.view(tx, id), stale };
+      });
+      for (const old of stale) await this.storage.delete(old).catch(() => undefined);
+      return view;
+    } catch (err) {
+      await this.storage.delete(key).catch(() => undefined);
+      throw err;
+    }
+  }
+
+  /** The plan's picture as it was added, checked against the checksum that was recorded then. */
+  @RequirePermissions("plans.read")
+  @Get("floor-plans/:id/picture/file")
+  @ApiProduces("image/jpeg", "image/png")
+  @ApiResponse({ status: 200, description: "The picture" })
+  async pictureFile(
+    @Param("id", idParam) id: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const found = await this.tdb.run(async (tx) => {
+      await this.plan(tx, id);
+      const [file] = await findAttachments(tx, { kind: "floor_plan_source", entityId: id });
+      if (!file) throw notFound("Picture");
+      return file;
+    });
+    const file = await this.storage.get(found.objectKey).catch(() => {
+      throw new ServiceUnavailableException({
+        code: "storage_unavailable",
+        message: "The picture cannot be read right now. Please try again in a moment.",
+      });
+    });
+    if (!file || createHash("sha256").update(file.body).digest("hex") !== found.sha256)
+      throw new ConflictException({
+        code: "file_damaged",
+        message: "The stored picture is missing or has changed",
+      });
+    res.setHeader("Content-Type", found.contentType);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return new StreamableFile(file.body);
+  }
+
+  /** Takes the picture away. What was traced over it stays; the plan is then one that is drawn. */
+  @RequirePermissions("plans.write")
+  @AuditEntity({ type: "floor_plan" })
+  @Delete("floor-plans/:id/picture")
+  @HttpCode(200)
+  @ApiZodResponse(200, planView)
+  async removePicture(@Param("id", idParam) id: string): Promise<PlanView> {
+    const v = this.viewer();
+    const { view, stale } = await this.tdb.run(async (tx) => {
+      const { row, data } = await this.plan(tx, id);
+      const [file] = await findAttachments(tx, { kind: "floor_plan_source", entityId: id });
+      if (!file) throw notFound("Picture");
+      const stale = await deleteAttachment(tx, { kind: "floor_plan_source", entityId: id, id: file.id });
+      const drawn: FloorPlan = {
+        ...data,
+        source: { kind: "manual" },
+        // Without a picture there are no pixels to speak of.
+        scale: { status: data.scale.status },
+        verification: { status: "draft" },
+      };
+      await saveFloorPlan(tx, {
+        tenantId: v.tenantId,
+        userId: v.userId,
+        id,
+        plan: this.written(row.name, drawn),
+      });
+      return { view: await this.view(tx, id), stale };
+    });
+    if (stale) await this.storage.delete(stale).catch(() => undefined);
+    return view;
   }
 }

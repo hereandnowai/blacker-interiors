@@ -212,6 +212,16 @@ def build(job):
             everything.objects.link(lamp)
 
     for box in scene_in["walls"]:
+        # Where two walls cross at a corner their tops lie in one plane, and one plane drawn twice comes out
+        # black from above. Walls that run down the plan are therefore half a millimetre lower than those that
+        # run across it: nobody sees it, and no two tops share a plane.
+        lower = 0.0005 if abs(math.sin(math.radians(box["angleDeg"]))) > 0.5 else 0.0
+        if lower and box["centre"]["z"] + box["size"]["height"] / 2 > height - 0.001:
+            box = {
+                **box,
+                "centre": {**box["centre"], "z": box["centre"]["z"] - lower / 2},
+                "size": {**box["size"], "height": box["size"]["height"] - lower},
+            }
         stand(everything, box, wall)
 
     for module in scene_in["modules"]:

@@ -271,3 +271,10 @@ Nothing paid, no account, no outside service at run time: the files are fetched 
   **Not proven:** the image has never been built (Docker does not stay up on the Mac, GitHub starts no jobs
   until 1 November); the list of system libraries Blender needs on Debian may be short by one. The owner's three
   steps to switch rendering on at the live site are in `docs/runbooks/renders.md`.
+- 2026-10-10, found by looking at a render from above and fixed: two rooms that are drawn each with their own
+  walls, a wall's thickness apart, had two walls in one place where they meet. Blender drew that stretch black
+  (one plane drawn twice), and a door in one of the two walls would have been hidden by the other. `extrudeLevel`
+  now raises a shared stretch once, and an opening in either wall cuts it; the script keeps the tops of walls
+  that cross at a corner from sharing a plane. The 3D view in the browser draws from the same boxes. A sample
+  deck of four renders of a test room (a view from above and three from inside, 1600 by 1200 at 64 samples,
+  about a minute each on the Mac) was printed in the deck's layout and shown to the owner.

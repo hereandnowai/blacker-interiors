@@ -1,16 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
+  addRoom,
   extrudeLevel,
   levelProblems,
   planFromRoomList,
   pointAlong,
+  rectangle,
   wallAngleDeg,
   wallLengthUm,
+  wallsFromRooms,
   wallsOfRoom,
+  type FloorPlan,
   type Level,
   type Opening,
   type Room,
   type Wall,
+  type WallBox,
 } from "../src/index.js";
 
 const ID = "5b0c7f0e-8d1a-4c3b-9e2f-1a2b3c4d5e6f";
@@ -261,5 +266,103 @@ describe("walls raised into boxes", () => {
       ["above", "d1", 900_000],
       ["wall", undefined, 2_400_000],
     ]);
+  });
+});
+
+describe("two rooms that are drawn each with their own walls, side by side", () => {
+  const ID = "6c1d8f1f-9e2b-4d4c-8f3a-2b3c4d5e6f70";
+  const blank: FloorPlan = {
+    schemaVersion: 1,
+    id: ID,
+    units: "um",
+    source: { kind: "manual" },
+    scale: { status: "calibrated" },
+    levels: [{ walls: [], rooms: [], openings: [], fixtures: [] }],
+    verification: { status: "draft" },
+  };
+  /** A bedroom 4.2 m by 3.6 m, and a bath of 1.5 m by 2.4 m to its right, a wall's thickness apart. */
+  const pair = (): Level => {
+    const bedroom = addRoom(blank, {
+      name: "Bedroom",
+      type: "bedroom",
+      polygon: rectangle(150_000, 150_000, 4_200_000, 3_600_000),
+    });
+    const both = addRoom(bedroom.plan, {
+      name: "Bath",
+      type: "toilet",
+      polygon: rectangle(4_500_000, 150_000, 1_500_000, 2_400_000),
+    });
+    const level = wallsFromRooms(both.plan).levels[0];
+    if (!level) throw new Error("no floor");
+    return level;
+  };
+  const door = (wallId: string, offsetUm: number): Opening => ({
+    id: "o1",
+    wallId,
+    kind: "door",
+    offsetUm,
+    widthUm: 800_000,
+    provenance: { by: "manual" },
+  });
+  const lengthOf = (boxes: WallBox[], wallId: string): number =>
+    boxes.filter((b) => b.wallId === wallId && b.part === "wall").reduce((sum, b) => sum + b.size.length, 0);
+
+  it("raise the wall they share once: the bath's own left wall adds nothing to the bedroom's right wall", () => {
+    const boxes = extrudeLevel(pair());
+    // Eight walls were drawn; seven are raised.
+    expect(new Set(boxes.map((b) => b.wallId)).size).toBe(7);
+    expect(boxes.some((b) => b.wallId === "r2.3")).toBe(false);
+    expect(boxes.filter((b) => b.wallId === "r1.1")).toHaveLength(1);
+    // No two boxes stand in the same place.
+    const places = boxes.map((b) => `${String(b.centre.x)}:${String(b.centre.y)}:${String(b.centre.z)}`);
+    expect(new Set(places).size).toBe(places.length);
+  });
+
+  it("let a door in either wall open the stretch they share", () => {
+    const level = pair();
+    // The door is on the bath's wall, which runs up the plan while the bedroom's runs down it.
+    const bath = level.walls.find((w) => w.id === "r2.3");
+    const bed = level.walls.find((w) => w.id === "r1.1");
+    if (!bath || !bed) throw new Error("no shared walls");
+    const boxes = extrudeLevel({ ...level, openings: [door("r2.3", 400_000)] });
+    const shared = boxes.filter((b) => b.wallId === "r1.1");
+    // The bedroom's wall is cut in two, with what is left of it above the door.
+    expect(shared.map((b) => b.part)).toEqual(["wall", "above", "wall"]);
+    expect(shared[1]).toMatchObject({ openingId: "o1", size: { length: 800_000, height: 900_000 } });
+    // The door is where it was drawn: 400 mm from the bath wall's start, which is the bath's lower corner.
+    const low = Math.max(bath.start.y, bath.end.y);
+    expect(shared[1]?.centre.y).toBe(low - 400_000 - 400_000);
+    expect(boxes.some((b) => b.wallId === "r2.3")).toBe(false);
+    // The same door drawn on the bedroom's wall gives the same opening.
+    const other = extrudeLevel({
+      ...level,
+      openings: [
+        door("r1.1", shared[1] ? shared[1].centre.y - 400_000 - Math.min(bed.start.y, bed.end.y) : 0),
+      ],
+    });
+    expect(other.filter((b) => b.wallId === "r1.1").map((b) => [b.part, b.centre.y, b.size.length])).toEqual(
+      shared.map((b) => [b.part, b.centre.y, b.size.length]),
+    );
+  });
+
+  it("raise of a wall that only partly lies on another the part that is its own", () => {
+    const level = pair();
+    // The bath is moved down the plan: its left wall now reaches below the bedroom's right wall.
+    const walls = level.walls.map((w) =>
+      w.id === "r2.3"
+        ? { ...w, start: { ...w.start, y: w.start.y + 2_000_000 }, end: { ...w.end, y: w.end.y + 2_000_000 } }
+        : w,
+    );
+    const boxes = extrudeLevel({ ...level, walls });
+    const bed = walls.find((w) => w.id === "r1.1");
+    const bath = walls.find((w) => w.id === "r2.3");
+    if (!bed || !bath) throw new Error("no shared walls");
+    const bedEnd = Math.max(bed.start.y, bed.end.y);
+    const bathEnd = Math.max(bath.start.y, bath.end.y);
+    expect(lengthOf(boxes, "r2.3")).toBe(bathEnd - bedEnd);
+    expect(lengthOf(boxes, "r1.1")).toBe(Math.abs(bed.end.y - bed.start.y));
+    // Walls that are not as thick as each other, or a hair apart, are two walls.
+    const thinner = level.walls.map((w) => (w.id === "r2.3" ? { ...w, thicknessUm: 100_000 } : w));
+    expect(extrudeLevel({ ...level, walls: thinner }).some((b) => b.wallId === "r2.3")).toBe(true);
   });
 });

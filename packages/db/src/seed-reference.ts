@@ -1,4 +1,11 @@
-import type { QuoteContent, QuoteLineContent, QuoteTemplateContent } from "@designos/config";
+import {
+  LETTERHEAD_KEY,
+  letterheadSchema,
+  type LetterheadSettings,
+  type QuoteContent,
+  type QuoteLineContent,
+  type QuoteTemplateContent,
+} from "@designos/config";
 import type { TenantTx } from "./client.js";
 import { createQuoteTemplate } from "./quote-templates.js";
 
@@ -279,6 +286,35 @@ export async function seedBlackerQuoteTemplate(tx: TenantTx, tenantId: string): 
     userId: null,
     name: BLACKER_TEMPLATE_NAME,
     content: BLACKER_TEMPLATE,
+  });
+  return true;
+}
+
+/**
+ * Blacker's letterhead as its reference estimate prints it: the address, the phone and who signs, with a beige band
+ * at the top and a brown one at the bottom read off the page (the exact colours are open question Q15). The e-mail
+ * address and the website are left for Blacker to type in (no hostname is written into the code), and the logo is
+ * not in the repository: until Blacker uploads one, the name is set in type.
+ */
+export const BLACKER_LETTERHEAD: LetterheadSettings = letterheadSchema.parse({
+  bandColour: "#efe3d5",
+  footerColour: "#7a4a2e",
+  address: "#685, 2nd floor, Mosque complex, P.H.Road, Aminjikarai, Ch-29.",
+  phone: "9884225678",
+  signatoryName: "K.Kulasekaran",
+  signatoryTitle: "Proprietor",
+});
+
+/** Gives a workspace that has set no letterhead Blacker's. One that has its own is never touched. */
+export async function seedBlackerLetterhead(tx: TenantTx, tenantId: string): Promise<boolean> {
+  const existing = await tx.tenant_settings.findFirst({
+    where: { tenant_id: tenantId, key: LETTERHEAD_KEY },
+    select: { id: true },
+  });
+  if (existing) return false;
+  await tx.tenant_settings.create({
+    data: { tenant_id: tenantId, key: LETTERHEAD_KEY, value: BLACKER_LETTERHEAD },
+    select: { id: true },
   });
   return true;
 }

@@ -154,3 +154,17 @@ export {
   workingCalendarSchema,
   type WorkingCalendar,
 } from "./working-time.js";
+export {
+  EMPTY_LETTERHEAD,
+  LETTERHEAD_KEY,
+  LETTERHEAD_LOGO_KEY,
+  letterheadLogoSchema,
+  letterheadSchema,
+  logoUploadSchema,
+  LOGO_MAX_BYTES,
+  LOGO_TYPES,
+  sniffLogoType,
+  type LetterheadLogo,
+  type LetterheadSettings,
+  type LogoType,
+} from "./letterhead.js";

@@ -1,0 +1,125 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the quote as a page > is laid out like the reference estimate, in English 1`] = `
+"<!doctype html><html lang="en" dir="ltr"><head><meta charSet="utf-8"/><title>Quote Q-2026-0007</title><style>@font-face{font-family:"Noto Sans";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Ext";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Ext";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Tamil";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Tamil";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Arabic";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Arabic";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Devanagari";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Devanagari";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+
+@page { size: A4; margin: 14mm 12mm 16mm 12mm; }
+* { box-sizing: border-box; }
+html { font-family: "Noto Sans", "Noto Sans Ext", "Noto Sans Tamil", "Noto Sans Arabic", "Noto Sans Devanagari", sans-serif; font-size: 9.5pt; line-height: 1.4; color: #111111; }
+body { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.band { display: flex; align-items: center; justify-content: flex-end; min-height: 30mm; padding: 6mm 8mm; }
+.band img { max-height: 22mm; max-width: 70mm; }
+.band .name { font-size: 20pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.meta { display: flex; justify-content: space-between; gap: 10mm; margin-top: 10mm; }
+.meta .to .label { margin-bottom: 2mm; }
+.meta .to .who { font-weight: 700; padding-inline-start: 5mm; }
+.meta .to .line { padding-inline-start: 5mm; }
+.meta .facts { text-align: end; }
+.subject { margin: 7mm 0 5mm; font-weight: 700; }
+table { width: calc(100% - 0.4mm); margin-inline: 0.2mm; border-collapse: collapse; }
+table.lines { table-layout: fixed; font-size: 9pt; }
+table.lines th, table.lines td { padding: 1mm 1.2mm; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+tr.section { break-after: avoid; }
+tr.grand { break-before: avoid; }
+th, td { border: 0.3mm solid #8a8a8a; padding: 1mm 1.5mm; vertical-align: top; text-align: start;
+  overflow-wrap: anywhere; }
+th { background: #f1dfa6; font-weight: 700; }
+td.num, th.num { text-align: end; }
+td.num { white-space: nowrap; }
+tr.section td { background: #f7edc8; font-weight: 700; }
+tr.grand td { background: #f1dfa6; font-weight: 700; }
+td.strong { font-weight: 700; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+[dir="auto"] { unicode-bidi: plaintext; }
+.block { margin-top: 7mm; break-inside: avoid; }
+.totals { margin-inline-start: auto; width: 60%; }
+.totals td { border: none; padding: 0.8mm 1.5mm; }
+.totals tr.final td { border-top: 0.3mm solid #111111; font-weight: 700; }
+.words { margin-top: 6mm; font-weight: 700; }
+h2 { font-size: 10pt; margin: 7mm 0 2mm; }
+h3 { font-size: 9.5pt; margin: 3mm 0 0; }
+.materials td { border: none; padding: 0.5mm 1.5mm 0.5mm 0; }
+.materials td.label { font-weight: 700; width: 38%; }
+.terms p { margin: 0; }
+.schedule { width: 70%; }
+.regards { margin-top: 9mm; break-inside: avoid; }
+.foot { margin-top: 10mm; padding: 4mm 8mm; text-align: center; break-inside: avoid; }
+.foot .contacts span + span::before { content: "  ·  "; }
+.draft { position: fixed; top: 42%; left: 0; right: 0; text-align: center; font-size: 90pt; font-weight: 700;
+  color: rgba(0,0,0,0.07); transform: rotate(-28deg); z-index: 0; pointer-events: none; }
+main { position: relative; z-index: 1; }
+</style></head><body><main><header class="band" style="background:#efe3d5;color:#111111"><span class="name">Blacker Interiors</span></header><section class="meta"><div class="to"><div class="label">To -</div><div class="who" dir="auto">Mrs. Sangeetha</div><div class="line" dir="auto">216/4, Golden opulence</div><div class="line" dir="auto">Chennai</div></div><div class="facts"><div>Date: 1 October 2026</div><div>Quote no.: <span class="ltr">Q-2026-0007</span></div><div>Valid until: 16 October 2026</div></div></section><p class="subject">Sub – <bdi>Revised Estimate as per design</bdi></p><table class="lines"><colgroup><col style="width:6%"/><col style="width:27%"/><col style="width:5%"/><col style="width:5%"/><col style="width:5%"/><col style="width:8%"/><col style="width:7%"/><col style="width:9%"/><col style="width:14%"/><col style="width:14%"/></colgroup><thead><tr><th colSpan="2"><span class="ltr">216/4</span></th><th colSpan="8"></th></tr><tr><th>Sl. no.</th><th>Description</th><th colSpan="3">Measurements</th><th>Area</th><th>Unit</th><th class="num">Rate</th><th class="num">Total amount</th><th class="num">Grand total</th></tr><tr><th></th><th></th><th>W</th><th>H</th><th>D</th><th colSpan="5"></th></tr></thead><tbody><tr class="section"><td>1</td><td colSpan="9" dir="auto">Kitchen</td></tr><tr><td></td><td dir="auto">Loft</td><td><span class="ltr">26</span></td><td><span class="ltr">2.75</span></td><td><span class="ltr">2</span></td><td><span class="ltr">71.5</span></td><td>sq.ft</td><td class="num"><span class="ltr">950</span></td><td class="num">₹67,925</td><td class="num strong"></td></tr><tr><td></td><td dir="auto">Civil works-Demolishing,Plumbing,Electrical,Depris disposing</td><td></td><td></td><td></td><td></td><td></td><td class="num"></td><td class="num">₹1,50,000</td><td class="num strong">₹2,17,925</td></tr><tr class="section"><td></td><td colSpan="9" dir="auto">Miscellaneous</td></tr><tr><td>8</td><td dir="auto">Curtain Rods-SS Rods</td><td></td><td></td><td></td><td><span class="ltr">7</span></td><td>no.</td><td class="num"></td><td class="num">₹7,950</td><td class="num strong">₹7,950</td></tr><tr class="grand"><td colSpan="8"></td><td class="num">₹2,25,875</td><td class="num">₹2,25,875</td></tr></tbody></table><div class="block"><table class="totals"><tbody><tr><td>Total before tax</td><td class="num">₹2,25,875</td></tr><tr><td>CGST 9%</td><td class="num">₹20,328.75</td></tr><tr><td>SGST 9%</td><td class="num">₹20,328.75</td></tr><tr><td>Total payable</td><td class="num">₹2,66,532.50</td></tr><tr><td>Rounding</td><td class="num">₹0.50</td></tr><tr class="final"><td>Total payable, rounded</td><td class="num">₹2,66,533</td></tr></tbody></table><p class="words">Amount in words – <bdi>Two lakh sixty-six thousand five hundred and thirty-three rupees only</bdi></p></div><div class="block"><h2>Payment schedule</h2><table class="schedule"><thead><tr><th>Milestone</th><th class="num">Percent</th><th class="num">Amount</th></tr></thead><tbody><tr><td dir="auto">Main advance</td><td class="num"><span class="ltr">60%</span></td><td class="num">₹1,59,919.80</td></tr><tr><td dir="auto">After dispatch of materials from the factory</td><td class="num"><span class="ltr">30%</span></td><td class="num">₹79,959.90</td></tr><tr><td dir="auto">Within 2 days from the date of completion</td><td class="num"><span class="ltr">10%</span></td><td class="num">₹26,653.30</td></tr></tbody></table></div><div class="block"><h2>Material details</h2><table class="materials"><tbody><tr><td class="label" dir="auto">Hinge and TC</td><td dir="auto">EBCO soft close</td></tr></tbody></table></div><div class="terms"><h2>Terms &amp; Conditions</h2><div><h3 dir="auto">Taxes</h3><p dir="auto">* GST 18% EXTRA as applicable.</p></div><div><h3 dir="auto">Scope</h3><p dir="auto">* Granite , Electrical, civil and plumbing works if any, EXTRA</p></div></div><div class="regards"><div>Thanks &amp; Regards,</div><div dir="auto">K. Kulasekaran</div><div dir="auto">(Proprietor)</div></div><footer class="foot" style="background:#7a4a2e;color:#ffffff"><div dir="auto">#685, 2nd floor, Mosque complex, P.H.Road, Aminjikarai, Ch-29.</div><div class="contacts"><span class="ltr">9884225678</span><span class="ltr">hello@blacker.example</span><span class="ltr">www.blacker.example</span></div></footer></main></body></html>"
+`;
+
+exports[`the quote as a page > reads right to left in Arabic, with numbers kept left to right 1`] = `
+"<!doctype html><html lang="ar" dir="rtl"><head><meta charSet="utf-8"/><title>عرض سعر Q-2026-0007</title><style>@font-face{font-family:"Noto Sans";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Ext";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Ext";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Tamil";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Tamil";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Arabic";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Arabic";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Devanagari";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Devanagari";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+
+@page { size: A4; margin: 14mm 12mm 16mm 12mm; }
+* { box-sizing: border-box; }
+html { font-family: "Noto Sans", "Noto Sans Ext", "Noto Sans Tamil", "Noto Sans Arabic", "Noto Sans Devanagari", sans-serif; font-size: 9.5pt; line-height: 1.4; color: #111111; }
+body { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.band { display: flex; align-items: center; justify-content: flex-end; min-height: 30mm; padding: 6mm 8mm; }
+.band img { max-height: 22mm; max-width: 70mm; }
+.band .name { font-size: 20pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.meta { display: flex; justify-content: space-between; gap: 10mm; margin-top: 10mm; }
+.meta .to .label { margin-bottom: 2mm; }
+.meta .to .who { font-weight: 700; padding-inline-start: 5mm; }
+.meta .to .line { padding-inline-start: 5mm; }
+.meta .facts { text-align: end; }
+.subject { margin: 7mm 0 5mm; font-weight: 700; }
+table { width: calc(100% - 0.4mm); margin-inline: 0.2mm; border-collapse: collapse; }
+table.lines { table-layout: fixed; font-size: 9pt; }
+table.lines th, table.lines td { padding: 1mm 1.2mm; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+tr.section { break-after: avoid; }
+tr.grand { break-before: avoid; }
+th, td { border: 0.3mm solid #8a8a8a; padding: 1mm 1.5mm; vertical-align: top; text-align: start;
+  overflow-wrap: anywhere; }
+th { background: #f1dfa6; font-weight: 700; }
+td.num, th.num { text-align: end; }
+td.num { white-space: nowrap; }
+tr.section td { background: #f7edc8; font-weight: 700; }
+tr.grand td { background: #f1dfa6; font-weight: 700; }
+td.strong { font-weight: 700; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+[dir="auto"] { unicode-bidi: plaintext; }
+.block { margin-top: 7mm; break-inside: avoid; }
+.totals { margin-inline-start: auto; width: 60%; }
+.totals td { border: none; padding: 0.8mm 1.5mm; }
+.totals tr.final td { border-top: 0.3mm solid #111111; font-weight: 700; }
+.words { margin-top: 6mm; font-weight: 700; }
+h2 { font-size: 10pt; margin: 7mm 0 2mm; }
+h3 { font-size: 9.5pt; margin: 3mm 0 0; }
+.materials td { border: none; padding: 0.5mm 1.5mm 0.5mm 0; }
+.materials td.label { font-weight: 700; width: 38%; }
+.terms p { margin: 0; }
+.schedule { width: 70%; }
+.regards { margin-top: 9mm; break-inside: avoid; }
+.foot { margin-top: 10mm; padding: 4mm 8mm; text-align: center; break-inside: avoid; }
+.foot .contacts span + span::before { content: "  ·  "; }
+.draft { position: fixed; top: 42%; left: 0; right: 0; text-align: center; font-size: 90pt; font-weight: 700;
+  color: rgba(0,0,0,0.07); transform: rotate(-28deg); z-index: 0; pointer-events: none; }
+main { position: relative; z-index: 1; }
+</style></head><body><main><header class="band" style="background:#efe3d5;color:#111111"><span class="name">Blacker Interiors</span></header><section class="meta"><div class="to"><div class="label">إلى -</div><div class="who" dir="auto">Mrs. Sangeetha</div><div class="line" dir="auto">216/4, Golden opulence</div><div class="line" dir="auto">Chennai</div></div><div class="facts"><div>التاريخ: 1 أكتوبر 2026</div><div>رقم عرض السعر: <span class="ltr">Q-2026-0007</span></div><div>صالح حتى: 16 أكتوبر 2026</div></div></section><p class="subject">الموضوع – <bdi>Revised Estimate as per design</bdi></p><table class="lines"><colgroup><col style="width:6%"/><col style="width:27%"/><col style="width:5%"/><col style="width:5%"/><col style="width:5%"/><col style="width:8%"/><col style="width:7%"/><col style="width:9%"/><col style="width:14%"/><col style="width:14%"/></colgroup><thead><tr><th colSpan="2"><span class="ltr">216/4</span></th><th colSpan="8"></th></tr><tr><th>م</th><th>الوصف</th><th colSpan="3">القياسات</th><th>المساحة</th><th>الوحدة</th><th class="num">السعر</th><th class="num">المبلغ الإجمالي</th><th class="num">إجمالي القسم</th></tr><tr><th></th><th></th><th>ع</th><th>ر</th><th>ق</th><th colSpan="5"></th></tr></thead><tbody><tr class="section"><td>1</td><td colSpan="9" dir="auto">Kitchen</td></tr><tr><td></td><td dir="auto">Loft</td><td><span class="ltr">26</span></td><td><span class="ltr">2.75</span></td><td><span class="ltr">2</span></td><td><span class="ltr">71.5</span></td><td>قدم²</td><td class="num"><span class="ltr">950</span></td><td class="num">‏67,925 د.إ.‏</td><td class="num strong"></td></tr><tr><td></td><td dir="auto">Civil works-Demolishing,Plumbing,Electrical,Depris disposing</td><td></td><td></td><td></td><td></td><td></td><td class="num"></td><td class="num">‏150,000 د.إ.‏</td><td class="num strong">‏217,925 د.إ.‏</td></tr><tr class="section"><td></td><td colSpan="9" dir="auto">Miscellaneous</td></tr><tr><td>8</td><td dir="auto">Curtain Rods-SS Rods</td><td></td><td></td><td></td><td><span class="ltr">7</span></td><td>عدد</td><td class="num"></td><td class="num">‏7,950 د.إ.‏</td><td class="num strong">‏7,950 د.إ.‏</td></tr><tr class="grand"><td colSpan="8"></td><td class="num">‏225,875 د.إ.‏</td><td class="num">‏225,875 د.إ.‏</td></tr></tbody></table><div class="block"><table class="totals"><tbody><tr><td>الإجمالي</td><td class="num">‏225,875 د.إ.‏</td></tr><tr><td>التقريب</td><td class="num">‏0.50 د.إ.‏</td></tr><tr class="final"><td>إجمالي المستحق بعد التقريب</td><td class="num">‏266,533 د.إ.‏</td></tr></tbody></table><p class="words">المبلغ كتابةً – <bdi>Two lakh sixty-six thousand five hundred and thirty-three rupees only</bdi></p></div><div class="block"><h2>جدول الدفعات</h2><table class="schedule"><thead><tr><th>الدفعة</th><th class="num">النسبة</th><th class="num">المبلغ</th></tr></thead><tbody><tr><td dir="auto">Main advance</td><td class="num"><span class="ltr">60%</span></td><td class="num">‏159,919.80 د.إ.‏</td></tr><tr><td dir="auto">After dispatch of materials from the factory</td><td class="num"><span class="ltr">30%</span></td><td class="num">‏79,959.90 د.إ.‏</td></tr><tr><td dir="auto">Within 2 days from the date of completion</td><td class="num"><span class="ltr">10%</span></td><td class="num">‏26,653.30 د.إ.‏</td></tr></tbody></table></div><div class="block"><h2>تفاصيل المواد</h2><table class="materials"><tbody><tr><td class="label" dir="auto">Hinge and TC</td><td dir="auto">EBCO soft close</td></tr></tbody></table></div><div class="terms"><h2>الشروط والأحكام</h2><div><h3 dir="auto">Taxes</h3><p dir="auto">* GST 18% EXTRA as applicable.</p></div><div><h3 dir="auto">Scope</h3><p dir="auto">* Granite , Electrical, civil and plumbing works if any, EXTRA</p></div></div><div class="regards"><div>مع الشكر والتقدير،</div><div dir="auto">K. Kulasekaran</div><div dir="auto">(Proprietor)</div></div><footer class="foot" style="background:#7a4a2e;color:#ffffff"><div dir="auto">#685, 2nd floor, Mosque complex, P.H.Road, Aminjikarai, Ch-29.</div><div class="contacts"><span class="ltr">9884225678</span><span class="ltr">hello@blacker.example</span><span class="ltr">www.blacker.example</span></div></footer></main></body></html>"
+`;

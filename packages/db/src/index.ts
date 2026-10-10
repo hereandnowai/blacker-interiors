@@ -64,11 +64,24 @@ export {
   type QuoteTemplateRow,
 } from "./quote-templates.js";
 export {
+  BLACKER_LETTERHEAD,
   BLACKER_REFERENCE_QUOTE,
+  seedBlackerLetterhead,
   BLACKER_TEMPLATE,
   BLACKER_TEMPLATE_NAME,
   seedBlackerQuoteTemplate,
 } from "./seed-reference.js";
+export {
+  failQuoteDocument,
+  finishQuoteDocument,
+  getQuoteDocument,
+  quoteDocumentKey,
+  quoteDocumentKeys,
+  quoteDocumentToPrint,
+  requestQuoteDocument,
+  type QuoteDocumentRow,
+  type QuoteDocumentStatus,
+} from "./quote-documents.js";
 export { migrate } from "./migrate.js";
 export { syncSystemRoles } from "./sync-roles.js";
 export { seed, SEED_TENANTS } from "./seed.js";

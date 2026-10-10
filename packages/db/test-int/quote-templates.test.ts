@@ -10,7 +10,13 @@ import {
   listQuoteTemplates,
   renameQuoteTemplate,
 } from "../src/quote-templates.js";
-import { BLACKER_TEMPLATE, BLACKER_TEMPLATE_NAME, seedBlackerQuoteTemplate } from "../src/seed-reference.js";
+import {
+  BLACKER_LETTERHEAD,
+  BLACKER_TEMPLATE,
+  BLACKER_TEMPLATE_NAME,
+  seedBlackerLetterhead,
+  seedBlackerQuoteTemplate,
+} from "../src/seed-reference.js";
 import { urls } from "./env.js";
 
 const pool = new pg.Pool({ connectionString: urls.platform, max: 2 });
@@ -87,6 +93,32 @@ describe("the starter template", () => {
       { name: BLACKER_TEMPLATE_NAME, sections: 7, lines: 48, milestones: 3, terms: 9, materials: 8 },
     ]);
     expect(await db.withTenant(T2, (tx) => listQuoteTemplates(tx))).toEqual([]);
+  });
+});
+
+describe("the starter letterhead", () => {
+  it("is given once to a workspace that has none, and never over its own", async () => {
+    expect(await db.withTenant(T2, (tx) => seedBlackerLetterhead(tx, T2))).toBe(true);
+    expect(await db.withTenant(T2, (tx) => seedBlackerLetterhead(tx, T2))).toBe(false);
+    const kept = await pool.query(
+      "SELECT value FROM app.tenant_settings WHERE tenant_id=$1 AND key='letterhead'",
+      [T2],
+    );
+    expect(kept.rows).toEqual([{ value: BLACKER_LETTERHEAD }]);
+    expect(BLACKER_LETTERHEAD).toMatchObject({ signatoryTitle: "Proprietor", bandColour: "#efe3d5" });
+    await pool.query(
+      "UPDATE app.tenant_settings SET value='{\"phone\":\"1\"}' WHERE tenant_id=$1 AND key='letterhead'",
+      [T2],
+    );
+    expect(await db.withTenant(T2, (tx) => seedBlackerLetterhead(tx, T2))).toBe(false);
+    expect(
+      (
+        await pool.query(
+          "SELECT count(*)::int AS n FROM app.tenant_settings WHERE tenant_id=$1 AND key='letterhead'",
+          [T1],
+        )
+      ).rows,
+    ).toEqual([{ n: 0 }]);
   });
 });
 

@@ -5,7 +5,11 @@ import {
   consumePoolQuota,
   consumeQuota,
   expireQuoteVersions,
+  failQuoteDocument,
   finishNotificationEmail,
+  finishQuoteDocument,
+  quoteDocumentKey,
+  quoteDocumentToPrint,
   finishNotificationPush,
   notifyQuotaWarning,
   raiseReminders,
@@ -17,7 +21,10 @@ import {
 } from "@designos/db";
 import { EmailError, type EmailRoute, type EmailRoutes } from "@designos/integrations-email";
 import { PushError, type PushProvider } from "@designos/integrations-push";
+import type { ObjectStore } from "@designos/integrations-storage";
+import { pageFooterHtml, renderQuoteHtml, type QuoteDocumentInput } from "@designos/pdf-templates";
 import type { JobData } from "./jobs.js";
+import { countPdfPages, type PdfPrinter } from "./pdf-printer.js";
 import { renderNotificationEmail, renderNotificationPush } from "./notification-email.js";
 
 /** What web push needs: the provider and where the app lives (for the link a notification opens). */
@@ -39,6 +46,9 @@ export interface Deps {
   email?: EmailDeps | null;
   /** Absent or null: web push is off and nothing is pushed. */
   push?: PushDeps | null;
+  /** The object store and the printer; without both no PDF can be made. */
+  storage?: ObjectStore | null;
+  pdf?: PdfPrinter | null;
   /** Things an operator should see, such as the shared allowance running low. */
   warn?: (details: Record<string, unknown>, message: string) => void;
 }
@@ -394,4 +404,79 @@ export async function quoteExpiry(deps: Deps): Promise<QuoteExpiryResult> {
   }
   if (failed.length > 0) throw new Error(`quote-expiry failed for ${String(failed.length)} workspace(s)`);
   return result;
+}
+
+export interface QuotePdfResult {
+  /** `printed`: stored and recorded. `skipped`: not waiting any more. `failed`: given up, and recorded as such. */
+  status: "printed" | "skipped" | "failed";
+  bytes?: number;
+  pages?: number;
+}
+
+/** What the API kept with the document: the page's content, and where the logo is. */
+interface StoredDocumentInput {
+  document: QuoteDocumentInput;
+  logo: { key: string; sha256: string; contentType: string } | null;
+}
+
+/**
+ * Prints a quote's PDF (PRD M8, ADR-0003, Phase 2 S8). The API has already put together what the document says and
+ * kept it with the row, so this only lays it out, prints it, stores the file and records its checksum, size and
+ * page count. Documents of the same version and language that were asked for earlier are removed with their files.
+ * A print that fails is tried again by the queue; after the last try the document is marked as failed, and asking
+ * for it again puts it back in line.
+ */
+export async function quotePdf(
+  deps: Deps,
+  data: JobData<"quote-pdf">,
+  meta: { lastAttempt: boolean },
+): Promise<QuotePdfResult> {
+  const waiting = await deps.db.withTenant(data.tenantId, (tx) => quoteDocumentToPrint(tx, data.documentId));
+  if (!waiting) return { status: "skipped" };
+  try {
+    const { storage, pdf } = deps;
+    if (!storage || !pdf) throw new Error("The worker has no object store or no printer");
+    const input = waiting.input as unknown as StoredDocumentInput;
+    let logo: string | null = null;
+    if (input.logo) {
+      const file = await storage.get(input.logo.key);
+      const intact = file && createHash("sha256").update(file.body).digest("hex") === input.logo.sha256;
+      if (file && intact) {
+        logo = `data:${input.logo.contentType};base64,${Buffer.from(file.body).toString("base64")}`;
+      } else {
+        // The logo was replaced or removed since: the name is set in type instead, as without a logo.
+        deps.warn?.(
+          { documentId: waiting.id, key: input.logo.key },
+          "quote pdf: the logo is not in the store",
+        );
+      }
+    }
+    const html = renderQuoteHtml({ ...input.document, letterhead: { ...input.document.letterhead, logo } });
+    const bytes = await pdf.print(html, { footerHtml: pageFooterHtml(input.document.locale) });
+    const pages = countPdfPages(bytes);
+    if (bytes.length === 0 || pages === 0) throw new Error("The printer returned no pages");
+    const key = quoteDocumentKey(data.tenantId, waiting.quoteId, waiting.id);
+    await storage.put(key, bytes, "application/pdf");
+    const finished = await deps.db.withTenant(data.tenantId, (tx) =>
+      finishQuoteDocument(tx, {
+        id: waiting.id,
+        objectKey: key,
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+        bytes: bytes.length,
+        pages,
+      }),
+    );
+    // Not waiting any more (the quote was removed meanwhile): the file has no document, so it goes.
+    const unused = finished.done ? finished.stale : [key];
+    await Promise.all(unused.map((stale) => storage.delete(stale).catch(() => undefined)));
+    return finished.done ? { status: "printed", bytes: bytes.length, pages } : { status: "skipped" };
+  } catch (err) {
+    if (!meta.lastAttempt) throw err;
+    const message = err instanceof Error ? err.message : String(err);
+    await deps.db.withTenant(data.tenantId, (tx) =>
+      failQuoteDocument(tx, { id: waiting.id, error: message }),
+    );
+    deps.warn?.({ documentId: waiting.id, err: message }, "quote pdf: given up");
+    return { status: "failed" };
+  }
 }

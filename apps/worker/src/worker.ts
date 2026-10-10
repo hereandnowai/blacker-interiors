@@ -10,6 +10,7 @@ import {
   notificationEmails,
   notificationPushes,
   quoteExpiry,
+  quotePdf,
   type Deps,
 } from "./processors.js";
 
@@ -48,6 +49,8 @@ export async function dispatch(
       return notificationPushes(deps, parsed.data as never);
     case "quote-expiry":
       return quoteExpiry(deps);
+    case "quote-pdf":
+      return quotePdf(deps, parsed.data as never, meta);
   }
 }
 

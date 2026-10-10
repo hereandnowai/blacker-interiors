@@ -20,6 +20,7 @@ import { PipelineController } from "./pipeline/pipeline.controller.js";
 import { MeController, PlatformController } from "./platform/platform.controller.js";
 import { ProjectsController } from "./projects/projects.controller.js";
 import { PublicEnquiryController } from "./public/enquiry.controller.js";
+import { LetterheadController } from "./letterhead/letterhead.controller.js";
 import { QuotesController } from "./quotes/quotes.controller.js";
 import { TemplatesController } from "./templates/templates.controller.js";
 import { TenantController } from "./tenant/tenant.controller.js";
@@ -61,6 +62,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     TemplatesController,
     CatalogController,
     QuotesController,
+    LetterheadController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AccessGuard },

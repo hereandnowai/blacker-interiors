@@ -308,4 +308,71 @@ addendum to ADR-0004); Playwright's Chromium
     by section" for now: schedule and terms travel inside a template; there is no separate library of them.
   - An API test types the reference estimate's measurements into a quote started from the template and gets the
     printed totals (18,03,362.50, rounded 18,03,363) and exactly the warnings of PRD 12.1.
+- 2026-10-10, S8 plan (quote PDF, ADR-0003). In four parts, each with its tests:
+  - S8a `packages/pdf-templates`: the quote as a React component rendered to one self-contained HTML page
+    (`renderToStaticMarkup`), laid out like the reference: letterhead band, "To", date, subject, the table
+    (serial, description, W, H, D, area, unit, rate, amount, section total), totals with rounding and the tax
+    block (P2-Q3), amount in words, material details, terms under their headings, signature, footer band. Fonts
+    are Noto Sans with Tamil, Arabic and Devanagari, embedded in the page; `lang` and `dir` follow the language.
+    Snapshot tests in English and Arabic.
+  - S8b `packages/integrations/storage`: the object store behind one interface, with SeaweedFS (S3) and an
+    in-memory mock.
+  - S8c: table `quote_documents`; `POST /quotes/:id/pdf` asks for the PDF of a version in a language, the worker
+    prints it with Playwright's Chromium and stores it with its SHA-256; the same input twice gives the stored
+    file; `GET` gives the state and the file. The worker image gets Chromium.
+  - S8d: "Download PDF" on the quote page; a "Letterhead" settings screen (logo, two colours, address, phone,
+    e-mail, website, who signs).
+- S8 defaults, to confirm:
+  - A4 portrait. A draft or waiting version is printed with "Draft" across it; an issued one is clean.
+  - The PDF is in the language asked for (the reader's own by default); what people typed stays as typed.
+  - Blacker's letterhead is seeded from its reference estimate (address, phone, e-mail, website, "K. Kulasekaran,
+    Proprietor", a beige band and a brown footer read off the page). The logo itself is not in the repository:
+    until Blacker uploads one, the name is set in type. Colours are part of Q15.
+  - A logo is PNG, JPEG or WebP up to 500 KB, recognised by its first bytes whatever it is called; SVG is refused
+    (it can carry scripts). It is stored as it is: a picture of these kinds cannot run anything in a PDF, so the
+    image library that was pencilled in for re-encoding (`sharp`, a native dependency) is not needed yet.
+- 2026-10-10: the push with the fixes and S6b (`2d2a0b4`): CI green in every job, including the infrastructure
+  proofs and the image smoke check. End-to-end: 40 passed, 1 failed, 1 did not run. The failure is in the test,
+  not the product: at the very end of the versions scenario the link "Version 1" was looked up by a name that
+  "Compare with version 1" also matches. Fixed locally (`test(e2e): name the version link exactly`); it goes up
+  with the next push, which is when the last test of that file (quote settings) runs for the first time.
+- 2026-10-10, S8 quote PDF (done in code):
+  - `packages/pdf-templates`: the quote as one self-contained HTML page (React, `renderToStaticMarkup`), laid out
+    like the reference estimate, with Noto Sans and its Tamil, Arabic and Devanagari companions embedded. Printed
+    samples of the reference estimate were checked by eye in English and Arabic: 4 pages, under 70 KB.
+  - `packages/integrations/storage`: the object store behind one interface (SeaweedFS over S3 with `aws4fetch`,
+    and memory for tests); the bucket is made on first use.
+  - `quote_documents` (migration `0026`), `POST /quotes/:id/pdf`, `GET /quotes/:id/pdf/:documentId` and `.../file`.
+    The API puts together what is printed (figures from the engine, the letterhead, who it is for) and keeps it
+    with the row; the worker job `quote-pdf` prints it with Playwright's Chromium (offline, at most two at a
+    time, 90 seconds at most), stores the file and records its SHA-256, size and pages. The same quote,
+    letterhead and language asked for again is the same file. A download is checked against the recorded
+    checksum; a file that is missing or not what was stored is forgotten and made again.
+  - Letterhead: `GET` and `PUT /letterhead`, `PUT`, `GET` and `DELETE /letterhead/logo`; kept in the workspace's
+    settings, the logo in the object store. Screens: "Download PDF" on the quote page (language of the PDF can be
+    chosen), and Settings, "Letterhead".
+  - The worker image now carries Chromium's headless shell (about 300 MB more) and gets 1 GB of memory. The image
+    smoke check prints a PDF inside the image on a read-only file system, in English and Arabic
+    (`apps/worker/src/pdf-selftest.ts`).
+- Decisions taken in S8:
+  - The table's last row shows the total before tax and its rounded value, as on the reference; tax and what is
+    payable follow in their own block (P2-Q3).
+  - Text that people typed keeps its own direction inside a right-to-left page, so an English term reads
+    correctly in an Arabic PDF.
+  - The amount in words follows the language of the PDF.
+  - A draft can be printed too (with "Draft" across it), even while lines are unfinished.
+  - Blacker's seeded letterhead has the address, phone, signatory and the two colours from the reference. Its
+    e-mail address and website are left for Blacker to type in: the hostname guard rightly refuses a hostname
+    written into the code.
+- Found while building S8:
+  - Outside the test runner the template was compiled with the wrong JSX mode and failed ("React is not
+    defined"): the worker starts under `tsx`, which takes its settings from the directory it starts in. The mode
+    is now pinned in the template file, and the self-test runs the real start-up path.
+  - The check of the API description caught that the adapter refused the one-letter bucket name the dummy
+    settings use; the API would not have started in the image smoke check.
+  - A newer PDF request that was still waiting was deleted when an older print finished; only documents asked
+    for earlier are removed now.
+- For the owner, before real client files are stored: SeaweedFS's S3 endpoint has no access keys set up, so
+  anything on the private Docker network can read and write the bucket. It is not reachable from outside. Setting
+  identities on it is a change to the data stack on Node A (a restart of SeaweedFS), which is yours to run.
 

@@ -144,3 +144,113 @@ test("a template is added to a quote that is being written", async ({ page }) =>
   );
   await expect(page.getByRole("region", { name: "Totals" })).toContainText("₹2,80,450");
 });
+
+/**
+ * The quote PDF (Phase 2 S8). The worker prints the quote with the workspace's letterhead and stores the file; the
+ * page waits for it and downloads it. A version that has not been issued is still a draft on paper.
+ */
+test("a quote is downloaded as a PDF, in English and in Arabic", async ({ page }) => {
+  test.setTimeout(180_000); // the first PDF starts the worker's browser
+  await signIn(page, USERS.sales);
+  await page.waitForURL(/\/t\/blacker$/);
+  await page.goto(projectUrl);
+  await page
+    .getByRole("region", { name: "Quotes" })
+    .getByRole("listitem")
+    .first()
+    .getByRole("link")
+    .first()
+    .click();
+  await page.waitForURL(/\/t\/blacker\/quotes\/[0-9a-f-]{36}$/);
+  const pdf = page.getByRole("region", { name: "PDF" });
+  await expect(pdf).toContainText('This version has not been issued: the PDF says "Draft" across it.');
+  await expectNoA11yViolations(page, "quote with the PDF panel (en)");
+
+  const fetchPdf = async (): Promise<{ name: string; bytes: Buffer }> => {
+    const waiting = page.waitForEvent("download", { timeout: 120_000 });
+    await pdf.getByRole("button", { name: "Download PDF" }).click();
+    const download = await waiting;
+    const stream = await download.createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) chunks.push(chunk as Buffer);
+    return { name: download.suggestedFilename(), bytes: Buffer.concat(chunks) };
+  };
+
+  const english = await fetchPdf();
+  expect(english.name).toMatch(/^Q-\d{4}-\d{4}-v1-en\.pdf$/);
+  expect(english.bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  expect(english.bytes.length).toBeGreaterThan(20_000);
+  await expect(pdf).toContainText("The PDF is ready.");
+
+  await pdf.getByLabel("Language of the PDF").selectOption("ar");
+  const arabic = await fetchPdf();
+  expect(arabic.name).toMatch(/^Q-\d{4}-\d{4}-v1-ar\.pdf$/);
+  expect(arabic.bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  expect(Buffer.compare(arabic.bytes, english.bytes)).not.toBe(0);
+
+  // The same thing asked for again is the stored file: at once, and the same bytes.
+  await pdf.getByLabel("Language of the PDF").selectOption("en");
+  const again = await fetchPdf();
+  expect(Buffer.compare(again.bytes, english.bytes)).toBe(0);
+});
+
+test("the owner sets up the letterhead that the PDFs carry", async ({ page }) => {
+  await signIn(page, USERS.admin);
+  await page.waitForURL(/\/t\/blacker$/);
+  await page.goto("/t/blacker/settings");
+  await page.getByRole("link", { name: "Letterhead", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Letterhead" })).toBeVisible();
+  // Blacker starts with what its reference estimate prints.
+  await expect(page.getByLabel("Band at the top")).toHaveValue("#efe3d5");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("K.Kulasekaran");
+  await expect(page.getByText("No logo yet.")).toBeVisible();
+  await expectNoA11yViolations(page, "letterhead (en)");
+
+  // What is not a colour is refused, and what was typed stays.
+  await page.getByLabel("Band at the top").fill("beige");
+  await page.getByRole("button", { name: "Save the letterhead" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "A colour is a hash sign and six hex digits" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Band at the top")).toHaveValue("beige");
+  await page.getByLabel("Band at the top").fill("#efe3d5");
+  await page.getByLabel("Phone").fill("98842 25678");
+  await page.getByRole("button", { name: "Save the letterhead" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Phone")).toHaveValue("98842 25678");
+
+  // A logo: a real picture is taken and shown; something that only claims to be one is refused.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  const logo = page.getByRole("region", { name: "Logo" });
+  await logo
+    .getByLabel("Logo file")
+    .setInputFiles({ name: "fake.png", mimeType: "image/png", buffer: Buffer.from("<svg/>") });
+  await logo.getByRole("button", { name: "Upload the logo" }).click();
+  await expect(
+    logo.getByRole("alert").filter({ hasText: "A logo is a PNG, JPEG or WebP picture" }),
+  ).toBeVisible();
+  await logo.getByLabel("Logo file").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png });
+  await logo.getByRole("button", { name: "Upload the logo" }).click();
+  await expect(logo.getByRole("img", { name: "The logo of Blacker Interiors" })).toBeVisible();
+  const shown = await page.request.get("/t/blacker/settings/letterhead/logo");
+  expect(shown.status()).toBe(200);
+  expect(shown.headers()["content-type"]).toBe("image/png");
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expectNoA11yViolations(page, "letterhead (ar)");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+  // Left as it was found: no logo, and the phone as on the reference.
+  await logo.getByRole("button", { name: "Remove the logo" }).click();
+  await expect(page.getByText("No logo yet.")).toBeVisible();
+  await page.goto("/t/blacker/settings/letterhead"); // opened afresh, so that "Saved." is the next save's
+  await expect(page.getByText("Saved.", { exact: true })).toHaveCount(0);
+  await page.getByLabel("Phone").fill("9884225678");
+  await page.getByRole("button", { name: "Save the letterhead" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Phone")).toHaveValue("9884225678");
+});

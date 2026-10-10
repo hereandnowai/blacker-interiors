@@ -11,3 +11,5 @@ export const TILE_CACHE = Symbol("TILE_CACHE");
 export const RATE_LIMITER = Symbol("RATE_LIMITER");
 /** Hands long work (imports) to the worker. */
 export const JOB_QUEUE = Symbol("JOB_QUEUE");
+/** The object store (`packages/integrations/storage`): the self-hosted SeaweedFS in production. */
+export const STORAGE = Symbol("STORAGE");

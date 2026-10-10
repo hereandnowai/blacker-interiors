@@ -43,6 +43,13 @@ for _ in $(seq 1 30); do
 done
 [[ "$worker_log" == *"worker started"* ]] && ok "worker starts and connects" || bad "worker starts: $(printf '%s\n' "$worker_log" | tail -3)"
 
+# The worker image can print a PDF under the restrictions it runs with in production (read-only file system, no
+# capabilities, only /tmp to write to): the browser, its system libraries and the document fonts are all there.
+selftest=$(docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+  --memory 1g designos-worker:smoke node --import tsx src/pdf-selftest.ts 2>&1)
+[[ "$selftest" == *"pdf selftest ok: en"* && "$selftest" == *"pdf selftest ok: ar"* ]] \
+  && ok "worker image prints a PDF, in English and Arabic, on a read-only file system" || bad "worker pdf selftest: $selftest"
+
 docker run -d --name designos-smoke-web --network designos-net -p 127.0.0.1:3778:3000 \
   -e PUBLIC_URL=http://localhost:3778 -e API_INTERNAL_URL=http://designos-smoke-api:3001 -e VALKEY_URL=redis://valkey:6379 \
   -e KEYCLOAK_ISSUER=http://localhost:58080/realms/designos -e KEYCLOAK_CLIENT_SECRET=x -e SESSION_SECRET=ZGV2LW9ubHktc2Vzc2lvbi1zZWNyZXQtMzItYnl0ZXM= designos-web:smoke >/dev/null

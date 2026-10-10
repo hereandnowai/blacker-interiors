@@ -35,6 +35,8 @@ export const jobSchemas = {
    * carries no tenant; each workspace's "today" is its own.
    */
   "quote-expiry": z.object({}),
+  /** Prints a quote's PDF that the API has put together and queued, and stores it (Phase 2 S8). */
+  "quote-pdf": tenantEnvelope.extend({ documentId: uuid }),
   /** Creates the leads of a CSV import that the API has checked and queued (Phase 1 S6). */
   "lead-import": tenantEnvelope.extend({ importId: uuid }),
 } as const;

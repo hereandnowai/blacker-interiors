@@ -81,7 +81,8 @@ services:
       <<: *backend-env
     depends_on:
       api: { condition: service_healthy }
-    mem_limit: 768m
+    # Room for the browser that prints PDFs (ADR-0003): it starts with the first PDF and prints two at a time.
+    mem_limit: 1g
   web:
     <<: *service
     image: ${REGISTRY:-127.0.0.1:5000}/designos-web:${IMAGE_TAG:?}

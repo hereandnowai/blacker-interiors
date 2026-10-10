@@ -104,3 +104,15 @@ A layout is not rendered again when someone moves between its pages, so `headers
 ## 2026-10-10: `docker logs | grep -q` in a smoke script is a race under pipefail
 Same family as the 2026-10-04 entry: `grep -q` leaves at the first match and the writer gets a broken pipe. Capture the output in a variable and test it with `[[ "$text" == *"needle"* ]]` (`infra/scripts/images-smoke.sh`).
 
+## 2026-10-10: a TSX file used by the API or worker must pin its JSX mode
+`node --import tsx` takes its TypeScript settings from the directory it is started in, not from the package a file lives in, so `packages/pdf-templates/src/quote.tsx` was compiled with the classic JSX transform ("React is not defined") although vitest was happy. The file starts with `/** @jsxRuntime automatic */` and `/** @jsxImportSource react */`. Prove start-up paths with `pnpm --filter @designos/worker exec tsx src/pdf-selftest.ts`, not only with vitest.
+
+## 2026-10-10: the app role cannot write `platform.tenants`
+Row-level security gives `designos_app` only SELECT on its own tenant row. Workspace settings a workspace changes itself go into `app.tenant_settings` (as the letterhead does), not into `tenants.branding`.
+
+## 2026-10-10: dummy settings use `S3_BUCKET=x`
+`apps/api/scripts/gen-openapi.ts` and `infra/scripts/images-smoke.sh` start the app with a one-letter bucket. Anything that validates settings at start-up must accept them, or `openapi:check` and the image smoke check fail with no message (the app exits before it can log).
+
+## 2026-10-10: do not grep `packages/db/src/generated`
+The Prisma client there holds every model name on one enormous line; a broad `grep -rn` across `packages/db/src` prints megabytes. Exclude `generated`.
+

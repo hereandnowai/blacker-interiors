@@ -6,7 +6,7 @@ import {
 } from "@designos/config";
 import { createDb, type TenantTx } from "./client.js";
 import { seedBlackerCatalogue } from "./seed-catalogue.js";
-import { seedBlackerQuoteTemplate } from "./seed-reference.js";
+import { seedBlackerLetterhead, seedBlackerQuoteTemplate } from "./seed-reference.js";
 import { WORKING_CALENDAR_KEY } from "./sla.js";
 
 /**
@@ -133,6 +133,7 @@ export async function seed(platformUrl: string): Promise<void> {
         if (t.slug === "blacker") {
           await seedBlackerCatalogue(tx, tenant.id);
           await seedBlackerQuoteTemplate(tx, tenant.id);
+          await seedBlackerLetterhead(tx, tenant.id);
         }
         for (const u of t.users) {
           const user = await upsertUser(tx, u.email, u.name);

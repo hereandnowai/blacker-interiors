@@ -2,8 +2,10 @@ import { loadEnv } from "@designos/config";
 import { createDb } from "@designos/db";
 import { createEmailRoutes } from "@designos/integrations-email";
 import { createPushProvider } from "@designos/integrations-push";
+import { createS3Store } from "@designos/integrations-storage";
 import { flushErrorReporting, initErrorReporting, initTracing } from "@designos/observability";
 import pino from "pino";
+import { createChromiumPrinter } from "./pdf-printer.js";
 import { createWorkerTelemetry, startMetricsServer } from "./telemetry.js";
 import { createConnection, createQueue, createWorker, scheduleRecurringJobs } from "./worker.js";
 
@@ -42,10 +44,21 @@ const pushProvider = createPushProvider({
   subject: env.VAPID_SUBJECT,
   ...(env.PUSH_ALLOWED_HOSTS.length > 0 ? { allowedHosts: env.PUSH_ALLOWED_HOSTS } : {}),
 });
+const storage = createS3Store({
+  endpoint: env.S3_ENDPOINT,
+  bucket: env.S3_BUCKET,
+  accessKeyId: env.S3_ACCESS_KEY_ID,
+  secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+  region: env.S3_REGION,
+});
+// The browser starts with the first PDF, not with the worker.
+const printer = createChromiumPrinter();
 const worker = createWorker(
   connection,
   {
     db,
+    storage,
+    pdf: printer,
     push: pushProvider ? { provider: pushProvider, publicUrl: env.publicUrl } : null,
     email: routes ? { routes, publicUrl: env.publicUrl, tenantDailyCap: env.EMAIL_TENANT_DAILY_CAP } : null,
     warn: (details, message) => {
@@ -67,6 +80,7 @@ worker.on("failed", (job, err) => {
 const shutdown = async (): Promise<void> => {
   metricsServer.close();
   await worker.close();
+  await printer.close();
   routes?.primary.provider.close();
   routes?.fallback?.provider.close();
   await queue.close();

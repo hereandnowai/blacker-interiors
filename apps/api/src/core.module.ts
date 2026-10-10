@@ -11,6 +11,7 @@ import { createMetrics, initTracing, type Metrics, type Tracing } from "@designo
 import { createBullJobQueue, type JobQueue } from "./imports/job-queue.js";
 import { createValkeyTileCache, type TileCache } from "./map/tile-cache.js";
 import { createValkeyRateLimiter, type RateLimiter } from "./public/rate-limiter.js";
+import { createS3Store, type ObjectStore } from "@designos/integrations-storage";
 import {
   DB,
   ENV,
@@ -19,6 +20,7 @@ import {
   METRICS,
   PRINCIPAL_RESOLVER,
   RATE_LIMITER,
+  STORAGE,
   TILE_CACHE,
   TRACING,
   VALKEY,
@@ -111,6 +113,18 @@ import {
       useFactory: (env: Env): JobQueue =>
         createBullJobQueue(() => new Redis(env.VALKEY_URL, { maxRetriesPerRequest: null })),
     },
+    {
+      provide: STORAGE,
+      inject: [ENV],
+      useFactory: (env: Env): ObjectStore =>
+        createS3Store({
+          endpoint: env.S3_ENDPOINT,
+          bucket: env.S3_BUCKET,
+          accessKeyId: env.S3_ACCESS_KEY_ID,
+          secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+          region: env.S3_REGION,
+        }),
+    },
     TenantDb,
   ],
   exports: [
@@ -126,6 +140,7 @@ import {
     TILE_CACHE,
     RATE_LIMITER,
     JOB_QUEUE,
+    STORAGE,
   ],
 })
 export class CoreModule {}

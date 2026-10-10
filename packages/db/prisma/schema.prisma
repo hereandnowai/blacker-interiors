@@ -597,6 +597,35 @@ model push_subscriptions {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model quote_documents {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id      String         @db.Uuid
+  quote_id       String         @db.Uuid
+  version_id     String         @db.Uuid
+  locale         String
+  status         String         @default("pending")
+  input          Json
+  input_hash     String
+  object_key     String?
+  sha256         String?
+  bytes          Int?
+  pages          Int?
+  error          String?
+  created_at     DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime       @default(now()) @db.Timestamptz(6)
+  created_by     String?        @db.Uuid
+  tenants        tenants        @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  quotes         quotes         @relation(fields: [tenant_id, quote_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  quote_versions quote_versions @relation(fields: [tenant_id, version_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, version_id, locale, input_hash], map: "quote_documents_input_idx")
+  @@unique([tenant_id, id])
+  @@index([tenant_id, quote_id], map: "quote_documents_quote_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model quote_lines {
   id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id       String         @db.Uuid
@@ -677,49 +706,50 @@ model quote_templates {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model quote_versions {
-  id                                      String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id                               String           @db.Uuid
-  quote_id                                String           @db.Uuid
+  id                                      String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                               String            @db.Uuid
+  quote_id                                String            @db.Uuid
   version_no                              Int
-  status                                  String           @default("draft")
-  issue_date                              DateTime?        @db.Date
-  valid_until                             DateTime?        @db.Date
-  currency                                String           @db.Char(3)
+  status                                  String            @default("draft")
+  issue_date                              DateTime?         @db.Date
+  valid_until                             DateTime?         @db.Date
+  currency                                String            @db.Char(3)
   length_unit                             String
   area_unit                               String
-  quantity_precision                      Int              @default(2) @db.SmallInt
-  rounding                                String           @default("none")
-  tax                                     Json             @default("{\"regime\": \"none\"}")
+  quantity_precision                      Int               @default(2) @db.SmallInt
+  rounding                                String            @default("none")
+  tax                                     Json              @default("{\"regime\": \"none\"}")
   discount_kind                           String?
-  discount_value                          Decimal?         @db.Decimal(20, 4)
-  schedule                                Json             @default("[]")
-  terms                                   Json             @default("[]")
-  materials                               Json             @default("[]")
+  discount_value                          Decimal?          @db.Decimal(20, 4)
+  schedule                                Json              @default("[]")
+  terms                                   Json              @default("[]")
+  materials                               Json              @default("[]")
   reference                               String?
   plan_reference                          String?
   notes                                   String?
-  total_minor                             BigInt           @default(0)
-  payable_minor                           BigInt           @default(0)
-  warning_count                           Int              @default(0)
-  created_at                              DateTime         @default(now()) @db.Timestamptz(6)
-  updated_at                              DateTime         @default(now()) @db.Timestamptz(6)
-  created_by                              String?          @db.Uuid
-  submitted_by                            String?          @db.Uuid
-  submitted_at                            DateTime?        @db.Timestamptz(6)
-  decided_by                              String?          @db.Uuid
-  decided_at                              DateTime?        @db.Timestamptz(6)
+  total_minor                             BigInt            @default(0)
+  payable_minor                           BigInt            @default(0)
+  warning_count                           Int               @default(0)
+  created_at                              DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at                              DateTime          @default(now()) @db.Timestamptz(6)
+  created_by                              String?           @db.Uuid
+  submitted_by                            String?           @db.Uuid
+  submitted_at                            DateTime?         @db.Timestamptz(6)
+  decided_by                              String?           @db.Uuid
+  decided_at                              DateTime?         @db.Timestamptz(6)
   decision_note                           String?
-  issued_by                               String?          @db.Uuid
-  issued_at                               DateTime?        @db.Timestamptz(6)
-  closed_by                               String?          @db.Uuid
-  closed_at                               DateTime?        @db.Timestamptz(6)
+  issued_by                               String?           @db.Uuid
+  issued_at                               DateTime?         @db.Timestamptz(6)
+  closed_by                               String?           @db.Uuid
+  closed_at                               DateTime?         @db.Timestamptz(6)
   close_note                              String?
+  quote_documents                         quote_documents[]
   quote_sections                          quote_sections[]
-  units_quote_versions_area_unitTounits   units            @relation("quote_versions_area_unitTounits", fields: [area_unit], references: [code], onDelete: NoAction, onUpdate: NoAction)
-  currencies                              currencies       @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
-  units_quote_versions_length_unitTounits units            @relation("quote_versions_length_unitTounits", fields: [length_unit], references: [code], onDelete: NoAction, onUpdate: NoAction)
-  tenants                                 tenants          @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  quotes                                  quotes           @relation(fields: [tenant_id, quote_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  units_quote_versions_area_unitTounits   units             @relation("quote_versions_area_unitTounits", fields: [area_unit], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  currencies                              currencies        @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  units_quote_versions_length_unitTounits units             @relation("quote_versions_length_unitTounits", fields: [length_unit], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  tenants                                 tenants           @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  quotes                                  quotes            @relation(fields: [tenant_id, quote_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, quote_id, version_no])
@@ -731,17 +761,18 @@ model quote_versions {
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model quotes {
-  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id      String           @db.Uuid
-  project_id     String           @db.Uuid
-  number         String
-  title          String?
-  created_at     DateTime         @default(now()) @db.Timestamptz(6)
-  updated_at     DateTime         @default(now()) @db.Timestamptz(6)
-  created_by     String?          @db.Uuid
-  quote_versions quote_versions[]
-  tenants        tenants          @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  projects       projects         @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String            @db.Uuid
+  project_id      String            @db.Uuid
+  number          String
+  title           String?
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime          @default(now()) @db.Timestamptz(6)
+  created_by      String?           @db.Uuid
+  quote_documents quote_documents[]
+  quote_versions  quote_versions[]
+  tenants         tenants           @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects        projects          @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([tenant_id, id])
   @@index([tenant_id, project_id, created_at(sort: Desc)], map: "quotes_project_idx")
@@ -929,6 +960,7 @@ model tenants {
   projects                         projects[]
   properties                       properties[]
   push_subscriptions               push_subscriptions[]
+  quote_documents                  quote_documents[]
   quote_lines                      quote_lines[]
   quote_sections                   quote_sections[]
   quote_templates                  quote_templates[]

@@ -222,6 +222,14 @@ export const FIXTURES: Record<string, Builder> = {
       [t, section, `Line ${tag}`],
     );
   },
+  quote_documents: async (ctx, t, tag) => {
+    const { quote, version } = await quoteChain(ctx, t, tag);
+    return one(
+      ctx,
+      "INSERT INTO app.quote_documents(tenant_id,quote_id,version_id,locale,input,input_hash) VALUES ($1,$2,$3,'en','{}'::jsonb,repeat('a',64))",
+      [t, quote, version],
+    );
+  },
   quote_templates: (ctx, t, tag) =>
     one(ctx, "INSERT INTO app.quote_templates(tenant_id,name,content) VALUES ($1,$2,'{}'::jsonb)", [
       t,

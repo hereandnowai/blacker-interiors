@@ -1,0 +1,29 @@
+import { loadMessages, type Locale } from "@designos/i18n";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { QuoteDocument, type QuoteDocumentInput } from "./quote.js";
+
+export { safeColour, textOn } from "./colour.js";
+export {
+  QuoteDocument,
+  type Letterhead,
+  type QuoteDocumentInput,
+  type QuoteDocumentLine,
+  type QuoteDocumentSection,
+} from "./quote.js";
+
+/**
+ * The quote as one self-contained HTML page: fonts, styles and the logo are inside it, so printing it needs no
+ * network. The same input always gives the same page.
+ */
+export function renderQuoteHtml(input: QuoteDocumentInput): string {
+  return `<!doctype html>${renderToStaticMarkup(createElement(QuoteDocument, { input }))}`;
+}
+
+/** "Page 2 of 3" for the foot of each printed page, with the two numbers left for the printer to fill in. */
+export function pageFooterHtml(locale: Locale): string {
+  const text = loadMessages(locale)
+    .quotePdf.page.replace("{page}", '<span class="pageNumber"></span>')
+    .replace("{pages}", '<span class="totalPages"></span>');
+  return `<div style="width:100%;font-size:7pt;color:#666666;text-align:center;font-family:sans-serif">${text}</div>`;
+}

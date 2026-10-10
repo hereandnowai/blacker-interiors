@@ -301,3 +301,52 @@ export async function removeQuoteTemplate(formData: FormData): Promise<void> {
   revalidatePath(page);
   redirect(page);
 }
+
+/** Where a quote's PDF stands: being printed, ready to fetch, or not made. */
+export interface QuotePdfState {
+  ok: boolean;
+  id?: string;
+  status?: "pending" | "ready" | "failed";
+  /** A key under `quotes.pdf` when it could not be asked for: `busy` or `failed`. */
+  problem?: "busy" | "failed";
+  signIn?: boolean;
+}
+
+const pdfState = (result: Awaited<ReturnType<typeof rawApi>>, started: boolean): QuotePdfState => {
+  if (!result || result.status === 401) return { ok: false, signIn: true };
+  if (result.status !== 200 && result.status !== 202)
+    return { ok: false, problem: started && result.status === 503 ? "busy" : "failed" };
+  const body = result.body as { id: string; status: "pending" | "ready" | "failed" };
+  return { ok: true, id: body.id, status: body.status };
+};
+
+/** Asks for the PDF of a version in a language. The worker prints it; `quotePdfState` says when it is there. */
+export async function requestQuotePdf(input: {
+  slug: unknown;
+  id: unknown;
+  version: unknown;
+  locale: unknown;
+}): Promise<QuotePdfState> {
+  const slug = text(input.slug);
+  const id = text(input.id);
+  const locale = text(input.locale);
+  const version = typeof input.version === "number" ? input.version : NaN;
+  if (!SLUG.test(slug) || !UUID.test(id) || !Number.isInteger(version) || !/^(en|ta|hi|ar)$/.test(locale))
+    return { ok: false, problem: "failed" };
+  return pdfState(
+    await rawApi<{ id: string }>(`/quotes/${id}/pdf`, slug, { method: "POST", body: { version, locale } }),
+    true,
+  );
+}
+
+export async function quotePdfState(input: {
+  slug: unknown;
+  id: unknown;
+  documentId: unknown;
+}): Promise<QuotePdfState> {
+  const slug = text(input.slug);
+  const id = text(input.id);
+  const documentId = text(input.documentId);
+  if (!SLUG.test(slug) || !UUID.test(id) || !UUID.test(documentId)) return { ok: false, problem: "failed" };
+  return pdfState(await rawApi<{ id: string }>(`/quotes/${id}/pdf/${documentId}`, slug), false);
+}

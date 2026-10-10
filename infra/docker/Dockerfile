@@ -41,7 +41,9 @@ CMD ["node", "--import", "tsx", "src/main.ts"]
 
 # ---- worker ----
 FROM node:${NODE_VERSION}-bookworm-slim AS worker
-ENV NODE_ENV=production
+# The browser that prints PDFs (ADR-0003) lives outside any home directory, where the unprivileged user can read
+# it. The worker runs on a read-only file system with only /tmp to write to, so the browser's own files go there.
+ENV NODE_ENV=production PLAYWRIGHT_BROWSERS_PATH=/ms-playwright HOME=/tmp XDG_CACHE_HOME=/tmp/.cache XDG_CONFIG_HOME=/tmp/.config
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /repo
 COPY --from=services-deps /repo/node_modules ./node_modules
@@ -49,6 +51,12 @@ COPY --from=services-deps /repo/packages ./packages
 COPY --from=services-deps /repo/apps/worker ./apps/worker
 COPY --from=services-deps /repo/package.json /repo/pnpm-workspace.yaml /repo/tsconfig.base.json ./
 COPY config ./config
+# Chromium's headless shell, in the build Playwright is pinned to, with the system libraries it needs. No other
+# browser is installed. Fonts come with each document, so no font packages are needed.
+RUN cd apps/worker \
+ && node node_modules/playwright-core/cli.js install --with-deps --only-shell chromium \
+ && rm -rf /var/lib/apt/lists/* /tmp/* \
+ && chmod -R a+rX /ms-playwright
 USER node
 WORKDIR /repo/apps/worker
 CMD ["node", "--import", "tsx", "src/main.ts"]

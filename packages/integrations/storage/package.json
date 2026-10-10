@@ -1,0 +1,25 @@
+{
+  "name": "@designos/integrations-storage",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Object store adapter: the self-hosted SeaweedFS S3 endpoint, or memory for tests and development",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "node -e \"\"",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "aws4fetch": "1.0.20"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.4",
+    "@vitest/coverage-v8": "5.0.3",
+    "typescript": "6.0.3",
+    "vitest": "5.0.3"
+  }
+}

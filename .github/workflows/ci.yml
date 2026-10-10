@@ -157,6 +157,8 @@ jobs:
         run: pnpm --filter @designos/db run schema:check
         env:
           DATABASE_URL_OWNER: postgresql://designos_owner:dev-owner-pw@127.0.0.1:55432/designos
+      - name: The browser the worker prints PDFs with (ADR-0003)
+        run: pnpm --filter @designos/worker exec playwright-core install --with-deps --only-shell chromium
       - run: pnpm run test:integration
         env:
           REQUIRE_KEYCLOAK: "1"

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { QuoteDocument } from "@/components/quote-document";
 import { QuoteEditor } from "@/components/quote-editor";
+import { QuotePdf } from "@/components/quote-pdf";
 import { QuoteSteps } from "@/components/quote-steps";
 import { apiFetch, getMe } from "@/lib/api";
 import { ActionForm } from "@/components/action-form";
@@ -210,6 +211,15 @@ export default async function QuotePage({
           <QuoteSteps slug={slug} quoteId={quote.id} versionNo={v.versionNo} actions={quote.actions} />
         </div>
       )}
+      <div className="mt-6 max-w-3xl">
+        <QuotePdf
+          key={v.versionId}
+          slug={slug}
+          quoteId={quote.id}
+          versionNo={v.versionNo}
+          draft={["draft", "pending_approval", "approved"].includes(v.status)}
+        />
+      </div>
       {query.templateSaved ? (
         <p role="status" className="mt-6 max-w-3xl rounded-lg bg-good-tint p-3 font-semibold text-good">
           {tt("savedAs")}{" "}

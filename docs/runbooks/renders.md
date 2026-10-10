@@ -46,10 +46,30 @@ BLENDER_BIN=/Applications/Blender.app/Contents/MacOS/Blender \
 
 ## On Node A
 
-Not set up yet. It needs a container of its own (the worker's code with Blender beside it, taking the `render`
-queue only, capped in processor and memory), and the ordinary worker there must be told `WORKER_QUEUES=default`.
-Until that container exists, leave `RENDER_PROVIDER` unset on Node A: rendering is then off on the live site.
-Node A's processor is slower per render than the Mac; times are to be measured there (PV-Q1).
+Rendering is off on the live site until all three of these are done. Each is the owner's step, like a deploy.
+
+1. **Build the render image** for the version that is deployed, next to the other three: the Dockerfile's target
+   is `render` and the image is `designos-render:<sha>` (the worker's image with Blender 5.2.2 from the Blender
+   Foundation's release beside it; the build checks the archive against its published checksum). It is about
+   1.5 GB larger than the worker's image. `infra/scripts/images-smoke.sh` builds it and makes it render a small
+   room under the restrictions it runs with; that proof has not run anywhere yet, because Docker does not stay
+   up on the development Mac and GitHub starts no jobs until 1 November. **The first build on Node A is
+   therefore the first real test of this image.**
+2. **Say that rendering is on**: `RENDER_PROVIDER=blender` in the env file on Node A. The API reads it to accept
+   requests; the ordinary worker is told `WORKER_QUEUES=default` by the compose file and makes no renders.
+3. **Start the `render` service** of `infra/compose/node-a/app.yml`. It is in a profile of its own (`render`), so
+   an ordinary deploy does not start it. It takes one render at a time and is held to four processor cores and
+   4 GB, because Node A is shared with other applications.
+
+The exact commands are not written here on purpose: `deploy.sh` and `dc.sh` live on Node A, not in this
+repository, and `deploy.sh` builds and starts three images today. Ask for the steps once the link to Node A works.
+
+To switch rendering off again: stop the `render` service and set `RENDER_PROVIDER=off`. Requests that were
+waiting stay waiting until it is started again.
+
+Node A's processor is slower per render than the Mac's; times are to be measured there with the first renders
+(PV-Q1). Using its graphics card would need NVIDIA's container toolkit on a shared machine: not done, and the
+owner's call.
 
 ## When a render fails
 

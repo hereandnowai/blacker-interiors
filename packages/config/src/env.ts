@@ -160,6 +160,10 @@ export const envSchema = z
      * `mock` answers at once with a small picture (tests, development); `off` makes none, and the pages say so.
      */
     RENDER_PROVIDER: z.enum(["off", "mock", "blender"]).default("off"),
+    /**
+     * The Blender to start. Only the worker that takes the `render` queue needs it: the API, and a worker
+     * without Blender, are told that rendering is on without having the program.
+     */
     BLENDER_BIN: z.string().min(1).optional(),
     /** How long one render may take, and how many processor threads Blender may use (0 leaves it to Blender). */
     RENDER_TIMEOUT_SECONDS: z.coerce.number().int().min(10).max(3_600).default(600),
@@ -180,10 +184,6 @@ export const envSchema = z
           .map((q) => q.trim())
           .filter(Boolean),
       ),
-  })
-  .refine((e) => e.RENDER_PROVIDER !== "blender" || Boolean(e.BLENDER_BIN), {
-    message: "BLENDER_BIN is required when RENDER_PROVIDER is blender",
-    path: ["BLENDER_BIN"],
   })
   .refine((e) => e.MAP_TILES_PROVIDER !== "http" || Boolean(e.MAP_TILES_URL), {
     message: "MAP_TILES_URL is required when MAP_TILES_PROVIDER is http",

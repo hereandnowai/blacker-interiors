@@ -171,7 +171,8 @@ describe("photo-like renders", () => {
     expect(off.WORKER_QUEUES).toEqual(["default", "render"]);
     expect(loadEnv({ ...base, WORKER_QUEUES: " render ," }).WORKER_QUEUES).toEqual(["render"]);
     expect(loadEnv({ ...base, RENDER_PROVIDER: "mock" }).RENDER_PROVIDER).toBe("mock");
-    expect(() => loadEnv({ ...base, RENDER_PROVIDER: "blender" })).toThrow(/BLENDER_BIN/);
+    // The API is told that rendering is on without having Blender itself: only the render worker names it.
+    expect(loadEnv({ ...base, RENDER_PROVIDER: "blender" }).BLENDER_BIN).toBeUndefined();
     const on = loadEnv({
       ...base,
       RENDER_PROVIDER: "blender",

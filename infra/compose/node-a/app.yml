@@ -54,6 +54,12 @@ x-backend-env: &backend-env
   VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
   VAPID_SUBJECT: ${VAPID_SUBJECT:-}
   PUSH_ALLOWED_HOSTS: ${PUSH_ALLOWED_HOSTS:-}
+  # Photo-like renders (ADR-0013). Off until the env file sets RENDER_PROVIDER=blender AND the `render` service
+  # below is started (it is in its own profile). The API only needs to know whether rendering is on; Blender
+  # itself is in the render container. See docs/runbooks/renders.md.
+  RENDER_PROVIDER: ${RENDER_PROVIDER:-off}
+  RENDER_DRAFT_DAILY_CAP: ${RENDER_DRAFT_DAILY_CAP:-60}
+  RENDER_FINAL_DAILY_CAP: ${RENDER_FINAL_DAILY_CAP:-20}
 services:
   api:
     <<: *service
@@ -79,10 +85,29 @@ services:
     image: ${REGISTRY:-127.0.0.1:5000}/designos-worker:${IMAGE_TAG:?}
     environment:
       <<: *backend-env
+      # This worker has no Blender: renders go to the `render` service.
+      WORKER_QUEUES: default
     depends_on:
       api: { condition: service_healthy }
     # Room for the browser that prints PDFs (ADR-0003): it starts with the first PDF and prints two at a time.
     mem_limit: 1g
+  # The worker's code with Blender beside it, taking the `render` queue only, one render at a time (ADR-0013).
+  # In a profile of its own: it starts only when asked for (--profile render), so a deploy without it is as before.
+  # Node A is shared with other applications, so it is held to four processor cores and 4 GB.
+  render:
+    <<: *service
+    image: ${REGISTRY:-127.0.0.1:5000}/designos-render:${IMAGE_TAG:?}
+    profiles: [render]
+    environment:
+      <<: *backend-env
+      RENDER_PROVIDER: blender
+      WORKER_QUEUES: render
+      RENDER_THREADS: ${RENDER_THREADS:-4}
+      RENDER_TIMEOUT_SECONDS: ${RENDER_TIMEOUT_SECONDS:-600}
+    depends_on:
+      api: { condition: service_healthy }
+    cpus: 4
+    mem_limit: 4g
   web:
     <<: *service
     image: ${REGISTRY:-127.0.0.1:5000}/designos-web:${IMAGE_TAG:?}

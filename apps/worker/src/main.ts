@@ -57,7 +57,8 @@ const storage = createS3Store({
 const printer = createChromiumPrinter();
 // Blender as a separate program (ADR-0013), or nothing: rendering is off unless it is switched on.
 const renderer = createRenderProvider({
-  provider: env.RENDER_PROVIDER,
+  // A worker that does not take the render queue has no painter, and needs no Blender.
+  provider: env.WORKER_QUEUES.includes(QUEUES.render) ? env.RENDER_PROVIDER : "off",
   blenderBin: env.BLENDER_BIN,
   timeoutMs: env.RENDER_TIMEOUT_SECONDS * 1000,
   threads: env.RENDER_THREADS,

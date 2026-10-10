@@ -262,3 +262,12 @@ Nothing paid, no account, no outside service at run time: the files are fetched 
   instead of burning out). All of it is worked out from numbers inside Blender. Still open in V6: finishes from
   texture pictures (the firm's own swatches, PV-Q4, and free ones from a manifest), daylight from a sky picture,
   glass in the windows, door leaves, and the furnished top view rendered as its own sheet.
+- 2026-10-10, V5 part 2, the container for Node A (written, not yet built anywhere): the image `render` is the
+  worker's image with Blender 5.2.2 beside it (the Blender Foundation's Linux release, checked against its
+  published checksum at build time); the compose service `render` takes the `render` queue only, one render at
+  a time, held to four cores and 4 GB, and sits in a profile of its own so that an ordinary deploy is as before;
+  the ordinary worker takes the `default` queue only. `render-selftest.ts` renders a small room and checks the
+  picture: it passes on the Mac, and `images-smoke.sh` runs it in the image under production's restrictions.
+  **Not proven:** the image has never been built (Docker does not stay up on the Mac, GitHub starts no jobs
+  until 1 November); the list of system libraries Blender needs on Debian may be short by one. The owner's three
+  steps to switch rendering on at the live site are in `docs/runbooks/renders.md`.

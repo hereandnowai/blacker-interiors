@@ -13,7 +13,7 @@ bash "$root/infra/scripts/dev-up.sh" | tail -1
 for f in "$root"/packages/db/migrations/*.sql; do
   docker exec -i -e PGPASSWORD=dev-owner-pw designos-data-postgres-1 psql -h 127.0.0.1 -U designos_owner -d designos -v ON_ERROR_STOP=1 -q <"$f" >/dev/null 2>&1 || { echo "migration $(basename "$f") failed"; break; }
 done
-for t in api worker web; do
+for t in api worker web render; do
   if DOCKER_BUILDKIT=1 docker build -q -f infra/docker/Dockerfile --target "$t" -t "designos-$t:smoke" . >/dev/null; then ok "image $t builds"; else bad "image $t builds"; fi
 done
 common=(--network designos-net -e PLATFORM_BASE_DOMAIN=example.test -e EXTRA_PLATFORM_HOSTS=localhost
@@ -49,6 +49,13 @@ selftest=$(docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-op
   --memory 1g designos-worker:smoke node --import tsx src/pdf-selftest.ts 2>&1)
 [[ "$selftest" == *"pdf selftest ok: en"* && "$selftest" == *"pdf selftest ok: ar"* ]] \
   && ok "worker image prints a PDF, in English and Arabic, on a read-only file system" || bad "worker pdf selftest: $selftest"
+
+# The render image can render under the restrictions it runs with in production (ADR-0013): Blender, the system
+# libraries it needs and our script are all there, and it needs nothing but /tmp to write to.
+rendertest=$(docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+  --memory 4g designos-render:smoke node --import tsx src/render-selftest.ts 2>&1)
+[[ "$rendertest" == *"render selftest ok"* ]] \
+  && ok "render image renders a room with Blender on a read-only file system" || bad "render selftest: $rendertest"
 
 docker run -d --name designos-smoke-web --network designos-net -p 127.0.0.1:3778:3000 \
   -e PUBLIC_URL=http://localhost:3778 -e API_INTERNAL_URL=http://designos-smoke-api:3001 -e VALKEY_URL=redis://valkey:6379 \

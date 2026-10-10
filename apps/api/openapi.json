@@ -15210,6 +15210,48 @@
                               "null"
                             ]
                           },
+                          "shapeKind": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "box",
+                                  "wardrobe",
+                                  "loft",
+                                  "base_unit",
+                                  "wall_unit",
+                                  "tall_unit",
+                                  "tv_unit",
+                                  "shoe_rack",
+                                  "crockery_unit",
+                                  "study_table",
+                                  "cot",
+                                  "panel"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "usualWidthMm": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "usualDepthMm": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "usualHeightMm": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "tags": {
                             "type": "array",
                             "items": {
@@ -15241,6 +15283,10 @@
                           "measure",
                           "formula",
                           "taxCode",
+                          "shapeKind",
+                          "usualWidthMm",
+                          "usualDepthMm",
+                          "usualHeightMm",
                           "tags",
                           "active",
                           "createdAt",
@@ -15392,6 +15438,63 @@
                       }
                     ]
                   },
+                  "shapeKind": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "box",
+                          "wardrobe",
+                          "loft",
+                          "base_unit",
+                          "wall_unit",
+                          "tall_unit",
+                          "tv_unit",
+                          "shoe_rack",
+                          "crockery_unit",
+                          "study_table",
+                          "cot",
+                          "panel"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "usualWidthMm": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{1,6}(\\.\\d{1,3})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "usualDepthMm": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{1,6}(\\.\\d{1,3})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "usualHeightMm": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{1,6}(\\.\\d{1,3})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "tags": {
                     "default": [],
                     "maxItems": 20,
@@ -15519,6 +15622,48 @@
                         "null"
                       ]
                     },
+                    "shapeKind": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "box",
+                            "wardrobe",
+                            "loft",
+                            "base_unit",
+                            "wall_unit",
+                            "tall_unit",
+                            "tv_unit",
+                            "shoe_rack",
+                            "crockery_unit",
+                            "study_table",
+                            "cot",
+                            "panel"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "usualWidthMm": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "usualDepthMm": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "usualHeightMm": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "tags": {
                       "type": "array",
                       "items": {
@@ -15550,6 +15695,10 @@
                     "measure",
                     "formula",
                     "taxCode",
+                    "shapeKind",
+                    "usualWidthMm",
+                    "usualDepthMm",
+                    "usualHeightMm",
                     "tags",
                     "active",
                     "createdAt",
@@ -15670,6 +15819,48 @@
                         "null"
                       ]
                     },
+                    "shapeKind": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "box",
+                            "wardrobe",
+                            "loft",
+                            "base_unit",
+                            "wall_unit",
+                            "tall_unit",
+                            "tv_unit",
+                            "shoe_rack",
+                            "crockery_unit",
+                            "study_table",
+                            "cot",
+                            "panel"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "usualWidthMm": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "usualDepthMm": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "usualHeightMm": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "tags": {
                       "type": "array",
                       "items": {
@@ -15701,6 +15892,10 @@
                     "measure",
                     "formula",
                     "taxCode",
+                    "shapeKind",
+                    "usualWidthMm",
+                    "usualDepthMm",
+                    "usualHeightMm",
                     "tags",
                     "active",
                     "createdAt",
@@ -15838,6 +16033,63 @@
                       }
                     ]
                   },
+                  "shapeKind": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "box",
+                          "wardrobe",
+                          "loft",
+                          "base_unit",
+                          "wall_unit",
+                          "tall_unit",
+                          "tv_unit",
+                          "shoe_rack",
+                          "crockery_unit",
+                          "study_table",
+                          "cot",
+                          "panel"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "usualWidthMm": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{1,6}(\\.\\d{1,3})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "usualDepthMm": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{1,6}(\\.\\d{1,3})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "usualHeightMm": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{1,6}(\\.\\d{1,3})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "tags": {
                     "maxItems": 20,
                     "type": "array",
@@ -15955,6 +16207,48 @@
                         "null"
                       ]
                     },
+                    "shapeKind": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "box",
+                            "wardrobe",
+                            "loft",
+                            "base_unit",
+                            "wall_unit",
+                            "tall_unit",
+                            "tv_unit",
+                            "shoe_rack",
+                            "crockery_unit",
+                            "study_table",
+                            "cot",
+                            "panel"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "usualWidthMm": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "usualDepthMm": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "usualHeightMm": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "tags": {
                       "type": "array",
                       "items": {
@@ -15986,6 +16280,10 @@
                     "measure",
                     "formula",
                     "taxCode",
+                    "shapeKind",
+                    "usualWidthMm",
+                    "usualDepthMm",
+                    "usualHeightMm",
                     "tags",
                     "active",
                     "createdAt",

@@ -158,6 +158,50 @@ describe("catalogue items", () => {
 });
 
 describe("price lists and rates", () => {
+  it("says how an item is built and how large it usually is, for the 3D view", async () => {
+    // Nothing is said until someone says it.
+    const before = await call("get", `/catalog/items/${wardrobeId}`, EXEC).expect(200);
+    expect(before.body).toMatchObject({
+      shapeKind: null,
+      usualWidthMm: null,
+      usualDepthMm: null,
+      usualHeightMm: null,
+    });
+    const patch = (body: object) => call("patch", `/catalog/items/${wardrobeId}`, ESTIMATOR).send(body);
+    const shaped = await patch({
+      shapeKind: "wardrobe",
+      usualWidthMm: "2133.6",
+      usualDepthMm: "600",
+      usualHeightMm: "2100.000",
+    }).expect(200);
+    // Millimetres as they were typed, without zeros at the end.
+    expect(shaped.body).toMatchObject({
+      shapeKind: "wardrobe",
+      usualWidthMm: "2133.6",
+      usualDepthMm: "600",
+      usualHeightMm: "2100",
+    });
+    // A change that says nothing of them leaves them; an empty one clears it.
+    expect((await patch({ description: "Three doors" }).expect(200)).body.usualDepthMm).toBe("600");
+    expect((await patch({ usualHeightMm: "" }).expect(200)).body).toMatchObject({
+      usualHeightMm: null,
+      usualDepthMm: "600",
+    });
+    for (const wrong of [{ shapeKind: "spaceship" }, { usualWidthMm: "0" }, { usualWidthMm: "2 ft" }])
+      expect((await patch(wrong).expect(400)).body.error.code).toBe("validation_failed");
+    const made = await call("post", "/catalog/items", ESTIMATOR)
+      .send({
+        name: "Cat base unit",
+        category: "module",
+        pricing: "unit",
+        unit: "no",
+        shapeKind: "base_unit",
+      })
+      .expect(201);
+    expect(made.body).toMatchObject({ shapeKind: "base_unit", usualWidthMm: null });
+    await call("delete", `/catalog/items/${made.body.id as string}`, ESTIMATOR).expect(200);
+  });
+
   it("keeps price lists with a period; only the estimator changes them", async () => {
     const body = { name: "Cat rate card 2026", currency: "AED", validFrom: "2026-01-01" };
     await call("post", "/catalog/price-lists", EXEC).send(body).expect(403);

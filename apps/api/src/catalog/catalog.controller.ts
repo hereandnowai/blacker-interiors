@@ -15,6 +15,7 @@ import {
 } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import {
+  DESIGN_ITEM_KINDS,
   CATALOG_CATEGORIES,
   createCatalogItemSchema,
   createPriceListSchema,
@@ -66,6 +67,11 @@ const itemResponse = z.object({
   measure: z.enum(MEASURES).nullable(),
   formula: z.string().nullable(),
   taxCode: z.string().nullable(),
+  /** How the item is built in the 3D view, and its usual size in millimetres, without zeros at the end. */
+  shapeKind: z.enum(DESIGN_ITEM_KINDS).nullable(),
+  usualWidthMm: z.string().nullable(),
+  usualDepthMm: z.string().nullable(),
+  usualHeightMm: z.string().nullable(),
   tags: z.array(z.string()),
   active: z.boolean(),
   createdAt: z.iso.datetime(),
@@ -140,8 +146,14 @@ const rates = z.object({
 
 type ItemResponse = z.infer<typeof itemResponse>;
 
+/** A size as it was typed: "600.000" is "600". */
+const tidy = (mm: string | null): string | null =>
+  mm === null ? null : mm.includes(".") ? mm.replace(/\.?0+$/, "") : mm;
 const toItem = (i: CatalogItemRow): ItemResponse => ({
   ...i,
+  usualWidthMm: tidy(i.usualWidthMm),
+  usualDepthMm: tidy(i.usualDepthMm),
+  usualHeightMm: tidy(i.usualHeightMm),
   createdAt: i.createdAt.toISOString(),
   updatedAt: i.updatedAt.toISOString(),
 });

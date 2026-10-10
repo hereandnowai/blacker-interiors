@@ -47,6 +47,11 @@ export interface CatalogItem {
   measure: string | null;
   formula: string | null;
   taxCode: string | null;
+  /** How it is built in the 3D view, and its usual size in millimetres. */
+  shapeKind: string | null;
+  usualWidthMm: string | null;
+  usualDepthMm: string | null;
+  usualHeightMm: string | null;
   tags: string[];
   active: boolean;
 }

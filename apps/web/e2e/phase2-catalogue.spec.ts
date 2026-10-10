@@ -82,6 +82,10 @@ test("the estimator adds an item, is told what does not fit, and switches it off
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue(ITEM);
   await expect(page.getByLabel("Priced")).toHaveValue("formula");
   await page.getByLabel("Formula", { exact: true }).fill("(W*H + 2*H*D) * rate");
+  // How it is built and how large it usually is, for the 3D view of a design.
+  await page.getByLabel("Built as").selectOption({ label: "Wall unit" });
+  await page.getByLabel("Usual width (mm)").fill("900");
+  await page.getByLabel("Usual depth (mm)").fill("350");
   await page.getByRole("button", { name: "Save", exact: true }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Catalogue" })).toBeVisible();
@@ -96,6 +100,9 @@ test("the estimator adds an item, is told what does not fit, and switches it off
   await row.getByRole("link", { name: ITEM }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Change the item" })).toBeVisible();
   await expect(page.getByLabel("Formula", { exact: true })).toHaveValue("(W*H + 2*H*D) * rate");
+  await expect(page.getByLabel("Built as")).toHaveValue("wall_unit");
+  await expect(page.getByLabel("Usual width (mm)")).toHaveValue("900");
+  await expect(page.getByLabel("Usual height (mm)")).toHaveValue("");
   await page.getByLabel("In use").uncheck();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByLabel("Search").fill(ITEM);

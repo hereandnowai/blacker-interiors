@@ -3,6 +3,7 @@ import {
   type CatalogCategory,
   type CreateCatalogItem,
   type CreatePriceList,
+  type DesignItemKind,
   type MeasureKey,
   type PricingKind,
   type QuantityUnit,
@@ -28,6 +29,11 @@ export interface CatalogItemRow {
   measure: MeasureKey | null;
   formula: string | null;
   taxCode: string | null;
+  /** How it is built in the 3D view, and its usual size in millimetres (plain decimals, exact). */
+  shapeKind: DesignItemKind | null;
+  usualWidthMm: string | null;
+  usualDepthMm: string | null;
+  usualHeightMm: string | null;
   tags: string[];
   active: boolean;
   createdAt: Date;
@@ -45,6 +51,10 @@ interface RawItem {
   measure: string | null;
   formula: string | null;
   tax_code: string | null;
+  shape_kind: string | null;
+  usual_width_mm: string | null;
+  usual_depth_mm: string | null;
+  usual_height_mm: string | null;
   tags: string[];
   active: boolean;
   created_at: Date;
@@ -52,8 +62,9 @@ interface RawItem {
 }
 
 const ITEM_COLUMNS = Prisma.sql`
-  i.id, i.code, i.name, i.category, i.description, i.pricing, i.unit, i.measure, i.formula, i.tax_code, i.tags,
-  i.active, i.created_at, i.updated_at`;
+  i.id, i.code, i.name, i.category, i.description, i.pricing, i.unit, i.measure, i.formula, i.tax_code,
+  i.shape_kind, i.usual_width_mm::text AS usual_width_mm, i.usual_depth_mm::text AS usual_depth_mm,
+  i.usual_height_mm::text AS usual_height_mm, i.tags, i.active, i.created_at, i.updated_at`;
 
 const toItem = (r: RawItem): CatalogItemRow => ({
   id: r.id,
@@ -66,6 +77,10 @@ const toItem = (r: RawItem): CatalogItemRow => ({
   measure: r.measure as MeasureKey | null,
   formula: r.formula,
   taxCode: r.tax_code,
+  shapeKind: r.shape_kind as DesignItemKind | null,
+  usualWidthMm: r.usual_width_mm,
+  usualDepthMm: r.usual_depth_mm,
+  usualHeightMm: r.usual_height_mm,
   tags: r.tags,
   active: r.active,
   createdAt: r.created_at,
@@ -142,6 +157,10 @@ export async function createCatalogItem(
       measure: o.item.measure ?? null,
       formula: o.item.formula ?? null,
       tax_code: o.item.taxCode ?? null,
+      shape_kind: o.item.shapeKind ?? null,
+      usual_width_mm: o.item.usualWidthMm ?? null,
+      usual_depth_mm: o.item.usualDepthMm ?? null,
+      usual_height_mm: o.item.usualHeightMm ?? null,
       tags: o.item.tags,
       active: o.item.active,
       created_by: o.userId,
@@ -185,6 +204,10 @@ export async function updateCatalogItem(
       ...(c.measure !== undefined ? { measure: c.measure } : {}),
       ...(c.formula !== undefined ? { formula: c.formula } : {}),
       ...(c.taxCode !== undefined ? { tax_code: c.taxCode } : {}),
+      ...(c.shapeKind !== undefined ? { shape_kind: c.shapeKind } : {}),
+      ...(c.usualWidthMm !== undefined ? { usual_width_mm: c.usualWidthMm } : {}),
+      ...(c.usualDepthMm !== undefined ? { usual_depth_mm: c.usualDepthMm } : {}),
+      ...(c.usualHeightMm !== undefined ? { usual_height_mm: c.usualHeightMm } : {}),
       ...(c.tags !== undefined ? { tags: c.tags } : {}),
       ...(c.active !== undefined ? { active: c.active } : {}),
     },

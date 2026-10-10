@@ -11,6 +11,7 @@ import {
   DESIGN_ITEM_KINDS,
   ROOM_ASPECTS,
   sideOfWall,
+  type DesignCatalogueItem,
   type DesignFormState,
   type DesignRoom,
   type DesignView,
@@ -65,7 +66,7 @@ export function DesignForm({
   /** The kinds of room, as the floor plan knows them. */
   roomTypes: string[];
   /** Catalogue items a line can be picked from. */
-  catalogue: { id: string; name: string }[];
+  catalogue: DesignCatalogueItem[];
 }) {
   const t = useTranslations("designs");
   const tp = useTranslations("plans");
@@ -452,10 +453,21 @@ export function DesignForm({
                             const picked = catalogue.find((c) => c.id === event.target.value);
                             item(ri, li, {
                               catalogItemId: event.target.value,
-                              // An empty line takes the catalogue item's name.
+                              // An empty line takes the catalogue item's name; what is not said yet takes
+                              // the item's usual size and how it is built.
                               ...(picked && line.description.trim() === ""
                                 ? { description: picked.name }
                                 : {}),
+                              ...(picked?.usualWidthMm && line.width.trim() === ""
+                                ? { width: `${picked.usualWidthMm} mm` }
+                                : {}),
+                              ...(picked?.usualHeightMm && line.height.trim() === ""
+                                ? { height: `${picked.usualHeightMm} mm` }
+                                : {}),
+                              ...(picked?.usualDepthMm && line.depth.trim() === ""
+                                ? { depth: `${picked.usualDepthMm} mm` }
+                                : {}),
+                              ...(picked?.shapeKind && line.kind === "box" ? { kind: picked.shapeKind } : {}),
                             });
                           }}
                           className={`${inputClass} w-52`}

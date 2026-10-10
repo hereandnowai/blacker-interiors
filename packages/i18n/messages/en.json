@@ -1157,7 +1157,16 @@
         "generic": "Could not save. Try again."
       }
     },
-    "inUse": "This item has been in stock, so it cannot be removed. Switch it off instead: it then stays on record and is no longer offered."
+    "inUse": "This item has been in stock, so it cannot be removed. Switch it off instead: it then stays on record and is no longer offered.",
+    "shape": {
+      "title": "In the 3D view",
+      "hint": "How the item is built and how large it usually is, in millimetres. A line of a design that picks this item starts with these; they change no price. Leave them empty for an item that is not a piece of furniture.",
+      "kind": "Built as",
+      "none": "Not set",
+      "width": "Usual width (mm)",
+      "depth": "Usual depth (mm)",
+      "height": "Usual height (mm)"
+    }
   },
   "quotes": {
     "title": "Quotes",

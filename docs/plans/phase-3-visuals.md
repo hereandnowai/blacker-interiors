@@ -139,6 +139,7 @@ Nothing paid, no account, no outside service at run time: the files are fetched 
 | PV-Q9 | Do the pictures come before the client portal, custom hostnames and AI? | Yes: V1 to V7 first, then S9 to S14 of the Phase 3 plan. |
 | PV-Q11 | When may a design's pictures change? | Only while it is a draft, like everything else in a design: what went to review, and what was approved, is shown as it stands. To add a render to an approved design, open it again as its next version. |
 | PV-Q12 | Does a plan that was typed as a list of rooms appear as a drawing in the deck? | No. Its rooms stand side by side and not where they are in the flat, and a client would read that as the flat. Its name and area are said in words. Once the rooms are moved in the editor, or the plan is traced, it is drawn. |
+| PV-Q13 | Which of Blacker's catalogue items are built as what, and what are their usual sizes? | None is filled in: an item without them is listed in a design as before and is a plain box until its line says more. Type them on each item's page, in millimetres as the trade writes them, or send the list. |
 | PV-Q10 | Blender on the development Mac, to build and try the renders (about 400 MB, free). | Installed when V5 starts; say no and V5 is tried only on Node A, which needs your Tailscale sign-in first. |
 
 ## 7. What I need from you during the phase
@@ -212,3 +213,8 @@ Nothing paid, no account, no outside service at run time: the files are fetched 
   picture of this view** keeps what is shown as one of the design's pictures (a PNG of 1,600 by 1,200 pixels,
   called after the room that is looked at, marked as taken from the view). It is a sketch picture: it goes into
   the deck like any other, and can be renamed or left out on the design's page.
+- 2026-10-10, V2 part 3, the catalogue (done in code): a catalogue item says how it is built and its usual
+  width, depth and height in millimetres (the form's "In the 3D view"; `catalog_items.shape_kind`,
+  `usual_width_mm`, `usual_depth_mm`, `usual_height_mm`; migration `0061_catalog_item_shape.sql`). A line of a
+  design that picks the item starts with them, where nothing was typed yet. They change no price. Blacker's
+  starter catalogue has none filled in: the sizes are the firm's to say (PV-Q13). V2 is complete in code.

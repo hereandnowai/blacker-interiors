@@ -64,6 +64,10 @@ export async function saveCatalogItem(
     code: optional("code"),
     description: optional("description"),
     taxCode: optional("taxCode"),
+    shapeKind: optional("shapeKind"),
+    usualWidthMm: optional("usualWidthMm"),
+    usualDepthMm: optional("usualDepthMm"),
+    usualHeightMm: optional("usualHeightMm"),
     // A formula and a choice of measurements belong to one way of pricing each; anything else is cleared.
     formula: pricing === "formula" ? optional("formula") : null,
     measure: pricing === "area" ? optional("measure") : null,

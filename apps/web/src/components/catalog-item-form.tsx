@@ -11,6 +11,7 @@ import {
   type CatalogItem,
 } from "@/lib/catalog";
 import { saveCatalogItem } from "@/lib/catalog-actions";
+import { DESIGN_ITEM_KINDS } from "@/lib/designs";
 
 /**
  * Add and edit form for a catalogue item. How an item is priced decides which unit, formula and measurements make
@@ -29,6 +30,7 @@ export async function CatalogItemForm({
   defaultUnit: string;
 }) {
   const t = await getTranslations("catalog");
+  const td = await getTranslations("designs");
   const messages: Record<string, string> = {};
   for (const key of [
     "nameRequired",
@@ -180,6 +182,51 @@ export async function CatalogItemForm({
             {t("taxCodeHint")}
           </p>
         </div>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="font-semibold text-ink">{t("shape.title")}</legend>
+          <p id="item-shape-hint" className="text-sm text-muted">
+            {t("shape.hint")}
+          </p>
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label={t("shape.kind")} htmlFor="item-shape-kind">
+              <select
+                id="item-shape-kind"
+                name="shapeKind"
+                defaultValue={item?.shapeKind ?? ""}
+                aria-describedby="item-shape-hint"
+                className={inputClass}
+              >
+                <option value="">{t("shape.none")}</option>
+                {DESIGN_ITEM_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {td(`items.kinds.${kind}`)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {(
+              [
+                ["usualWidthMm", "width"],
+                ["usualDepthMm", "depth"],
+                ["usualHeightMm", "height"],
+              ] as const
+            ).map(([field, word]) => (
+              <Field key={field} label={t(`shape.${word}`)} htmlFor={`item-${field}`}>
+                <input
+                  id={`item-${field}`}
+                  name={field}
+                  inputMode="decimal"
+                  maxLength={10}
+                  pattern="[0-9]{1,6}([.][0-9]{1,3})?"
+                  defaultValue={item?.[field] ?? ""}
+                  autoComplete="off"
+                  dir="ltr"
+                  className={`${inputClass} w-32`}
+                />
+              </Field>
+            ))}
+          </div>
+        </fieldset>
         <div className="flex flex-col gap-1">
           <Field label={t("tags")} htmlFor="item-tags">
             <input

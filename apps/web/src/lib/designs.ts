@@ -87,6 +87,16 @@ export interface DesignView extends DesignSummary {
   steps: DesignStep[];
 }
 
+/** A catalogue item as a line of a design picks it: its name, and how it is built and how large it usually is. */
+export interface DesignCatalogueItem {
+  id: string;
+  name: string;
+  shapeKind?: string | null;
+  usualWidthMm?: string | null;
+  usualDepthMm?: string | null;
+  usualHeightMm?: string | null;
+}
+
 /** What a line can be built like in the 3D view (the API's `DESIGN_ITEM_KINDS`). */
 export const DESIGN_ITEM_KINDS = [
   "box",

@@ -15,6 +15,7 @@ import {
   DESIGN_STEP_ERRORS,
   ROOM_ASPECTS,
   sideOfWall,
+  type DesignCatalogueItem,
   type DesignRoom,
   type DesignStep,
   type DesignView,
@@ -62,12 +63,8 @@ export default async function DesignPage({
     : [];
   const catalogue =
     can("save") && me.permissions.includes("catalog.read")
-      ? ((
-          await rawApi<{ items: { id: string; name: string }[] }>(
-            "/catalog/items?show=active&limit=500",
-            slug,
-          )
-        )?.body as { items?: { id: string; name: string }[] } | undefined)
+      ? ((await rawApi<{ items: DesignCatalogueItem[] }>("/catalog/items?show=active&limit=500", slug))
+          ?.body as { items?: DesignCatalogueItem[] } | undefined)
       : undefined;
   const messages: Record<string, string> = {};
   for (const key of DESIGN_STEP_ERRORS) messages[key] = t(`errors.${key}`);

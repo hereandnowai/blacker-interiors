@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DESIGN_ITEM_KINDS } from "./designs.js";
 
 /**
  * Catalogue and rate card (PRD M7, Phase 2 S4). Pure data and validation shared by the database module, the API and
@@ -78,6 +79,13 @@ const tags = z
   )
   .max(20);
 
+/** A usual size in millimetres, as a plain decimal above nothing: 600, 2100, 18.5. */
+const millimetres = z
+  .string()
+  .trim()
+  .regex(/^\d{1,6}(\.\d{1,3})?$/)
+  .refine((v) => Number(v) > 0, { message: "A size is above nothing" });
+
 const itemFields = {
   code: clearable(
     z
@@ -93,6 +101,11 @@ const itemFields = {
   measure: clearable(z.enum(MEASURES)),
   formula: clearable(text(200)),
   taxCode: clearable(text(20)),
+  /** How the item is built in the 3D view, and its usual width, depth and height in millimetres (P3-Q4). */
+  shapeKind: clearable(z.enum(DESIGN_ITEM_KINDS)),
+  usualWidthMm: clearable(millimetres),
+  usualDepthMm: clearable(millimetres),
+  usualHeightMm: clearable(millimetres),
   tags: tags.default([]),
   active: z.boolean().default(true),
 };

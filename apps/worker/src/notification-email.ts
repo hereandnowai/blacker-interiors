@@ -1,16 +1,28 @@
-import type { NotificationEmailJob } from "@designos/db";
+import type { NotificationDelivery } from "@designos/db";
 import { directionOf, INTL_TAG, isLocale, loadMessages, type Locale } from "@designos/i18n";
 
 /**
- * Turns a notification into an e-mail (PRD M15, Phase 1 S9 part 2): the same words as the inbox, in the reader's own
- * language (the one they chose, else the workspace's), with times on the workspace's clock and a link to what it is
- * about. Pure: no database, no network.
+ * Turns a notification into an e-mail or a push message (PRD M15, Phase 1 S9): the same words as the inbox, in the
+ * reader's own language (the one they chose, else the workspace's), with times on the workspace's clock and a link to
+ * what it is about. Pure: no database, no network.
  */
 export interface RenderedEmail {
   subject: string;
+  /** The one sentence that says what happened; also the text of a push message. */
+  body: string;
   text: string;
   html: string;
+  /** Where the message leads. */
+  url: string;
   locale: Locale;
+}
+
+export interface RenderedPush {
+  title: string;
+  body: string;
+  url: string;
+  /** One notification, one entry on the device: a second push for the same notification replaces the first. */
+  tag: string;
 }
 
 const QUOTA_TEXT = { "maps:tiles": "maps_tiles", "email:send": "email_send" } as const;
@@ -30,14 +42,14 @@ const escapeHtml = (text: string): string =>
 const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
 
 /** Where the notification leads: the project when it has one, else the lead, else the inbox. */
-export function notificationUrl(publicUrl: string, job: NotificationEmailJob): string {
+export function notificationUrl(publicUrl: string, job: NotificationDelivery): string {
   const base = `${publicUrl.replace(/\/+$/, "")}/t/${encodeURIComponent(job.workspace.slug)}`;
   if (job.projectId) return `${base}/projects/${job.projectId}`;
   if (job.leadId) return `${base}/leads/${job.leadId}`;
   return `${base}/notifications`;
 }
 
-export function renderNotificationEmail(job: NotificationEmailJob, o: { publicUrl: string }): RenderedEmail {
+export function renderNotificationEmail(job: NotificationDelivery, o: { publicUrl: string }): RenderedEmail {
   const locale: Locale = isLocale(job.to.locale)
     ? job.to.locale
     : isLocale(job.workspace.locale)
@@ -81,5 +93,11 @@ export function renderNotificationEmail(job: NotificationEmailJob, o: { publicUr
     `</body>`,
     `</html>`,
   ].join("\n");
-  return { subject, text, html, locale };
+  return { subject, body, text, html, url, locale };
+}
+
+/** The same notification for a device's notification tray: the subject line as its title, the sentence as its text. */
+export function renderNotificationPush(job: NotificationDelivery, o: { publicUrl: string }): RenderedPush {
+  const mail = renderNotificationEmail(job, o);
+  return { title: mail.subject, body: mail.body, url: mail.url, tag: job.id };
 }

@@ -124,6 +124,36 @@ export const envSchema = z
     SMTP_FALLBACK_PASSWORD: z.string().min(1).optional(),
     EMAIL_FALLBACK_FROM: z.email().optional(),
     EMAIL_FALLBACK_DAILY_CAP: z.coerce.number().int().min(0).max(100_000).default(100),
+
+    /**
+     * Web push (PRD M15). `webpush` sends through the browsers' own push services, signed with the VAPID keys;
+     * `mock` keeps messages in memory (tests, development); `off` sends nothing.
+     */
+    PUSH_PROVIDER: z.enum(["off", "mock", "webpush"]).default("off"),
+    /** The VAPID key pair (base64url). The public half is given to browsers; the private half is a secret. */
+    VAPID_PUBLIC_KEY: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{80,100}$/)
+      .optional(),
+    VAPID_PRIVATE_KEY: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{40,50}$/)
+      .optional(),
+    /** Who the push services may contact about this sender: a `mailto:` or https address. */
+    VAPID_SUBJECT: z
+      .string()
+      .regex(/^(mailto:.+@.+|https:\/\/.+)$/)
+      .optional(),
+    /** Push services a subscription may point at (host names, comma-separated). Empty: the well-known ones. */
+    PUSH_ALLOWED_HOSTS: z
+      .string()
+      .default("")
+      .transform((s) =>
+        s
+          .split(",")
+          .map((h) => h.trim().toLowerCase())
+          .filter(Boolean),
+      ),
   })
   .refine((e) => e.MAP_TILES_PROVIDER !== "http" || Boolean(e.MAP_TILES_URL), {
     message: "MAP_TILES_URL is required when MAP_TILES_PROVIDER is http",
@@ -133,6 +163,15 @@ export const envSchema = z
     message: "EMAIL_FROM is required unless EMAIL_PROVIDER is off",
     path: ["EMAIL_FROM"],
   })
+  .refine(
+    (e) =>
+      e.PUSH_PROVIDER !== "webpush" || Boolean(e.VAPID_PUBLIC_KEY && e.VAPID_PRIVATE_KEY && e.VAPID_SUBJECT),
+    {
+      message:
+        "VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT are required when PUSH_PROVIDER is webpush",
+      path: ["VAPID_PUBLIC_KEY"],
+    },
+  )
   .refine((e) => e.EMAIL_PROVIDER !== "smtp" || Boolean(e.SMTP_HOST), {
     message: "SMTP_HOST is required when EMAIL_PROVIDER is smtp",
     path: ["SMTP_HOST"],

@@ -47,6 +47,13 @@ x-backend-env: &backend-env
   SMTP_FALLBACK_PASSWORD: ${SMTP_FALLBACK_PASSWORD:-}
   EMAIL_FALLBACK_FROM: ${EMAIL_FALLBACK_FROM:-}
   EMAIL_FALLBACK_DAILY_CAP: ${EMAIL_FALLBACK_DAILY_CAP:-100}
+  # Web push (PRD M15). Off until the env file sets PUSH_PROVIDER=webpush with the VAPID key pair; the private key
+  # comes from the sops env file, never from here. See docs/runbooks/web-push.md.
+  PUSH_PROVIDER: ${PUSH_PROVIDER:-off}
+  VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+  VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+  PUSH_ALLOWED_HOSTS: ${PUSH_ALLOWED_HOSTS:-}
 services:
   api:
     <<: *service

@@ -46,7 +46,25 @@ export const preferencesResponse = z.object({
   items: z.array(preference),
   /** False while e-mail is switched off for the whole installation: choices are kept, nothing is sent. */
   emailAvailable: z.boolean(),
+  /** Web push: whether the installation has it, the key a browser subscribes with, and the caller's browsers. */
+  push: z.object({
+    available: z.boolean(),
+    publicKey: z.string().nullable(),
+    devices: z.number().int(),
+  }),
 });
+
+/** What a browser hands over when it subscribes (`PushSubscription.toJSON()`, flattened). */
+export const pushSubscriptionBody = z
+  .object({
+    endpoint: z.url().max(2000),
+    p256dh: z.string().min(80).max(100),
+    auth: z.string().min(16).max(32),
+  })
+  .strict();
+export const pushUnsubscribeBody = z.object({ endpoint: z.url().max(2000) }).strict();
+export const pushSubscriptionResponse = z.object({ id: z.uuid(), devices: z.number().int() });
+export const pushUnsubscribeResponse = z.object({ removed: z.boolean(), devices: z.number().int() });
 
 /** Only the kinds and channels given are changed. */
 export const preferencesBody = z
@@ -71,5 +89,6 @@ export const preferencesBody = z
   .strict();
 
 export type PreferencesBody = z.infer<typeof preferencesBody>;
+export type PushSubscriptionBody = z.infer<typeof pushSubscriptionBody>;
 export type NotificationQuery = z.infer<typeof notificationQuery>;
 export type NotificationResponse = z.infer<typeof notificationResponse>;

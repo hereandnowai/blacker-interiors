@@ -19,6 +19,7 @@
     "@designos/db": "workspace:*",
     "@designos/i18n": "workspace:*",
     "@designos/integrations-email": "workspace:*",
+    "@designos/integrations-push": "workspace:*",
     "@designos/observability": "workspace:*",
     "@opentelemetry/api": "1.9.1",
     "bullmq": "6.3.11",

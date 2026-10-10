@@ -1,19 +1,29 @@
 import { createHash } from "node:crypto";
 import {
   claimNotificationEmails,
+  claimNotificationPushes,
   consumePoolQuota,
   consumeQuota,
   finishNotificationEmail,
+  finishNotificationPush,
   notifyQuotaWarning,
   raiseReminders,
   runLeadImport,
   type Db,
   type LeadImportRun,
   type NotificationEmailJob,
+  type NotificationPushJob,
 } from "@designos/db";
 import { EmailError, type EmailRoute, type EmailRoutes } from "@designos/integrations-email";
+import { PushError, type PushProvider } from "@designos/integrations-push";
 import type { JobData } from "./jobs.js";
-import { renderNotificationEmail } from "./notification-email.js";
+import { renderNotificationEmail, renderNotificationPush } from "./notification-email.js";
+
+/** What web push needs: the provider and where the app lives (for the link a notification opens). */
+export interface PushDeps {
+  provider: PushProvider;
+  publicUrl: string;
+}
 
 /** What sending e-mail needs: the routes, where the app lives (for links) and each workspace's daily allowance. */
 export interface EmailDeps {
@@ -26,6 +36,8 @@ export interface Deps {
   db: Db;
   /** Absent or null: e-mail is off and nothing is sent. */
   email?: EmailDeps | null;
+  /** Absent or null: web push is off and nothing is pushed. */
+  push?: PushDeps | null;
   /** Things an operator should see, such as the shared allowance running low. */
   warn?: (details: Record<string, unknown>, message: string) => void;
 }
@@ -252,5 +264,87 @@ export async function notificationEmails(
   }
   if (broken.length > 0)
     throw new Error(`notification-emails failed for ${String(broken.length)} workspace(s)`);
+  return result;
+}
+
+export interface NotificationPushesResult {
+  tenants: number;
+  /** Notifications that reached at least one browser. */
+  sent: number;
+  /** Notifications that reached none of their reader's browsers. */
+  failed: number;
+  /** Subscriptions the push services reported as gone, now forgotten. */
+  forgotten: number;
+}
+
+/** Pushes one claimed notification to every browser of its reader and records how it ended. */
+async function pushOne(
+  deps: Deps,
+  push: PushDeps,
+  tenantId: string,
+  job: NotificationPushJob,
+): Promise<{ sent: boolean; forgotten: number }> {
+  const message = renderNotificationPush(job, { publicUrl: push.publicUrl });
+  const delivered: string[] = [];
+  const gone: string[] = [];
+  let problem = "no_device";
+  for (const device of job.devices) {
+    try {
+      await push.provider.send(device, message);
+      delivered.push(device.id);
+    } catch (err) {
+      if (!(err instanceof PushError)) throw err;
+      // A subscription that is gone, or that no push service would accept, is of no further use.
+      if (err.reason === "gone" || err.reason === "invalid") gone.push(device.id);
+      problem = err.reason;
+    }
+  }
+  const sent = delivered.length > 0;
+  await deps.db.withTenant(tenantId, (tx) =>
+    finishNotificationPush(tx, {
+      id: job.id,
+      outcome: sent ? "sent" : "failed",
+      ...(sent ? {} : { note: problem }),
+      delivered,
+      gone,
+    }),
+  );
+  return { sent, forgotten: gone.length };
+}
+
+/**
+ * One sweep over every live workspace: claims the notifications that are waiting to be pushed and posts each to the
+ * browsers of its reader. A push is tried once: what a device cannot be told now is not worth telling it late, and
+ * the notification is in the inbox either way. A failure in one workspace does not stop the others; the job then
+ * fails as a whole so that it shows.
+ */
+export async function notificationPushes(
+  deps: Deps,
+  data: JobData<"notification-pushes">,
+): Promise<NotificationPushesResult> {
+  const result: NotificationPushesResult = { tenants: 0, sent: 0, failed: 0, forgotten: 0 };
+  const push = deps.push;
+  if (!push) return result;
+  const tenants = await deps.db.asPlatform("notification pushes: list live workspaces", (tx) =>
+    tx.tenants.findMany({ where: { status: { in: ["trial", "active"] } }, select: { id: true } }),
+  );
+  result.tenants = tenants.length;
+  const broken: string[] = [];
+  for (const tenant of tenants) {
+    try {
+      const jobs = await deps.db.withTenant(tenant.id, (tx) =>
+        claimNotificationPushes(tx, { limit: data.batch }),
+      );
+      for (const job of jobs) {
+        const outcome = await pushOne(deps, push, tenant.id, job);
+        result[outcome.sent ? "sent" : "failed"] += 1;
+        result.forgotten += outcome.forgotten;
+      }
+    } catch {
+      broken.push(tenant.id);
+    }
+  }
+  if (broken.length > 0)
+    throw new Error(`notification-pushes failed for ${String(broken.length)} workspace(s)`);
   return result;
 }

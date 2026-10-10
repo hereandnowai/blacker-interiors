@@ -1,11 +1,15 @@
-import type { NotificationEmailJob } from "@designos/db";
+import type { NotificationDelivery } from "@designos/db";
 import { describe, expect, it } from "vitest";
-import { notificationUrl, renderNotificationEmail } from "../src/notification-email.js";
+import {
+  notificationUrl,
+  renderNotificationEmail,
+  renderNotificationPush,
+} from "../src/notification-email.js";
 
 const LEAD = "6f1f0a52-6c1e-4d0a-9a43-1d3b4f5a6b7c";
 const PROJECT = "0b9f7c11-2a3d-4e5f-8a9b-0c1d2e3f4a5b";
 
-const job = (over: Partial<NotificationEmailJob> = {}): NotificationEmailJob => ({
+const job = (over: Partial<NotificationDelivery> = {}): NotificationDelivery => ({
   id: "c2b0f6de-58c5-4b0e-bb53-3f6f1f0a52aa",
   kind: "follow_up_due",
   subject: "Anitha Kumar",
@@ -15,7 +19,6 @@ const job = (over: Partial<NotificationEmailJob> = {}): NotificationEmailJob => 
   dueAt: new Date("2026-10-12T05:00:00Z"),
   used: null,
   cap: null,
-  attempt: 1,
   to: { address: "asha@blacker.example", name: "Asha", locale: null },
   workspace: { name: "Blacker Interiors", slug: "blacker", timezone: "Asia/Kolkata", locale: "en" },
   ...over,
@@ -133,5 +136,20 @@ describe("the message", () => {
     expect(mail.html).toContain("A &amp; B &lt;Studio&gt;");
     const long = renderNotificationEmail(job({ subject: "x".repeat(400) }), at);
     expect(long.subject.length).toBeLessThanOrEqual(300);
+  });
+});
+
+describe("the push message", () => {
+  it("is the subject line and the one sentence, with the link and one tag per notification", () => {
+    const push = renderNotificationPush(job(), at);
+    expect(push.title).toBe("Follow-up due: Site visit: Anitha Kumar");
+    expect(push.body).toMatch(/^Site visit: Anitha Kumar is due on 12 Oct 2026, 10:30\s?am\.$/i);
+    expect(push.url).toBe(`https://designos.example.test/t/blacker/leads/${LEAD}`);
+    expect(push.tag).toBe("c2b0f6de-58c5-4b0e-bb53-3f6f1f0a52aa");
+    const tamil = renderNotificationPush(
+      job({ to: { address: "a@b.example", name: null, locale: "ta" } }),
+      at,
+    );
+    expect(tamil.title).toBe("பின்தொடர்தல் கெடு: தள வருகை: Anitha Kumar");
   });
 });

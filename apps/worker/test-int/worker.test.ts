@@ -115,6 +115,7 @@ describe("recurring jobs", () => {
     expect(schedulers.map((s) => [s.name, Number(s.every)]).sort()).toEqual([
       ["crm-reminders", 60_000],
       ["notification-emails", 60_000],
+      ["notification-pushes", 60_000],
     ]);
     await q.obliterate({ force: true });
     await q.close();

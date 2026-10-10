@@ -919,6 +919,21 @@
       "saved": "Saved.",
       "emailOff": "E-mail is not set up for this installation yet, so nothing is sent for now. Your choices are kept.",
       "error": "Could not save. Try again."
+    },
+    "push": {
+      "title": "On this device",
+      "intro": "Get a notification on this device even when the app is closed. Turn it on in each browser you use.",
+      "enable": "Turn on for this browser",
+      "disable": "Turn off for this browser",
+      "on": "Notifications are on for this browser.",
+      "off": "Notifications are off for this browser.",
+      "unsupported": "This browser cannot show notifications from websites.",
+      "denied": "Notifications are blocked for this site in your browser's settings. Allow them there, then try again.",
+      "failed": "Could not turn notifications on. Try again.",
+      "unavailable": "Push notifications are not set up for this installation yet. Your choices are kept.",
+      "devices": "Browsers switched on: {count}",
+      "label": "Push",
+      "working": "One moment…"
     }
   },
   "templates": {

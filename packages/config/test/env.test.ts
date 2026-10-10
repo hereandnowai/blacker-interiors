@@ -136,3 +136,28 @@ describe("e-mail", () => {
     );
   });
 });
+
+describe("web push", () => {
+  const keys = { VAPID_PUBLIC_KEY: `B${"a".repeat(86)}`, VAPID_PRIVATE_KEY: "b".repeat(43) };
+
+  it("is off unless configured and needs its keys and a contact address when on", () => {
+    const off = loadEnv(base);
+    expect([off.PUSH_PROVIDER, off.PUSH_ALLOWED_HOSTS]).toEqual(["off", []]);
+    expect(loadEnv({ ...base, PUSH_PROVIDER: "mock" }).PUSH_PROVIDER).toBe("mock");
+    expect(() => loadEnv({ ...base, PUSH_PROVIDER: "webpush" })).toThrow(/VAPID_PUBLIC_KEY/);
+    expect(() => loadEnv({ ...base, PUSH_PROVIDER: "webpush", ...keys })).toThrow(/VAPID_SUBJECT/);
+    expect(() =>
+      loadEnv({ ...base, PUSH_PROVIDER: "webpush", ...keys, VAPID_SUBJECT: "admin@example.test" }),
+    ).toThrow(/VAPID_SUBJECT/);
+    expect(() => loadEnv({ ...base, VAPID_PUBLIC_KEY: "not a key" })).toThrow(/VAPID_PUBLIC_KEY/);
+    const on = loadEnv({
+      ...base,
+      PUSH_PROVIDER: "webpush",
+      ...keys,
+      VAPID_SUBJECT: "mailto:admin@example.test",
+      PUSH_ALLOWED_HOSTS: "Push.Example.test, fcm.googleapis.com",
+    });
+    expect(on.PUSH_ALLOWED_HOSTS).toEqual(["push.example.test", "fcm.googleapis.com"]);
+    expect(on.VAPID_SUBJECT).toBe("mailto:admin@example.test");
+  });
+});

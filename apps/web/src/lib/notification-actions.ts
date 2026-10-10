@@ -60,9 +60,15 @@ export async function saveNotificationPreferences(formData: FormData): Promise<v
   if (!SLUG.test(slug)) notFound();
   const page = `/t/${slug}/notifications`;
   const shown = formData.getAll("kinds").filter((k): k is string => typeof k === "string");
+  // The push column is only on the form when the installation has web push; without it, push is left as it was.
+  const withPush = read(formData, "channels").split(",").includes("push");
   const items = shown
     .filter((k) => KINDS.includes(k))
-    .map((kind) => ({ kind, email: formData.get(`email:${kind}`) === "on" }));
+    .map((kind) => ({
+      kind,
+      email: formData.get(`email:${kind}`) === "on",
+      ...(withPush ? { push: formData.get(`push:${kind}`) === "on" } : {}),
+    }));
   if (items.length === 0) redirect(page);
   const result = await rawApi<{ items: unknown[] }>("/notifications/preferences", slug, {
     method: "PUT",
@@ -70,4 +76,38 @@ export async function saveNotificationPreferences(formData: FormData): Promise<v
   });
   if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
   redirect(`${page}?${result.status === 200 ? "saved=1" : "error=1"}#how-you-are-told`);
+}
+
+/** A server action is called from the browser: what arrives is checked, whatever the types say. */
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+
+/**
+ * Called by the browser once it has subscribed to web push: hands the subscription to the API, which keeps it for
+ * the signed-in person. `ok: false` tells the browser to drop the subscription again.
+ */
+export async function savePushSubscription(
+  input: Record<"slug" | "endpoint" | "p256dh" | "auth", unknown>,
+): Promise<{ ok: boolean }> {
+  const slug = text(input.slug);
+  if (!SLUG.test(slug)) return { ok: false };
+  const result = await rawApi<{ id: string }>("/notifications/push-subscriptions", slug, {
+    method: "POST",
+    body: { endpoint: text(input.endpoint), p256dh: text(input.p256dh), auth: text(input.auth) },
+  });
+  revalidatePath(`/t/${slug}/notifications`);
+  return { ok: result?.status === 201 };
+}
+
+/** Called by the browser when web push is turned off there: the API forgets that browser. */
+export async function removePushSubscription(
+  input: Record<"slug" | "endpoint", unknown>,
+): Promise<{ ok: boolean }> {
+  const slug = text(input.slug);
+  if (!SLUG.test(slug)) return { ok: false };
+  const result = await rawApi<{ removed: boolean }>("/notifications/push-subscriptions", slug, {
+    method: "DELETE",
+    body: { endpoint: text(input.endpoint) },
+  });
+  revalidatePath(`/t/${slug}/notifications`);
+  return { ok: result?.status === 200 };
 }

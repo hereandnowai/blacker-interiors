@@ -55,8 +55,8 @@ export async function saveNotificationPreferences(
   return notificationPreferences(tx, o.userId);
 }
 
-/** A notification the worker has claimed for sending, with everything the message needs. */
-export interface NotificationEmailJob {
+/** A notification on its way to a person, with everything a message about it needs. */
+export interface NotificationDelivery {
   id: string;
   kind: NotificationKind;
   subject: string;
@@ -66,11 +66,46 @@ export interface NotificationEmailJob {
   dueAt: Date | null;
   used: number | null;
   cap: number | null;
-  /** How many times sending has been tried, this one included. */
-  attempt: number;
   to: { address: string; name: string | null; locale: string | null };
   workspace: { name: string; slug: string; timezone: string; locale: string };
 }
+
+/** A notification the worker has claimed for sending by e-mail. */
+export interface NotificationEmailJob extends NotificationDelivery {
+  /** How many times sending has been tried, this one included. */
+  attempt: number;
+}
+
+/** A claimed notification as the queries here and in notification-push.ts return it. */
+export interface DeliveryRow {
+  id: string;
+  kind: string;
+  subject: string;
+  lead_id: string | null;
+  project_id: string | null;
+  detail: { activityKind?: string; dueAt?: string; used?: number; cap?: number };
+  email: string;
+  display_name: string | null;
+  preferred_locale: string | null;
+  tenant_name: string;
+  tenant_slug: string;
+  timezone: string;
+  default_locale: string;
+}
+
+export const toDelivery = (r: DeliveryRow): NotificationDelivery => ({
+  id: r.id,
+  kind: r.kind as NotificationKind,
+  subject: r.subject,
+  leadId: r.lead_id,
+  projectId: r.project_id,
+  activityKind: (r.detail.activityKind as ActivityKind | undefined) ?? null,
+  dueAt: r.detail.dueAt ? new Date(r.detail.dueAt) : null,
+  used: r.detail.used ?? null,
+  cap: r.detail.cap ?? null,
+  to: { address: r.email, name: r.display_name, locale: r.preferred_locale },
+  workspace: { name: r.tenant_name, slug: r.tenant_slug, timezone: r.timezone, locale: r.default_locale },
+});
 
 /** Not worth sending any more once this old: a reminder that arrives a day late only confuses. */
 export const EMAIL_MAX_AGE_HOURS = 24;
@@ -104,24 +139,7 @@ export async function claimNotificationEmails(
        AND NOT EXISTS (SELECT 1 FROM app.memberships m JOIN platform.users u ON u.id = m.user_id
                         WHERE m.tenant_id = n.tenant_id AND m.user_id = n.user_id
                           AND m.status = 'active' AND u.status = 'active')`;
-  const rows = await tx.$queryRaw<
-    {
-      id: string;
-      kind: string;
-      subject: string;
-      lead_id: string | null;
-      project_id: string | null;
-      detail: { activityKind?: string; dueAt?: string; used?: number; cap?: number };
-      attempt: number;
-      email: string;
-      display_name: string | null;
-      preferred_locale: string | null;
-      tenant_name: string;
-      tenant_slug: string;
-      timezone: string;
-      default_locale: string;
-    }[]
-  >`
+  const rows = await tx.$queryRaw<(DeliveryRow & { attempt: number })[]>`
     WITH picked AS (
       SELECT n.id FROM app.notifications n
        WHERE (n.email_state = 'pending'
@@ -144,20 +162,7 @@ export async function claimNotificationEmails(
       JOIN platform.users u ON u.id = c.user_id
       JOIN platform.tenants t ON t.id = c.tenant_id
      ORDER BY c.created_at, c.id`;
-  return rows.map((r) => ({
-    id: r.id,
-    kind: r.kind as NotificationKind,
-    subject: r.subject,
-    leadId: r.lead_id,
-    projectId: r.project_id,
-    activityKind: (r.detail.activityKind as ActivityKind | undefined) ?? null,
-    dueAt: r.detail.dueAt ? new Date(r.detail.dueAt) : null,
-    used: r.detail.used ?? null,
-    cap: r.detail.cap ?? null,
-    attempt: r.attempt,
-    to: { address: r.email, name: r.display_name, locale: r.preferred_locale },
-    workspace: { name: r.tenant_name, slug: r.tenant_slug, timezone: r.timezone, locale: r.default_locale },
-  }));
+  return rows.map((r) => ({ ...toDelivery(r), attempt: r.attempt }));
 }
 
 /**

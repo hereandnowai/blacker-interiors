@@ -1,6 +1,7 @@
 import { loadEnv } from "@designos/config";
 import { createDb } from "@designos/db";
 import { createEmailRoutes } from "@designos/integrations-email";
+import { createPushProvider } from "@designos/integrations-push";
 import { flushErrorReporting, initErrorReporting, initTracing } from "@designos/observability";
 import pino from "pino";
 import { createWorkerTelemetry, startMetricsServer } from "./telemetry.js";
@@ -34,10 +35,18 @@ const routes = createEmailRoutes({
     dailyCap: env.EMAIL_FALLBACK_DAILY_CAP,
   },
 });
+const pushProvider = createPushProvider({
+  provider: env.PUSH_PROVIDER,
+  publicKey: env.VAPID_PUBLIC_KEY,
+  privateKey: env.VAPID_PRIVATE_KEY,
+  subject: env.VAPID_SUBJECT,
+  ...(env.PUSH_ALLOWED_HOSTS.length > 0 ? { allowedHosts: env.PUSH_ALLOWED_HOSTS } : {}),
+});
 const worker = createWorker(
   connection,
   {
     db,
+    push: pushProvider ? { provider: pushProvider, publicUrl: env.publicUrl } : null,
     email: routes ? { routes, publicUrl: env.publicUrl, tenantDailyCap: env.EMAIL_TENANT_DAILY_CAP } : null,
     warn: (details, message) => {
       log.warn(details, message);

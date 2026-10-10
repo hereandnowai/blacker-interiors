@@ -17,3 +17,5 @@ export SESSION_SECRET=ZGV2LW9ubHktc2Vzc2lvbi1zZWNyZXQtMzItYnl0ZXM=
 export MAP_TILES_PROVIDER="${MAP_TILES_PROVIDER:-mock}"
 # E-mail: the mock keeps messages in the worker's memory, so development and the end-to-end tests send nothing.
 export EMAIL_PROVIDER="${EMAIL_PROVIDER:-mock}" EMAIL_FROM="${EMAIL_FROM:-no-reply@example.test}"
+# Web push: the mock has no key, so no browser can subscribe; the screens still show the push choices.
+export PUSH_PROVIDER="${PUSH_PROVIDER:-mock}"

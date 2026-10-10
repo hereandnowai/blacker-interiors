@@ -2,7 +2,15 @@ import { Queue, UnrecoverableError, Worker, type ConnectionOptions, type Job } f
 import { Redis } from "ioredis";
 import { isJobName, jobSchemas, QUEUES, RECURRING_JOBS } from "./jobs.js";
 import type { WorkerTelemetry } from "./telemetry.js";
-import { auditExport, crmReminders, leadImport, noop, notificationEmails, type Deps } from "./processors.js";
+import {
+  auditExport,
+  crmReminders,
+  leadImport,
+  noop,
+  notificationEmails,
+  notificationPushes,
+  type Deps,
+} from "./processors.js";
 
 /** Malformed jobs never succeed on retry, so BullMQ must fail them immediately. */
 export class InvalidJobError extends UnrecoverableError {}
@@ -35,6 +43,8 @@ export async function dispatch(
       return leadImport(deps, parsed.data as never, meta);
     case "notification-emails":
       return notificationEmails(deps, parsed.data as never);
+    case "notification-pushes":
+      return notificationPushes(deps, parsed.data as never);
   }
 }
 

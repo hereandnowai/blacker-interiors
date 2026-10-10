@@ -76,19 +76,35 @@ test("a due follow-up arrives as a notification, which opens the lead and can be
   await expect(bell).toHaveAccessibleName("Notifications");
   await expect(page.getByRole("button", { name: "Mark all as read" })).toHaveCount(0);
 
-  // How you are told: what also comes by e-mail is each person's own choice, kind by kind, and is remembered.
+  // How you are told: what also comes by e-mail or as a push is each person's own choice, kind by kind.
   const how = page.getByRole("region", { name: "How you are told" });
-  await expect(how.getByRole("checkbox")).toHaveCount(3); // a sales manager is not told about allowances
-  await expect(how.getByLabel("A lead was given to you")).toBeChecked();
-  await how.getByLabel("A lead was given to you").uncheck();
+  const byEmail = how.getByRole("group", { name: "E-mail" });
+  const byPush = how.getByRole("group", { name: "Push" });
+  await expect(byEmail.getByRole("checkbox")).toHaveCount(3); // a sales manager is not told about allowances
+  await expect(byPush.getByRole("checkbox")).toHaveCount(3);
+  await expect(byEmail.getByLabel("A lead was given to you")).toBeChecked();
+  await byEmail.getByLabel("A lead was given to you").uncheck();
+  await byPush.getByLabel("Follow-up due").uncheck();
   await how.getByRole("button", { name: "Save" }).click();
   await expect(how.getByText("Saved.")).toBeVisible();
-  await expect(how.getByLabel("A lead was given to you")).not.toBeChecked();
-  await expect(how.getByLabel("Follow-up due")).toBeChecked();
+  await expect(byEmail.getByLabel("A lead was given to you")).not.toBeChecked();
+  await expect(byEmail.getByLabel("Follow-up due")).toBeChecked();
+  await expect(byPush.getByLabel("Follow-up due")).not.toBeChecked();
+  await expect(byPush.getByLabel("A lead was given to you")).toBeChecked();
+  await expect(how.getByRole("heading", { name: "On this device" })).toBeVisible();
+  await expect(how.getByText("Browsers switched on: 0")).toBeVisible();
   await expectNoA11yViolations(page, "notification preferences (en)");
-  await how.getByLabel("A lead was given to you").check();
+  await byEmail.getByLabel("A lead was given to you").check();
+  await byPush.getByLabel("Follow-up due").check();
   await how.getByRole("button", { name: "Save" }).click();
-  await expect(how.getByLabel("A lead was given to you")).toBeChecked();
+  await expect(byEmail.getByLabel("A lead was given to you")).toBeChecked();
+  await expect(byPush.getByLabel("Follow-up due")).toBeChecked();
+
+  // The script that shows push notifications is served from the site's root, as a script.
+  const worker = await page.request.get("/sw.js");
+  expect(worker.status()).toBe(200);
+  expect(worker.headers()["content-type"]).toContain("text/javascript");
+  expect(await worker.text()).toContain("showNotification");
 });
 
 test("a designer has an inbox too, and it holds nothing of the manager's", async ({ page }) => {
@@ -98,6 +114,7 @@ test("a designer has an inbox too, and it holds nothing of the manager's", async
   await expect(page.getByText(LEAD)).toHaveCount(0);
   // A designer is only asked about the news a designer can get.
   const how = page.getByRole("region", { name: "How you are told" });
-  await expect(how.getByRole("checkbox")).toHaveCount(1);
-  await expect(how.getByLabel("Follow-up due")).toBeChecked();
+  await expect(how.getByRole("group", { name: "E-mail" }).getByRole("checkbox")).toHaveCount(1);
+  await expect(how.getByRole("group", { name: "E-mail" }).getByLabel("Follow-up due")).toBeChecked();
+  await expect(how.getByRole("group", { name: "Push" }).getByRole("checkbox")).toHaveCount(1);
 });

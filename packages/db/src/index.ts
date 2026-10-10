@@ -57,9 +57,21 @@ export {
   finishNotificationEmail,
   notificationPreferences,
   saveNotificationPreferences,
+  type NotificationDelivery,
   type NotificationEmailJob,
   type NotificationPreference,
 } from "./notification-email.js";
+export {
+  claimNotificationPushes,
+  countPushSubscriptions,
+  finishNotificationPush,
+  MAX_PUSH_DEVICES,
+  PUSH_MAX_AGE_MINUTES,
+  removePushSubscription,
+  savePushSubscription,
+  type NotificationPushJob,
+  type PushDevice,
+} from "./notification-push.js";
 export { findDuplicateLeads, mergeLeads, type DuplicateLead, type MergeResult } from "./duplicates.js";
 export {
   assignLead,

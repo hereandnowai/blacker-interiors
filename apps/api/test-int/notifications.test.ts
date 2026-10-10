@@ -1,3 +1,4 @@
+import { generateVapidKeys } from "@designos/integrations-push";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PLATFORM, startApp, type Harness } from "./harness.js";
 
@@ -154,9 +155,11 @@ describe("notification preferences", () => {
     { kind: "quota_warning", email: true, push: true },
   ];
 
-  it("starts with everything on, and says that e-mail is not set up here", async () => {
+  const PUSH_OFF = { available: false, publicKey: null, devices: 0 };
+
+  it("starts with everything on, and says that e-mail and push are not set up here", async () => {
     const res = await call("get", "/notifications/preferences", DESIGNER).expect(200);
-    expect(res.body).toEqual({ items: ALL_ON, emailAvailable: false });
+    expect(res.body).toEqual({ items: ALL_ON, emailAvailable: false, push: PUSH_OFF });
     await h.http().get("/t/blacker/notifications/preferences").set("Host", PLATFORM).expect(401);
     await call("get", "/notifications/preferences", UAE).expect(403);
   });
@@ -177,7 +180,7 @@ describe("notification preferences", () => {
           ? { ...p, push: false }
           : p,
     );
-    expect(saved.body).toEqual({ items: expected, emailAvailable: false });
+    expect(saved.body).toEqual({ items: expected, emailAvailable: false, push: PUSH_OFF });
     expect((await call("get", "/notifications/preferences", EXEC).expect(200)).body.items).toEqual(expected);
     expect((await call("get", "/notifications/preferences", EXEC2).expect(200)).body.items).toEqual(ALL_ON);
 
@@ -228,6 +231,107 @@ describe("notification preferences", () => {
       await withMail.close();
       delete process.env.EMAIL_PROVIDER;
       delete process.env.EMAIL_FROM;
+    }
+  });
+});
+
+describe("web push subscriptions", () => {
+  const subscription = (name: string) => ({
+    endpoint: `https://fcm.googleapis.com/fcm/send/api-test-${name}`,
+    p256dh: "k".repeat(87),
+    auth: "s".repeat(22),
+  });
+
+  it("refuses a browser while web push is not set up", async () => {
+    const res = await call("post", "/notifications/push-subscriptions", EXEC)
+      .send(subscription("x"))
+      .expect(409);
+    expect(res.body.error.code).toBe("push_off");
+  });
+
+  it("remembers a person's browsers, only at known push services, and forgets them on request", async () => {
+    const vapid = generateVapidKeys();
+    const withPush = await startApp({
+      env: {
+        PUSH_PROVIDER: "webpush",
+        VAPID_PUBLIC_KEY: vapid.publicKey,
+        VAPID_PRIVATE_KEY: vapid.privateKey,
+        VAPID_SUBJECT: "mailto:admin@example.test",
+      },
+    });
+    const as = (method: "get" | "post" | "delete", path: string, email: string) =>
+      withPush.http()[method](`/t/blacker${path}`).set("Host", PLATFORM).set(withPush.as(email));
+    try {
+      const before = await as("get", "/notifications/preferences", EXEC).expect(200);
+      expect(before.body.push).toEqual({ available: true, publicKey: vapid.publicKey, devices: 0 });
+
+      const made = await as("post", "/notifications/push-subscriptions", EXEC)
+        .set("User-Agent", "Test Browser 1.0")
+        .send(subscription("laptop"))
+        .expect(201);
+      expect(made.body).toEqual({ id: made.body.id, devices: 1 });
+      // The same browser again is still one browser; a second browser is two.
+      const again = await as("post", "/notifications/push-subscriptions", EXEC)
+        .send(subscription("laptop"))
+        .expect(201);
+      expect(again.body).toEqual({ id: made.body.id, devices: 1 });
+      await as("post", "/notifications/push-subscriptions", EXEC).send(subscription("phone")).expect(201);
+      expect((await as("get", "/notifications/preferences", EXEC).expect(200)).body.push.devices).toBe(2);
+      expect((await as("get", "/notifications/preferences", EXEC2).expect(200)).body.push.devices).toBe(0);
+      const stored = await h.pool.query(
+        "SELECT user_agent FROM app.push_subscriptions WHERE id=$1 AND user_id=$2",
+        [made.body.id, exec],
+      );
+      expect(stored.rows).toEqual([{ user_agent: null }]); // refreshed by the second call, which sent none
+
+      const bad = async (body: object, code: string): Promise<void> => {
+        const res = await as("post", "/notifications/push-subscriptions", EXEC).send(body).expect(400);
+        expect(res.body.error.code).toBe(code);
+      };
+      // The worker posts to this address from inside the network: it must be a real push service, over https.
+      await bad({ ...subscription("x"), endpoint: "https://postgres.internal/x" }, "invalid_subscription");
+      await bad(
+        { ...subscription("x"), endpoint: "http://fcm.googleapis.com/fcm/send/x" },
+        "invalid_subscription",
+      );
+      await bad(
+        { ...subscription("x"), endpoint: "https://fcm.googleapis.com.evil.example/x" },
+        "invalid_subscription",
+      );
+      await bad({ ...subscription("x"), p256dh: "k".repeat(86) + "=" }, "invalid_subscription");
+      await bad({ ...subscription("x"), auth: "short" }, "validation_failed");
+      await bad({ ...subscription("x"), userId: exec2 }, "validation_failed");
+      await bad({ endpoint: "not a url", p256dh: "k".repeat(87), auth: "s".repeat(22) }, "validation_failed");
+      await withPush
+        .http()
+        .post("/t/blacker/notifications/push-subscriptions")
+        .set("Host", PLATFORM)
+        .send(subscription("anon"))
+        .expect(401);
+
+      // Nobody removes a colleague's browser; removing one's own twice is not an error.
+      const remove = (email: string, name: string) =>
+        as("delete", "/notifications/push-subscriptions", email).send({
+          endpoint: subscription(name).endpoint,
+        });
+      expect((await remove(EXEC2, "phone").expect(200)).body).toEqual({ removed: false, devices: 0 });
+      expect((await remove(EXEC, "phone").expect(200)).body).toEqual({ removed: true, devices: 1 });
+      expect((await remove(EXEC, "phone").expect(200)).body).toEqual({ removed: false, devices: 1 });
+      expect((await remove(EXEC, "laptop").expect(200)).body).toEqual({ removed: true, devices: 0 });
+
+      const audit = await h.pool.query(
+        `SELECT action, count(*)::int AS n FROM app.audit_events
+          WHERE entity_type='push_subscription' AND actor_user_id=$1 GROUP BY action ORDER BY action COLLATE "C"`,
+        [exec],
+      );
+      expect(audit.rows).toEqual([
+        { action: "DELETE /notifications/push-subscriptions", n: 3 },
+        { action: "POST /notifications/push-subscriptions", n: 3 },
+      ]);
+    } finally {
+      await withPush.close();
+      for (const key of ["PUSH_PROVIDER", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"])
+        Reflect.deleteProperty(process.env, key);
     }
   });
 });

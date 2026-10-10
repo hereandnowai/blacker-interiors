@@ -38,6 +38,8 @@ export interface NotificationPreferences {
   items: { kind: NotificationKind; email: boolean; push: boolean }[];
   /** False while e-mail is switched off for the whole installation. */
   emailAvailable: boolean;
+  /** Web push: whether the installation has it, the key a browser subscribes with, and the person's browsers. */
+  push: { available: boolean; publicKey: string | null; devices: number };
 }
 
 /** The kinds a person can ever be sent, given what they may do: nobody is asked about news they cannot get. */

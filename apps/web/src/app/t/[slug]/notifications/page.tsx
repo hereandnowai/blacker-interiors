@@ -3,6 +3,7 @@ import { Badge, buttonClass, Card, focusRing, PageHeader } from "@designos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
+import { PushToggle } from "@/components/push-toggle";
 import { apiFetch, getMe } from "@/lib/api";
 import {
   markAllNotificationsRead,
@@ -220,25 +221,68 @@ export default async function NotificationsPage({
         ) : null}
         <form action={saveNotificationPreferences} className="mt-3 flex flex-col gap-1">
           <input type="hidden" name="slug" value={slug} />
-          <fieldset className="flex flex-col">
-            <legend className="mb-1 font-semibold text-ink">{t("preferences.email")}</legend>
-            {kinds.map((kind) => (
-              <label key={kind} className="flex min-h-11 items-center gap-2 text-ink">
-                <input type="hidden" name="kinds" value={kind} />
-                <input
-                  type="checkbox"
-                  name={`email:${kind}`}
-                  defaultChecked={preferences.items.find((p) => p.kind === kind)?.email ?? true}
-                  className={`size-4 accent-accent ${focusRing}`}
-                />
-                {t(`kinds.${kind}`)}
-              </label>
-            ))}
-          </fieldset>
+          <input type="hidden" name="channels" value={preferences.push.available ? "email,push" : "email"} />
+          {kinds.map((kind) => (
+            <input key={kind} type="hidden" name="kinds" value={kind} />
+          ))}
+          <div className="flex flex-wrap gap-x-10 gap-y-3">
+            {(preferences.push.available ? (["email", "push"] as const) : (["email"] as const)).map(
+              (channel) => (
+                <fieldset key={channel} className="flex flex-col">
+                  <legend className="mb-1 font-semibold text-ink">
+                    {t(channel === "email" ? "preferences.email" : "push.label")}
+                  </legend>
+                  {kinds.map((kind) => (
+                    <label key={kind} className="flex min-h-11 items-center gap-2 text-ink">
+                      <input
+                        type="checkbox"
+                        name={`${channel}:${kind}`}
+                        defaultChecked={preferences.items.find((p) => p.kind === kind)?.[channel] ?? true}
+                        className={`size-4 accent-accent ${focusRing}`}
+                      />
+                      {t(`kinds.${kind}`)}
+                    </label>
+                  ))}
+                </fieldset>
+              ),
+            )}
+          </div>
           <button type="submit" className={`${buttonClass("primary")} mt-2 self-start`}>
             {t("preferences.save")}
           </button>
         </form>
+
+        <section aria-labelledby="push-here" className="mt-6 border-t border-line pt-4">
+          <h3 id="push-here" className="font-bold text-ink">
+            {t("push.title")}
+          </h3>
+          {preferences.push.available ? (
+            <>
+              <p className="mt-1 mb-2 max-w-prose text-sm text-muted">{t("push.intro")}</p>
+              {preferences.push.publicKey ? (
+                <PushToggle
+                  slug={slug}
+                  publicKey={preferences.push.publicKey}
+                  labels={{
+                    enable: t("push.enable"),
+                    disable: t("push.disable"),
+                    on: t("push.on"),
+                    off: t("push.off"),
+                    unsupported: t("push.unsupported"),
+                    denied: t("push.denied"),
+                    failed: t("push.failed"),
+                    working: t("push.working"),
+                  }}
+                />
+              ) : null}
+              <p className="mt-2 text-sm text-muted">
+                {t("push.devices", { count: preferences.push.devices })}
+              </p>
+            </>
+          ) : (
+            <p className="mt-1 max-w-prose text-muted">{t("push.unavailable")}</p>
+          )}
+        </section>
       </Card>
     </>
   );

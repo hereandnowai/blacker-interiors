@@ -1,6 +1,10 @@
 import {
+  BadRequestException,
+  ConflictException,
   Controller,
+  Delete,
   Get,
+  Headers,
   HttpCode,
   Inject,
   NotFoundException,
@@ -14,12 +18,17 @@ import type { Env } from "@designos/config";
 import {
   listNotifications,
   markAllNotificationsRead,
+  countPushSubscriptions,
   markNotificationRead,
   notificationPreferences,
+  removePushSubscription,
   saveNotificationPreferences,
+  savePushSubscription,
   unreadNotifications,
   type NotificationRow,
+  type TenantTx,
 } from "@designos/db";
+import { DEFAULT_PUSH_HOSTS, whyNotSubscription } from "@designos/integrations-push";
 import { z } from "zod";
 import { TenantMember } from "../auth/access.js";
 import { AuditEntity } from "../audit/audit.decorators.js";
@@ -35,11 +44,16 @@ import {
   notificationResponse,
   preferencesBody,
   preferencesResponse,
+  pushSubscriptionBody,
+  pushSubscriptionResponse,
+  pushUnsubscribeBody,
+  pushUnsubscribeResponse,
   readAllResponse,
   unreadCount,
   type NotificationQuery,
   type NotificationResponse,
   type PreferencesBody,
+  type PushSubscriptionBody,
 } from "./notifications.dto.js";
 
 const toResponse = (n: NotificationRow): NotificationResponse => ({
@@ -104,22 +118,34 @@ export class NotificationsController {
     });
   }
 
+  /** The installation's side of web push: on or off, and the key a browser subscribes with. */
+  private pushSettings(): { available: boolean; publicKey: string | null } {
+    if (this.env.PUSH_PROVIDER === "off") return { available: false, publicKey: null };
+    // The mock has no real key: a browser cannot subscribe with it, which is what development and tests want.
+    return { available: true, publicKey: this.env.VAPID_PUBLIC_KEY ?? null };
+  }
+
+  private async preferencesOf(tx: TenantTx, userId: string): Promise<z.infer<typeof preferencesResponse>> {
+    return {
+      items: await notificationPreferences(tx, userId),
+      emailAvailable: this.env.EMAIL_PROVIDER !== "off",
+      push: { ...this.pushSettings(), devices: await countPushSubscriptions(tx, userId) },
+    };
+  }
+
   /** What the caller wants to be told by e-mail and push, kind by kind. */
   @Get("preferences")
   @ApiZodResponse(200, preferencesResponse)
-  async preferences(): Promise<z.infer<typeof preferencesResponse>> {
+  preferences(): Promise<z.infer<typeof preferencesResponse>> {
     const userId = this.userId();
-    return {
-      items: await this.tdb.run((tx) => notificationPreferences(tx, userId)),
-      emailAvailable: this.env.EMAIL_PROVIDER !== "off",
-    };
+    return this.tdb.run((tx) => this.preferencesOf(tx, userId));
   }
 
   @AuditEntity({ type: "notification_preferences", captureResult: true })
   @Put("preferences")
   @ApiZodBody(preferencesBody)
   @ApiZodResponse(200, preferencesResponse)
-  async savePreferences(
+  savePreferences(
     @ZodBody(preferencesBody) body: PreferencesBody,
   ): Promise<z.infer<typeof preferencesResponse>> {
     const userId = this.userId();
@@ -129,10 +155,57 @@ export class NotificationsController {
       ...(i.email !== undefined ? { email: i.email } : {}),
       ...(i.push !== undefined ? { push: i.push } : {}),
     }));
-    return {
-      items: await this.tdb.run((tx) => saveNotificationPreferences(tx, { tenantId, userId, items })),
-      emailAvailable: this.env.EMAIL_PROVIDER !== "off",
-    };
+    return this.tdb.run(async (tx) => {
+      await saveNotificationPreferences(tx, { tenantId, userId, items });
+      return this.preferencesOf(tx, userId);
+    });
+  }
+
+  /**
+   * Lets one of the caller's browsers receive push notifications. The address must belong to a known push service:
+   * the worker posts to it from inside the installation's network.
+   */
+  @AuditEntity({ type: "push_subscription" })
+  @Post("push-subscriptions")
+  @ApiZodBody(pushSubscriptionBody)
+  @ApiZodResponse(201, pushSubscriptionResponse, "Created")
+  async subscribe(
+    @ZodBody(pushSubscriptionBody) body: PushSubscriptionBody,
+    @Headers("user-agent") userAgent?: string,
+  ): Promise<z.infer<typeof pushSubscriptionResponse>> {
+    if (!this.pushSettings().available) {
+      throw new ConflictException({
+        code: "push_off",
+        message: "Web push is not set up for this installation",
+      });
+    }
+    const allowed = this.env.PUSH_ALLOWED_HOSTS.length > 0 ? this.env.PUSH_ALLOWED_HOSTS : DEFAULT_PUSH_HOSTS;
+    const wrong = whyNotSubscription(body, allowed);
+    if (wrong) {
+      throw new BadRequestException({ code: "invalid_subscription", message: wrong });
+    }
+    const userId = this.userId();
+    const tenantId = requestContext.requireTenant().id;
+    return this.tdb.run(async (tx) => {
+      const row = await savePushSubscription(tx, { tenantId, userId, ...body, userAgent: userAgent ?? null });
+      return { id: row.id, devices: await countPushSubscriptions(tx, userId) };
+    });
+  }
+
+  /** Forgets one of the caller's browsers (the caller's own only; an unknown address is not an error). */
+  @AuditEntity({ type: "push_subscription" })
+  @Delete("push-subscriptions")
+  @HttpCode(200)
+  @ApiZodBody(pushUnsubscribeBody)
+  @ApiZodResponse(200, pushUnsubscribeResponse)
+  unsubscribe(
+    @ZodBody(pushUnsubscribeBody) body: z.infer<typeof pushUnsubscribeBody>,
+  ): Promise<z.infer<typeof pushUnsubscribeResponse>> {
+    const userId = this.userId();
+    return this.tdb.run(async (tx) => ({
+      removed: await removePushSubscription(tx, { userId, endpoint: body.endpoint }),
+      devices: await countPushSubscriptions(tx, userId),
+    }));
   }
 
   /** The number on the bell. */

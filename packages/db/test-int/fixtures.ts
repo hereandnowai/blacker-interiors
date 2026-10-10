@@ -166,6 +166,22 @@ export const FIXTURES: Record<string, Builder> = {
       `Template ${tag}`,
       '{"en":"Hello {name}"}',
     ]),
+  push_subscriptions: async (ctx, t, tag) => {
+    // From inside another tenant no member is visible: any id will do there, the row is refused before it matters.
+    const member = (await ctx.q("SELECT user_id FROM app.memberships WHERE tenant_id=$1 LIMIT 1", [t]))
+      .rows[0] as { user_id: string } | undefined;
+    return one(
+      ctx,
+      "INSERT INTO app.push_subscriptions(tenant_id,user_id,endpoint,p256dh,auth) VALUES ($1,$2,$3,$4,$5)",
+      [
+        t,
+        member?.user_id ?? randomUUID(),
+        `https://push.example.test/${tag}`,
+        "k".repeat(87),
+        "s".repeat(22),
+      ],
+    );
+  },
   audit_events: (ctx, t, tag) =>
     one(
       ctx,

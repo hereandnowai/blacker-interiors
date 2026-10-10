@@ -392,3 +392,22 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
   - Everyone in the workspace reads the templates; the owner and the sales manager change them
     (`templates.manage`). Sending needs `leads.write`, as logging any activity does.
   - The built-in Tamil and Arabic wordings are first drafts and need a native review (Q42).
+- 2026-10-10, S9 part 3a is green: CI and the end-to-end run pass at `784c8b0`; images for it are built on Node A.
+- 2026-10-10, S9 part 3b, web push (done in code): `packages/integrations/push` (web-push with VAPID, a mock, off
+  by default), migration `0020_push.sql` (a push state on each notification, `push_subscriptions`), the worker job
+  `notification-pushes` (every minute), `POST` and `DELETE /notifications/push-subscriptions`, push settings in
+  `GET /notifications/preferences`; in the web app a service worker at `/sw.js`, "On this device" and the push
+  choices on the Notifications page. Settings `PUSH_PROVIDER`, `VAPID_*`; runbook `docs/runbooks/web-push.md`.
+- Decisions taken in S9 part 3b:
+  - Web push is off by default and stays off on the live site until the owner creates the key pair (Q53).
+  - A subscription is accepted only when it points at a known browser push service, over https: the worker posts to
+    that address from inside the network, so it must never be one a user can aim elsewhere.
+  - A push is tried once and only within an hour of the notification; nothing is retried. The inbox is the record.
+  - A person turns push on per browser, keeps at most ten, and chooses per kind what is pushed. A browser whose
+    subscription has ended is forgotten when the push service says so.
+  - The push services are free and publish no quota, so there is nothing to meter in `QuotaCounter`.
+  - The service worker only shows notifications. No caching and no offline mode: the PWA work is a later phase.
+  - The message is the e-mail's subject line and its one sentence, in the reader's language, and opens the lead or
+    project when clicked (inside this site only).
+- 2026-10-10, **S9 notifications is complete in code**: in-app, e-mail, web push, per-person preferences, WhatsApp
+  click-to-chat with templates. E-mail and web push wait for the owner's accounts and keys; everything else works now.

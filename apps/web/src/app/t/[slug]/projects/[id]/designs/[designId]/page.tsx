@@ -206,6 +206,11 @@ export default async function DesignPage({
                             })}
                           </span>
                         ) : null}
+                        {item.floor ? (
+                          <span className="block text-sm text-ink-soft">
+                            {t("items.standsOnFloor", { across: item.floor.x, down: item.floor.y })}
+                          </span>
+                        ) : null}
                         {item.problems.length > 0 ? (
                           <span className="block text-sm font-semibold text-warn">
                             {t("problems.check", { why: problemText(item.problems) })}

@@ -15226,7 +15226,11 @@
                                   "crockery_unit",
                                   "study_table",
                                   "cot",
-                                  "panel"
+                                  "panel",
+                                  "sofa",
+                                  "table",
+                                  "chair",
+                                  "rug"
                                 ]
                               },
                               {
@@ -15454,7 +15458,11 @@
                           "crockery_unit",
                           "study_table",
                           "cot",
-                          "panel"
+                          "panel",
+                          "sofa",
+                          "table",
+                          "chair",
+                          "rug"
                         ]
                       },
                       {
@@ -15638,7 +15646,11 @@
                             "crockery_unit",
                             "study_table",
                             "cot",
-                            "panel"
+                            "panel",
+                            "sofa",
+                            "table",
+                            "chair",
+                            "rug"
                           ]
                         },
                         {
@@ -15835,7 +15847,11 @@
                             "crockery_unit",
                             "study_table",
                             "cot",
-                            "panel"
+                            "panel",
+                            "sofa",
+                            "table",
+                            "chair",
+                            "rug"
                           ]
                         },
                         {
@@ -16049,7 +16065,11 @@
                           "crockery_unit",
                           "study_table",
                           "cot",
-                          "panel"
+                          "panel",
+                          "sofa",
+                          "table",
+                          "chair",
+                          "rug"
                         ]
                       },
                       {
@@ -16223,7 +16243,11 @@
                             "crockery_unit",
                             "study_table",
                             "cot",
-                            "panel"
+                            "panel",
+                            "sofa",
+                            "table",
+                            "chair",
+                            "rug"
                           ]
                         },
                         {
@@ -70929,6 +70953,35 @@
                                     "null"
                                   ]
                                 },
+                                "floor": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "x": {
+                                          "type": "string"
+                                        },
+                                        "y": {
+                                          "type": "string"
+                                        },
+                                        "turn": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "x",
+                                        "y",
+                                        "turn"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "enum": [
@@ -70943,7 +70996,11 @@
                                     "crockery_unit",
                                     "study_table",
                                     "cot",
-                                    "panel"
+                                    "panel",
+                                    "sofa",
+                                    "table",
+                                    "chair",
+                                    "rug"
                                   ]
                                 },
                                 "fromFloor": {
@@ -71017,6 +71074,7 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "floor",
                                 "kind",
                                 "fromFloor",
                                 "finish",
@@ -71525,6 +71583,35 @@
                                     "null"
                                   ]
                                 },
+                                "floor": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "x": {
+                                          "type": "string"
+                                        },
+                                        "y": {
+                                          "type": "string"
+                                        },
+                                        "turn": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "x",
+                                        "y",
+                                        "turn"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "enum": [
@@ -71539,7 +71626,11 @@
                                     "crockery_unit",
                                     "study_table",
                                     "cot",
-                                    "panel"
+                                    "panel",
+                                    "sofa",
+                                    "table",
+                                    "chair",
+                                    "rug"
                                   ]
                                 },
                                 "fromFloor": {
@@ -71613,6 +71704,7 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "floor",
                                 "kind",
                                 "fromFloor",
                                 "finish",
@@ -71981,6 +72073,52 @@
                                   }
                                 ]
                               },
+                              "floor": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "string",
+                                        "maxLength": 40
+                                      },
+                                      "y": {
+                                        "type": "string",
+                                        "maxLength": 40
+                                      },
+                                      "turn": {
+                                        "anyOf": [
+                                          {
+                                            "type": "number",
+                                            "const": 0
+                                          },
+                                          {
+                                            "type": "number",
+                                            "const": 90
+                                          },
+                                          {
+                                            "type": "number",
+                                            "const": 180
+                                          },
+                                          {
+                                            "type": "number",
+                                            "const": 270
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "turn"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "kind": {
                                 "default": "box",
                                 "type": "string",
@@ -71996,7 +72134,11 @@
                                   "crockery_unit",
                                   "study_table",
                                   "cot",
-                                  "panel"
+                                  "panel",
+                                  "sofa",
+                                  "table",
+                                  "chair",
+                                  "rug"
                                 ]
                               },
                               "fromFloor": {
@@ -72434,6 +72576,35 @@
                                     "null"
                                   ]
                                 },
+                                "floor": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "x": {
+                                          "type": "string"
+                                        },
+                                        "y": {
+                                          "type": "string"
+                                        },
+                                        "turn": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "x",
+                                        "y",
+                                        "turn"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "enum": [
@@ -72448,7 +72619,11 @@
                                     "crockery_unit",
                                     "study_table",
                                     "cot",
-                                    "panel"
+                                    "panel",
+                                    "sofa",
+                                    "table",
+                                    "chair",
+                                    "rug"
                                   ]
                                 },
                                 "fromFloor": {
@@ -72522,6 +72697,7 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "floor",
                                 "kind",
                                 "fromFloor",
                                 "finish",
@@ -72808,7 +72984,11 @@
                               "crockery_unit",
                               "study_table",
                               "cot",
-                              "panel"
+                              "panel",
+                              "sofa",
+                              "table",
+                              "chair",
+                              "rug"
                             ]
                           },
                           "finish": {
@@ -73052,6 +73232,39 @@
                               }
                             ]
                           },
+                          "floor": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "xUm": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "yUm": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "turnDeg": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "xUm",
+                                  "yUm",
+                                  "turnDeg"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "widthUm": {
                             "anyOf": [
                               {
@@ -73114,7 +73327,11 @@
                               "crockery_unit",
                               "study_table",
                               "cot",
-                              "panel"
+                              "panel",
+                              "sofa",
+                              "table",
+                              "chair",
+                              "rug"
                             ]
                           },
                           "finish": {
@@ -73132,6 +73349,7 @@
                           "description",
                           "wallKey",
                           "fromCornerUm",
+                          "floor",
                           "widthUm",
                           "depthUm",
                           "heightUm",
@@ -73207,6 +73425,54 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 100000000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "floor": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "xUm": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 100000000
+                                },
+                                "yUm": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 100000000
+                                },
+                                "turnDeg": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "const": 0
+                                    },
+                                    {
+                                      "type": "number",
+                                      "const": 90
+                                    },
+                                    {
+                                      "type": "number",
+                                      "const": 180
+                                    },
+                                    {
+                                      "type": "number",
+                                      "const": 270
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "xUm",
+                                "yUm",
+                                "turnDeg"
+                              ],
+                              "additionalProperties": false
                             },
                             {
                               "type": "null"
@@ -73618,6 +73884,35 @@
                                     "null"
                                   ]
                                 },
+                                "floor": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "x": {
+                                          "type": "string"
+                                        },
+                                        "y": {
+                                          "type": "string"
+                                        },
+                                        "turn": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "x",
+                                        "y",
+                                        "turn"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "enum": [
@@ -73632,7 +73927,11 @@
                                     "crockery_unit",
                                     "study_table",
                                     "cot",
-                                    "panel"
+                                    "panel",
+                                    "sofa",
+                                    "table",
+                                    "chair",
+                                    "rug"
                                   ]
                                 },
                                 "fromFloor": {
@@ -73706,6 +74005,7 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "floor",
                                 "kind",
                                 "fromFloor",
                                 "finish",
@@ -74214,6 +74514,35 @@
                                     "null"
                                   ]
                                 },
+                                "floor": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "x": {
+                                          "type": "string"
+                                        },
+                                        "y": {
+                                          "type": "string"
+                                        },
+                                        "turn": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "x",
+                                        "y",
+                                        "turn"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "enum": [
@@ -74228,7 +74557,11 @@
                                     "crockery_unit",
                                     "study_table",
                                     "cot",
-                                    "panel"
+                                    "panel",
+                                    "sofa",
+                                    "table",
+                                    "chair",
+                                    "rug"
                                   ]
                                 },
                                 "fromFloor": {
@@ -74302,6 +74635,7 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "floor",
                                 "kind",
                                 "fromFloor",
                                 "finish",
@@ -74810,6 +75144,35 @@
                                     "null"
                                   ]
                                 },
+                                "floor": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "x": {
+                                          "type": "string"
+                                        },
+                                        "y": {
+                                          "type": "string"
+                                        },
+                                        "turn": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "x",
+                                        "y",
+                                        "turn"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "enum": [
@@ -74824,7 +75187,11 @@
                                     "crockery_unit",
                                     "study_table",
                                     "cot",
-                                    "panel"
+                                    "panel",
+                                    "sofa",
+                                    "table",
+                                    "chair",
+                                    "rug"
                                   ]
                                 },
                                 "fromFloor": {
@@ -74898,6 +75265,7 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "floor",
                                 "kind",
                                 "fromFloor",
                                 "finish",
@@ -75428,6 +75796,35 @@
                                     "null"
                                   ]
                                 },
+                                "floor": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "x": {
+                                          "type": "string"
+                                        },
+                                        "y": {
+                                          "type": "string"
+                                        },
+                                        "turn": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "x",
+                                        "y",
+                                        "turn"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "enum": [
@@ -75442,7 +75839,11 @@
                                     "crockery_unit",
                                     "study_table",
                                     "cot",
-                                    "panel"
+                                    "panel",
+                                    "sofa",
+                                    "table",
+                                    "chair",
+                                    "rug"
                                   ]
                                 },
                                 "fromFloor": {
@@ -75516,6 +75917,7 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "floor",
                                 "kind",
                                 "fromFloor",
                                 "finish",
@@ -76024,6 +76426,35 @@
                                     "null"
                                   ]
                                 },
+                                "floor": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "x": {
+                                          "type": "string"
+                                        },
+                                        "y": {
+                                          "type": "string"
+                                        },
+                                        "turn": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "x",
+                                        "y",
+                                        "turn"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "enum": [
@@ -76038,7 +76469,11 @@
                                     "crockery_unit",
                                     "study_table",
                                     "cot",
-                                    "panel"
+                                    "panel",
+                                    "sofa",
+                                    "table",
+                                    "chair",
+                                    "rug"
                                   ]
                                 },
                                 "fromFloor": {
@@ -76112,6 +76547,7 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "floor",
                                 "kind",
                                 "fromFloor",
                                 "finish",
@@ -76620,6 +77056,35 @@
                                     "null"
                                   ]
                                 },
+                                "floor": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "x": {
+                                          "type": "string"
+                                        },
+                                        "y": {
+                                          "type": "string"
+                                        },
+                                        "turn": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "x",
+                                        "y",
+                                        "turn"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "enum": [
@@ -76634,7 +77099,11 @@
                                     "crockery_unit",
                                     "study_table",
                                     "cot",
-                                    "panel"
+                                    "panel",
+                                    "sofa",
+                                    "table",
+                                    "chair",
+                                    "rug"
                                   ]
                                 },
                                 "fromFloor": {
@@ -76708,6 +77177,7 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "floor",
                                 "kind",
                                 "fromFloor",
                                 "finish",
@@ -77214,6 +77684,35 @@
                                     "null"
                                   ]
                                 },
+                                "floor": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "x": {
+                                          "type": "string"
+                                        },
+                                        "y": {
+                                          "type": "string"
+                                        },
+                                        "turn": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "x",
+                                        "y",
+                                        "turn"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "enum": [
@@ -77228,7 +77727,11 @@
                                     "crockery_unit",
                                     "study_table",
                                     "cot",
-                                    "panel"
+                                    "panel",
+                                    "sofa",
+                                    "table",
+                                    "chair",
+                                    "rug"
                                   ]
                                 },
                                 "fromFloor": {
@@ -77302,6 +77805,7 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "floor",
                                 "kind",
                                 "fromFloor",
                                 "finish",
@@ -77855,6 +78359,35 @@
                                     "null"
                                   ]
                                 },
+                                "floor": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "x": {
+                                          "type": "string"
+                                        },
+                                        "y": {
+                                          "type": "string"
+                                        },
+                                        "turn": {
+                                          "type": "integer",
+                                          "minimum": -9007199254740991,
+                                          "maximum": 9007199254740991
+                                        }
+                                      },
+                                      "required": [
+                                        "x",
+                                        "y",
+                                        "turn"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "enum": [
@@ -77869,7 +78402,11 @@
                                     "crockery_unit",
                                     "study_table",
                                     "cot",
-                                    "panel"
+                                    "panel",
+                                    "sofa",
+                                    "table",
+                                    "chair",
+                                    "rug"
                                   ]
                                 },
                                 "fromFloor": {
@@ -77943,6 +78480,7 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "floor",
                                 "kind",
                                 "fromFloor",
                                 "finish",

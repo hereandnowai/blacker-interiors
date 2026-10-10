@@ -417,6 +417,7 @@ export {
   designSteps,
   PALETTE_MAX,
   placeDesignItemsSchema,
+  QUARTER_TURNS,
   ROOM_ASPECTS,
   saveDesignSchema,
   STYLE_PALETTES,

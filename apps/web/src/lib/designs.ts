@@ -32,6 +32,8 @@ export interface DesignItem {
   /** Where it stands: the wall's key in the floor plan and how far from the room's corner. */
   wallKey: string | null;
   fromCorner: string | null;
+  /** Or free on the floor: its middle across and down from the room's corner, and its turn in degrees. */
+  floor: { x: string; y: string; turn: number } | null;
   /** How it is built in 3D; how far its foot is from the floor (null: what is usual for its kind); its colour. */
   kind: DesignItemKind;
   fromFloor: string | null;
@@ -96,6 +98,8 @@ export interface FurnishLine {
   description: string;
   wallKey: string | null;
   fromCornerUm: number | null;
+  /** On the floor instead: its middle from the room's corner, and its turn. */
+  floor: { xUm: number; yUm: number; turnDeg: number } | null;
   widthUm: number | null;
   depthUm: number | null;
   heightUm: number | null;
@@ -134,6 +138,10 @@ export const DESIGN_ITEM_KINDS = [
   "study_table",
   "cot",
   "panel",
+  "sofa",
+  "table",
+  "chair",
+  "rug",
 ] as const;
 export type DesignItemKind = (typeof DESIGN_ITEM_KINDS)[number];
 

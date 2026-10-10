@@ -1,12 +1,15 @@
 "use client";
 
 import {
+  floorProblems,
   FloorPlanError,
   lengthText,
   parseLength,
   placementProblems,
+  placeOnFloor,
   placeOnWall,
   readFloorPlan,
+  roomCorner,
   sceneOf,
   snapToWall,
   wallFacing,
@@ -25,6 +28,10 @@ import { sideOfWall, type FurnishLine, type Furnishing } from "@/lib/designs";
 const STEP_UM = 100_000;
 const keyOf = (line: FurnishLine): string => `${String(line.room)}.${String(line.item)}`;
 const KNOWN = ["generic", "lines_changed", "design_wrong_state"];
+/** What the "against" chooser says of a line that stands free on the floor. */
+const ON_FLOOR = "__floor";
+const TURNS = [0, 90, 180, 270] as const;
+type Place = Pick<FurnishLine, "wallKey" | "fromCornerUm" | "floor">;
 
 /**
  * Furnishing a design in 3D (PRD M4; Phase 3 V3): the plan raised, with every line that has a place built from
@@ -82,7 +89,20 @@ export function DesignFurnish({
         .filter((side, i) => sides.findIndex((other) => other.wall.id === side.wall.id) === i)
         .map((side) => ({ key: side.wall.id, facing: wallFacing(side.inward) }));
       let problems: string[] = [];
-      if (room && line.wallKey !== null && line.fromCornerUm !== null) {
+      if (room && line.floor) {
+        if (line.widthUm === null || line.depthUm === null) problems = ["no_size"];
+        else {
+          const corner = roomCorner(room);
+          const on = placeOnFloor(
+            { xUm: corner.x + line.floor.xUm, yUm: corner.y + line.floor.yUm, turnDeg: line.floor.turnDeg },
+            { widthUm: line.widthUm, depthUm: line.depthUm },
+          );
+          // A rug lies under things: it is not in their way, nor they in its.
+          const others = standing.get(room.id) ?? [];
+          problems = floorProblems(room, on.polygon, line.kind === "rug" ? [] : others);
+          if (line.kind !== "rug") standing.set(room.id, [...others, { polygon: on.polygon }]);
+        }
+      } else if (room && line.wallKey !== null && line.fromCornerUm !== null) {
         if (line.widthUm === null || line.depthUm === null) problems = ["no_size"];
         else {
           const module = { widthUm: line.widthUm, depthUm: line.depthUm };
@@ -106,16 +126,16 @@ export function DesignFurnish({
         ? sceneOf(
             drawn,
             lines.flatMap((line) =>
-              line.wallKey !== null &&
-              line.fromCornerUm !== null &&
+              (line.floor !== null || (line.wallKey !== null && line.fromCornerUm !== null)) &&
               line.widthUm !== null &&
               line.depthUm !== null
                 ? [
                     {
                       key: `${String(line.room + 1)}.${String(line.item + 1)}`,
                       roomId: line.roomKey,
-                      wallId: line.wallKey,
-                      fromCornerUm: line.fromCornerUm,
+                      ...(line.floor
+                        ? { floor: line.floor }
+                        : { wallId: line.wallKey ?? "", fromCornerUm: line.fromCornerUm ?? 0 }),
                       widthUm: line.widthUm,
                       depthUm: line.depthUm,
                       heightUm: line.heightUm,
@@ -132,7 +152,7 @@ export function DesignFurnish({
   );
   if (!scene || !level) return <p className="text-muted">{t("view3d.noPlan")}</p>;
 
-  const put = (line: FurnishLine, place: { wallKey: string | null; fromCornerUm: number | null }): void => {
+  const put = (line: FurnishLine, place: Place): void => {
     const key = keyOf(line);
     setLines((now) => now.map((other) => (keyOf(other) === key ? { ...other, ...place } : other)));
     setChanged((now) => (now.includes(key) ? now : [...now, key]));
@@ -145,6 +165,20 @@ export function DesignFurnish({
     const room = line ? level.rooms.find((r) => r.id === line.roomKey) : undefined;
     setPicking(null);
     if (!line || !room || line.widthUm === null || line.depthUm === null) return;
+    if (line.floor) {
+      // A piece on the floor goes where the click fell, as it is turned.
+      const corner = roomCorner(room);
+      put(line, {
+        wallKey: null,
+        fromCornerUm: null,
+        floor: {
+          xUm: Math.max(0, Math.round(at.x * 1_000_000) - corner.x),
+          yUm: Math.max(0, Math.round(at.y * 1_000_000) - corner.y),
+          turnDeg: line.floor.turnDeg,
+        },
+      });
+      return;
+    }
     const snapped = snapToWall(
       level,
       room,
@@ -153,7 +187,11 @@ export function DesignFurnish({
     );
     if (!snapped) return;
     const side = wallsOfRoom(level, room).find((one) => one.wall.id === snapped.wallId);
-    put(line, { wallKey: snapped.wallId, fromCornerUm: Math.max(0, snapped.offsetUm - (side?.fromUm ?? 0)) });
+    put(line, {
+      wallKey: snapped.wallId,
+      fromCornerUm: Math.max(0, snapped.offsetUm - (side?.fromUm ?? 0)),
+      floor: null,
+    });
   };
   const save = async (): Promise<void> => {
     setBusy(true);
@@ -167,8 +205,9 @@ export function DesignFurnish({
         .map((line) => ({
           room: line.room,
           item: line.item,
-          wallKey: line.wallKey,
-          fromCornerUm: line.wallKey === null ? null : (line.fromCornerUm ?? 0),
+          wallKey: line.floor ? null : line.wallKey,
+          fromCornerUm: line.floor || line.wallKey === null ? null : (line.fromCornerUm ?? 0),
+          floor: line.floor,
         })),
     });
     setBusy(false);
@@ -250,6 +289,34 @@ export function DesignFurnish({
               const names = { what: line.description, room: line.roomName };
               const sized = line.widthUm !== null && line.depthUm !== null;
               const placed = line.wallKey !== null && line.fromCornerUm !== null;
+              const floor = line.floor;
+              /** One of the two distances of a piece on the floor, typed: read on leaving the field. */
+              const typed = (which: "xUm" | "yUm", label: string) =>
+                floor ? (
+                  <input
+                    key={`${key}:${which}:${String(floor[which])}`}
+                    defaultValue={lengthText(floor[which], lengthUnit)}
+                    maxLength={40}
+                    autoComplete="off"
+                    dir="ltr"
+                    aria-label={label}
+                    aria-invalid={unread === key || undefined}
+                    onBlur={(event) => {
+                      const um = parseLength(event.target.value, lengthUnit);
+                      if (um === null || um < 0) {
+                        setUnread(key);
+                        return;
+                      }
+                      setUnread((now) => (now === key ? null : now));
+                      if (um !== floor[which])
+                        put(line, { wallKey: null, fromCornerUm: null, floor: { ...floor, [which]: um } });
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.currentTarget.blur();
+                    }}
+                    className={`${inputClass} w-28`}
+                  />
+                ) : null;
               return (
                 <li
                   key={key}
@@ -278,18 +345,37 @@ export function DesignFurnish({
                   {sized ? (
                     <div className="flex flex-wrap items-center gap-2">
                       <select
-                        value={line.wallKey ?? ""}
+                        value={floor ? ON_FLOOR : (line.wallKey ?? "")}
                         aria-label={t("furnish.wallOf", names)}
                         onChange={(event) => {
+                          if (event.target.value === ON_FLOOR) {
+                            // It starts in the middle of its room, facing down the plan.
+                            const room = level.rooms.find((r) => r.id === line.roomKey);
+                            const corner = room ? roomCorner(room) : { x: 0, y: 0 };
+                            const xs = room?.polygon.map((p) => p.x - corner.x) ?? [0];
+                            const ys = room?.polygon.map((p) => p.y - corner.y) ?? [0];
+                            put(line, {
+                              wallKey: null,
+                              fromCornerUm: null,
+                              floor: {
+                                xUm: Math.round(Math.max(...xs) / 2),
+                                yUm: Math.round(Math.max(...ys) / 2),
+                                turnDeg: 0,
+                              },
+                            });
+                            return;
+                          }
                           const wallKey = event.target.value === "" ? null : event.target.value;
                           put(line, {
                             wallKey,
                             fromCornerUm: wallKey === null ? null : (line.fromCornerUm ?? 0),
+                            floor: null,
                           });
                         }}
                         className={`${inputClass} w-44`}
                       >
                         <option value="">{t("items.notPlaced")}</option>
+                        <option value={ON_FLOOR}>{t("items.onFloor")}</option>
                         {about.walls.map((wall, wi) => {
                           const side = sideOfWall(about.walls, wall.key);
                           return (
@@ -303,7 +389,31 @@ export function DesignFurnish({
                           <option value={line.wallKey}>{t("furnish.goneWall")}</option>
                         ) : null}
                       </select>
-                      {placed ? (
+                      {floor ? (
+                        <>
+                          {typed("xUm", t("furnish.acrossOf", names))}
+                          {typed("yUm", t("furnish.downOf", names))}
+                          <select
+                            value={floor.turnDeg}
+                            aria-label={t("furnish.turnOf", names)}
+                            onChange={(event) => {
+                              put(line, {
+                                wallKey: null,
+                                fromCornerUm: null,
+                                floor: { ...floor, turnDeg: Number(event.target.value) },
+                              });
+                            }}
+                            className={`${inputClass} w-44`}
+                          >
+                            {TURNS.map((turn) => (
+                              <option key={turn} value={turn}>
+                                {t(`furnish.turns.${String(turn)}`)}
+                              </option>
+                            ))}
+                          </select>
+                        </>
+                      ) : null}
+                      {placed && !floor ? (
                         <>
                           <input
                             key={`${key}:${String(line.fromCornerUm)}`}
@@ -321,7 +431,7 @@ export function DesignFurnish({
                               }
                               setUnread((now) => (now === key ? null : now));
                               if (um !== line.fromCornerUm)
-                                put(line, { wallKey: line.wallKey, fromCornerUm: um });
+                                put(line, { wallKey: line.wallKey, fromCornerUm: um, floor: null });
                             }}
                             onKeyDown={(event) => {
                               if (event.key === "Enter") event.currentTarget.blur();
@@ -336,6 +446,7 @@ export function DesignFurnish({
                               put(line, {
                                 wallKey: line.wallKey,
                                 fromCornerUm: Math.max(0, (line.fromCornerUm ?? 0) - STEP_UM),
+                                floor: null,
                               });
                             }}
                             className={buttonClass("ghost")}
@@ -349,6 +460,7 @@ export function DesignFurnish({
                               put(line, {
                                 wallKey: line.wallKey,
                                 fromCornerUm: (line.fromCornerUm ?? 0) + STEP_UM,
+                                floor: null,
                               });
                             }}
                             className={buttonClass("ghost")}
@@ -385,7 +497,7 @@ export function DesignFurnish({
                           .join("; "),
                       })}
                     </p>
-                  ) : placed ? (
+                  ) : placed || floor ? (
                     <p className="text-sm text-good">{t("furnish.fits")}</p>
                   ) : null}
                 </li>

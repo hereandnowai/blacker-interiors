@@ -67,14 +67,17 @@ import type { Response } from "express";
 import {
   areaIn,
   drawingOf,
+  floorProblems,
   FloorPlanError,
   LENGTH_UNITS,
   lengthText,
   mmText,
   parseLength,
   placementProblems,
+  placeOnFloor,
   placeOnWall,
   readFloorPlan,
+  roomCorner,
   sceneOf,
   um2OfMm2Text,
   umOfMmText,
@@ -184,6 +187,8 @@ const designView = summary.extend({
           /** Where it stands: the wall's key and how far from the room's corner; both null when it is only listed. */
           wallKey: z.string().nullable(),
           fromCorner: z.string().nullable(),
+          /** Or free on the floor: its middle across and down from the room's corner, and its turn in degrees. */
+          floor: z.object({ x: z.string(), y: z.string(), turn: z.number().int() }).nullable(),
           /** How it is built; how far its foot is from the floor (null: what is usual for its kind); its colour. */
           kind: z.enum(DESIGN_ITEM_KINDS),
           fromFloor: z.string().nullable(),
@@ -288,6 +293,8 @@ const furnishingView = z.object({
       description: z.string(),
       wallKey: z.string().nullable(),
       fromCornerUm: z.number().int().nullable(),
+      /** On the floor instead: its middle from the room's corner, and its turn. */
+      floor: z.object({ xUm: z.number().int(), yUm: z.number().int(), turnDeg: z.number().int() }).nullable(),
       widthUm: z.number().int().nullable(),
       depthUm: z.number().int().nullable(),
       heightUm: z.number().int().nullable(),
@@ -429,10 +436,30 @@ export class DesignsController {
         // Every line that stands somewhere, in the order of the lines: each is checked against the ones before it.
         const standing: { polygon: Pt[] }[] = [];
         const placed = room.items.map((item) => {
-          if (!level || !planRoom || item.wallKey === null || item.offsetMm === null) return null;
+          const onFloor = item.floorXMm !== null && item.floorYMm !== null && item.turnDeg !== null;
+          if (!level || !planRoom || (!onFloor && (item.wallKey === null || item.offsetMm === null)))
+            return null;
           if (item.widthMm === null || item.depthMm === null)
             return { footprint: null, problems: ["no_size"] };
           const module = { widthUm: umOfMmText(item.widthMm), depthUm: umOfMmText(item.depthMm) };
+          const height = item.heightMm === null ? null : umOfMmText(item.heightMm);
+          if (onFloor) {
+            const corner = roomCorner(planRoom);
+            const on = placeOnFloor(
+              {
+                xUm: corner.x + umOfMmText(item.floorXMm ?? "0"),
+                yUm: corner.y + umOfMmText(item.floorYMm ?? "0"),
+                turnDeg: item.turnDeg ?? 0,
+              },
+              module,
+            );
+            // A rug lies under things: it is not in the way of what stands on it, nor they in its way.
+            const rug = item.shapeKind === "rug";
+            const problems: string[] = floorProblems(planRoom, on.polygon, rug ? [] : standing);
+            if (!rug) standing.push({ polygon: on.polygon });
+            return { footprint: { points: on.polygon, heightUm: height }, problems };
+          }
+          if (item.wallKey === null || item.offsetMm === null) return null;
           const at = placeOnWall(level, planRoom, item.wallKey, umOfMmText(item.offsetMm), module);
           if (!at) return { footprint: null, problems: ["not_on_a_wall"] };
           const problems: string[] = placementProblems(level, planRoom, at, module, standing);
@@ -470,6 +497,10 @@ export class DesignsController {
             quantity: tidy(item.quantity),
             wallKey: item.wallKey,
             fromCorner: length(item.offsetMm),
+            floor:
+              item.floorXMm !== null && item.floorYMm !== null && item.turnDeg !== null
+                ? { x: length(item.floorXMm) ?? "", y: length(item.floorYMm) ?? "", turn: item.turnDeg }
+                : null,
             kind: item.shapeKind,
             fromFloor: length(item.floorMm),
             finish: item.finish,
@@ -537,6 +568,15 @@ export class DesignsController {
         };
         if (item.catalogItemId && !known.has(item.catalogItemId))
           problems.push({ room: r, item: i, field: "catalogItemId", code: "unknown_item" });
+        // A place on the floor: both distances are lengths (nothing is the room's own corner), or it is refused.
+        const across = item.floor ? parseLength(item.floor.x === "" ? "0" : item.floor.x, lengthUnit) : null;
+        const down = item.floor ? parseLength(item.floor.y === "" ? "0" : item.floor.y, lengthUnit) : null;
+        if (item.floor && (across === null || down === null || across > SIDE_MAX_UM || down > SIDE_MAX_UM))
+          problems.push({ room: r, item: i, field: "floor", code: "not_a_length" });
+        const onFloor =
+          item.floor && across !== null && down !== null
+            ? { xMm: mmText(across), yMm: mmText(down), turnDeg: item.floor.turn }
+            : null;
         return {
           catalogItemId: item.catalogItemId ?? null,
           description: item.description,
@@ -544,9 +584,12 @@ export class DesignsController {
           heightMm: side("height"),
           depthMm: side("depth"),
           quantity: item.quantity,
-          // Against a wall and no distance typed means in the corner.
-          wallKey: item.wallKey ?? null,
-          offsetMm: item.wallKey ? (side("fromCorner") ?? "0.000") : null,
+          // Against a wall and no distance typed means in the corner. On the floor wins over a wall.
+          wallKey: onFloor ? null : (item.wallKey ?? null),
+          offsetMm: !onFloor && item.wallKey ? (side("fromCorner") ?? "0.000") : null,
+          floorXMm: onFloor?.xMm ?? null,
+          floorYMm: onFloor?.yMm ?? null,
+          turnDeg: onFloor?.turnDeg ?? null,
           shapeKind: item.kind,
           floorMm: side("fromFloor"),
           finish: item.finish ?? null,
@@ -652,28 +695,33 @@ export class DesignsController {
         throw err;
       }
       const lines: SceneLine[] = row.rooms.flatMap((room, r) =>
-        room.items.flatMap((item, i): SceneLine[] =>
-          room.roomKey === null ||
-          item.wallKey === null ||
-          item.offsetMm === null ||
-          item.widthMm === null ||
-          item.depthMm === null
-            ? []
-            : [
-                {
-                  key: `${String(r + 1)}.${String(i + 1)}`,
-                  roomId: room.roomKey,
-                  wallId: item.wallKey,
-                  fromCornerUm: umOfMmText(item.offsetMm),
-                  widthUm: umOfMmText(item.widthMm),
-                  depthUm: umOfMmText(item.depthMm),
-                  heightUm: item.heightMm === null ? null : umOfMmText(item.heightMm),
-                  floorUm: item.floorMm === null ? null : umOfMmText(item.floorMm),
-                  kind: SCENE_KINDS.find((kind) => kind === item.shapeKind) ?? "box",
-                  finish: item.finish,
-                },
-              ],
-        ),
+        room.items.flatMap((item, i): SceneLine[] => {
+          const onFloor = item.floorXMm !== null && item.floorYMm !== null && item.turnDeg !== null;
+          const atWall = item.wallKey !== null && item.offsetMm !== null;
+          if (room.roomKey === null || item.widthMm === null || item.depthMm === null || !(onFloor || atWall))
+            return [];
+          return [
+            {
+              key: `${String(r + 1)}.${String(i + 1)}`,
+              roomId: room.roomKey,
+              ...(onFloor
+                ? {
+                    floor: {
+                      xUm: umOfMmText(item.floorXMm ?? "0"),
+                      yUm: umOfMmText(item.floorYMm ?? "0"),
+                      turnDeg: item.turnDeg ?? 0,
+                    },
+                  }
+                : { wallId: item.wallKey ?? "", fromCornerUm: umOfMmText(item.offsetMm ?? "0") }),
+              widthUm: umOfMmText(item.widthMm),
+              depthUm: umOfMmText(item.depthMm),
+              heightUm: item.heightMm === null ? null : umOfMmText(item.heightMm),
+              floorUm: item.floorMm === null ? null : umOfMmText(item.floorMm),
+              kind: SCENE_KINDS.find((kind) => kind === item.shapeKind) ?? "box",
+              finish: item.finish,
+            },
+          ];
+        }),
       );
       return sceneOf(drawn, lines);
     });
@@ -710,6 +758,14 @@ export class DesignsController {
                 description: item.description,
                 wallKey: item.wallKey,
                 fromCornerUm: um(item.offsetMm),
+                floor:
+                  item.floorXMm !== null && item.floorYMm !== null && item.turnDeg !== null
+                    ? {
+                        xUm: umOfMmText(item.floorXMm),
+                        yUm: umOfMmText(item.floorYMm),
+                        turnDeg: item.turnDeg,
+                      }
+                    : null,
                 widthUm: um(item.widthMm),
                 depthUm: um(item.depthMm),
                 heightUm: um(item.heightMm),
@@ -756,6 +812,9 @@ export class DesignsController {
           item: place.item,
           wallKey: place.wallKey,
           offsetMm: place.wallKey === null ? null : mmText(place.fromCornerUm ?? 0),
+          floor: place.floor
+            ? { xMm: mmText(place.floor.xUm), yMm: mmText(place.floor.yUm), turnDeg: place.floor.turnDeg }
+            : null,
         })),
       });
       if (!placed) throw wrongState();

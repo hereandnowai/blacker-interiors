@@ -19,6 +19,10 @@ export interface DesignItemRow {
   /** Where it stands: the wall's id in the floor plan and how far from the room's corner; both or neither. */
   wallKey: string | null;
   offsetMm: string | null;
+  /** Or free on the floor: its middle from the room's corner, and its turn in degrees; all three or none. */
+  floorXMm: string | null;
+  floorYMm: string | null;
+  turnDeg: number | null;
   /** How it is built, how far its foot is from the floor (null: what is usual for its kind), and its colour. */
   shapeKind: DesignItemKind;
   floorMm: string | null;
@@ -143,6 +147,9 @@ export async function findDesigns(
           quantity: string;
           wall_key: string | null;
           offset_mm: string | null;
+          floor_x_mm: string | null;
+          floor_y_mm: string | null;
+          turn_deg: number | null;
           shape_kind: DesignItemKind;
           floor_mm: string | null;
           finish: string | null;
@@ -150,7 +157,8 @@ export async function findDesigns(
       >`
         SELECT i.design_room_id, i.catalog_item_id, c.name AS catalog_item_name, i.description,
                i.width_mm::text AS width_mm, i.height_mm::text AS height_mm, i.depth_mm::text AS depth_mm,
-               i.quantity::text AS quantity, i.wall_key, i.offset_mm::text AS offset_mm, i.shape_kind,
+               i.quantity::text AS quantity, i.wall_key, i.offset_mm::text AS offset_mm,
+               i.floor_x_mm::text AS floor_x_mm, i.floor_y_mm::text AS floor_y_mm, i.turn_deg, i.shape_kind,
                i.floor_mm::text AS floor_mm, i.finish
           FROM app.design_items i
           JOIN app.design_rooms r ON r.id = i.design_room_id
@@ -200,6 +208,9 @@ export async function findDesigns(
           quantity: item.quantity,
           wallKey: item.wall_key,
           offsetMm: item.offset_mm,
+          floorXMm: item.floor_x_mm,
+          floorYMm: item.floor_y_mm,
+          turnDeg: item.turn_deg,
           shapeKind: item.shape_kind,
           floorMm: item.floor_mm,
           finish: item.finish,
@@ -242,16 +253,22 @@ async function writeRooms(
       assertDecimal(item.quantity, "A quantity");
       assertDecimal(item.offsetMm, "A distance from the corner");
       assertDecimal(item.floorMm, "A height from the floor");
-      // Placed means both: a wall without a distance, or a distance without a wall, is not placed.
-      const placed = item.wallKey !== null && item.offsetMm !== null;
+      assertDecimal(item.floorXMm, "A place on the floor");
+      assertDecimal(item.floorYMm, "A place on the floor");
+      // On the floor means all three, and wins over a wall. At a wall means both: a wall without a distance, or
+      // a distance without a wall, is not placed.
+      const onFloor = item.floorXMm !== null && item.floorYMm !== null && item.turnDeg !== null;
+      const placed = !onFloor && item.wallKey !== null && item.offsetMm !== null;
       await tx.$executeRaw`
         INSERT INTO app.design_items (tenant_id, design_room_id, position, catalog_item_id, description, width_mm,
-                                      height_mm, depth_mm, quantity, wall_key, offset_mm, shape_kind, floor_mm,
-                                      finish, created_by)
+                                      height_mm, depth_mm, quantity, wall_key, offset_mm, floor_x_mm,
+                                      floor_y_mm, turn_deg, shape_kind, floor_mm, finish, created_by)
         VALUES (${o.tenantId}::uuid, ${roomId}::uuid, ${at}, ${item.catalogItemId}::uuid, ${item.description},
                 ${item.widthMm}::numeric, ${item.heightMm}::numeric, ${item.depthMm}::numeric,
                 ${item.quantity}::numeric, ${placed ? item.wallKey : null},
-                ${placed ? item.offsetMm : null}::numeric, ${item.shapeKind}, ${item.floorMm}::numeric,
+                ${placed ? item.offsetMm : null}::numeric, ${onFloor ? item.floorXMm : null}::numeric,
+                ${onFloor ? item.floorYMm : null}::numeric, ${onFloor ? item.turnDeg : null}::smallint,
+                ${item.shapeKind}, ${item.floorMm}::numeric,
                 ${item.finish}, ${o.userId}::uuid)`;
     }
   }
@@ -325,7 +342,14 @@ export async function placeDesignItems(
   o: {
     id: string;
     userId: string | null;
-    places: readonly { room: number; item: number; wallKey: string | null; offsetMm: string | null }[];
+    places: readonly {
+      room: number;
+      item: number;
+      wallKey: string | null;
+      offsetMm: string | null;
+      /** On the floor instead, which wins over a wall. */
+      floor?: { xMm: string; yMm: string; turnDeg: number } | null;
+    }[];
   },
 ): Promise<boolean> {
   assertUuid(o.id, "design id");
@@ -335,10 +359,15 @@ export async function placeDesignItems(
   if (draft === 0) return false;
   for (const place of o.places) {
     assertDecimal(place.offsetMm, "A distance from the corner");
-    const placed = place.wallKey !== null && place.offsetMm !== null;
+    const floor = place.floor ?? null;
+    assertDecimal(floor?.xMm ?? null, "A place on the floor");
+    assertDecimal(floor?.yMm ?? null, "A place on the floor");
+    const placed = floor === null && place.wallKey !== null && place.offsetMm !== null;
     const changed = await tx.$executeRaw`
       UPDATE app.design_items i
-         SET wall_key = ${placed ? place.wallKey : null}, offset_mm = ${placed ? place.offsetMm : null}::numeric
+         SET wall_key = ${placed ? place.wallKey : null}, offset_mm = ${placed ? place.offsetMm : null}::numeric,
+             floor_x_mm = ${floor?.xMm ?? null}::numeric, floor_y_mm = ${floor?.yMm ?? null}::numeric,
+             turn_deg = ${floor?.turnDeg ?? null}::smallint
         FROM app.design_rooms r
        WHERE r.id = i.design_room_id AND r.design_id = ${o.id}::uuid
          AND r.position = ${place.room}::int AND i.position = ${place.item}::int`;

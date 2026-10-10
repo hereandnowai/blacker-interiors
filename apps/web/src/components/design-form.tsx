@@ -27,6 +27,8 @@ interface ItemDraft {
   quantity: string;
   wallKey: string;
   fromCorner: string;
+  /** Where it stands on the floor, as the 3D page left it: kept as it is, and given up when a wall is chosen. */
+  floor: { x: string; y: string; turn: number } | null;
   kind: string;
   fromFloor: string;
   finish: string;
@@ -47,6 +49,8 @@ interface RoomDraft {
   warnings: { n: number; description: string; problems: string[] }[];
   items: ItemDraft[];
 }
+/** What the "against" chooser says of a line that stands free on the floor. */
+const ON_FLOOR = "__floor";
 const KNOWN_ERRORS = ["name", "design_item_invalid", "design_wrong_state", "too_large"];
 
 /**
@@ -102,6 +106,7 @@ export function DesignForm({
         quantity: item.quantity,
         wallKey: item.wallKey ?? "",
         fromCorner: item.fromCorner ?? "",
+        floor: item.floor,
         kind: item.kind,
         fromFloor: item.fromFloor ?? "",
         finish: item.finish ?? "",
@@ -146,6 +151,7 @@ export function DesignForm({
           quantity: line.quantity.trim() === "" ? "1" : line.quantity.trim(),
           wallKey: line.wallKey === "" ? null : line.wallKey,
           fromCorner: line.wallKey === "" ? "" : line.fromCorner,
+          floor: line.wallKey === "" ? line.floor : null,
           kind: line.kind,
           fromFloor: line.fromFloor,
           finish: line.finish === "" ? null : line.finish,
@@ -512,14 +518,17 @@ export function DesignForm({
                       {r.planWalls.length > 0 ? (
                         <>
                           <select
-                            value={line.wallKey}
+                            value={line.wallKey !== "" ? line.wallKey : line.floor ? ON_FLOOR : ""}
                             aria-label={t("items.fields.wall", at)}
                             onChange={(event) => {
-                              item(ri, li, { wallKey: event.target.value });
+                              // A piece on the floor is moved on the 3D page; here it stays, or leaves the floor.
+                              if (event.target.value !== ON_FLOOR)
+                                item(ri, li, { wallKey: event.target.value, floor: null });
                             }}
                             className={`${inputClass} w-44`}
                           >
                             <option value="">{t("items.notPlaced")}</option>
+                            {line.floor ? <option value={ON_FLOOR}>{t("items.onFloor")}</option> : null}
                             {r.planWalls.map((wall, wi) => {
                               const side = sideOfWall(r.planWalls, wall.key);
                               return (
@@ -544,7 +553,7 @@ export function DesignForm({
                               className={`${inputClass} w-32`}
                             />
                           )}
-                          {line.wallKey === "" ? null : (
+                          {line.wallKey === "" && !line.floor ? null : (
                             <>
                               <select
                                 value={line.kind}
@@ -628,6 +637,7 @@ export function DesignForm({
                               quantity: "1",
                               wallKey: "",
                               fromCorner: "",
+                              floor: null,
                               kind: "box",
                               fromFloor: "",
                               finish: "",

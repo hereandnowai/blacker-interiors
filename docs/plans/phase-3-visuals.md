@@ -226,3 +226,13 @@ Nothing paid, no account, no outside service at run time: the files are fetched 
   server uses. **Save where things stand** saves only the places (`PUT /designs/:id/places`; the screen works
   from `GET /designs/:id/furnishing`). V3 is complete in code but for one thing the plan named: a module cannot
   yet be dragged with the mouse held down; it is placed by a click.
+- 2026-10-10, V4 part 1, pieces on the floor (done in code): four more kinds, **sofa, table, chair, rug**, built
+  from their parts (a sofa from a base, a back, two arms and seat cushions; a table from a top on four legs; a
+  chair; a rug that lies under things). On the furnishing page a line is put **On the floor**: it starts in the
+  middle of its room, is moved by typing how far across and down from the room's corner or by a click on the
+  floor, and is turned a quarter at a time; it is told when part of it is outside the room or it lies over
+  something else (`placeOnFloor`, `floorProblems`; `design_items.floor_x_mm`, `floor_y_mm`, `turn_deg`;
+  migration `0062_design_item_on_floor.sql`). These are our own simple shapes: no model was downloaded and
+  nothing was added to the dependencies. Still open in V4: models from a free library where a simple shape is
+  not enough (PV-Q3), finishes as materials and the firm's swatches (PV-Q4), lights, and the furnished top view
+  as its own sheet of the deck (today: look from above and take a picture).

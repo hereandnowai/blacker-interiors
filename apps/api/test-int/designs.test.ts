@@ -481,6 +481,95 @@ describe("a project's designs", () => {
     ).toBe(right);
     await places([{ room: 0, item: 0, wallKey: top, fromCornerUm: -1 }]).expect(400);
     await places([{ room: 0, item: 0, wallKey: top, fromCornerUm: 0 }], SITE).expect(403);
+    // Pieces that stand free on the floor: measured from the room's own corner, and turned by quarters.
+    const floored = await call("put", `/designs/${designId}`, DESIGNER)
+      .send(
+        saved([
+          { ...wardrobe, wallKey: top, fromCorner: "1", kind: "wardrobe" },
+          {
+            description: "Table",
+            width: "4",
+            depth: "3",
+            height: "2'6",
+            kind: "table",
+            floor: { x: "5", y: "7", turn: 90 },
+          },
+          // A rug lies under the table: neither is in the other's way.
+          { description: "Rug", width: "6", depth: "5", kind: "rug", floor: { x: "5", y: "7", turn: 0 } },
+          // On the floor wins over a wall. Six feet wide about nine feet across a ten-foot room: it sticks out.
+          {
+            description: "Sofa",
+            width: "6",
+            depth: "3",
+            kind: "sofa",
+            floor: { x: "9", y: "6", turn: 0 },
+            wallKey: top,
+          },
+        ]),
+      )
+      .expect(200);
+    expect(
+      floored.body.rooms[0].items.map(
+        (i: { kind: string; wallKey: string | null; floor: unknown; problems: string[] }) => [
+          i.kind,
+          i.wallKey,
+          i.floor,
+          i.problems,
+        ],
+      ),
+    ).toEqual([
+      ["wardrobe", top, null, []],
+      ["table", null, { x: `5'0"`, y: `7'0"`, turn: 90 }, []],
+      ["rug", null, { x: `5'0"`, y: `7'0"`, turn: 0 }, []],
+      ["sofa", null, { x: `9'0"`, y: `6'0"`, turn: 0 }, ["outside_room", "overlaps_module"]],
+    ]);
+    const furnished = await call("get", `/designs/${designId}/scene`, SITE).expect(200);
+    expect(
+      furnished.body.modules.map((module: { key: string; kind: string }) => [module.key, module.kind]),
+    ).toEqual([
+      ["1.1", "wardrobe"],
+      ["1.2", "table"],
+      ["1.3", "rug"],
+      ["1.4", "sofa"],
+    ]);
+    // The table's top: five feet across and seven down from the room's corner (150 mm in), a quarter turned.
+    const tableTop = furnished.body.modules[1].parts.at(-1) as {
+      role: string;
+      centre: { x: number; y: number };
+      angleDeg: number;
+    };
+    expect(tableTop).toMatchObject({ role: "top", angleDeg: 90 });
+    expect(tableTop.centre.x).toBeCloseTo(1.674, 6);
+    expect(tableTop.centre.y).toBeCloseTo(2.2836, 6);
+    const working = await call("get", `/designs/${designId}/furnishing`, DESIGNER).expect(200);
+    expect(working.body.lines[1]).toMatchObject({
+      wallKey: null,
+      floor: { xUm: 1_524_000, yUm: 2_133_600, turnDeg: 90 },
+    });
+    // The furnishing screen moves the sofa on the floor and takes the table to a wall.
+    const shifted = await places([
+      {
+        room: 0,
+        item: 3,
+        wallKey: null,
+        fromCornerUm: null,
+        floor: { xUm: 2_000_000, yUm: 1_500_000, turnDeg: 180 },
+      },
+      { room: 0, item: 1, wallKey: right, fromCornerUm: 0, floor: null },
+    ]).expect(200);
+    expect(shifted.body.rooms[0].items[3]).toMatchObject({
+      wallKey: null,
+      floor: { x: `6'6.7"`, y: `4'11.1"`, turn: 180 },
+    });
+    expect(shifted.body.rooms[0].items[1]).toMatchObject({ wallKey: right, fromCorner: `0'0"`, floor: null });
+    // What is not a length, or not a quarter turn, is refused.
+    const lost = await call("put", `/designs/${designId}`, DESIGNER)
+      .send(saved([{ ...wardrobe, floor: { x: "far", y: "1", turn: 0 } }]))
+      .expect(400);
+    expect(lost.body.error.details).toEqual([{ room: 0, item: 0, field: "floor", code: "not_a_length" }]);
+    await call("put", `/designs/${designId}`, DESIGNER)
+      .send(saved([{ ...wardrobe, floor: { x: "1", y: "1", turn: 45 } }]))
+      .expect(400);
     // Left as the tests after this one expect it: the wardrobe where it fits, and the bedside tables listed.
     await call("put", `/designs/${designId}`, DESIGNER)
       .send(

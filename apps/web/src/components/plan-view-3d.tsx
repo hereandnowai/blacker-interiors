@@ -21,6 +21,7 @@ const FIXED: Partial<Record<string, string>> = {
   skirting: "#5a5046",
   countertop: "#3b3b3b",
   mattress: "#f2f0ea",
+  leg: "#4a4034",
 };
 
 /**

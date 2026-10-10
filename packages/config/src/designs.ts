@@ -78,6 +78,10 @@ const quantity = z
   .regex(/^\d{1,6}(\.\d{1,3})?$/)
   .refine((v) => Number(v) > 0, { message: "A quantity is above nothing" });
 
+/** How far a piece on the floor is turned: a quarter turn at a time, the way a clock turns on the plan. */
+export const QUARTER_TURNS = [0, 90, 180, 270] as const;
+const quarterTurn = z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]);
+
 /**
  * What a line of a design is built like in the 3D view and in a render (the same list as `SHAPE_KINDS` of
  * `@designos/floorplan`, which builds each from its parts; the API checks that the two agree).
@@ -95,6 +99,10 @@ export const DESIGN_ITEM_KINDS = [
   "study_table",
   "cot",
   "panel",
+  "sofa",
+  "table",
+  "chair",
+  "rug",
 ] as const;
 export type DesignItemKind = (typeof DESIGN_ITEM_KINDS)[number];
 
@@ -113,6 +121,15 @@ export const designItemSchema = z
       z.string().trim().min(1).max(64).nullable().optional(),
     ),
     fromCorner: typedLength.optional(),
+    /**
+     * Or free on the floor of its room: where its middle is, across and down from the top left corner of the
+     * room's own box on the plan, and how far it is turned. A line that says both stands on the floor.
+     */
+    floor: z
+      .object({ x: z.string().trim().max(40), y: z.string().trim().max(40), turn: quarterTurn })
+      .strict()
+      .nullable()
+      .optional(),
     /** How it is built, how far its foot is from the floor (nothing typed: what is usual for its kind), its colour. */
     kind: z.enum(DESIGN_ITEM_KINDS).default("box"),
     fromFloor: typedLength.optional(),
@@ -195,6 +212,16 @@ export const placeDesignItemsSchema = z
             item: z.number().int().min(0).max(DESIGN_ITEMS_MAX),
             wallKey: z.string().trim().min(1).max(64).nullable(),
             fromCornerUm: z.number().int().min(0).max(100_000_000).nullable(),
+            /** On the floor instead: its middle from the room's corner, and its turn. It wins over a wall. */
+            floor: z
+              .object({
+                xUm: z.number().int().min(0).max(100_000_000),
+                yUm: z.number().int().min(0).max(100_000_000),
+                turnDeg: quarterTurn,
+              })
+              .strict()
+              .nullable()
+              .optional(),
           })
           .strict(),
       )

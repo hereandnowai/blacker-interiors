@@ -23,6 +23,8 @@ export const PERMISSIONS = [
   "leads.delete",
   /** Rename, add, reorder and remove pipeline stages and lost reasons. */
   "pipeline.manage",
+  /** Change the message templates staff send from (WhatsApp click-to-chat). */
+  "templates.manage",
   // Clients (Phase 1). Like leads: `clients.read` covers the clients a user looks after, `clients.read_all` all of them.
   "clients.read",
   "clients.read_all",
@@ -69,6 +71,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "leads.assign",
     "leads.delete",
     "pipeline.manage",
+    "templates.manage",
     "clients.read",
     "clients.read_all",
     "clients.write",

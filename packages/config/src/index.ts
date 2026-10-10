@@ -67,6 +67,23 @@ export {
   NOTIFICATION_KINDS,
   type NotificationKind,
 } from "./notifications.js";
+export {
+  BUILTIN_TEMPLATE_KEYS,
+  fillTemplate,
+  TEMPLATE_BODY_MAX,
+  TEMPLATE_CHANNELS,
+  TEMPLATE_LOCALES,
+  TEMPLATE_PLACEHOLDERS,
+  templateBodiesSchema,
+  templateNameSchema,
+  unknownPlaceholders,
+  whatsappLink,
+  type BuiltinTemplateKey,
+  type TemplateBodies,
+  type TemplateChannel,
+  type TemplateLocale,
+  type TemplatePlaceholder,
+} from "./messaging.js";
 export { isTimeZone, utcToZonedInput, wallClockAsUtc, zonedToUtc } from "./zoned-time.js";
 export {
   addWorkingMinutes,

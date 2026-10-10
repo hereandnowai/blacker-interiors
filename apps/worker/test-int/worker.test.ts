@@ -15,6 +15,8 @@ let worker: Worker;
 let events: QueueEvents;
 let blacker = "";
 let uae = "";
+/** The database's clock just before this file wrote its rows: other suites share the database and write audit events too. */
+let since = "";
 
 async function auditRows(tenant: string, n: number): Promise<void> {
   for (let i = 0; i < n; i += 1) {
@@ -31,6 +33,7 @@ beforeAll(async () => {
     .id as string;
   uae = (await platformPool.query("SELECT id FROM platform.tenants WHERE slug='test-interiors'")).rows[0]
     .id as string;
+  since = ((await platformPool.query("SELECT now() AS at")).rows[0].at as Date).toISOString();
   await auditRows(blacker, 3);
   await auditRows(uae, 5);
   connection = createConnection(urls.valkey);
@@ -58,18 +61,18 @@ describe("dispatch", () => {
   });
 
   it("re-establishes tenant context: an export sees only its own tenant's events", async () => {
-    const a = (await dispatch({ db }, "audit-export", { tenantId: blacker })) as {
+    const a = (await dispatch({ db }, "audit-export", { tenantId: blacker, from: since })) as {
       count: number;
       checksum: string;
     };
-    const b = (await dispatch({ db }, "audit-export", { tenantId: uae })) as {
+    const b = (await dispatch({ db }, "audit-export", { tenantId: uae, from: since })) as {
       count: number;
       checksum: string;
     };
     expect(a.count).toBe(3);
     expect(b.count).toBe(5);
     expect(a.checksum).not.toBe(b.checksum);
-    expect(await dispatch({ db }, "audit-export", { tenantId: blacker })).toEqual(a); // repeatable
+    expect(await dispatch({ db }, "audit-export", { tenantId: blacker, from: since })).toEqual(a); // repeatable
   });
 
   it("rejects unknown jobs and payloads without a tenant id", async () => {
@@ -88,7 +91,7 @@ describe("dispatch", () => {
 
 describe("queue end to end through Valkey", () => {
   it("processes an audit-export job and returns its result", async () => {
-    const job = await queue.add("audit-export", { tenantId: uae });
+    const job = await queue.add("audit-export", { tenantId: uae, from: since });
     const result = (await job.waitUntilFinished(events, 15_000)) as { count: number; tenantId: string };
     expect(result).toMatchObject({ count: 5, tenantId: uae });
   });

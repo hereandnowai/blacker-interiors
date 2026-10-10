@@ -160,6 +160,12 @@ export const FIXTURES: Record<string, Builder> = {
       [t, user],
     );
   },
+  message_templates: (ctx, t, tag) =>
+    one(ctx, "INSERT INTO app.message_templates(tenant_id,name,bodies) VALUES ($1,$2,$3)", [
+      t,
+      `Template ${tag}`,
+      '{"en":"Hello {name}"}',
+    ]),
   audit_events: (ctx, t, tag) =>
     one(
       ctx,

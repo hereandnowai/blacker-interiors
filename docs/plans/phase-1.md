@@ -370,3 +370,25 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
     they can receive.
   - An empty setting now reads as "not set" for every service, because compose passes optional settings as empty
     text.
+- 2026-10-10, S9 part 2: the end-to-end run passes at `e59523d`; CI failed in one older worker test that counted
+  every audit event of a workspace and so depended on which test file ran first. The test now counts its own rows.
+- 2026-10-10, S9 part 3a, WhatsApp click-to-chat with templates (done in code): migration
+  `0019_message_templates.sql`, `packages/db/src/message-templates.ts`, `packages/config/src/messaging.ts`
+  (placeholders and the `wa.me` address), `TemplatesController` (`GET`, `POST`, `PATCH`, `DELETE
+  /message-templates`), a new permission `templates.manage`; in the web app a WhatsApp card on the lead page and
+  Settings > Message templates.
+- Decisions taken in S9 part 3a (Q24):
+  - The app never sends a WhatsApp message. "Open WhatsApp" opens the person's own WhatsApp with the text ready
+    (`wa.me/<the lead's number>`); they press send themselves. So no WhatsApp Business account, no cost, and the
+    firm's own number is not needed for this (it will be for "chat with us" links on public pages, later).
+  - The chat is noted on the lead's timeline (type WhatsApp, with the text) before the hand-over, on the server, so
+    nothing is opened without being logged. Like any contact, it counts as the first response.
+  - Three built-in templates (first hello, site visit, follow-up) in English, Tamil and Arabic. A workspace can
+    reword them per language, switch them off, and add its own. A built-in template cannot be deleted. Three
+    placeholders: `{name}` (the person), `{workspace}` (the firm), `{me}` (the sender); any other word in braces is
+    refused, because it would be sent as it is.
+  - The sender picks the template and the language and may change the words before opening WhatsApp. The language
+    starts as the workspace's default; the lead's own language is not recorded yet.
+  - Everyone in the workspace reads the templates; the owner and the sales manager change them
+    (`templates.manage`). Sending needs `leads.write`, as logging any activity does.
+  - The built-in Tamil and Arabic wordings are first drafts and need a native review (Q42).

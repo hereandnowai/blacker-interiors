@@ -7,10 +7,13 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/action-form";
 import { ActivityForm } from "@/components/activity-form";
 import { LeadTimeline } from "@/components/lead-timeline";
+import { WhatsAppForm } from "@/components/whatsapp-form";
 import { ACTIVITY_KINDS, type ActivityList, type MapConfig } from "@/lib/activities";
 import { deleteLead, mergeLead, moveLead } from "@/lib/lead-actions";
 import { convertLead } from "@/lib/project-actions";
 import { apiFetch, getMe } from "@/lib/api";
+import { getSession } from "@/lib/session";
+import { messageChoices, TEMPLATE_LOCALES, type MessageTemplate } from "@/lib/templates";
 import {
   budgetText,
   memberLabel,
@@ -30,12 +33,21 @@ export async function generateMetadata(): Promise<Metadata> {
 const STATUS_TONE = { open: "neutral", won: "good", lost: "bad" } as const;
 const SCORE_TONE = { hot: "good", warm: "warn", cold: "neutral" } as const;
 
-export default async function LeadPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
+export default async function LeadPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string; id: string }>;
+  searchParams: Promise<{ whatsapp?: string }>;
+}) {
   const { slug, id } = await params;
+  const q = await searchParams;
   const base = `/t/${slug}/leads`;
   const returnTo = `${base}/${id}`;
   const t = await getTranslations("leads");
   const ta = await getTranslations("activities");
+  const tw = await getTranslations("whatsapp");
+  const tl = await getTranslations("languages");
   const locale = (await getLocale()) as Locale;
   const me = await getMe(slug, returnTo);
   const lead = await apiFetch<Lead>(`/leads/${encodeURIComponent(id)}`, { tenant: slug, returnTo });
@@ -52,6 +64,22 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
       ? apiFetch<{ items: Member[] }>("/members", { tenant: slug, returnTo })
       : Promise.resolve(null),
   ]);
+  // WhatsApp click-to-chat: for someone who works this lead, when there is a number to write to.
+  const whatsapp =
+    canWrite && lead.phone
+      ? await Promise.all([
+          apiFetch<{ items: MessageTemplate[] }>("/message-templates", { tenant: slug, returnTo }),
+          apiFetch<{ name: string; defaultLocale: string }>("/tenant", { tenant: slug, returnTo }),
+          getSession(),
+        ]).then(([templates, workspace, session]) => ({
+          preferred: workspace.defaultLocale,
+          choices: messageChoices(templates.items, locale, {
+            name: lead.name,
+            workspace: workspace.name,
+            me: session?.name && session.name.length > 0 ? session.name : me.email,
+          }),
+        }))
+      : null;
   // Times are shown on the workspace's clock, not the server's.
   const when = new Intl.DateTimeFormat(INTL_TAG[locale], {
     dateStyle: "medium",
@@ -366,6 +394,47 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
             <h2 className="mb-2 text-lg font-bold text-ink">{t("notes")}</h2>
             {lead.notes ? <p className="whitespace-pre-line text-ink">{lead.notes}</p> : <p>{notSet}</p>}
           </Card>
+          {canWrite ? (
+            <Card aria-labelledby="lead-whatsapp">
+              <h2 id="lead-whatsapp" className="text-lg font-bold text-ink">
+                {tw("title")}
+              </h2>
+              {whatsapp ? (
+                <>
+                  <p className="mt-1 mb-3 text-sm text-muted">{tw("intro")}</p>
+                  {q.whatsapp === "empty" || q.whatsapp === "error" ? (
+                    <p role="alert" className="mb-3 rounded-lg bg-bad-tint p-3 font-semibold text-bad">
+                      {tw(q.whatsapp === "empty" ? "errors.empty" : "errors.generic")}
+                    </p>
+                  ) : null}
+                  <WhatsAppForm
+                    action={`${base}/${lead.id}/whatsapp`}
+                    choices={whatsapp.choices}
+                    languages={TEMPLATE_LOCALES.map((code) => ({ code, label: tl(code) }))}
+                    preferred={whatsapp.preferred}
+                    labels={{
+                      template: tw("template"),
+                      language: tw("language"),
+                      message: tw("message"),
+                      open: tw("open"),
+                    }}
+                  />
+                </>
+              ) : (
+                <p className="mt-1 text-muted">{tw("noPhone")}</p>
+              )}
+              {me.permissions.includes("templates.manage") ? (
+                <p className="mt-3">
+                  <Link
+                    href={`/t/${slug}/settings/templates`}
+                    className={`rounded text-sm font-semibold text-accent underline-offset-4 hover:underline ${focusRing}`}
+                  >
+                    {tw("manage")}
+                  </Link>
+                </p>
+              ) : null}
+            </Card>
+          ) : null}
           {me.permissions.includes("leads.delete") ? (
             <details className="rounded-xl border border-line bg-surface p-5">
               <summary className={`cursor-pointer rounded font-semibold text-bad ${focusRing}`}>

@@ -8,6 +8,13 @@ export {
 } from "./client.js";
 export { exactTime, isExactTime, pageAfter, type PageAfter } from "./paging.js";
 export { findAuditEvents, type AuditEventRow } from "./audit.js";
+export {
+  createMessageTemplate,
+  deleteMessageTemplate,
+  getMessageTemplates,
+  updateMessageTemplate,
+  type MessageTemplateRow,
+} from "./message-templates.js";
 export { migrate } from "./migrate.js";
 export { syncSystemRoles } from "./sync-roles.js";
 export { seed, SEED_TENANTS } from "./seed.js";

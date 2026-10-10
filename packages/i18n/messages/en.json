@@ -920,5 +920,65 @@
       "emailOff": "E-mail is not set up for this installation yet, so nothing is sent for now. Your choices are kept.",
       "error": "Could not save. Try again."
     }
+  },
+  "templates": {
+    "title": "Message templates",
+    "subtitle": "Short messages your team sends on WhatsApp in one click. Each person sends from their own WhatsApp.",
+    "placeholders": "In a message you can write {name} for the person, {workspace} for your firm and {me} for whoever sends it.",
+    "builtinBadge": "Built in",
+    "offBadge": "Not in use",
+    "nameLabel": "Name",
+    "nameBuiltinHint": "Leave empty to use the built-in name: {name}",
+    "textIn": "Message in {language}",
+    "textBuiltinHint": "Leave a language empty to use the built-in wording.",
+    "active": "In use",
+    "save": "Save",
+    "saved": "Saved.",
+    "add": "Add the template",
+    "addTitle": "A template of your own",
+    "edit": "Change",
+    "editLabel": "Change the template {name}",
+    "delete": "Delete",
+    "deleteLabel": "Delete the template {name}",
+    "deleteConfirm": "Yes, delete",
+    "readOnly": "Only someone who may change templates can edit these.",
+    "builtin": {
+      "hello": {
+        "name": "First hello",
+        "body": "Hello {name}, this is {me} from {workspace}. Thank you for your enquiry. When would be a good time to talk about your home?"
+      },
+      "site_visit": {
+        "name": "Site visit",
+        "body": "Hello {name}, this is {me} from {workspace}. We would like to visit the site to take measurements. Which day and time would suit you?"
+      },
+      "follow_up": {
+        "name": "Follow-up",
+        "body": "Hello {name}, this is {me} from {workspace}. I am following up on your interiors enquiry. Is there anything you would like to know?"
+      }
+    },
+    "errors": {
+      "nameRequired": "Give the template a name.",
+      "textRequired": "Write the message in at least one language.",
+      "placeholder": "Only the three words shown above can be used in braces.",
+      "tooLong": "A message can have 1,000 characters at most.",
+      "builtin": "A built-in template cannot be deleted. Switch it off instead.",
+      "generic": "Could not save. Try again."
+    }
+  },
+  "whatsapp": {
+    "title": "WhatsApp",
+    "intro": "Opens WhatsApp with the message ready. You send it from your own WhatsApp, and the chat is noted on the timeline.",
+    "template": "Template",
+    "language": "Language",
+    "message": "Message",
+    "open": "Open WhatsApp",
+    "noPhone": "Add a phone number to this lead to message them on WhatsApp.",
+    "manage": "Change the templates",
+    "errors": {
+      "empty": "Write a message first.",
+      "generic": "Could not open WhatsApp. Try again."
+    },
+    "opening": "Opening WhatsApp…",
+    "closeTab": "If WhatsApp does not open by itself, use the button. You can close this tab afterwards."
   }
 }

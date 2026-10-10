@@ -1,0 +1,50 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { notFound, redirect } from "next/navigation";
+import { rawApi } from "@/lib/api";
+
+const SLUG = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const read = (formData: FormData, key: string): string => {
+  const v = formData.get(key);
+  return typeof v === "string" ? v.trim() : "";
+};
+
+/** The inbox with the filter the person had chosen. */
+const inbox = (slug: string, formData: FormData): string =>
+  `/t/${slug}/notifications${read(formData, "show") === "unread" ? "?show=unread" : ""}`;
+
+/**
+ * Marks one notification as read and opens what it is about (the address comes from the API's answer, never from the
+ * form). With `stay`, or when it is about nothing that can be opened, the inbox is shown again.
+ */
+export async function openNotification(formData: FormData): Promise<void> {
+  const slug = read(formData, "slug");
+  const id = read(formData, "id");
+  if (!SLUG.test(slug) || !UUID.test(id)) notFound();
+  const back = inbox(slug, formData);
+  const result = await rawApi<{ leadId: string | null; projectId: string | null }>(
+    `/notifications/${id}/read`,
+    slug,
+    { method: "POST" },
+  );
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(back)}`);
+  revalidatePath(`/t/${slug}`, "layout");
+  if (result.status !== 200 || read(formData, "stay") === "1") redirect(back);
+  const about = result.body as { leadId: string | null; projectId: string | null };
+  if (about.projectId) redirect(`/t/${slug}/projects/${about.projectId}`);
+  if (about.leadId) redirect(`/t/${slug}/leads/${about.leadId}`);
+  redirect(back);
+}
+
+export async function markAllNotificationsRead(formData: FormData): Promise<void> {
+  const slug = read(formData, "slug");
+  if (!SLUG.test(slug)) notFound();
+  const back = inbox(slug, formData);
+  const result = await rawApi<{ marked: number }>("/notifications/read-all", slug, { method: "POST" });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(back)}`);
+  revalidatePath(`/t/${slug}`, "layout");
+  redirect(back);
+}

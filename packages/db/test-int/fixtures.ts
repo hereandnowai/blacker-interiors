@@ -139,6 +139,16 @@ export const FIXTURES: Record<string, Builder> = {
       user,
     ]);
   },
+  notifications: async (ctx, t, tag) => {
+    const lead = await one(ctx, "INSERT INTO app.leads(tenant_id,name) VALUES ($1,$2)", [t, `Given ${tag}`]);
+    const user = (await ctx.q("SELECT user_id FROM app.memberships WHERE tenant_id=$1 LIMIT 1", [t])).rows[0]
+      .user_id as string;
+    return one(
+      ctx,
+      "INSERT INTO app.notifications(tenant_id,user_id,kind,lead_id,subject) VALUES ($1,$2,'lead_assigned',$3,$4)",
+      [t, user, lead, `Given ${tag}`],
+    );
+  },
   audit_events: (ctx, t, tag) =>
     one(
       ctx,

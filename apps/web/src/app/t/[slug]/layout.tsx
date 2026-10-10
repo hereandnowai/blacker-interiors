@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AppShell, type ShellLink } from "@/components/app-shell";
 import { getMe, getMyTenants } from "@/lib/api";
+import { unreadNotifications } from "@/lib/notifications";
 import { headers } from "next/headers";
 
 export default async function TenantLayout({
@@ -36,7 +37,12 @@ export default async function TenantLayout({
     links.push({ href: `/t/${slug}/audit`, label: t("audit"), icon: "audit" });
   }
   return (
-    <AppShell workspaceName={tenant.name} links={links} currentPath={path}>
+    <AppShell
+      workspaceName={tenant.name}
+      links={links}
+      currentPath={path}
+      notifications={{ href: `/t/${slug}/notifications`, unread: await unreadNotifications(slug) }}
+    >
       {children}
     </AppShell>
   );

@@ -863,5 +863,36 @@
       "tooLong": "A text is too long.",
       "generic": "This could not be saved. Please try again."
     }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "What needs your attention, newest first.",
+    "bell": "Notifications",
+    "bellUnread": "Notifications, {count} not read",
+    "empty": "You have no notifications yet.",
+    "emptyUnread": "Nothing new. You have read everything.",
+    "show": "Show",
+    "showAll": "All",
+    "showUnread": "Not read",
+    "new": "New",
+    "open": "Open",
+    "openLabel": "Open: {subject}",
+    "markRead": "Mark as read",
+    "markReadLabel": "Mark as read: {subject}",
+    "markAllRead": "Mark all as read",
+    "received": "Received {when}",
+    "older": "Show older",
+    "dueAt": "Due {when}",
+    "answerDue": "An answer was due by {when}",
+    "kinds": {
+      "follow_up_due": "Follow-up due",
+      "first_response_overdue": "A lead is waiting for a first answer",
+      "lead_assigned": "A lead was given to you",
+      "quota_warning": "An allowance is nearly used up"
+    },
+    "quota": {
+      "maps_tiles": "Map views today: {used} of {cap} used. When they run out, addresses still show as text.",
+      "other": "{used} of {cap} used."
+    }
   }
 }

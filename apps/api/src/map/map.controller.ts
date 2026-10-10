@@ -14,7 +14,7 @@ import {
 } from "@nestjs/common";
 import { ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
 import type { Env } from "@designos/config";
-import { consumeQuota } from "@designos/db";
+import { consumeQuota, notifyQuotaWarning } from "@designos/db";
 import { isTile, TileError, type Tile, type TileProvider } from "@designos/integrations-maps";
 import type { Response } from "express";
 import { z } from "zod";
@@ -129,6 +129,7 @@ export class MapController {
             after: { used: result.used, cap: result.cap },
           },
         });
+        await notifyQuotaWarning(tx, { scope: "maps", key: "tiles", used: result.used, cap: result.cap });
       }
       return result;
     });

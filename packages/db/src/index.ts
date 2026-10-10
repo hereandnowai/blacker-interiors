@@ -91,3 +91,12 @@ export {
   type ProjectRow,
 } from "./projects.js";
 export { convertLead, type ConversionResult } from "./conversion.js";
+export {
+  listNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  notifyLeadAssigned,
+  notifyQuotaWarning,
+  unreadNotifications,
+  type NotificationRow,
+} from "./notifications.js";

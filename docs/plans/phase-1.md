@@ -325,3 +325,23 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
     that has a project cannot be deleted.
   - A second seeded user, `sales@test-interiors.example` (sales manager, development realm only), so that the exit
     test runs in both workspaces.
+- 2026-10-10, S8 is green: CI and the end-to-end run pass at `71bd3d2` (one test read the page address too early;
+  fixed in the test). Images for `71bd3d2` are built on Node A.
+- 2026-10-10, S9 part 1, in-app notifications (done in code): migration `0017_notifications.sql`;
+  `packages/db/src/notifications.ts`; the reminder sweep (`raiseReminders`) now writes a notification in the same
+  statement as its stamp and audit event; `NotificationsController` (`GET /notifications`,
+  `GET /notifications/unread-count`, `POST /notifications/:id/read`, `POST /notifications/read-all`); in the web app
+  a bell in the top bar with the number not read, and a Notifications page (all or not read, open, mark as read,
+  mark all as read). Tests: database, API, worker and `apps/web/e2e/phase1-notifications.spec.ts`.
+- Decisions taken in S9 part 1:
+  - Four kinds for now: a follow-up of yours is due, a lead was not answered in time, a lead was given to you, an
+    allowance of the workspace has reached 80%.
+  - Who is told: a follow-up goes to the person who has to do it. An unanswered lead goes to its owner; when it has
+    no owner, to everyone who may hand out leads (`leads.assign`). An allowance at 80% goes to everyone who may change
+    the workspace settings (`tenant.settings.update`).
+  - "A lead was given to you" is written when someone else, or the assignment rules, make you the owner; not when you
+    take a lead yourself, and not for each row of a CSV import (an import of hundreds of rows would bury the inbox).
+  - The inbox is always on: it is the record of what a person was told. The per-user preferences that come with
+    e-mail and web push (parts 2 and 3) switch those two channels per kind, not the inbox.
+  - A notification keeps the name as it was when it was written, and is removed when the lead, project or follow-up
+    it is about is deleted. Each person reads and marks only their own; marking as read is audited like any change.

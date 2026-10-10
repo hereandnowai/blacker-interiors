@@ -119,6 +119,15 @@ describe("map tiles through the adapter", () => {
     expect(audit.rows).toEqual([
       { slug: "blacker", actor_kind: "system", entity_id: `maps:tiles:${today}`, after: { used: 4, cap: 5 } },
     ]);
+    // Whoever looks after the workspace's settings is told, once; the person who happened to load the map is not.
+    const told = await h.pool.query(
+      "SELECT u.email, n.subject, n.detail FROM app.notifications n JOIN platform.users u ON u.id=n.user_id JOIN platform.tenants t ON t.id=n.tenant_id WHERE n.kind='quota_warning' AND t.slug='blacker'",
+    );
+    expect(told.rows.length).toBeGreaterThan(0);
+    expect(told.rows.map((r) => r.email as string)).toContain("admin@blacker.example");
+    expect(told.rows.map((r) => r.email as string)).not.toContain(EXEC);
+    expect(new Set(told.rows.map((r) => r.email as string)).size).toBe(told.rows.length);
+    expect(told.rows[0]).toMatchObject({ subject: "maps:tiles", detail: { used: 4, cap: 5 } });
   });
 
   it("answers 502 when the tile server fails, without caching the failure", async () => {

@@ -14,6 +14,7 @@ import { ImportsController } from "./imports/imports.controller.js";
 import { LeadsController } from "./leads/leads.controller.js";
 import { MapController } from "./map/map.controller.js";
 import { MetricsController } from "./health/metrics.controller.js";
+import { NotificationsController } from "./notifications/notifications.controller.js";
 import { PipelineController } from "./pipeline/pipeline.controller.js";
 import { MeController, PlatformController } from "./platform/platform.controller.js";
 import { ProjectsController } from "./projects/projects.controller.js";
@@ -53,6 +54,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     ImportsController,
     ClientsController,
     ProjectsController,
+    NotificationsController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AccessGuard },

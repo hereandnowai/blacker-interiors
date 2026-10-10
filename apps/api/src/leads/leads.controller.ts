@@ -16,6 +16,7 @@ import {
 import { ApiTags } from "@nestjs/swagger";
 import {
   assignLead,
+  notifyLeadAssigned,
   awaitingFirstResponse,
   convertLead,
   findClients,
@@ -263,6 +264,14 @@ export class LeadsController {
         },
         select: { id: true },
       });
+      // News only to someone who did not take the lead themselves; the rules have no author.
+      if (assigned) {
+        await notifyLeadAssigned(tx, {
+          leadId: row.id,
+          userId: assigned,
+          byUserId: owner ? v.userId : null,
+        });
+      }
       const [lead] = await findLeads(tx, { id: row.id });
       if (!lead) throw new Error("Created lead is not readable");
       return toResponse(lead);
@@ -326,6 +335,9 @@ export class LeadsController {
         },
         select: { id: true },
       });
+      if (body.ownerUserId && body.ownerUserId !== (current.owner?.userId ?? null)) {
+        await notifyLeadAssigned(tx, { leadId: id, userId: body.ownerUserId, byUserId: v.userId });
+      }
       const [lead] = await findLeads(tx, { id });
       if (!lead) throw new Error("Updated lead is not readable");
       return toResponse(lead);

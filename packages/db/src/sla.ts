@@ -7,6 +7,7 @@ import {
   type WorkingCalendar,
 } from "@designos/config";
 import { assertUuid, Prisma, type TenantTx } from "./client.js";
+import { reminderNotifications } from "./notifications.js";
 
 /**
  * Working calendar, first-response timer and reminders (Phase 1 S4). The calendar and the response time are tenant
@@ -135,8 +136,9 @@ export interface RemindersRaised {
 
 /**
  * Raises each reminder and each "first response overdue" alert once for the tenant of this transaction: the row is
- * stamped and an audit event written in the same statement, so a retry never raises it twice. Delivery (in-app, e-mail,
- * push) reads these in S9; until then the reminders show on "My day".
+ * stamped, an audit event written and the people concerned notified in the same statement, so a retry never raises it
+ * twice. A follow-up goes to whoever has to do it; an unanswered lead to its owner, or to everyone who may hand out
+ * leads when it has none.
  */
 export async function raiseReminders(
   tx: TenantTx,
@@ -144,21 +146,30 @@ export async function raiseReminders(
 ): Promise<RemindersRaised> {
   if (!Number.isInteger(o.followUpLeadMinutes) || o.followUpLeadMinutes < 0)
     throw new Error("raiseReminders: the lead time must be a whole number of minutes");
-  const followUps = await tx.$executeRaw`
+  // The stamp, its audit event and the notification are one statement: all of them happen, or none.
+  const followUps = await tx.$queryRaw<{ n: number }[]>`
     WITH due AS (
       UPDATE app.activities SET reminded_at = now()
        WHERE done_at IS NULL AND reminded_at IS NULL AND due_at IS NOT NULL
          AND due_at <= now() + make_interval(mins => ${o.followUpLeadMinutes}::int)
-      RETURNING tenant_id, id)
-    INSERT INTO app.audit_events(tenant_id, actor_kind, action, entity_type, entity_id)
-    SELECT tenant_id, 'system', 'system.follow_up.reminder', 'activity', id::text FROM due`;
-  const firstResponses = await tx.$executeRaw`
+      RETURNING tenant_id, id, lead_id, project_id, kind, due_at, assignee_user_id),
+    audited AS (
+      INSERT INTO app.audit_events(tenant_id, actor_kind, action, entity_type, entity_id)
+      SELECT tenant_id, 'system', 'system.follow_up.reminder', 'activity', id::text FROM due
+      RETURNING 1),
+    told AS (${reminderNotifications.followUps})
+    SELECT count(*)::int AS n FROM due`;
+  const firstResponses = await tx.$queryRaw<{ n: number }[]>`
     WITH late AS (
       UPDATE app.leads SET first_response_alerted_at = now()
        WHERE status = 'open' AND first_response_at IS NULL AND first_response_alerted_at IS NULL
          AND first_response_due_at <= now()
-      RETURNING tenant_id, id)
-    INSERT INTO app.audit_events(tenant_id, actor_kind, action, entity_type, entity_id)
-    SELECT tenant_id, 'system', 'system.lead.first_response_overdue', 'lead', id::text FROM late`;
-  return { followUps, firstResponses };
+      RETURNING tenant_id, id, name, owner_user_id, first_response_due_at),
+    audited AS (
+      INSERT INTO app.audit_events(tenant_id, actor_kind, action, entity_type, entity_id)
+      SELECT tenant_id, 'system', 'system.lead.first_response_overdue', 'lead', id::text FROM late
+      RETURNING 1),
+    told AS (${reminderNotifications.firstResponses})
+    SELECT count(*)::int AS n FROM late`;
+  return { followUps: followUps[0]?.n ?? 0, firstResponses: firstResponses[0]?.n ?? 0 };
 }

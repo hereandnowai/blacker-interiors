@@ -12,26 +12,27 @@ datasource db {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model activities {
-  id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id        String       @db.Uuid
-  lead_id          String?      @db.Uuid
+  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String          @db.Uuid
+  lead_id          String?         @db.Uuid
   kind             String
   summary          String?
-  due_at           DateTime?    @db.Timestamptz(6)
-  done_at          DateTime?    @db.Timestamptz(6)
-  assignee_user_id String?      @db.Uuid
+  due_at           DateTime?       @db.Timestamptz(6)
+  done_at          DateTime?       @db.Timestamptz(6)
+  assignee_user_id String?         @db.Uuid
   location_text    String?
-  latitude         Decimal?     @db.Decimal(9, 6)
-  longitude        Decimal?     @db.Decimal(9, 6)
-  reminded_at      DateTime?    @db.Timestamptz(6)
-  created_at       DateTime     @default(now()) @db.Timestamptz(6)
-  updated_at       DateTime     @default(now()) @db.Timestamptz(6)
-  created_by       String?      @db.Uuid
-  project_id       String?      @db.Uuid
-  projects         projects?    @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "activities_project_fk")
-  memberships      memberships? @relation(fields: [tenant_id, assignee_user_id], references: [tenant_id, user_id], onDelete: NoAction, onUpdate: NoAction)
-  tenants          tenants      @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  leads            leads?       @relation(fields: [tenant_id, lead_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  latitude         Decimal?        @db.Decimal(9, 6)
+  longitude        Decimal?        @db.Decimal(9, 6)
+  reminded_at      DateTime?       @db.Timestamptz(6)
+  created_at       DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime        @default(now()) @db.Timestamptz(6)
+  created_by       String?         @db.Uuid
+  project_id       String?         @db.Uuid
+  projects         projects?       @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction, map: "activities_project_fk")
+  memberships      memberships?    @relation(fields: [tenant_id, assignee_user_id], references: [tenant_id, user_id], onDelete: NoAction, onUpdate: NoAction)
+  tenants          tenants         @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  leads            leads?          @relation(fields: [tenant_id, lead_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  notifications    notifications[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id, lead_id, created_at(sort: Desc)], map: "activities_lead_idx")
@@ -221,6 +222,7 @@ model leads {
   pipeline_stages           pipeline_stages          @relation(fields: [tenant_id, stage_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction, map: "leads_stage_fk")
   tenants                   tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   memberships               memberships?             @relation(fields: [tenant_id, owner_user_id], references: [tenant_id, user_id], onDelete: NoAction, onUpdate: NoAction)
+  notifications             notifications[]
   projects                  projects?
 
   @@unique([tenant_id, id])
@@ -292,9 +294,38 @@ model memberships {
   tenants         tenants           @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   roles           roles             @relation(fields: [tenant_id, role_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   users           users             @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  notifications   notifications[]
   project_members project_members[]
 
   @@unique([tenant_id, user_id])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model notifications {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String      @db.Uuid
+  user_id     String      @db.Uuid
+  kind        String
+  activity_id String?     @db.Uuid
+  lead_id     String?     @db.Uuid
+  project_id  String?     @db.Uuid
+  subject     String
+  detail      Json        @default("{}")
+  read_at     DateTime?   @db.Timestamptz(6)
+  created_at  DateTime    @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime    @default(now()) @db.Timestamptz(6)
+  created_by  String?     @db.Uuid
+  activities  activities? @relation(fields: [tenant_id, activity_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tenants     tenants     @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  leads       leads?      @relation(fields: [tenant_id, lead_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  projects    projects?   @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  memberships memberships @relation(fields: [tenant_id, user_id], references: [tenant_id, user_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, user_id, created_at(sort: Desc), id(sort: Desc)], map: "notifications_inbox_idx")
+  @@index([tenant_id, user_id], map: "notifications_unread_idx", where: raw("(read_at IS NULL)"))
   @@schema("app")
 }
 
@@ -364,6 +395,7 @@ model projects {
   updated_at        DateTime                 @default(now()) @db.Timestamptz(6)
   created_by        String?                  @db.Uuid
   activities        activities[]
+  notifications     notifications[]
   project_members   project_members[]
   currencies        currencies?              @relation(fields: [budget_currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
   clients           clients                  @relation(fields: [tenant_id, client_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -580,6 +612,7 @@ model tenants {
   lost_reasons                     lost_reasons[]
   magic_links                      magic_links[]
   memberships                      memberships[]
+  notifications                    notifications[]
   pipeline_stages                  pipeline_stages[]
   project_members                  project_members[]
   projects                         projects[]

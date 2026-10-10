@@ -125,6 +125,14 @@ describe("public enquiry form", () => {
       created_by: null,
     });
     expect(lead?.first_response_due_at).not.toBeNull();
+    // The rules gave the lead to someone: they are told, and nobody is named as having done it.
+    const told = await h.pool.query(
+      "SELECT user_id, kind, subject, created_by FROM app.notifications WHERE lead_id=$1",
+      [lead?.id],
+    );
+    expect(told.rows).toEqual([
+      { user_id: exec, kind: "lead_assigned", subject: "Noor Al Hashimi", created_by: null },
+    ]);
     const consent = await h.pool.query(
       "SELECT subject_kind, purpose, decision, locale FROM app.consents WHERE subject_ref=$1",
       [`lead:${String(lead?.id)}`],

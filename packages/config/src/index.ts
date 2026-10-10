@@ -62,6 +62,11 @@ export {
   type LeadSource,
   type LeadStatus,
 } from "./crm.js";
+export {
+  NOTIFICATION_FALLBACK_PERMISSION,
+  NOTIFICATION_KINDS,
+  type NotificationKind,
+} from "./notifications.js";
 export { isTimeZone, utcToZonedInput, wallClockAsUtc, zonedToUtc } from "./zoned-time.js";
 export {
   addWorkingMinutes,

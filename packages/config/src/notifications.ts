@@ -1,0 +1,22 @@
+/**
+ * Notifications (PRD M15, Phase 1 S9). Pure data shared by the database module, the API, the worker and the web app.
+ * The list must match the CHECK constraint of `app.notifications.kind` (a test compares them).
+ */
+export const NOTIFICATION_KINDS = [
+  /** A follow-up given to this person is due soon, or already late. */
+  "follow_up_due",
+  /** A new lead was not answered within the workspace's first-response time. */
+  "first_response_overdue",
+  /** A lead was given to this person by someone else, or by the assignment rules. */
+  "lead_assigned",
+  /** A free-tier allowance of the workspace has reached 80% for its period. */
+  "quota_warning",
+] as const;
+
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+
+/** Who is told about an overdue first response when the lead has no owner, and about allowances running low. */
+export const NOTIFICATION_FALLBACK_PERMISSION = {
+  first_response_overdue: "leads.assign",
+  quota_warning: "tenant.settings.update",
+} as const;

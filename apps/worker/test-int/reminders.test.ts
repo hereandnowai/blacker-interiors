@@ -75,6 +75,17 @@ describe("crm-reminders", () => {
     expect(audit.rows).toHaveLength(4);
     for (const row of audit.rows)
       expect(row.tenant_id).toBe([a, dueNow].includes(row.entity_id as string) ? blacker : uae);
+
+    // The late leads have no owner, so those who hand out leads are told: in their own workspace and nowhere else.
+    const told = await pool.query(
+      "SELECT tenant_id, lead_id, kind FROM app.notifications WHERE lead_id = ANY($1)",
+      [[a, b, pausedLead]],
+    );
+    expect(new Set(told.rows.map((r) => r.lead_id as string))).toEqual(new Set([a, b]));
+    for (const row of told.rows) {
+      expect(row.kind).toBe("first_response_overdue");
+      expect(row.tenant_id).toBe(row.lead_id === a ? blacker : uae);
+    }
   });
 
   it("takes a lead time for follow-ups and rejects a bad one", async () => {

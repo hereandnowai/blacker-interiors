@@ -15,6 +15,7 @@ import { createPowChallenge, verifyPowSolution } from "@designos/auth";
 import { CONSENT_TEXT_VERSIONS, LEAD_PROPERTY_TYPES } from "@designos/config";
 import {
   assignLead,
+  notifyLeadAssigned,
   captchaKey,
   captureSettings,
   crmSettings,
@@ -199,6 +200,11 @@ export class PublicEnquiryController {
       const source = body.embedded ? "widget" : "website";
       const first = (await getPipeline(tx, tenantId)).stages.find((s) => s.kind === "open");
       if (!first) throw new Error("The pipeline has no open stage");
+      const owner = await assignLead(tx, tenantId, {
+        source,
+        city: body.city ?? null,
+        locality: body.locality ?? null,
+      });
       const lead = await tx.leads.create({
         data: {
           tenant_id: tenantId,
@@ -211,15 +217,12 @@ export class PublicEnquiryController {
           locality: body.locality ?? null,
           city: body.city ?? null,
           notes: body.message ?? null,
-          owner_user_id: await assignLead(tx, tenantId, {
-            source,
-            city: body.city ?? null,
-            locality: body.locality ?? null,
-          }),
+          owner_user_id: owner,
           first_response_due_at: firstResponseDue(await crmSettings(tx, tenantId), new Date()),
         },
         select: { id: true },
       });
+      if (owner) await notifyLeadAssigned(tx, { leadId: lead.id, userId: owner, byUserId: null });
       if (body.marketingConsent) {
         await tx.consents.create({
           data: {

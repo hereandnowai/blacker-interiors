@@ -1,5 +1,6 @@
 import { buttonClass, focusRing } from "@designos/ui";
 import {
+  Bell,
   Contact,
   FolderKanban,
   LayoutDashboard,
@@ -58,15 +59,19 @@ export async function AppShell({
   links,
   currentPath,
   accent,
+  notifications,
   children,
 }: {
   workspaceName: string;
   links: ShellLink[];
   currentPath: string;
   accent?: string | null;
+  /** The bell: where the person's notifications are, and how many they have not read. */
+  notifications?: { href: string; unread: number };
   children: ReactNode;
 }) {
   const t = await getTranslations("common");
+  const tn = await getTranslations("notifications");
   const ta = await getTranslations("admin");
   const profile = await getProfileQuiet();
   const style = accent ? ({ "--color-accent": accent } as CSSProperties) : undefined;
@@ -119,6 +124,26 @@ export async function AppShell({
               ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-3">
+              {notifications ? (
+                <Link
+                  href={notifications.href}
+                  aria-current={currentPath === notifications.href ? "page" : undefined}
+                  aria-label={
+                    notifications.unread > 0 ? tn("bellUnread", { count: notifications.unread }) : tn("bell")
+                  }
+                  className={`relative flex size-11 items-center justify-center rounded-lg text-ink-soft hover:bg-tint ${focusRing}`}
+                >
+                  <Bell aria-hidden="true" className="size-5" />
+                  {notifications.unread > 0 ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute end-1 top-1 min-w-5 rounded-full bg-accent px-1 text-center text-xs leading-5 font-semibold text-on-accent"
+                    >
+                      {notifications.unread > 99 ? "99+" : notifications.unread}
+                    </span>
+                  ) : null}
+                </Link>
+              ) : null}
               <LanguageSwitcher />
               <form action="/auth/logout" method="post">
                 <button type="submit" className={buttonClass("secondary")}>

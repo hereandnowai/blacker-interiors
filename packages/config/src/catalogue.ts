@@ -23,8 +23,28 @@ export type PricingKind = (typeof PRICING_KINDS)[number];
 export const MEASURES = ["W*H", "W*D", "H*D", "W*H*D"] as const;
 export type MeasureKey = (typeof MEASURES)[number];
 
-/** Units a quantity is counted in. The screens translate these keys. */
-export const QUANTITY_UNITS = ["sqft", "sqm", "rft", "m", "cft", "cum", "no", "set", "ls"] as const;
+/**
+ * Units a quantity is counted in. The screens translate these keys. The last seven are how materials are bought
+ * and kept in stock (Phase 5): a sheet, a kilogram, a litre, a box, a roll, a pair, a bag.
+ */
+export const QUANTITY_UNITS = [
+  "sqft",
+  "sqm",
+  "rft",
+  "m",
+  "cft",
+  "cum",
+  "no",
+  "set",
+  "ls",
+  "sheet",
+  "kg",
+  "l",
+  "box",
+  "roll",
+  "pair",
+  "bag",
+] as const;
 export type QuantityUnit = (typeof QUANTITY_UNITS)[number];
 
 /** The units that make sense for a pricing kind in a workspace that measures in feet or in metres. */
@@ -35,7 +55,7 @@ export function unitsFor(pricing: PricingKind): readonly QuantityUnit[] {
     case "running_length":
       return ["rft", "m"];
     case "unit":
-      return ["no", "set"];
+      return ["no", "set", "sheet", "kg", "l", "box", "roll", "pair", "bag"];
     case "lump_sum":
       return ["ls"];
     case "formula":

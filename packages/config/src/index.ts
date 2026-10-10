@@ -260,3 +260,19 @@ export {
   type UpdateVendor,
   type VendorPriceInput,
 } from "./vendors.js";
+export {
+  createStockLocationSchema,
+  MANUAL_STOCK_MOVEMENTS,
+  reorderLevelSchema,
+  STOCK_LOCATION_KINDS,
+  STOCK_MOVEMENT_KINDS,
+  stockMovementSchema,
+  stockQuantitySchema,
+  stockTransferSchema,
+  updateStockLocationSchema,
+  type ManualStockMovement,
+  type StockLocationKind,
+  type StockMovementInput,
+  type StockMovementKind,
+  type StockTransferInput,
+} from "./stock.js";

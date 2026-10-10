@@ -308,3 +308,20 @@ export {
   type VendorPriceRow,
   type VendorRow,
 } from "./vendors.js";
+export {
+  createStore,
+  ensureSite,
+  findStockLocations,
+  findStockMovements,
+  recordStockMovement,
+  setReorderLevel,
+  stockOnHand,
+  stockTotals,
+  transferStock,
+  updateStockLocation,
+  type StockLocationRow,
+  type StockMovementRow,
+  type StockOnHandRow,
+  type StockRefusal,
+  type StockTotalRow,
+} from "./stock.js";

@@ -92,27 +92,29 @@ model audit_events {
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model catalog_items {
-  id               String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id        String                   @db.Uuid
-  code             String?
-  name             String
-  category         String
-  description      String?
-  pricing          String
-  unit             String
-  measure          String?
-  formula          String?
-  tax_code         String?
-  tags             String[]                 @default([])
-  active           Boolean                  @default(true)
-  search           Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((((COALESCE(name, ''::text) || ' '::text) || COALESCE(code, ''::text)) || ' '::text) || COALESCE(description, ''::text)))"))
-  created_at       DateTime                 @default(now()) @db.Timestamptz(6)
-  updated_at       DateTime                 @default(now()) @db.Timestamptz(6)
-  created_by       String?                  @db.Uuid
-  tenants          tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  price_list_items price_list_items[]
-  quote_lines      quote_lines[]
-  vendor_prices    vendor_prices[]
+  id                   String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id            String                   @db.Uuid
+  code                 String?
+  name                 String
+  category             String
+  description          String?
+  pricing              String
+  unit                 String
+  measure              String?
+  formula              String?
+  tax_code             String?
+  tags                 String[]                 @default([])
+  active               Boolean                  @default(true)
+  search               Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((((COALESCE(name, ''::text) || ' '::text) || COALESCE(code, ''::text)) || ' '::text) || COALESCE(description, ''::text)))"))
+  created_at           DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime                 @default(now()) @db.Timestamptz(6)
+  created_by           String?                  @db.Uuid
+  tenants              tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  price_list_items     price_list_items[]
+  quote_lines          quote_lines[]
+  stock_movements      stock_movements[]
+  stock_reorder_levels stock_reorder_levels?
+  vendor_prices        vendor_prices[]
 
   @@unique([tenant_id, id])
   @@index([search], type: Gin)
@@ -805,6 +807,8 @@ model projects {
   properties        properties?              @relation(fields: [tenant_id, property_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   leads             leads?                   @relation(fields: [tenant_id, source_lead_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   quotes            quotes[]
+  stock_locations   stock_locations?
+  stock_movements   stock_movements[]
 
   @@unique([tenant_id, source_lead_id], map: "projects_one_per_lead", where: raw("(source_lead_id IS NOT NULL)"))
   @@unique([tenant_id, id])
@@ -1087,6 +1091,79 @@ model roles {
   @@schema("app")
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model stock_locations {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String            @db.Uuid
+  name            String
+  kind            String
+  project_id      String?           @db.Uuid
+  active          Boolean           @default(true)
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime          @default(now()) @db.Timestamptz(6)
+  created_by      String?           @db.Uuid
+  tenants         tenants           @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects        projects?         @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  stock_movements stock_movements[]
+
+  @@unique([tenant_id, project_id], map: "stock_locations_project_idx", where: raw("(kind = 'site'::text)"))
+  @@unique([tenant_id, id])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model stock_movements {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String          @db.Uuid
+  location_id     String          @db.Uuid
+  catalog_item_id String          @db.Uuid
+  kind            String
+  quantity        Decimal         @db.Decimal(14, 3)
+  moved_on        DateTime        @db.Date
+  project_id      String?         @db.Uuid
+  transfer_id     String?         @db.Uuid
+  ref_type        String?
+  ref_id          String?         @db.Uuid
+  unit_cost_minor BigInt?
+  currency        String?         @db.Char(3)
+  note            String?
+  created_at      DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime        @default(now()) @db.Timestamptz(6)
+  created_by      String?         @db.Uuid
+  currencies      currencies?     @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  catalog_items   catalog_items   @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tenants         tenants         @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stock_locations stock_locations @relation(fields: [tenant_id, location_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  projects        projects?       @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, catalog_item_id, moved_on(sort: Desc), created_at(sort: Desc)], map: "stock_movements_item_idx")
+  @@index([tenant_id, location_id, catalog_item_id], map: "stock_movements_place_idx")
+  @@index([tenant_id, project_id], map: "stock_movements_project_idx", where: raw("(project_id IS NOT NULL)"))
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model stock_reorder_levels {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String        @db.Uuid
+  catalog_item_id String        @db.Uuid
+  reorder_level   Decimal       @db.Decimal(14, 3)
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime      @default(now()) @db.Timestamptz(6)
+  created_by      String?       @db.Uuid
+  catalog_items   catalog_items @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tenants         tenants       @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, catalog_item_id])
+  @@unique([tenant_id, id])
+  @@schema("app")
+}
+
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model teams {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1311,6 +1388,9 @@ model tenants {
   quotes                           quotes[]
   role_permissions                 role_permissions[]
   roles                            roles[]
+  stock_locations                  stock_locations[]
+  stock_movements                  stock_movements[]
+  stock_reorder_levels             stock_reorder_levels[]
   teams                            teams[]
   tenant_settings                  tenant_settings[]
   vendor_prices                    vendor_prices[]
@@ -1357,21 +1437,22 @@ model countries {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model currencies {
-  code           String           @id @db.Char(3)
-  name           String
-  minor_units    Int              @db.SmallInt
-  change_orders  change_orders[]
-  contracts      contracts[]
-  credit_notes   credit_notes[]
-  invoices       invoices[]
-  leads          leads[]
-  payments       payments[]
-  price_lists    price_lists[]
-  projects       projects[]
-  quote_versions quote_versions[]
-  vendor_prices  vendor_prices[]
-  tenants        tenants[]
-  countries      countries[]
+  code            String            @id @db.Char(3)
+  name            String
+  minor_units     Int               @db.SmallInt
+  change_orders   change_orders[]
+  contracts       contracts[]
+  credit_notes    credit_notes[]
+  invoices        invoices[]
+  leads           leads[]
+  payments        payments[]
+  price_lists     price_lists[]
+  projects        projects[]
+  quote_versions  quote_versions[]
+  stock_movements stock_movements[]
+  vendor_prices   vendor_prices[]
+  tenants         tenants[]
+  countries       countries[]
 
   @@schema("ref")
 }

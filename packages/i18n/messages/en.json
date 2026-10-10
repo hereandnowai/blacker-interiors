@@ -1081,7 +1081,14 @@
       "cum": "cu.m",
       "no": "no.",
       "set": "set",
-      "ls": "lump sum"
+      "ls": "lump sum",
+      "sheet": "sheet",
+      "kg": "kg",
+      "l": "litre",
+      "box": "box",
+      "roll": "roll",
+      "pair": "pair",
+      "bag": "bag"
     },
     "measures": {
       "WH": "Width x height",
@@ -2268,6 +2275,10 @@
     "vendors": {
       "title": "Vendors",
       "about": "Who you buy from, and what each one charges for your materials, finishes and hardware."
+    },
+    "stock": {
+      "title": "Stock",
+      "about": "What is on hand of each material, where it is, and what is running low."
     }
   },
   "vendors": {
@@ -2363,6 +2374,114 @@
         "no_such_currency": "There is no such currency.",
         "generic": "That did not work. Please try again."
       }
+    }
+  },
+  "stock": {
+    "title": "Stock",
+    "subtitle": "What is on hand of each material, and where. Open an item to record what came in or went out.",
+    "backToBuying": "Back to Buying",
+    "back": "Back to stock",
+    "search": "Search",
+    "place": "Place",
+    "anyPlace": "Every place",
+    "onlyLow": "Only what is running low",
+    "apply": "Apply filters",
+    "reset": "Reset",
+    "empty": "Nothing is in stock yet. Add a store, then open an item and record what you counted.",
+    "noMatch": "Nothing matches.",
+    "item": "Item",
+    "onHand": "On hand",
+    "where": "Where",
+    "level": "Low at",
+    "noLevel": "No level set",
+    "nowhere": "None on hand anywhere.",
+    "low": "Running low",
+    "siteOf": "Site: {name}",
+    "levelNone": "No low-stock level is set for this item.",
+    "levelIs": "It counts as running low at {amount} or less, over all places together.",
+    "levelTitle": "Low-stock level",
+    "levelField": "Running low at ({unit})",
+    "levelSave": "Save the level",
+    "levelHint": "Leave it empty to have no level.",
+    "open": {
+      "title": "Record stock for an item",
+      "intro": "Choose an item to see its stock and to record what was counted, issued or moved.",
+      "choose": "Choose an item",
+      "go": "Open the item"
+    },
+    "places": {
+      "title": "Stores and sites",
+      "intro": "A store is added here. The site of a project becomes a place by itself the first time something is moved to it.",
+      "none": "There is no store yet.",
+      "name": "Name of the store",
+      "add": "Add the store",
+      "off": "Switched off",
+      "switchOff": "Switch off",
+      "switchOn": "Switch on",
+      "switchOffNamed": "Switch off {name}",
+      "switchOnNamed": "Switch on {name}"
+    },
+    "record": {
+      "title": "Record a movement",
+      "noPlace": "Add a store first: there is no place to record stock in.",
+      "what": "What happened",
+      "place": "Place",
+      "quantity": "Quantity ({unit})",
+      "on": "On",
+      "project": "Project (for an issue or a return)",
+      "noProject": "No project",
+      "note": "Note (optional)",
+      "save": "Record it"
+    },
+    "entries": {
+      "opening": "Counted: stock that was already there",
+      "issue": "Issued to a project",
+      "return": "Came back from a project",
+      "adjust_in": "Correction: there is more",
+      "adjust_out": "Correction: there is less"
+    },
+    "move": {
+      "title": "Move to another place",
+      "from": "From",
+      "to": "To",
+      "choose": "Choose a place",
+      "save": "Move it"
+    },
+    "ledger": {
+      "title": "Movements",
+      "none": "Nothing has moved yet.",
+      "day": "Day",
+      "what": "What",
+      "quantity": "Quantity",
+      "place": "Place",
+      "by": "Recorded by"
+    },
+    "kinds": {
+      "opening": "Counted",
+      "receipt": "Received from a vendor",
+      "vendor_return": "Returned to a vendor",
+      "issue": "Issued to a project",
+      "return": "Came back from a project",
+      "transfer_out": "Moved out",
+      "transfer_in": "Moved in",
+      "adjustment": "Correction"
+    },
+    "errors": {
+      "storeName": "A store needs a name.",
+      "name_taken": "Another store has this name.",
+      "place": "Choose a place.",
+      "quantity": "A quantity is a number of more than nothing, with up to three decimals.",
+      "date": "That is not a date.",
+      "project": "Choose the project it was issued to or came back from.",
+      "level": "A level is a number, with up to three decimals.",
+      "same_place": "The two places are the same.",
+      "not_enough": "That place does not hold that much of this item.",
+      "location_off": "That place is switched off.",
+      "moved_in_future": "A movement cannot be dated on a day to come.",
+      "no_location": "That place is not there any more.",
+      "no_item": "The catalogue has no such item any more.",
+      "no_project": "That project is not there any more.",
+      "generic": "That did not work. Please try again."
     }
   }
 }

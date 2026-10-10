@@ -47,8 +47,9 @@ No AI is used anywhere in this phase.
 3. A schedule made from a template shows baseline against actual after tasks slip; a dependency moves what follows.
 4. With the network switched off, a site supervisor writes a daily log with a photo, marks attendance, ticks a
    checklist and raises a snag; switched on again, all of it arrives once, and nothing is lost or doubled.
-5. All quantities and money in purchase orders and stock are exact (no floating-point numbers), worked out in
-   `packages/calc`, with no AI.
+5. All quantities and money are exact (no floating-point numbers) and no AI is involved: what a job needs and
+   what an order comes to are worked out in `packages/calc`; what is in stock is the exact sum of the ledger,
+   added up by the database.
 6. The usual: two workspaces with different currency, tax and units; every new table with row-level security and
    an isolation test; every change audited; English, Tamil and Arabic; accessibility checks; zero-cost audit; demo.
 
@@ -146,3 +147,14 @@ code on what is already there. No outside service is called by anything in this 
   does not replace an earlier one. New permissions: `vendors.read` (the owner, procurement, estimator, project
   manager, accounts) and `vendors.manage` (the owner and procurement). Migration `0040_vendors.sql`. Not done in
   this slice: an import of vendors from a spreadsheet (waits for your list).
+- 2026-10-10, S2, materials and stock (done in code): **Stock** under Buying. A store is added by name; the site
+  of a project becomes a place by itself the first time something is moved to it. Every movement is a line in a
+  ledger that is never changed (migration `0041_stock.sql`): stock counted when you start, an issue to a project,
+  what came back, a correction after a count, and a move between places; goods received and returns to a vendor
+  join it in S5. What is on hand is the sum of the ledger, place by place, exact to three decimals, and a
+  movement that would take a place below nothing is refused. An item can have a low-stock level; the list shows
+  what is running low. Materials are counted in the units they are bought in: sheet, kg, litre, box, roll, pair
+  and bag were added to the catalogue's units. New permissions: `stock.read` (the owner, procurement, project
+  manager, estimator, accounts, site supervisor) and `stock.manage` (the owner, procurement, project manager).
+  Not in this slice: what stock is worth (comes with goods received, P5-Q2), and the site supervisor recording
+  what was used at the site (S8).

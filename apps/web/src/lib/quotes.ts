@@ -19,7 +19,24 @@ export const QUOTE_LINE_KINDS = ["measured", "count", "running_length", "lump_su
 export type QuoteLineKind = (typeof QUOTE_LINE_KINDS)[number];
 
 /** The units a quantity is counted in and the ways a measured line multiplies its measurements, as the API has them. */
-export const QUANTITY_UNITS = ["sqft", "sqm", "rft", "m", "cft", "cum", "no", "set", "ls"] as const;
+export const QUANTITY_UNITS = [
+  "sqft",
+  "sqm",
+  "rft",
+  "m",
+  "cft",
+  "cum",
+  "no",
+  "set",
+  "ls",
+  "sheet",
+  "kg",
+  "l",
+  "box",
+  "roll",
+  "pair",
+  "bag",
+] as const;
 export const MEASURES = ["W*H", "W*D", "H*D", "W*H*D"] as const;
 
 export interface QuoteDiscount {

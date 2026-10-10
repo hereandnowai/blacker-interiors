@@ -258,6 +258,41 @@ export const FIXTURES: Record<string, Builder> = {
       [t, vendor, item],
     );
   },
+  stock_locations: (ctx, t, tag) =>
+    one(ctx, "INSERT INTO app.stock_locations(tenant_id,name,kind) VALUES ($1,$2,'store')", [
+      t,
+      `Store ${tag}`,
+    ]),
+  stock_movements: async (ctx, t, tag) => {
+    const place = await one(
+      ctx,
+      "INSERT INTO app.stock_locations(tenant_id,name,kind) VALUES ($1,$2,'store')",
+      [t, `Ledger store ${tag}`],
+    );
+    const item = await one(
+      ctx,
+      "INSERT INTO app.catalog_items(tenant_id,name,category,pricing,unit) VALUES ($1,$2,'hardware','unit','no')",
+      [t, `Hinge ${tag}`],
+    );
+    return one(
+      ctx,
+      `INSERT INTO app.stock_movements(tenant_id,location_id,catalog_item_id,kind,quantity,moved_on)
+       VALUES ($1,$2,$3,'opening',40,current_date)`,
+      [t, place, item],
+    );
+  },
+  stock_reorder_levels: async (ctx, t, tag) => {
+    const item = await one(
+      ctx,
+      "INSERT INTO app.catalog_items(tenant_id,name,category,pricing,unit) VALUES ($1,$2,'hardware','unit','no')",
+      [t, `Handle ${tag}`],
+    );
+    return one(
+      ctx,
+      "INSERT INTO app.stock_reorder_levels(tenant_id,catalog_item_id,reorder_level) VALUES ($1,$2,10)",
+      [t, item],
+    );
+  },
   change_orders: async (ctx, t, tag) => {
     const { project, quote, version } = await quoteChain(ctx, t, tag);
     const contract = await one(

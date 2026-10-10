@@ -12,7 +12,24 @@ export const CATALOG_CATEGORIES = [
 export type CatalogCategory = (typeof CATALOG_CATEGORIES)[number];
 export const PRICING_KINDS = ["area", "running_length", "unit", "lump_sum", "formula"] as const;
 export type PricingKind = (typeof PRICING_KINDS)[number];
-export const QUANTITY_UNITS = ["sqft", "sqm", "rft", "m", "cft", "cum", "no", "set", "ls"] as const;
+export const QUANTITY_UNITS = [
+  "sqft",
+  "sqm",
+  "rft",
+  "m",
+  "cft",
+  "cum",
+  "no",
+  "set",
+  "ls",
+  "sheet",
+  "kg",
+  "l",
+  "box",
+  "roll",
+  "pair",
+  "bag",
+] as const;
 export const MEASURES = ["W*H", "W*D", "H*D", "W*H*D"] as const;
 
 /** The translation key of a measure ("W*H" is `measures.WH`: a key cannot hold a star). */

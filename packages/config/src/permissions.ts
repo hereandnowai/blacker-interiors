@@ -62,6 +62,10 @@ export const PERMISSIONS = [
   // cost the firm; `vendors.manage` keeps the vendors and their prices (P5-Q11: procurement and the owner).
   "vendors.read",
   "vendors.manage",
+  // Stock (Phase 5). `stock.read` shows what is where; `stock.manage` moves it: counts, issues to work, transfers
+  // between places, corrections (P5-Q11: procurement, the project manager and the owner).
+  "stock.read",
+  "stock.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -150,6 +154,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "contracts.read",
     "contracts.write",
     "vendors.read",
+    "stock.read",
   ],
   // A project manager runs every project and needs to know who the client is, but does not edit client records.
   project_manager: [
@@ -165,10 +170,21 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "quotes.read",
     "contracts.read",
     "vendors.read",
+    "stock.read",
+    "stock.manage",
   ],
-  site_supervisor: [...read, "projects.read"],
-  // Procurement keeps the vendors and what they charge, and buys for the projects they are on.
-  procurement: [...read, "projects.read", "catalog.read", "vendors.read", "vendors.manage"],
+  // The site supervisor sees what is in stock, to know what can be sent to the site, but not the catalogue's prices.
+  site_supervisor: [...read, "projects.read", "stock.read"],
+  // Procurement keeps the vendors and what they charge, keeps the stock, and buys for the projects they are on.
+  procurement: [
+    ...read,
+    "projects.read",
+    "catalog.read",
+    "vendors.read",
+    "vendors.manage",
+    "stock.read",
+    "stock.manage",
+  ],
   // Accounts bill every client, so they see all of them; they do not edit them.
   accounts: [
     ...read,
@@ -183,6 +199,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "invoices.read",
     "invoices.write",
     "vendors.read",
+    "stock.read",
   ],
 };
 

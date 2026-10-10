@@ -22,6 +22,9 @@ export default async function BuyingPage({ params }: { params: Promise<{ slug: s
     ...(me.permissions.includes("vendors.read")
       ? [{ href: `${base}/vendors`, title: t("vendors.title"), about: t("vendors.about") }]
       : []),
+    ...(me.permissions.includes("stock.read")
+      ? [{ href: `${base}/stock`, title: t("stock.title"), about: t("stock.about") }]
+      : []),
   ];
   if (sections.length === 0) forbidden();
   return (

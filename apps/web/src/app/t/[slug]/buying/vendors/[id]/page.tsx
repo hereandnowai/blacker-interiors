@@ -58,7 +58,6 @@ export default async function VendorPage({
   const returnTo = `${base}/${id}`;
   const t = await getTranslations("vendors");
   const tc = await getTranslations("catalog");
-  const tq = await getTranslations("quotes");
   const locale = (await getLocale()) as Locale;
   const me = await getMe(slug, returnTo);
   if (!me.permissions.includes("vendors.read")) forbidden();
@@ -83,7 +82,7 @@ export default async function VendorPage({
   for (const key of PRICE_ERRORS) messages[key] = t(`prices.errors.${key}`);
   const day = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium", timeZone: "UTC" });
   const date = (iso: string): string => day.format(new Date(`${iso}T00:00:00Z`));
-  const unit = (key: string): string => (tq.has(`units.${key}`) ? tq(`units.${key}`) : key);
+  const unit = (key: string): string => (tc.has(`units.${key}`) ? tc(`units.${key}`) : key);
   const facts: [string, string | null, boolean?][] = [
     [t("fields.code"), vendor.code, true],
     [t("fields.contactName"), vendor.contactName],

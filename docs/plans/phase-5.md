@@ -124,6 +124,7 @@ code on what is already there. No outside service is called by anything in this 
 | P5-Q29 | The daily site log. | One log per project and day: what was done, what stood in the way, the plan for the next day, and up to 20 photos. Whoever is on site (site supervisor, project manager) writes it; writing it again changes it, and the audit log keeps what was said before. A day to come cannot be written. Everyone on the project reads it. |
 | P5-Q30 | Who sees the daily rates on the attendance sheet? | Only those who write the sheet (site supervisor, project manager, owner). Everyone else on the project sees who worked, not what they are paid. |
 | P5-Q31 | Snags and issues. | A snag is something not right in the work: whoever is on site raises it and marks it fixed; the project manager (or the owner) closes it after checking, or opens it again with the reason. An issue stands in the way of the work: it is raised and closed. Both have a priority, a place, who deals with it (in words), a day it is to be done by, and up to 10 photos. They are numbered per project ("Snag 3"). |
+| P5-Q32 | Inspections. | The project manager (or the owner) keeps the checklists; a starter "Before handover" list of ten points comes with the program. Whoever is on site starts an inspection from a checklist and marks each point: passes, fails, does not apply, with a note. A point that fails becomes a snag with one click, and the snag is what carries the photos and is followed until it is put right (so a point has no photo of its own). The project manager says when the inspection is done, once every point was looked at. |
 
 ## 6. What I need from you during the phase
 
@@ -264,3 +265,11 @@ code on what is already there. No outside service is called by anything in this 
   open first, with what is late. A new one carries an id made by the sender, so a form or a phone that sends it
   twice raises it once. Migration `0049_site_items.sql`; new permission `site.manage` (project manager, owner);
   photos are attachments of kind `site_item_photo`; no new dependency.
+- 2026-10-10, S8 part 3, inspections (done in code): from a project's Site page, **Inspections**. Whoever
+  inspects keeps **checklists** (a name and its points, one to a line); the starter "Before handover" comes
+  with the program in three languages. An inspection is started from a checklist, and each point is marked as
+  passing, failing or not applying, with a note; the page says how many are still to look at. **Raise a snag**
+  turns a point that failed into a snag on the project's list, once, with the point's words and note. The
+  inspection is done when whoever inspects says so, and every point was looked at; it can be opened again
+  (P5-Q32). Migration `0050_inspections.sql`; no new permission (`site.write` fills in, `site.manage` keeps
+  checklists and says done); no new dependency.

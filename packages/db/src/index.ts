@@ -427,3 +427,17 @@ export {
   type SiteItemRow,
   type SiteItemWrite,
 } from "./site-items.js";
+export {
+  answerInspection,
+  deleteInspection,
+  deleteInspectionTemplate,
+  findInspections,
+  findInspectionTemplates,
+  linkPointSnag,
+  saveInspectionTemplate,
+  setInspectionStatus,
+  startInspection,
+  type InspectionPointRow,
+  type InspectionRow,
+  type InspectionTemplateRow,
+} from "./inspections.js";

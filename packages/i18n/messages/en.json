@@ -3404,5 +3404,98 @@
       "site_item_wrong_state": "It has moved on since the page was loaded. Look at it again.",
       "generic": "That did not work. Try again."
     }
+  },
+  "inspections": {
+    "title": "Inspections",
+    "backToSite": "Back to the site days",
+    "back": "Back to inspections",
+    "openFromSite": "Inspections",
+    "empty": "No inspection has been started.",
+    "inspection": "Inspection",
+    "on": "Inspected on",
+    "found": "What was found",
+    "counts": "{pass} passed, {fail} failed, {na} not applicable, {open} still to look at",
+    "pointCount": "{count, plural, one {# point} other {# points}}",
+    "statuses": {
+      "open": "Being filled in",
+      "done": "Done"
+    },
+    "results": {
+      "open": "Not looked at yet",
+      "pass": "Passes",
+      "fail": "Fails",
+      "na": "Does not apply"
+    },
+    "notes": "Notes on the inspection as a whole",
+    "start": {
+      "title": "Start an inspection",
+      "checklist": "Checklist",
+      "submit": "Start the inspection"
+    },
+    "points": {
+      "title": "The points",
+      "saved": "What was found is saved.",
+      "note": "Note",
+      "noteFor": "Note on point {n}",
+      "save": "Save what was found"
+    },
+    "failed": {
+      "title": "Points that failed",
+      "raise": "Raise a snag",
+      "raiseFor": "Raise a snag for: {point}"
+    },
+    "steps": {
+      "title": "What next",
+      "done": "The inspection is done",
+      "doneHint": "Every point has to be looked at first. A done inspection is not changed unless it is opened again.",
+      "reopen": "Open it again",
+      "delete": "Delete the inspection",
+      "deleteYes": "Yes, delete it"
+    },
+    "startedBy": "Started by {name}.",
+    "doneBy": "Done by {name}.",
+    "checklists": {
+      "title": "Checklists",
+      "intro": "The checklists inspections start from. A change does not touch inspections that were started before.",
+      "saved": "The checklist is saved.",
+      "add": "Add a checklist",
+      "name": "Name of the checklist",
+      "points": "Points, one to a line",
+      "save": "Save the checklist",
+      "remove": "Delete this checklist",
+      "removeNamed": "Delete the checklist {name}"
+    },
+    "errors": {
+      "template": "Choose a checklist.",
+      "date": "That is not a date.",
+      "name": "Give the checklist a name.",
+      "points": "Type at least one point.",
+      "points_many": "A checklist takes up to 100 points.",
+      "template_name_taken": "There is a checklist of that name already.",
+      "no_such_template": "That checklist is not there any more.",
+      "day_in_future": "That day has not come yet.",
+      "id_taken": "That did not work. Reload the page and try again.",
+      "inspection_done": "This inspection is done. Open it again first.",
+      "inspection_open": "This inspection is open already.",
+      "inspection_in_use": "A snag was raised from this inspection, so it stays.",
+      "points_unanswered": "Some points have not been looked at yet.",
+      "point_not_failed": "Only a point that failed becomes a snag. Save what was found first.",
+      "point_has_snag": "This point has a snag already.",
+      "no_such_point": "The inspection has changed since the page was loaded. Look at it again.",
+      "generic": "That did not work. Try again."
+    },
+    "starterName": "Before handover",
+    "starter": {
+      "doors_align": "Doors and shutters line up and close without rubbing",
+      "drawers_run": "Drawers and channels run smoothly and close fully",
+      "hardware_fixed": "Handles, hinges and locks are fixed tight",
+      "edges_banded": "Edges are banded, with no chips or gaps",
+      "surfaces_clean": "Laminate and painted surfaces are free of scratches and stains",
+      "lights_work": "Lights and fans work from their switches",
+      "sockets_work": "Sockets and appliance points work",
+      "paint_even": "Walls and ceilings are evenly painted, with touch-ups done",
+      "site_clean": "The site is cleaned and debris is removed",
+      "keys_manuals": "Keys, manuals and warranty cards are ready to hand over"
+    }
   }
 }

@@ -53,6 +53,15 @@ async function goodsChain(
   return { receipt, line, item, place };
 }
 
+/** An inspection of a project of its own. */
+async function inspection(ctx: Ctx, t: string, tag: string): Promise<string> {
+  return one(
+    ctx,
+    "INSERT INTO app.inspections(tenant_id,project_id,title,inspected_on) VALUES ($1,$2,'Before handover',current_date)",
+    [t, await siteProject(ctx, t, tag)],
+  );
+}
+
 /** A project of its own, for what happens on its site. */
 async function siteProject(ctx: Ctx, t: string, tag: string): Promise<string> {
   const some = Math.random().toString(36).slice(2, 8);
@@ -481,6 +490,18 @@ export const FIXTURES: Record<string, Builder> = {
       [t, order, item],
     );
   },
+  inspection_templates: (ctx, t, tag) =>
+    one(ctx, "INSERT INTO app.inspection_templates(tenant_id,name,points) VALUES ($1,$2,'[]'::jsonb)", [
+      t,
+      `Checklist ${tag} ${Math.random().toString(36).slice(2, 8)}`,
+    ]),
+  inspections: (ctx, t, tag) => inspection(ctx, t, tag),
+  inspection_points: async (ctx, t, tag) =>
+    one(
+      ctx,
+      "INSERT INTO app.inspection_points(tenant_id,inspection_id,position,point) VALUES ($1,$2,0,'Doors align')",
+      [t, await inspection(ctx, t, tag)],
+    ),
   site_items: async (ctx, t, tag) =>
     one(
       ctx,

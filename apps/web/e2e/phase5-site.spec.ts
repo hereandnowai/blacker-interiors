@@ -187,3 +187,80 @@ test("the owner raises a snag with a photo, fixes it, opens it again and closes 
   await page.getByRole("button", { name: "Close the issue" }).click();
   await expect(page.getByText("Closed", { exact: true })).toBeVisible();
 });
+
+/**
+ * Inspections (Phase 5 S8; P5-Q18). The manager keeps a checklist; an inspection is started from it and its
+ * points are ticked off; a point that fails becomes a snag; the inspection is done once every point was looked at.
+ */
+test("the owner keeps a checklist, inspects by it, and a failed point becomes a snag", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const NAME = `Inspected ${RUN}-${String(testInfo.retry)}`;
+  const CHECKLIST = `Kitchen check ${RUN}-${String(testInfo.retry)}`;
+  await signIn(page, USERS.admin);
+  await page.waitForURL(/\/t\/blacker$/);
+  await page.goto("/t/blacker/clients/new");
+  await page.getByLabel("Name", { exact: true }).fill(`${NAME} client`);
+  await page.getByLabel("Phone").fill(`91${RUN}8${String(testInfo.retry)}`);
+  await page.getByRole("button", { name: "Save client" }).click();
+  await page.getByRole("region", { name: "Projects" }).getByRole("link", { name: "Add a project" }).click();
+  await page.getByLabel("Project name").fill(`${NAME} project`);
+  await page.getByRole("button", { name: "Save project" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `${NAME} project` })).toBeVisible();
+  await page
+    .getByRole("region", { name: "Site", exact: true })
+    .getByRole("link", { name: "Open the site days" })
+    .click();
+  await page.getByRole("link", { name: "Inspections", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Inspections" })).toBeVisible();
+  await expect(page.getByText("No inspection has been started.")).toBeVisible();
+
+  // A checklist of the firm's own, two points.
+  const checklists = page.getByRole("region", { name: "Checklists" });
+  await checklists.getByText("Add a checklist", { exact: true }).click();
+  await checklists.getByLabel("Name of the checklist").fill(CHECKLIST);
+  await checklists.getByLabel("Points, one to a line").fill("Shutters line up\nHob is level");
+  await checklists.getByRole("button", { name: "Save the checklist" }).click();
+  await expect(checklists.getByText("The checklist is saved.")).toBeVisible();
+
+  const starting = page.getByRole("region", { name: "Start an inspection" });
+  await starting.getByLabel("Checklist").selectOption({ label: `${CHECKLIST} (2 points)` });
+  await starting.getByRole("button", { name: "Start the inspection" }).click();
+  await page.waitForURL(/\/site\/inspections\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1, name: CHECKLIST })).toBeVisible();
+  await expect(page.getByText("0 passed, 0 failed, 0 not applicable, 2 still to look at")).toBeVisible();
+
+  // It cannot be done before every point was looked at.
+  const next = page.getByRole("region", { name: "What next" });
+  await next.getByRole("button", { name: "The inspection is done" }).click();
+  await expect(next.getByRole("alert")).toContainText("Some points have not been looked at yet.");
+  const points = page.getByRole("region", { name: "The points" });
+  await points.getByRole("group", { name: "1. Shutters line up" }).getByLabel("Passes").check();
+  const hob = points.getByRole("group", { name: "2. Hob is level" });
+  await hob.getByLabel("Fails").check();
+  await hob.getByLabel("Note on point 2").fill("Tilts to the left");
+  await points.getByRole("button", { name: "Save what was found" }).click();
+  await expect(points.getByText("What was found is saved.")).toBeVisible();
+  await expect(page.getByText("1 passed, 1 failed, 0 not applicable, 0 still to look at")).toBeVisible();
+
+  // The point that failed becomes a snag on the project's list.
+  const failed = page.getByRole("region", { name: "Points that failed" });
+  await failed.getByRole("button", { name: "Raise a snag for: Hob is level" }).click();
+  await expect(failed.getByRole("link", { name: "Snag 1" })).toBeVisible();
+  await expect(failed.getByRole("button", { name: /^Raise a snag/ })).toHaveCount(0);
+  await expectNoA11yViolations(page, "inspection being filled in (en)");
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("heading", { level: 2, name: "البنود", exact: true })).toBeVisible();
+  await expectNoA11yViolations(page, "inspection being filled in (ar)");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+  await next.getByRole("button", { name: "The inspection is done" }).click();
+  await expect(page.getByText("Done", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save what was found" })).toHaveCount(0);
+  await failed.getByRole("link", { name: "Snag 1" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Snag 1: Hob is level" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Details" })).toContainText("Tilts to the left");
+});

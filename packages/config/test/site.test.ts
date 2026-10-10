@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   attendanceSchema,
+  inspectionAnswersSchema,
+  inspectionTemplateSchema,
   raiseSiteItemSchema,
   reopenSiteItemSchema,
   siteDaySchema,
   siteItemNoteSchema,
   siteItemSchema,
   siteLogSchema,
+  STARTER_INSPECTION_POINTS,
+  startInspectionSchema,
 } from "../src/index.js";
 
 const ok = (schema: { safeParse: (v: unknown) => { success: boolean } }, value: unknown): boolean =>
@@ -117,5 +121,67 @@ describe("a snag or an issue", () => {
     expect(reopenSiteItemSchema.parse({ reason: " A shade off " })).toEqual({ reason: "A shade off" });
     expect(ok(reopenSiteItemSchema, {})).toBe(false);
     expect(ok(reopenSiteItemSchema, { reason: " " })).toBe(false);
+  });
+});
+
+describe("an inspection", () => {
+  const ID = "4a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
+  it("starts from a checklist of points, the workspace's own or the starter", () => {
+    expect(inspectionTemplateSchema.parse({ name: " Kitchen ", points: [" Hob is level ", "Sink"] })).toEqual(
+      {
+        name: "Kitchen",
+        points: ["Hob is level", "Sink"],
+      },
+    );
+    for (const bad of [
+      {},
+      { name: "Kitchen", points: [] },
+      { name: " ", points: ["A"] },
+      { name: "Kitchen", points: [" "] },
+      { name: "Kitchen", points: Array.from({ length: 101 }, () => "A") },
+      { name: "Kitchen", points: ["x".repeat(301)] },
+    ])
+      expect(ok(inspectionTemplateSchema, bad), JSON.stringify(bad).slice(0, 80)).toBe(false);
+    expect(ok(startInspectionSchema, { templateId: "starter" })).toBe(true);
+    expect(
+      ok(startInspectionSchema, { id: ID, templateId: ID, inspectedOn: "2026-10-10", locale: "ar" }),
+    ).toBe(true);
+    expect(ok(startInspectionSchema, { templateId: "mine" })).toBe(false);
+    expect(ok(startInspectionSchema, { templateId: "starter", inspectedOn: "today" })).toBe(false);
+    expect(ok(startInspectionSchema, { templateId: "starter", locale: "fr" })).toBe(false);
+    expect(new Set(STARTER_INSPECTION_POINTS).size).toBe(STARTER_INSPECTION_POINTS.length);
+  });
+
+  it("keeps a finding per point: passes, fails, does not apply, or not looked at", () => {
+    expect(
+      inspectionAnswersSchema.parse({
+        notes: " ",
+        points: [
+          { id: ID, result: "fail", note: " Tilts " },
+          { id: ID.replace(/^4/, "5"), result: null },
+        ],
+      }),
+    ).toEqual({
+      notes: null,
+      points: [
+        { id: ID, result: "fail", note: "Tilts" },
+        { id: ID.replace(/^4/, "5"), result: null },
+      ],
+    });
+    expect(inspectionAnswersSchema.parse({ points: [] })).toEqual({ points: [] });
+    for (const bad of [
+      {},
+      { points: [{ id: ID, result: "maybe" }] },
+      { points: [{ id: "x", result: "pass" }] },
+      { points: [{ id: ID }] },
+      {
+        points: [
+          { id: ID, result: "pass" },
+          { id: ID, result: "fail" },
+        ],
+      },
+    ])
+      expect(ok(inspectionAnswersSchema, bad), JSON.stringify(bad)).toBe(false);
   });
 });

@@ -97,3 +97,74 @@ export type SiteItemInput = z.infer<typeof siteItemSchema>;
 /** What was done about it, when it is fixed or closed; and why, when it is opened again. */
 export const siteItemNoteSchema = z.object({ note: clearable(text(1000)) }).strict();
 export const reopenSiteItemSchema = z.object({ reason: text(1000) }).strict();
+
+/** What was found at a point of an inspection: it is as it should be, it is not, or it does not apply here. */
+export const INSPECTION_RESULTS = ["pass", "fail", "na"] as const;
+export type InspectionResult = (typeof INSPECTION_RESULTS)[number];
+export const INSPECTION_STATUSES = ["open", "done"] as const;
+export type InspectionStatus = (typeof INSPECTION_STATUSES)[number];
+export const INSPECTION_POINTS_MAX = 100;
+
+/** The points of a checklist, in order. */
+export const inspectionPointsSchema = z.array(text(300)).min(1).max(INSPECTION_POINTS_MAX);
+
+/** A checklist to inspect by, kept by the workspace. */
+export const inspectionTemplateSchema = z
+  .object({ name: text(120), points: inspectionPointsSchema })
+  .strict();
+export type InspectionTemplateInput = z.infer<typeof inspectionTemplateSchema>;
+
+/**
+ * An inspection as it is started: from one of the workspace's checklists by its id, or from the starter that
+ * comes with the program. The sender may choose its id, so that starting it twice starts one.
+ */
+export const startInspectionSchema = z
+  .object({
+    id: z.uuid().optional(),
+    templateId: z.union([z.uuid(), z.literal("starter")]),
+    inspectedOn: z.iso.date().optional(),
+    /** The language the starter's points are written in; the workspace's own unless given. */
+    locale: z.enum(["en", "ta", "hi", "ar"]).optional(),
+  })
+  .strict();
+export type StartInspectionInput = z.infer<typeof startInspectionSchema>;
+
+/** What was found at some points, and what is noted about the inspection as a whole. A point is listed once. */
+export const inspectionAnswersSchema = z
+  .object({
+    notes: clearable(text(2000)),
+    points: z
+      .array(
+        z
+          .object({
+            id: z.uuid(),
+            /** Null takes the finding away again. */
+            result: z.enum(INSPECTION_RESULTS).nullable(),
+            note: clearable(text(1000)),
+          })
+          .strict(),
+      )
+      .max(INSPECTION_POINTS_MAX)
+      .refine((points) => new Set(points.map((p) => p.id)).size === points.length, {
+        message: "A point is answered once",
+      }),
+  })
+  .strict();
+export type InspectionAnswersInput = z.infer<typeof inspectionAnswersSchema>;
+
+/**
+ * The checklist a workspace can inspect by before it has its own (P5-Q18): what is looked at before a handover.
+ * The points are translation keys under `inspections.starter`.
+ */
+export const STARTER_INSPECTION_POINTS = [
+  "doors_align",
+  "drawers_run",
+  "hardware_fixed",
+  "edges_banded",
+  "surfaces_clean",
+  "lights_work",
+  "sockets_work",
+  "paint_even",
+  "site_clean",
+  "keys_manuals",
+] as const;

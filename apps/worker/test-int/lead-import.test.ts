@@ -8,6 +8,7 @@ import {
 } from "@designos/db";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { NotCommittedYetError } from "../src/processors.js";
 import { dispatch, InvalidJobError } from "../src/worker.js";
 import { urls } from "./env.js";
 
@@ -89,6 +90,40 @@ describe("lead-import job", () => {
     ).rejects.toThrow();
     expect(await status(id)).toMatchObject({ status: "failed" });
     expect(await count("Worker retry")).toBe(0); // both rows were in the one batch that failed
+  });
+
+  it("waits for an import whose queueing is not committed yet, and is tried again while it is not queued", async () => {
+    // The API queues the job inside the transaction that marks the import as queued: a quick worker is here first.
+    const id = await db.withTenant(tenantId, (tx) =>
+      createLeadImport(tx, {
+        tenantId,
+        filename: "late.csv",
+        rows: [row(2, "Worker late")],
+        ignoredColumns: [],
+        userId: null,
+      }),
+    );
+    const run = dispatch({ db }, "lead-import", { tenantId, importId: id }, { lastAttempt: false });
+    await db.withTenant(tenantId, (tx) => queueLeadImport(tx, id));
+    expect(await run).toEqual({ status: "done", createdCount: 1 });
+    expect(await count("Worker late")).toBe(1);
+
+    const never = await db.withTenant(tenantId, (tx) =>
+      createLeadImport(tx, {
+        tenantId,
+        filename: "never.csv",
+        rows: [row(2, "Worker never")],
+        ignoredColumns: [],
+        userId: null,
+      }),
+    );
+    await expect(
+      dispatch({ db }, "lead-import", { tenantId, importId: never }, { lastAttempt: false }),
+    ).rejects.toBeInstanceOf(NotCommittedYetError);
+    expect(await dispatch({ db }, "lead-import", { tenantId, importId: never })).toMatchObject({
+      status: "preview",
+    });
+    expect(await count("Worker never")).toBe(0);
   });
 
   it("rejects a job without a workspace or an import, and ignores an import of another workspace", async () => {

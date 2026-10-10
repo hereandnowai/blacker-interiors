@@ -52,10 +52,13 @@ const toRow = (r: Raw): QuoteDocumentRow => ({
   updatedAt: r.updated_at,
 });
 
+/** A document still waiting after this long has lost its job (printing is given up long before): it is queued again. */
+export const QUOTE_DOCUMENT_STALE_SECONDS = 600;
+
 /**
  * Asks for a document. The same version, language and input as before is the same document: it is returned as it
- * is, except that one whose printing failed is put back in line. `queued` says whether the caller has to hand it to
- * the worker.
+ * is, except that one whose printing failed, or that has waited so long that its job must be lost, is put back in
+ * line. `queued` says whether the caller has to hand it to the worker.
  */
 export async function requestQuoteDocument(
   tx: TenantTx,
@@ -67,6 +70,7 @@ export async function requestQuoteDocument(
     locale: string;
     input: Record<string, unknown>;
     inputHash: string;
+    staleAfterSeconds?: number;
   },
 ): Promise<{ document: QuoteDocumentRow; queued: boolean }> {
   assertUuid(o.tenantId);
@@ -83,7 +87,9 @@ export async function requestQuoteDocument(
   const again = await tx.$queryRaw<Raw[]>`
     UPDATE app.quote_documents SET status = 'pending', error = NULL
      WHERE version_id = ${o.versionId}::uuid AND locale = ${o.locale} AND input_hash = ${o.inputHash}
-       AND status = 'failed'
+       AND (status = 'failed'
+            OR (status = 'pending'
+                AND updated_at <= now() - make_interval(secs => ${o.staleAfterSeconds ?? QUOTE_DOCUMENT_STALE_SECONDS}::int)))
     RETURNING *`;
   if (again[0]) return { document: toRow(again[0]), queued: true };
   const found = await tx.$queryRaw<Raw[]>`

@@ -6,6 +6,7 @@ import pg from "pg";
 import { extractText, getDocumentProxy } from "unpdf";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { countPdfPages, createChromiumPrinter, type PdfPrinter } from "../src/pdf-printer.js";
+import { NotCommittedYetError } from "../src/processors.js";
 import { dispatch, InvalidJobError } from "../src/worker.js";
 import { urls } from "./env.js";
 
@@ -302,6 +303,35 @@ describe("quote-pdf", () => {
     expect((await row(other))?.error).toBe("The worker has no object store or no printer");
     // Nothing of these was stored.
     expect(store.keys().filter((key) => key.includes(id) || key.includes(other))).toEqual([]);
+  });
+
+  it("waits for a document whose row is not committed yet, and is tried again while it is missing", async () => {
+    // The API queues the job inside the transaction that makes the row: a quick worker is here first.
+    const late = randomUUID();
+    const input = { document: document({ notes: "Late." }), logo: null };
+    const arrives = new Promise<void>((resolve, reject) => {
+      setTimeout(() => {
+        pool
+          .query(
+            "INSERT INTO app.quote_documents(id,tenant_id,quote_id,version_id,locale,input,input_hash) VALUES ($1,$2,$3,$4,'en',$5::jsonb,$6)",
+            [late, tenantId, quoteId, versionId, JSON.stringify(input), sha(Buffer.from(late))],
+          )
+          .then(() => {
+            resolve();
+          }, reject);
+      }, 50);
+    });
+    expect(await print(late, { lastAttempt: false })).toMatchObject({ status: "printed" });
+    await arrives;
+    expect((await row(late))?.status).toBe("ready");
+    // Still missing after a moment: the queue tries again; the last attempt takes it that nothing is coming.
+    const never = randomUUID();
+    await expect(print(never, { lastAttempt: false })).rejects.toBeInstanceOf(NotCommittedYetError);
+    expect(await print(never)).toEqual({ status: "skipped" });
+    // One that was printed already is not waited for.
+    const began = Date.now();
+    expect(await print(late, { lastAttempt: false })).toEqual({ status: "skipped" });
+    expect(Date.now() - began).toBeLessThan(250);
   });
 
   it("does nothing for a document that is not there, and refuses a job that does not say which", async () => {

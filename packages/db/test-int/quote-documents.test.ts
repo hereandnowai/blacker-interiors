@@ -151,6 +151,25 @@ describe("quote documents", () => {
     });
   });
 
+  it("are queued again when they have waited so long that their job must be lost", async () => {
+    const { document } = await ask(T1, "ar", hash("e"));
+    // Asked again a moment later: still the same one, still in line.
+    expect(await ask(T1, "ar", hash("e"))).toMatchObject({ queued: false, document: { id: document.id } });
+    const again = await db.withTenant(T1, (tx) =>
+      requestQuoteDocument(tx, {
+        tenantId: T1,
+        userId: null,
+        quoteId: quote,
+        versionId: version,
+        locale: "ar",
+        input: { n: 1 },
+        inputHash: hash("e"),
+        staleAfterSeconds: 0,
+      }),
+    );
+    expect(again).toMatchObject({ queued: true, document: { id: document.id, status: "pending" } });
+  });
+
   it("go with their version", async () => {
     await pool.query("DELETE FROM app.quote_versions WHERE id=$1", [version]);
     const left = await pool.query("SELECT count(*)::int AS n FROM app.quote_documents WHERE tenant_id=$1", [

@@ -8,6 +8,7 @@ import {
   failQuoteDocument,
   finishNotificationEmail,
   finishQuoteDocument,
+  getQuoteDocument,
   quoteDocumentKey,
   quoteDocumentToPrint,
   finishNotificationPush,
@@ -51,6 +52,28 @@ export interface Deps {
   pdf?: PdfPrinter | null;
   /** Things an operator should see, such as the shared allowance running low. */
   warn?: (details: Record<string, unknown>, message: string) => void;
+}
+
+/**
+ * The API queues a job inside the transaction that writes what the job is about, so that a queue that cannot take
+ * the job leaves nothing behind. A quick worker can therefore be here before that transaction is committed, and
+ * find nothing to do. So what is not there yet is looked for once more after a moment; if it is still missing the
+ * job fails and the queue tries it again, and only the last attempt takes it that nothing is coming.
+ */
+export class NotCommittedYetError extends Error {}
+const COMMIT_WAIT_MS = 300;
+
+async function onceCommitted<T>(
+  look: () => Promise<T>,
+  missing: (found: T) => boolean,
+  o: { lastAttempt: boolean; what: string },
+): Promise<T> {
+  const first = await look();
+  if (!missing(first)) return first;
+  await new Promise((resolve) => setTimeout(resolve, COMMIT_WAIT_MS));
+  const second = await look();
+  if (!missing(second) || o.lastAttempt) return second;
+  throw new NotCommittedYetError(`${o.what} is not there (yet)`);
 }
 
 export interface NoopResult {
@@ -135,11 +158,17 @@ export function leadImport(
   data: JobData<"lead-import">,
   meta: { lastAttempt: boolean },
 ): Promise<LeadImportRun> {
-  return runLeadImport(deps.db, {
-    tenantId: data.tenantId,
-    importId: data.importId,
-    lastAttempt: meta.lastAttempt,
-  });
+  // An import that is not queued (yet) is left alone by the run, so looking again is asking again.
+  return onceCommitted(
+    () =>
+      runLeadImport(deps.db, {
+        tenantId: data.tenantId,
+        importId: data.importId,
+        lastAttempt: meta.lastAttempt,
+      }),
+    (run) => run.status === "not_found" || run.status === "preview",
+    { lastAttempt: meta.lastAttempt, what: "The queued import" },
+  );
 }
 
 export interface NotificationEmailsResult {
@@ -431,7 +460,16 @@ export async function quotePdf(
   data: JobData<"quote-pdf">,
   meta: { lastAttempt: boolean },
 ): Promise<QuotePdfResult> {
-  const waiting = await deps.db.withTenant(data.tenantId, (tx) => quoteDocumentToPrint(tx, data.documentId));
+  // A document that is there but not waiting was printed already; one that is not there at all may be on its way.
+  const { waiting } = await onceCommitted(
+    () =>
+      deps.db.withTenant(data.tenantId, async (tx) => {
+        const waiting = await quoteDocumentToPrint(tx, data.documentId);
+        return { waiting, known: waiting !== null || (await getQuoteDocument(tx, data.documentId)) !== null };
+      }),
+    (found) => !found.known,
+    { lastAttempt: meta.lastAttempt, what: "The document to print" },
+  );
   if (!waiting) return { status: "skipped" };
   try {
     const { storage, pdf } = deps;

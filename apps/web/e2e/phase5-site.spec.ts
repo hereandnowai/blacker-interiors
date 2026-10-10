@@ -218,10 +218,14 @@ test("the owner keeps a checklist, inspects by it, and a failed point becomes a 
 
   // A checklist of the firm's own, two points.
   const checklists = page.getByRole("region", { name: "Checklists" });
-  await checklists.getByText("Add a checklist", { exact: true }).click();
-  await checklists.getByLabel("Name of the checklist").fill(CHECKLIST);
-  await checklists.getByLabel("Points, one to a line").fill("Shutters line up\nHob is level");
-  await checklists.getByRole("button", { name: "Save the checklist" }).click();
+  // The form for a new checklist: checklists made before each have a form of their own with the same labels.
+  const adding = checklists
+    .locator("details")
+    .filter({ has: page.getByText("Add a checklist", { exact: true }) });
+  await adding.getByText("Add a checklist", { exact: true }).click();
+  await adding.getByLabel("Name of the checklist").fill(CHECKLIST);
+  await adding.getByLabel("Points, one to a line").fill("Shutters line up\nHob is level");
+  await adding.getByRole("button", { name: "Save the checklist" }).click();
   await expect(checklists.getByText("The checklist is saved.")).toBeVisible();
 
   const starting = page.getByRole("region", { name: "Start an inspection" });
@@ -351,10 +355,14 @@ test("the owner works on site without a signal, and it all arrives when the sign
   // An inspection is started at the office, with a signal; its points are looked at on site.
   await page.getByRole("link", { name: "Inspections", exact: true }).click();
   const checklists = page.getByRole("region", { name: "Checklists" });
-  await checklists.getByText("Add a checklist", { exact: true }).click();
-  await checklists.getByLabel("Name of the checklist").fill(CHECKLIST);
-  await checklists.getByLabel("Points, one to a line").fill("Shutters line up\nHob is level");
-  await checklists.getByRole("button", { name: "Save the checklist" }).click();
+  // The form for a new checklist: checklists made before each have a form of their own with the same labels.
+  const adding = checklists
+    .locator("details")
+    .filter({ has: page.getByText("Add a checklist", { exact: true }) });
+  await adding.getByText("Add a checklist", { exact: true }).click();
+  await adding.getByLabel("Name of the checklist").fill(CHECKLIST);
+  await adding.getByLabel("Points, one to a line").fill("Shutters line up\nHob is level");
+  await adding.getByRole("button", { name: "Save the checklist" }).click();
   await expect(checklists.getByText("The checklist is saved.")).toBeVisible();
   const starting = page.getByRole("region", { name: "Start an inspection" });
   await starting.getByLabel("Checklist").selectOption({ label: `${CHECKLIST} (2 points)` });

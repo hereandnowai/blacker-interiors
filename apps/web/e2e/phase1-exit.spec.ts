@@ -8,6 +8,9 @@ import { expectNoA11yViolations, signIn, USERS } from "./helpers";
  */
 const RUN = String(Date.now()).slice(-6);
 
+// The last test works on the project the first one makes, so a retry must run them again together.
+test.describe.configure({ mode: "serial" });
+
 interface Workspace {
   slug: string;
   user: string;
@@ -192,6 +195,7 @@ test("a designer sees a project only once they are on its team, and can log work
   await signIn(page, USERS.sales);
   await page.goto(`/t/blacker/projects?q=${encodeURIComponent(`Besant Nagar interiors ${RUN}`)}`);
   await page.getByRole("link", { name: `Besant Nagar interiors ${RUN}` }).click();
+  await page.waitForURL(/\/projects\/[0-9a-f-]{36}$/); // the click returns before the project page has opened
   const projectUrl = page.url();
   const team = page.getByRole("region", { name: "Team" });
   await team.getByText("Add someone to the team").click();

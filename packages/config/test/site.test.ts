@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { attendanceSchema, siteDaySchema, siteLogSchema } from "../src/index.js";
+import {
+  attendanceSchema,
+  raiseSiteItemSchema,
+  reopenSiteItemSchema,
+  siteDaySchema,
+  siteItemNoteSchema,
+  siteItemSchema,
+  siteLogSchema,
+} from "../src/index.js";
 
 const ok = (schema: { safeParse: (v: unknown) => { success: boolean } }, value: unknown): boolean =>
   schema.safeParse(value).success;
@@ -63,5 +71,51 @@ describe("a day's attendance", () => {
       { workers: Array.from({ length: 201 }, (_, i) => ({ ...worker, name: `Worker ${String(i)}` })) },
     ])
       expect(ok(attendanceSchema, bad), JSON.stringify(bad).slice(0, 100)).toBe(false);
+  });
+});
+
+describe("a snag or an issue", () => {
+  const ID = "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
+  it("is raised with what it is, and may say where, how pressing, who deals with it and by when", () => {
+    expect(raiseSiteItemSchema.parse({ kind: "snag", title: " Door scratched " })).toEqual({
+      kind: "snag",
+      title: "Door scratched",
+      priority: "normal",
+    });
+    expect(
+      raiseSiteItemSchema.parse({
+        id: ID,
+        kind: "issue",
+        title: "Tile not chosen",
+        details: " ",
+        location: "Kitchen",
+        priority: "high",
+        assignedTo: "Client",
+        dueOn: "2026-10-20",
+      }),
+    ).toMatchObject({ id: ID, details: null, location: "Kitchen", priority: "high", dueOn: "2026-10-20" });
+    for (const bad of [
+      {},
+      { kind: "snag" },
+      { kind: "defect", title: "Door" },
+      { kind: "snag", title: " " },
+      { kind: "snag", title: "Door", priority: "urgent" },
+      { kind: "snag", title: "Door", dueOn: "soon" },
+      { kind: "snag", title: "Door", id: "x" },
+      { kind: "snag", title: "Door", status: "closed" },
+    ])
+      expect(ok(raiseSiteItemSchema, bad), JSON.stringify(bad)).toBe(false);
+  });
+
+  it("is changed without its kind, and moved with a note or a reason", () => {
+    expect(siteItemSchema.parse({ title: "Door" })).toEqual({ title: "Door", priority: "normal" });
+    expect(ok(siteItemSchema, { title: "Door", kind: "issue" })).toBe(false);
+    expect(siteItemNoteSchema.parse({})).toEqual({});
+    expect(siteItemNoteSchema.parse({ note: " " })).toEqual({ note: null });
+    expect(ok(siteItemNoteSchema, { note: "x".repeat(1001) })).toBe(false);
+    expect(reopenSiteItemSchema.parse({ reason: " A shade off " })).toEqual({ reason: "A shade off" });
+    expect(ok(reopenSiteItemSchema, {})).toBe(false);
+    expect(ok(reopenSiteItemSchema, { reason: " " })).toBe(false);
   });
 });

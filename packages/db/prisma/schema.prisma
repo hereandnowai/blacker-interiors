@@ -1019,6 +1019,7 @@ model projects {
   rfqs              rfqs[]
   schedule_tasks    schedule_tasks[]
   site_attendance   site_attendance[]
+  site_items        site_items[]
   site_logs         site_logs[]
   stock_locations   stock_locations?
   stock_movements   stock_movements[]
@@ -1584,6 +1585,41 @@ model site_attendance {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model site_items {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id     String    @db.Uuid
+  project_id    String    @db.Uuid
+  kind          String
+  seq           Int
+  title         String
+  details       String?
+  location      String?
+  priority      String    @default("normal")
+  assigned_to   String?
+  due_on        DateTime? @db.Date
+  status        String    @default("open")
+  fixed_at      DateTime? @db.Timestamptz(6)
+  fixed_by      String?   @db.Uuid
+  fix_note      String?
+  closed_at     DateTime? @db.Timestamptz(6)
+  closed_by     String?   @db.Uuid
+  close_note    String?
+  reopened_at   DateTime? @db.Timestamptz(6)
+  reopen_reason String?
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+  created_by    String?   @db.Uuid
+  tenants       tenants   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects      projects  @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, project_id, kind, seq])
+  @@index([tenant_id, project_id, kind, status], map: "site_items_project_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model site_logs {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id  String   @db.Uuid
@@ -1925,6 +1961,7 @@ model tenants {
   schedule_tasks                   schedule_tasks[]
   schedule_templates               schedule_templates[]
   site_attendance                  site_attendance[]
+  site_items                       site_items[]
   site_logs                        site_logs[]
   stock_locations                  stock_locations[]
   stock_movements                  stock_movements[]

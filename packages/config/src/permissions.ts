@@ -80,10 +80,12 @@ export const PERMISSIONS = [
   "schedule.read",
   "schedule.manage",
   "schedule.progress",
-  // Work on site (Phase 5, P5-Q11). `site.read` shows a project's daily logs, photos and attendance;
-  // `site.write` writes them (the site supervisor and the project manager).
+  // Work on site (Phase 5, P5-Q11). `site.read` shows a project's daily logs, photos, attendance, snags and
+  // issues; `site.write` writes them (the site supervisor and the project manager).
   "site.read",
   "site.write",
+  // `site.manage` inspects: it closes a snag or an issue that was dealt with, or opens it again.
+  "site.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -212,6 +214,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "schedule.progress",
     "site.read",
     "site.write",
+    "site.manage",
   ],
   // The site supervisor sees what is in stock, to know what can be sent to the site, but not the catalogue's
   // prices; and where the factory stands with what the site is waiting for.

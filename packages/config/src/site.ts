@@ -58,3 +58,42 @@ export const attendanceSchema = z
   })
   .strict();
 export type AttendanceInput = z.infer<typeof attendanceSchema>;
+
+/** A snag is put right before handover; an issue stands in the way of the work. */
+export const SITE_ITEM_KINDS = ["snag", "issue"] as const;
+export type SiteItemKind = (typeof SITE_ITEM_KINDS)[number];
+/** Open; fixed by whoever is on site (a snag only); closed by whoever inspects. */
+export const SITE_ITEM_STATUSES = ["open", "fixed", "closed"] as const;
+export type SiteItemStatus = (typeof SITE_ITEM_STATUSES)[number];
+export const SITE_ITEM_PRIORITIES = ["low", "normal", "high"] as const;
+export type SiteItemPriority = (typeof SITE_ITEM_PRIORITIES)[number];
+/** How many photos a snag or an issue carries. */
+export const SITE_ITEM_PHOTOS_MAX = 10;
+
+const itemFields = {
+  title: text(200),
+  details: clearable(text(2000)),
+  /** The room or place, in words. */
+  location: clearable(text(120)),
+  priority: z.enum(SITE_ITEM_PRIORITIES).default("normal"),
+  /** Who is to deal with it, in words: a person or a trade. */
+  assignedTo: clearable(text(120)),
+  dueOn: z.iso.date().nullable().optional(),
+};
+
+/**
+ * A snag or an issue as it is raised. The sender may choose its id: raising the same one again then changes
+ * nothing, which is what a phone that was without a signal relies on.
+ */
+export const raiseSiteItemSchema = z
+  .object({ id: z.uuid().optional(), kind: z.enum(SITE_ITEM_KINDS), ...itemFields })
+  .strict();
+export type RaiseSiteItemInput = z.infer<typeof raiseSiteItemSchema>;
+
+/** A snag or an issue as it is changed while it is not closed. Its kind stays. */
+export const siteItemSchema = z.object(itemFields).strict();
+export type SiteItemInput = z.infer<typeof siteItemSchema>;
+
+/** What was done about it, when it is fixed or closed; and why, when it is opened again. */
+export const siteItemNoteSchema = z.object({ note: clearable(text(1000)) }).strict();
+export const reopenSiteItemSchema = z.object({ reason: text(1000) }).strict();

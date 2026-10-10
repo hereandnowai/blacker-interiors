@@ -3,7 +3,12 @@
  * may be attached, how large, and how a file is recognised. A file is what its first bytes say it is, never what
  * its name or the browser claims.
  */
-export const ATTACHMENT_KINDS = ["contract_signed_copy", "payment_proof", "site_photo"] as const;
+export const ATTACHMENT_KINDS = [
+  "contract_signed_copy",
+  "payment_proof",
+  "site_photo",
+  "site_item_photo",
+] as const;
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 
 export const UPLOAD_TYPES = ["application/pdf", "image/jpeg", "image/png"] as const;

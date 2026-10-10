@@ -123,6 +123,7 @@ code on what is already there. No outside service is called by anything in this 
 | P5-Q28 | How does the plan follow what happens? | A task is planned from the day it really started, and ends on the day it really finished; what waits for it moves with it, in working days (your working days and holidays from Settings). The agreed plan (baseline) is taken once, with "Agree the plan", and never changes; tasks added later have no agreed dates. "Late" means not finished and past its planned last day. |
 | P5-Q29 | The daily site log. | One log per project and day: what was done, what stood in the way, the plan for the next day, and up to 20 photos. Whoever is on site (site supervisor, project manager) writes it; writing it again changes it, and the audit log keeps what was said before. A day to come cannot be written. Everyone on the project reads it. |
 | P5-Q30 | Who sees the daily rates on the attendance sheet? | Only those who write the sheet (site supervisor, project manager, owner). Everyone else on the project sees who worked, not what they are paid. |
+| P5-Q31 | Snags and issues. | A snag is something not right in the work: whoever is on site raises it and marks it fixed; the project manager (or the owner) closes it after checking, or opens it again with the reason. An issue stands in the way of the work: it is raised and closed. Both have a priority, a place, who deals with it (in words), a day it is to be done by, and up to 10 photos. They are numbered per project ("Snag 3"). |
 
 ## 6. What I need from you during the phase
 
@@ -256,3 +257,10 @@ code on what is already there. No outside service is called by anything in this 
   the same thing twice changes nothing: that is what the offline slice relies on. Migration `0048_site.sql`;
   permissions `site.read` and `site.write`; photos are attachments of kind `site_photo`; no new dependency.
   Not in this part: video (P5-Q13), snags, issues, inspections, change requests, visits and the handover pack.
+- 2026-10-10, S8 part 2, snags and issues (done in code): from a project's Site page, **Snags and issues**.
+  A snag or an issue is raised with what it is, where, how pressing, who deals with it and by when, and carries
+  photos. A snag goes from open to fixed (whoever is on site) to closed (whoever inspects), and can be opened
+  again with the reason; an issue is closed when it no longer stands in the way (P5-Q31). The list shows what is
+  open first, with what is late. A new one carries an id made by the sender, so a form or a phone that sends it
+  twice raises it once. Migration `0049_site_items.sql`; new permission `site.manage` (project manager, owner);
+  photos are attachments of kind `site_item_photo`; no new dependency.

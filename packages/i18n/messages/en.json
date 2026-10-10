@@ -3292,5 +3292,117 @@
       "day_in_future": "That day has not come yet.",
       "generic": "That did not work. Try again."
     }
+  },
+  "siteItems": {
+    "title": "Snags and issues",
+    "backToSite": "Back to the site days",
+    "back": "Back to snags and issues",
+    "openFromSite": "Snags and issues",
+    "kinds": {
+      "label": "Snags or issues",
+      "snag": "Snags ({open} to deal with)",
+      "issue": "Issues ({open} open)"
+    },
+    "counts": {
+      "open": "{count, plural, one {# open} other {# open}}",
+      "fixed": "{count, plural, one {# fixed, to be checked} other {# fixed, to be checked}}",
+      "closed": "{count, plural, one {# closed} other {# closed}}"
+    },
+    "empty": {
+      "snag": "No snag has been raised.",
+      "issue": "No issue has been raised."
+    },
+    "caption": {
+      "snag": "Snags",
+      "issue": "Issues"
+    },
+    "columns": {
+      "snag": "Snag",
+      "issue": "Issue"
+    },
+    "numbered": {
+      "snag": "Snag {number}",
+      "issue": "Issue {number}"
+    },
+    "statuses": {
+      "open": "Open",
+      "fixed": "Fixed, to be checked",
+      "closed": "Closed"
+    },
+    "priorities": {
+      "low": "Low",
+      "normal": "Normal",
+      "high": "High"
+    },
+    "late": "Late",
+    "photoCount": "{count, plural, one {# photo} other {# photos}}",
+    "raise": {
+      "snag": "Raise a snag",
+      "issue": "Raise an issue"
+    },
+    "save": "Save the changes",
+    "change": "Change it",
+    "details": "Details",
+    "someone": "someone",
+    "fields": {
+      "title": {
+        "snag": "What is not right",
+        "issue": "What stands in the way"
+      },
+      "details": "More about it",
+      "location": "Where",
+      "priority": "How pressing",
+      "assignedTo": "Who deals with it",
+      "dueOn": "To be done by"
+    },
+    "steps": {
+      "title": "What next",
+      "fix": "Mark as fixed",
+      "fixNote": "What was done (optional)",
+      "close": {
+        "snag": "Close the snag",
+        "issue": "Close the issue"
+      },
+      "closeNote": "What was found (optional)",
+      "reopen": "Open it again",
+      "reopenReason": "Why it is opened again",
+      "reopenYes": "Yes, open it again"
+    },
+    "photos": {
+      "title": "Photos",
+      "saved": "The photos were added.",
+      "none": "No photos.",
+      "alt": "Photo: {name}",
+      "remove": "Remove",
+      "removeNamed": "Remove the photo {name}",
+      "choose": "Photos to add",
+      "add": "Add the photos",
+      "working": "Making the photos smaller…",
+      "problems": {
+        "none": "Choose at least one photo.",
+        "too_large": "One of the photos is too large. A photo is at most 10 MB.",
+        "file_kind": "One of the files is not a photo. A photo is a JPEG or a PNG.",
+        "file_missing": "One of the files was empty.",
+        "too_many_files": "It carries at most 10 photos.",
+        "storage_unavailable": "The photos cannot be kept right now. Try again in a moment.",
+        "site_item_wrong_state": "It is closed: open it again to add photos.",
+        "generic": "The photos could not be added. Try again."
+      }
+    },
+    "history": {
+      "title": "History",
+      "raised": "Raised by {name} on {date}.",
+      "reopened": "Opened again: {reason}",
+      "fixed": "Marked as fixed by {name} on {date}.",
+      "closed": "Closed by {name} on {date}."
+    },
+    "errors": {
+      "title": "Say what it is.",
+      "date": "That is not a date.",
+      "reason": "Say why it is opened again.",
+      "id_taken": "That did not work. Reload the page and try again.",
+      "site_item_wrong_state": "It has moved on since the page was loaded. Look at it again.",
+      "generic": "That did not work. Try again."
+    }
   }
 }

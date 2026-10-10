@@ -418,3 +418,12 @@ export {
   type AttendanceRow,
   type SiteLogRow,
 } from "./site.js";
+export {
+  countSiteItems,
+  findSiteItems,
+  moveSiteItem,
+  raiseSiteItem,
+  updateSiteItem,
+  type SiteItemRow,
+  type SiteItemWrite,
+} from "./site-items.js";

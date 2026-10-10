@@ -481,6 +481,12 @@ export const FIXTURES: Record<string, Builder> = {
       [t, order, item],
     );
   },
+  site_items: async (ctx, t, tag) =>
+    one(
+      ctx,
+      "INSERT INTO app.site_items(tenant_id,project_id,kind,seq,title) VALUES ($1,$2,'snag',1,'Door scratched')",
+      [t, await siteProject(ctx, t, tag)],
+    ),
   site_logs: async (ctx, t, tag) =>
     one(
       ctx,

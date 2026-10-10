@@ -64,6 +64,7 @@ export default async function SitePage({
   const back = `/t/${slug}/projects/${id}`;
   const base = `${back}/site`;
   const t = await getTranslations("site");
+  const ti = await getTranslations("siteItems");
   const locale = (await getLocale()) as Locale;
   const me = await getMe(slug, base);
   if (!me.permissions.includes("site.read")) forbidden();
@@ -113,7 +114,15 @@ export default async function SitePage({
       >
         {t("back")}
       </Link>
-      <PageHeader title={t("title")} description={day.project.name} />
+      <PageHeader
+        title={t("title")}
+        description={day.project.name}
+        actions={
+          <Link href={`${base}/items`} className={buttonClass("secondary")}>
+            {ti("openFromSite")}
+          </Link>
+        }
+      />
       <form key={date} method="get" className="mb-6 flex flex-wrap items-end gap-3">
         <Field label={t("day")} htmlFor="site-date">
           <input

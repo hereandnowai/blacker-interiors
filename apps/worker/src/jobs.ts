@@ -35,6 +35,11 @@ export const jobSchemas = {
    * carries no tenant; each workspace's "today" is its own.
    */
   "quote-expiry": z.object({}),
+  /**
+   * Reminds those who bill of invoices that fall due in three days, today, or have been due for another week, in
+   * every workspace (Phase 4 S7). Runs on a schedule and carries no tenant; each workspace's "today" is its own.
+   */
+  "invoice-reminders": z.object({}),
   /** Prints a quote's PDF that the API has put together and queued, and stores it (Phase 2 S8). */
   "quote-pdf": tenantEnvelope.extend({ documentId: uuid }),
   /** Prints a document other than a quote (a contract) that the API has put together and queued (Phase 4 S3). */
@@ -49,6 +54,7 @@ export const RECURRING_JOBS = [
   { name: "notification-emails", everyMs: 60_000, data: {} },
   { name: "notification-pushes", everyMs: 60_000, data: {} },
   { name: "quote-expiry", everyMs: 900_000, data: {} },
+  { name: "invoice-reminders", everyMs: 900_000, data: {} },
 ] as const satisfies readonly {
   name: keyof typeof jobSchemas;
   everyMs: number;

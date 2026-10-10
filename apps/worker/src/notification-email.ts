@@ -45,6 +45,7 @@ const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
 export function notificationUrl(publicUrl: string, job: NotificationDelivery): string {
   const base = `${publicUrl.replace(/\/+$/, "")}/t/${encodeURIComponent(job.workspace.slug)}`;
   if (job.quoteId) return `${base}/quotes/${job.quoteId}`;
+  if (job.invoiceId) return `${base}/invoices/${job.invoiceId}`;
   if (job.projectId) return `${base}/projects/${job.projectId}`;
   if (job.leadId) return `${base}/leads/${job.leadId}`;
   return `${base}/notifications`;
@@ -73,6 +74,14 @@ export function renderNotificationEmail(job: NotificationDelivery, o: { publicUr
   if (job.kind === "quota_warning") {
     const key = (QUOTA_TEXT as Record<string, keyof typeof m.quota | undefined>)[job.subject] ?? "other";
     body = fill(m.quota[key], { used: String(job.used ?? 0), cap: String(job.cap ?? 0) });
+  } else if (job.kind === "invoice_due") {
+    // The due date is a day of the calendar, written the reader's way.
+    const date = job.dueDate
+      ? new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium", timeZone: "UTC" }).format(
+          new Date(`${job.dueDate}T00:00:00Z`),
+        )
+      : "";
+    body = fill(m.invoiceDue[job.stage ?? "today"], { ...values, date });
   } else if (job.kind === "quote_decided") {
     const note = job.note ? ` ${fill(m.quoteDecision.note, { note: oneLine(job.note) })}` : "";
     body = `${fill(m.quoteDecision[job.decision === "returned" ? "returned" : "approved"], values)}${note}`;

@@ -16,6 +16,7 @@ import {
   getQuoteDocument,
   quoteDocumentKey,
   quoteDocumentToPrint,
+  raiseInvoiceReminders,
   finishNotificationPush,
   notifyQuotaWarning,
   raiseReminders,
@@ -450,6 +451,39 @@ export async function quoteExpiry(deps: Deps): Promise<QuoteExpiryResult> {
     }
   }
   if (failed.length > 0) throw new Error(`quote-expiry failed for ${String(failed.length)} workspace(s)`);
+  return result;
+}
+
+export interface InvoiceRemindersResult {
+  tenants: number;
+  /** Notifications written: one per invoice that is due and per person who bills. */
+  reminded: number;
+}
+
+/**
+ * Reminds staff of invoices that are about to fall due, fall due today, or are overdue (PRD M10, P4-Q12). Each
+ * workspace is taken on its own day; one that fails does not hold up the others, and the job fails at the end so
+ * that the queue tries again (an invoice is reminded of once a day, so trying again writes nothing twice).
+ */
+export async function invoiceReminders(deps: Deps): Promise<InvoiceRemindersResult> {
+  const tenants = await deps.db.asPlatform("invoice reminders: list live workspaces", (tx) =>
+    tx.tenants.findMany({
+      where: { status: { in: ["trial", "active"] } },
+      select: { id: true, timezone: true },
+    }),
+  );
+  const result: InvoiceRemindersResult = { tenants: tenants.length, reminded: 0 };
+  const failed: string[] = [];
+  for (const tenant of tenants) {
+    try {
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: tenant.timezone }).format(new Date());
+      result.reminded += await deps.db.withTenant(tenant.id, (tx) => raiseInvoiceReminders(tx, today));
+    } catch {
+      failed.push(tenant.id);
+    }
+  }
+  if (failed.length > 0)
+    throw new Error(`invoice-reminders failed for ${String(failed.length)} workspace(s)`);
   return result;
 }
 

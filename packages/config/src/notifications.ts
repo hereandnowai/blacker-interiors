@@ -15,6 +15,8 @@ export const NOTIFICATION_KINDS = [
   "quote_approval_requested",
   /** A quote this person sent for approval was approved, or sent back to draft. */
   "quote_decided",
+  /** An invoice is about to fall due, falls due today, or has been due for another week (to those who bill). */
+  "invoice_due",
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

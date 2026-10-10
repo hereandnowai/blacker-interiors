@@ -57,6 +57,7 @@ const KINDS = [
   "quota_warning",
   "quote_approval_requested",
   "quote_decided",
+  "invoice_due",
 ];
 
 /**

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ContractValue, InvoiceDetails } from "@designos/config";
 import { createDb } from "../src/client.js";
 import { cancelInvoice, createInvoice, deleteInvoice, findInvoices, issueInvoice } from "../src/invoices.js";
+import { raiseInvoiceReminders } from "../src/notifications.js";
 import { urls } from "./env.js";
 
 const pool = new pg.Pool({ connectionString: urls.platform, max: 2 });
@@ -228,5 +229,78 @@ describe("invoices", () => {
     await expect(pool.query("DELETE FROM app.contracts WHERE id=$1", [contract])).rejects.toThrow(
       /foreign key/,
     );
+  });
+});
+
+describe("reminders that an invoice is due", () => {
+  it("go to those who bill three days ahead, on the day and every week after, once a day, while something is due", async () => {
+    // Two people of the workspace: one who bills, one who does not.
+    const person = async (email: string, role: string): Promise<string> => {
+      const user = await one("INSERT INTO platform.users(email, display_name) VALUES ($1,$1)", [email]);
+      const roleId = (
+        await pool.query(
+          "INSERT INTO app.roles(tenant_id,key,name,is_system) VALUES ($1,$2,$2,false) ON CONFLICT (tenant_id,key) DO UPDATE SET name=EXCLUDED.name RETURNING id",
+          [T1, role],
+        )
+      ).rows[0].id as string;
+      await pool.query(
+        "INSERT INTO app.memberships(tenant_id,user_id,role_id,status) VALUES ($1,$2,$3,'active')",
+        [T1, user, roleId],
+      );
+      return user;
+    };
+    const tag = randomUUID().slice(0, 6);
+    const biller = await person(`biller-${tag}@inv.example`, "bills");
+    await person(`reader-${tag}@inv.example`, "reads");
+    await pool.query(
+      "INSERT INTO app.role_permissions(tenant_id,role_id,permission) SELECT $1, id, 'invoices.write' FROM app.roles WHERE tenant_id=$1 AND key='bills'",
+      [T1],
+    );
+    // The invoices issued above stay out of this: only one, due on 2026-12-10, is watched.
+    await pool.query("UPDATE app.invoices SET due_date = NULL WHERE tenant_id=$1 AND status <> 'draft'", [
+      T1,
+    ]);
+    const id = (await raise(9))?.id ?? "";
+    await db.withTenant(T1, (tx) =>
+      issueInvoice(tx, {
+        tenantId: T1,
+        id,
+        userId: null,
+        period: "26-27",
+        number: (n) => `INV/26-27/9${String(n).padStart(3, "0")}`,
+        issueDate: "2026-12-01",
+        dueDate: "2026-12-10",
+        details: DETAILS,
+        notes: null,
+      }),
+    );
+    const remind = (today: string) => db.withTenant(T1, (tx) => raiseInvoiceReminders(tx, today));
+    const told = async () =>
+      (
+        await pool.query(
+          "SELECT user_id, detail->>'stage' AS stage, subject FROM app.notifications WHERE tenant_id=$1 AND kind='invoice_due' AND detail->>'invoiceId'=$2 ORDER BY created_at",
+          [T1, id],
+        )
+      ).rows as { user_id: string; stage: string; subject: string }[];
+
+    expect(await remind("2026-12-06")).toBe(0); // four days ahead: not yet
+    expect(await remind("2026-12-07")).toBe(1); // three days ahead
+    expect(await remind("2026-12-07")).toBe(0); // once a day
+    expect(await remind("2026-12-09")).toBe(0);
+    expect(await remind("2026-12-10")).toBe(1); // the day
+    expect(await remind("2026-12-13")).toBe(0);
+    expect(await remind("2026-12-17")).toBe(1); // a week after
+    expect(await remind("2026-12-24")).toBe(1); // two weeks after
+    const rows = await told();
+    expect(rows.map((r) => r.stage)).toEqual(["soon", "today", "overdue", "overdue"]);
+    // Only the person who bills is told, and the reminder names the invoice and the client.
+    expect(new Set(rows.map((r) => r.user_id))).toEqual(new Set([biller]));
+    expect(rows[0]?.subject).toMatch(/^INV\/26-27\/9\d{3}: Sangeetha$/);
+
+    // Paid in full: nothing more is said. Another workspace is told nothing either way.
+    await pool.query("UPDATE app.invoices SET status='paid' WHERE id=$1", [id]);
+    expect(await remind("2026-12-31")).toBe(0);
+    expect(await db.withTenant(T2, (tx) => raiseInvoiceReminders(tx, "2026-12-10"))).toBe(0);
+    await expect(remind("10/12/2026")).rejects.toThrow(/date/);
   });
 });

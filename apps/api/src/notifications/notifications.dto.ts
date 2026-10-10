@@ -27,6 +27,10 @@ export const notificationResponse = z.object({
   quoteId: z.uuid().nullable(),
   decision: z.enum(["approved", "returned"]).nullable(),
   note: z.string().nullable(),
+  /** For an invoice that is due: which one, its due date, and whether that is ahead, today or past. */
+  invoiceId: z.uuid().nullable(),
+  dueDate: z.iso.date().nullable(),
+  stage: z.enum(["soon", "today", "overdue"]).nullable(),
   readAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
 });

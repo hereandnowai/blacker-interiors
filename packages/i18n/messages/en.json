@@ -892,7 +892,8 @@
       "lead_assigned": "A lead was given to you",
       "quota_warning": "An allowance is nearly used up",
       "quote_approval_requested": "A quote is waiting for your approval",
-      "quote_decided": "A decision on a quote you sent for approval"
+      "quote_decided": "A decision on a quote you sent for approval",
+      "invoice_due": "An invoice is due"
     },
     "quota": {
       "maps_tiles": "Map views today: {used} of {cap} used. When they run out, addresses still show as text.",
@@ -906,7 +907,8 @@
         "lead_assigned": "A lead was given to you: {name}",
         "quota_warning": "{workspace}: an allowance is nearly used up",
         "quote_approval_requested": "Quote waiting for your approval: {name}",
-        "quote_decided": "A decision on your quote: {name}"
+        "quote_decided": "A decision on your quote: {name}",
+        "invoice_due": "Invoice due: {name}"
       },
       "hello": "Hello {name},",
       "body": {
@@ -946,6 +948,11 @@
       "approved": "{name} was approved. It can be issued now.",
       "returned": "{name} was sent back to draft.",
       "note": "Note: {note}"
+    },
+    "invoiceDue": {
+      "soon": "{name} falls due on {date}.",
+      "today": "{name} falls due today.",
+      "overdue": "{name} has been due since {date} and is not paid in full."
     }
   },
   "templates": {

@@ -255,4 +255,11 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   are in `packages/config/src/billing.ts` (`ageing`), the sums are `packages/calc`'s, and one query brings the
   invoices with their payments and credit notes summed up (`findInvoiceBalances`). Still to come in S7:
   reminders (P4-Q12), exports (CSV and Tally XML, P4-Q11), and the money of a contract and a project at a glance.
+- 2026-10-10, S7 part 2, reminders (done in code): those who bill (`invoices.write`) are told about an invoice
+  three days before it falls due, on the day, and every seven days after, while something of it is due now
+  (P4-Q12). In the app always; by e-mail and push by each person's own choice, like every other notification
+  (a new kind `invoice_due`; migration `0037_invoice_reminders.sql`). The worker's new job `invoice-reminders`
+  runs every 15 minutes and takes each workspace on its own day; an invoice is reminded of once a day
+  (`invoices.last_reminder_on`). Nothing is sent to the client. Still to come in S7: the exports and the money of
+  a contract and a project at a glance.
 

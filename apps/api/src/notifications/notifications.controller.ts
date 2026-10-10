@@ -70,6 +70,9 @@ const toResponse = (n: NotificationRow): NotificationResponse => ({
   quoteId: n.quoteId,
   decision: n.decision,
   note: n.note,
+  invoiceId: n.invoiceId,
+  dueDate: n.dueDate,
+  stage: n.stage,
   readAt: n.readAt?.toISOString() ?? null,
   createdAt: n.createdAt.toISOString(),
 });

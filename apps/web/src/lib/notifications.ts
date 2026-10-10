@@ -10,6 +10,7 @@ export const NOTIFICATION_KINDS = [
   "quota_warning",
   "quote_approval_requested",
   "quote_decided",
+  "invoice_due",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -28,6 +29,9 @@ export interface Notification {
   quoteId: string | null;
   decision: "approved" | "returned" | null;
   note: string | null;
+  invoiceId: string | null;
+  dueDate: string | null;
+  stage: "soon" | "today" | "overdue" | null;
   readAt: string | null;
   createdAt: string;
 }
@@ -58,7 +62,9 @@ export const kindsFor = (permissions: readonly string[]): NotificationKind[] =>
           ? permissions.includes("quotes.approve")
           : kind === "quote_decided"
             ? permissions.includes("quotes.write")
-            : permissions.includes("leads.read"),
+            : kind === "invoice_due"
+              ? permissions.includes("invoices.write")
+              : permissions.includes("leads.read"),
   );
 
 /**
@@ -67,15 +73,17 @@ export const kindsFor = (permissions: readonly string[]): NotificationKind[] =>
  */
 export const notificationHref = (
   slug: string,
-  n: Pick<Notification, "leadId" | "projectId" | "quoteId">,
+  n: Pick<Notification, "leadId" | "projectId" | "quoteId" | "invoiceId">,
 ): string | null =>
   n.quoteId
     ? `/t/${slug}/quotes/${n.quoteId}`
-    : n.projectId
-      ? `/t/${slug}/projects/${n.projectId}`
-      : n.leadId
-        ? `/t/${slug}/leads/${n.leadId}`
-        : null;
+    : n.invoiceId
+      ? `/t/${slug}/invoices/${n.invoiceId}`
+      : n.projectId
+        ? `/t/${slug}/projects/${n.projectId}`
+        : n.leadId
+          ? `/t/${slug}/leads/${n.leadId}`
+          : null;
 
 /** The number on the bell. A failure shows no number; it never breaks the page around it. */
 export const unreadNotifications = cache(async (slug: string): Promise<number> => {

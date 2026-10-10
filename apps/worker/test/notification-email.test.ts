@@ -23,6 +23,9 @@ const job = (over: Partial<NotificationDelivery> = {}): NotificationDelivery => 
   quoteId: null,
   decision: null,
   note: null,
+  invoiceId: null,
+  dueDate: null,
+  stage: null,
   to: { address: "asha@blacker.example", name: "Asha", locale: null },
   workspace: { name: "Blacker Interiors", slug: "blacker", timezone: "Asia/Kolkata", locale: "en" },
   ...over,
@@ -191,5 +194,41 @@ describe("the push message", () => {
       at,
     );
     expect(tamil.title).toBe("பின்தொடர்தல் கெடு: தள வருகை: Anitha Kumar");
+  });
+});
+
+describe("an invoice that is due", () => {
+  const INVOICE = "7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d";
+  const due = (stage: "soon" | "today" | "overdue", locale = "en") =>
+    renderNotificationEmail(
+      job({
+        kind: "invoice_due",
+        subject: "INV/26-27/0001: Mrs. Sangeetha",
+        leadId: null,
+        projectId: PROJECT,
+        activityKind: null,
+        dueAt: null,
+        invoiceId: INVOICE,
+        dueDate: "2026-10-17",
+        stage,
+        to: { address: "anil@blacker.example", name: "Anil", locale },
+      }),
+      at,
+    );
+
+  it("says whether it is ahead, today or past, with the date, and leads to the invoice", () => {
+    const soon = due("soon");
+    expect(soon.subject).toBe("Invoice due: INV/26-27/0001: Mrs. Sangeetha");
+    expect(soon.body).toBe("INV/26-27/0001: Mrs. Sangeetha falls due on 17 Oct 2026.");
+    expect(soon.url).toBe(`https://designos.example.test/t/blacker/invoices/${INVOICE}`);
+    expect(due("today").body).toBe("INV/26-27/0001: Mrs. Sangeetha falls due today.");
+    expect(due("overdue").body).toBe(
+      "INV/26-27/0001: Mrs. Sangeetha has been due since 17 Oct 2026 and is not paid in full.",
+    );
+  });
+
+  it("is written in the reader's language", () => {
+    expect(due("today", "ta").body).toContain("இன்று");
+    expect(due("overdue", "ar").subject).toContain("فاتورة مستحقة");
   });
 });

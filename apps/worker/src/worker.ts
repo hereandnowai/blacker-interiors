@@ -11,6 +11,7 @@ import {
   notificationPushes,
   quoteExpiry,
   documentPdf,
+  invoiceReminders,
   quotePdf,
   type Deps,
 } from "./processors.js";
@@ -50,6 +51,8 @@ export async function dispatch(
       return notificationPushes(deps, parsed.data as never);
     case "quote-expiry":
       return quoteExpiry(deps);
+    case "invoice-reminders":
+      return invoiceReminders(deps);
     case "quote-pdf":
       return quotePdf(deps, parsed.data as never, meta);
     case "document-pdf":

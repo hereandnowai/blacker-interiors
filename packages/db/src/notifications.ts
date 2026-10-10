@@ -30,6 +30,10 @@ export interface NotificationRow {
   quoteId: string | null;
   decision: QuoteDecision | null;
   note: string | null;
+  /** For an invoice that is due: which one, its due date, and whether that is ahead, today or past. */
+  invoiceId: string | null;
+  dueDate: string | null;
+  stage: InvoiceDueStage | null;
   readAt: Date | null;
   createdAt: Date;
   /** `createdAt` to the microsecond, as the database holds it: pass it back as `before.at` for the next page. */
@@ -38,6 +42,10 @@ export interface NotificationRow {
 
 /** What a quote sent for approval came back as. */
 export type QuoteDecision = "approved" | "returned";
+/** Where an invoice stands against its due date when staff are reminded of it: three days ahead, on the day, after. */
+export type InvoiceDueStage = "soon" | "today" | "overdue";
+export const asDueStage = (stage: string | undefined): InvoiceDueStage | null =>
+  stage === "soon" || stage === "today" || stage === "overdue" ? stage : null;
 
 /** What a notification keeps next to its subject, by kind. */
 export interface NotificationDetail {
@@ -50,6 +58,9 @@ export interface NotificationDetail {
   discountPercent?: string;
   decision?: string;
   note?: string | null;
+  invoiceId?: string;
+  dueDate?: string;
+  stage?: string;
 }
 
 interface Raw {
@@ -84,6 +95,9 @@ const toRow = (r: Raw): NotificationRow => ({
   quoteId: r.detail.quoteId ?? null,
   decision: r.detail.decision === "approved" || r.detail.decision === "returned" ? r.detail.decision : null,
   note: r.detail.note ?? null,
+  invoiceId: r.detail.invoiceId ?? null,
+  dueDate: r.detail.dueDate ?? null,
+  stage: asDueStage(r.detail.stage),
   readAt: r.read_at,
   createdAt: r.created_at,
   createdAtExact: r.created_at_exact,
@@ -266,3 +280,43 @@ export const reminderNotifications = {
       ) r ON true
     RETURNING 1`,
 };
+
+/**
+ * Reminds those who bill of the workspace's invoices that fall due in three days, fall due today, or have been
+ * due for a whole number of weeks (P4-Q12), once per invoice and day. Only tax invoices with something due now:
+ * one that is paid, or has only its retention left, is nobody's worry. `today` is the workspace's own day.
+ * Returns how many notifications were written.
+ */
+export async function raiseInvoiceReminders(tx: TenantTx, today: string): Promise<number> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new Error("raiseInvoiceReminders: not a date");
+  const written = await tx.$queryRaw<{ n: number }[]>`
+    WITH due AS (
+      UPDATE app.invoices i SET last_reminder_on = ${today}::date
+       WHERE i.kind = 'tax_invoice' AND i.status IN ('issued','part_paid') AND i.due_date IS NOT NULL
+         AND i.last_reminder_on IS DISTINCT FROM ${today}::date
+         AND (i.due_date - ${today}::date = 3 OR i.due_date = ${today}::date
+              OR (${today}::date > i.due_date AND (${today}::date - i.due_date) % 7 = 0))
+         AND i.total_minor
+             + coalesce((SELECT sum(n.total_minor) FROM app.credit_notes n
+                          WHERE n.tenant_id = i.tenant_id AND n.invoice_id = i.id), 0)
+             - coalesce((SELECT sum(p.amount_minor) FROM app.payments p
+                          WHERE p.tenant_id = i.tenant_id AND p.invoice_id = i.id AND p.voided_at IS NULL), 0)
+             > (SELECT CASE WHEN c.retention_released_at IS NULL THEN i.retention_minor ELSE 0 END
+                  FROM app.contracts c WHERE c.tenant_id = i.tenant_id AND c.id = i.contract_id)
+      RETURNING i.tenant_id, i.id, i.project_id, i.number, i.due_date
+    ), told AS (
+      INSERT INTO app.notifications(tenant_id, user_id, kind, project_id, subject, detail)
+      SELECT d.tenant_id, r.user_id, 'invoice_due', d.project_id, left(concat_ws(': ', d.number, cl.name), 300),
+             jsonb_build_object(
+               'invoiceId', d.id, 'dueDate', d.due_date,
+               'stage', CASE WHEN d.due_date > ${today}::date THEN 'soon'
+                             WHEN d.due_date = ${today}::date THEN 'today' ELSE 'overdue' END)
+        FROM due d
+        JOIN app.projects p ON p.tenant_id = d.tenant_id AND p.id = d.project_id
+        JOIN app.clients cl ON cl.tenant_id = p.tenant_id AND cl.id = p.client_id
+        JOIN (${membersWith("invoices.write")}) r ON r.tenant_id = d.tenant_id
+      RETURNING 1
+    )
+    SELECT count(*)::int AS n FROM told`;
+  return written[0]?.n ?? 0;
+}

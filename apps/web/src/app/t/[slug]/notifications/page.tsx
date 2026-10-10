@@ -70,6 +70,14 @@ export default async function NotificationsPage({
       });
       return n.note ? `${said} ${t("quoteDecision.note", { note: n.note })}` : said;
     }
+    if (n.kind === "invoice_due") {
+      const date = n.dueDate
+        ? new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium", timeZone: "UTC" }).format(
+            new Date(`${n.dueDate}T00:00:00Z`),
+          )
+        : "";
+      return t(`invoiceDue.${n.stage ?? "today"}`, { name: n.subject, date });
+    }
     return n.kind === "follow_up_due" && n.activityKind
       ? `${ta(`kinds.${n.activityKind}`)}: ${n.subject}`
       : n.subject;

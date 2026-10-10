@@ -892,7 +892,8 @@
       "lead_assigned": "تم إسناد عميل محتمل إليك",
       "quota_warning": "أحد الحدود المسموح بها يوشك على النفاد",
       "quote_approval_requested": "عرض سعر بانتظار موافقتك",
-      "quote_decided": "قرار بشأن عرض سعر أرسلته للموافقة"
+      "quote_decided": "قرار بشأن عرض سعر أرسلته للموافقة",
+      "invoice_due": "فاتورة مستحقة"
     },
     "quota": {
       "maps_tiles": "مرات عرض الخريطة اليوم: تم استخدام {used} من {cap}. عند نفادها تظل العناوين معروضة كنص.",
@@ -906,7 +907,8 @@
         "lead_assigned": "تم إسناد عميل محتمل إليك: {name}",
         "quota_warning": "{workspace}: أحد الحدود المسموح بها يوشك على النفاد",
         "quote_approval_requested": "عرض سعر بانتظار موافقتك: {name}",
-        "quote_decided": "قرار بشأن عرض سعرك: {name}"
+        "quote_decided": "قرار بشأن عرض سعرك: {name}",
+        "invoice_due": "فاتورة مستحقة: {name}"
       },
       "hello": "مرحبًا {name}،",
       "body": {
@@ -946,6 +948,11 @@
       "approved": "تمت الموافقة على {name}. يمكن إصداره الآن.",
       "returned": "أُعيد {name} إلى المسودة.",
       "note": "ملاحظة: {note}"
+    },
+    "invoiceDue": {
+      "soon": "تُستحق {name} بتاريخ {date}.",
+      "today": "تُستحق {name} اليوم.",
+      "overdue": "{name} مستحقة منذ {date} ولم تُدفع بالكامل."
     }
   },
   "templates": {

@@ -84,6 +84,28 @@ export {
   type TemplateLocale,
   type TemplatePlaceholder,
 } from "./messaging.js";
+export {
+  CATALOG_CATEGORIES,
+  catalogItemProblem,
+  createCatalogItemSchema,
+  createPriceListSchema,
+  MEASURES,
+  priceSchema,
+  PRICING_KINDS,
+  QUANTITY_UNITS,
+  unitsFor,
+  updateCatalogItemSchema,
+  updatePriceListSchema,
+  type CatalogCategory,
+  type CreateCatalogItem,
+  type CreatePriceList,
+  type MeasureKey,
+  type PriceInput,
+  type PricingKind,
+  type QuantityUnit,
+  type UpdateCatalogItem,
+  type UpdatePriceList,
+} from "./catalogue.js";
 export { isTimeZone, utcToZonedInput, wallClockAsUtc, zonedToUtc } from "./zoned-time.js";
 export {
   addWorkingMinutes,

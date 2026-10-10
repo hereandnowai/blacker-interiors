@@ -7,6 +7,10 @@ import { useFormSubmit } from "@/lib/use-form-submit";
  * A small form around a server action that may refuse what was typed. The fields are plain inputs passed in as
  * children; when the action answers with an error key, the matching message appears and the fields keep their
  * contents. On success the action redirects, so there is nothing to show here.
+ *
+ * The fields are uncontrolled, so a form that saves and comes back to the same page keeps showing what was typed
+ * rather than what was saved. Give such a form a `key` made from the saved values: it then starts afresh whenever
+ * they change, and keeps what was typed when they did not (a refused save).
  */
 export function ActionForm<S extends { error?: string }>({
   action,

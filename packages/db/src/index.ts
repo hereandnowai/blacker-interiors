@@ -15,6 +15,25 @@ export {
   updateMessageTemplate,
   type MessageTemplateRow,
 } from "./message-templates.js";
+export {
+  createCatalogItem,
+  createPriceList,
+  deleteCatalogItem,
+  deletePriceList,
+  findCatalogItems,
+  findPriceLists,
+  priceListItems,
+  ratesOn,
+  removePrice,
+  setPrice,
+  updateCatalogItem,
+  updatePriceList,
+  type CatalogFilter,
+  type CatalogItemRow,
+  type PricedItemRow,
+  type PriceListRow,
+  type RateRow,
+} from "./catalogue.js";
 export { migrate } from "./migrate.js";
 export { syncSystemRoles } from "./sync-roles.js";
 export { seed, SEED_TENANTS } from "./seed.js";

@@ -142,3 +142,28 @@ addendum to ADR-0004); Playwright's Chromium
     line: "accessories" is not among the default words (P2-Q9), because the PRD's expected warnings do not list it.
     A workspace can add it.
   - The quote's margin is taken over the lines whose cost is known only.
+- 2026-10-10: CI green for S1 to S3 at `5425b64`.
+- 2026-10-10, S4 catalogue and rate card (done in code): migration `0021_catalogue.sql` (`catalog_items`,
+  `price_lists`, `price_list_items`, all with row-level security), `packages/config/src/catalogue.ts` (vocabulary and
+  validation), `packages/db/src/catalogue.ts`, `CatalogController` (`/catalog/items`, `/catalog/price-lists`,
+  `/catalog/price-lists/:id/prices`, `/catalog/rates`), new permissions `catalog.read` and `catalog.manage`; in the
+  web app a Catalogue entry, the item list with search and filters, the item form, price lists and the page where
+  rates and costs are typed. Blacker's starter catalogue (42 items, "Rate card 2026" with the 31 rates printed on
+  the reference estimate) is in the seed; a new test user `estimator@blacker.example` in the development realm.
+- Decisions taken in S4:
+  - An item has no price of its own. Its rate is in a price list, which has one currency and a period; a quote takes
+    the rate of the list that is in use, covers the quote's date and started most recently. So an old quote keeps
+    its rate when a new rate card starts.
+  - `catalog.read` (everyone except the site supervisor) shows items and selling rates; `catalog.manage` (the owner
+    and the estimator) changes them and is the only way to see what an item costs the firm. The API leaves the cost
+    out for everyone else; it is not merely hidden on the screen.
+  - How an item is priced decides its unit, and whether it has a formula or a choice of measurements; the rules are
+    checked on a new item and on the result of every change, in the API and again by the database.
+  - An item that should no longer be offered is switched off, which keeps it on old quotes; deleting it removes it
+    and its prices for good.
+  - Tags are the words the quote warnings will look for (granite, civil, transport), so that a workspace's own
+    catalogue feeds its own warnings.
+  - Rates are stored in minor units per unit (a rupee rate of 950 is 95,000 paise), typed and shown in the list's
+    currency.
+- Known and left for later: on a phone the bottom bar now has up to seven entries for an owner; it will get a "More"
+  entry when the next section is added.

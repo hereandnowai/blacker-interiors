@@ -35,6 +35,10 @@ export const PERMISSIONS = [
   "projects.read_all",
   "projects.write",
   "projects.delete",
+  // Catalogue and rate card (Phase 2). `catalog.read` shows items and selling prices; `catalog.manage` changes them
+  // and is the only way to see what an item costs the firm.
+  "catalog.read",
+  "catalog.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -79,6 +83,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "projects.read",
     "projects.read_all",
     "projects.write",
+    "catalog.read",
   ],
   // A sales executive turns their own won lead into a project, and stays on it.
   sales_executive: [
@@ -90,10 +95,12 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "clients.write",
     "projects.read",
     "projects.write",
+    "catalog.read",
   ],
   // The roles below reach a project when they are put on its team (P1-Q6).
-  designer: [...read, "ai.use", "projects.read"],
-  estimator: [...read, "projects.read"],
+  designer: [...read, "ai.use", "projects.read", "catalog.read"],
+  // The estimator keeps the catalogue and its prices.
+  estimator: [...read, "projects.read", "catalog.read", "catalog.manage"],
   // A project manager runs every project and needs to know who the client is, but does not edit client records.
   project_manager: [
     ...read,
@@ -104,11 +111,20 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "projects.read_all",
     "projects.write",
     "projects.delete",
+    "catalog.read",
   ],
   site_supervisor: [...read, "projects.read"],
-  procurement: [...read, "projects.read"],
+  procurement: [...read, "projects.read", "catalog.read"],
   // Accounts bill every client, so they see all of them; they do not edit them.
-  accounts: [...read, "audit.read", "clients.read", "clients.read_all", "projects.read", "projects.read_all"],
+  accounts: [
+    ...read,
+    "audit.read",
+    "clients.read",
+    "clients.read_all",
+    "projects.read",
+    "projects.read_all",
+    "catalog.read",
+  ],
 };
 
 export function isPermission(value: string): value is Permission {

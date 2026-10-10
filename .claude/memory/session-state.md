@@ -1,14 +1,13 @@
 # Session state — 2026-10-10 (late)
 
 ## Where we are
-DesignOS is LIVE at `https://designos.ruthranraghavan.com` on Node A, still on tag `6814589` (S1 only). **Phase 1 is complete in code** on the branch `feat/phase-1-s1-design-system` (pushed, not merged to `main`). Phases 2 to 6 are not started.
+DesignOS is LIVE at `https://designos.ruthranraghavan.com` on Node A, still on tag `6814589` (S1 only). Everything since is on the branch `feat/phase-1-s1-design-system` (pushed, not merged to `main`).
 
-- S1 design system, S2 leads, S3 pipeline, S4 activities and follow-ups, S5 duplicates/assignment/score/sources, S6 lead capture (enquiry form, CSV import), S7 clients, S8 projects and conversion: done, green.
-- **S9 notifications:** done, CI and E2E green at `848f264`.
-  - In-app inbox with a bell; the reminder sweep writes notifications; "lead given to you"; allowance at 80%.
-  - E-mail (`packages/integrations/email`, nodemailer over SMTP, mock, fallback route, quotas) and web push (`packages/integrations/push`, web-push with VAPID, mock, `/sw.js`), each off until the owner sets it up; per-person preferences per kind.
-  - WhatsApp click-to-chat on the lead page with message templates (Settings > Message templates, permission `templates.manage`).
-- **S10 exit:** `docs/audits/phase-1-zero-cost-audit.md`, `docs/demo/phase-1-demo.md`, the licence guard now checks every workspace package, CI runs the infrastructure proofs only when infrastructure changes. Look at `git log` for the final commit and whether its CI and E2E are green.
+- **Phase 1 is complete**: CI and E2E green at `26bb143`. S1 design system, S2 leads, S3 pipeline, S4 activities and follow-ups, S5 duplicates/assignment/score/sources, S6 lead capture, S7 clients, S8 projects and conversion, S9 notifications (in-app, e-mail, web push, preferences, WhatsApp click-to-chat with templates), S10 exit (`docs/audits/phase-1-zero-cost-audit.md`, `docs/demo/phase-1-demo.md`).
+- **Phase 2 (catalogue, estimation, quote PDF) is in progress.** Plan with defaults and questions P2-Q1 to P2-Q10: `docs/plans/phase-2.md` (its progress log is the detailed record).
+  - S1 to S3 done and pushed (`5425b64`): `packages/calc`, pure and without dependencies: exact decimals, money, measures, the five line kinds, discounts, tax (GST, UAE VAT, others beta), rounding, payment schedules, warnings; amount in words in `@designos/i18n/words`. The reference estimate is the fixture `packages/calc/test/fixtures/blacker-216-4.ts` (totals, words, 60/30/10, every PRD 12.1 warning) with the UAE variant `UAE_216_4`.
+  - S4 catalogue and rate card done: tables `catalog_items`, `price_lists`, `price_list_items`; `CatalogController`; screens under Catalogue; permissions `catalog.read` / `catalog.manage`; Blacker's starter catalogue in the seed (`packages/db/src/seed-catalogue.ts`); dev user `estimator@blacker.example`. Check `git log` and the runs for whether its CI and E2E are green.
+  - Next: **S5 quotes data and API** (`quotes`, `quote_versions`, `quote_sections`, `quote_lines`, numbering; every figure from `packages/calc`; tax context from the workspace's tax profile and the client's place of supply; rates from `ratesOn`), then S6 quote builder, S7 versions and approval, S8 quote PDF (Playwright in the worker, ADR-0003), S9 exit.
 
 ## Standing instruction from the owner (2026-10-09)
 "Build all the remaining phases and do not stop." So: no stop for plan approval. Write each phase plan with defaults, record decisions and open questions in `docs/plans/phase-N.md`, and keep going slice by slice. Still pause for: deploys (owner runs the command), accounts only the owner can create (Brevo, Oracle, Groq, AI Studio), AI model choices (Rule 3) and Q32 before Phase 3 planning, and anything irreversible.
@@ -27,10 +26,11 @@ DesignOS is LIVE at `https://designos.ruthranraghavan.com` on Node A, still on t
 1. **Owner:** approve the Tailscale sign-in for Node A (`ssh hn@ai true`, open the link it prints). Until then no images can be built there. Images exist for `845f23b` and older; none yet for `784c8b0`, `848f264` or later.
 2. **Owner:** deploy the newest green tag with `ssh hn@ai '~/designos/deploy.sh <sha>'` and walk through `docs/demo/phase-1-demo.md`. Merging the branch to `main` is what switches maps on and lets e-mail and push be configured.
 3. **Owner, when convenient:** Brevo account (`docs/runbooks/email.md`), web push keys (`docs/runbooks/web-push.md`), answers to Q46 to Q53, the two licence decisions in the Phase 1 audit, a native review of the Tamil and Arabic wording (Q42).
-4. **Phase 2 (quotes, catalogue, prices)**: write `docs/plans/phase-2.md` with defaults and start. Pricing and tax logic only in `packages/calc`, pure functions, fixture `packages/calc/test/fixtures/blacker-216-4.ts` (PRD 12.1). S1 part 2 (workspace accent colour) still waits for Blacker's brand colour (Q15).
+4. **Phase 2**: carry on from S4 (see "Where we are"). Every figure on a screen or a PDF must come from `packages/calc`; never compute money in the API or the web app. S1 part 2 of Phase 1 (workspace accent colour) still waits for Blacker's brand colour (Q15).
 5. Before real data goes in: backups (onboarding Section 6), then Node B and monitoring.
 
 ## Open items
+- Phase 2 questions with defaults in force: P2-Q1 (UAE test definition) to P2-Q10 (payment schedule templates), in `docs/plans/phase-2.md` section 5.
 - Questions for the owner: Q46 working hours, Q47 holidays, Q48 reminder lead time, Q49 score weights, Q50 e-mail sender and limits, Q51 who is told about an unanswered lead, Q52 WhatsApp templates, Q53 web push contact address. All in `docs/open-questions.md`.
 - Tunnel secret exposed in chat; rotation deferred by the owner (TODO in `infra/tofu/cloudflare/main.tf`).
 - Keycloak admin console is publicly reachable; restrict it (Cloudflare Access) before real users.

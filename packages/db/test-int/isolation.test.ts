@@ -302,7 +302,7 @@ describe("seeds", () => {
         area_unit: "sqft",
         ai_enabled: true,
         roles: 9,
-        members: 3,
+        members: 4,
       },
       {
         slug: "test-interiors",
@@ -314,6 +314,33 @@ describe("seeds", () => {
         roles: 9,
         members: 2, // the admin and a sales manager, so both workspaces can run the lead-to-project flow
       },
+    ]);
+  });
+
+  it("gives Blacker the catalogue of its reference estimate once, and leaves the other workspace's empty", async () => {
+    await seed(urls.platform);
+    const { rows } = await platformPool.query(
+      `SELECT t.slug,
+              (SELECT count(*)::int FROM app.catalog_items i WHERE i.tenant_id=t.id) AS items,
+              (SELECT count(*)::int FROM app.price_lists p WHERE p.tenant_id=t.id AND p.name='Rate card 2026') AS lists,
+              (SELECT count(*)::int FROM app.price_list_items x JOIN app.price_lists p ON p.id=x.price_list_id
+                WHERE x.tenant_id=t.id AND p.name='Rate card 2026') AS prices
+         FROM platform.tenants t WHERE t.slug IN ('blacker','test-interiors') ORDER BY t.slug`,
+    );
+    expect(rows[0]).toEqual({ slug: "blacker", items: 42, lists: 1, prices: 31 });
+    expect(rows[1]).toMatchObject({ slug: "test-interiors", lists: 0, prices: 0 });
+    // The rates are the ones printed on the estimate, in paise.
+    const rates = await platformPool.query(
+      `SELECT i.code, x.sell_minor::int AS sell, x.cost_minor FROM app.price_list_items x
+         JOIN app.catalog_items i ON i.id=x.catalog_item_id
+         JOIN platform.tenants t ON t.id=x.tenant_id
+        WHERE t.slug='blacker' AND i.code IN ('K-LOFT','K-BASE','FALSE-CEIL','DESIGN') ORDER BY i.code`,
+    );
+    expect(rates.rows).toEqual([
+      { code: "DESIGN", sell: 2500000, cost_minor: null },
+      { code: "FALSE-CEIL", sell: 16500, cost_minor: null },
+      { code: "K-BASE", sell: 165000, cost_minor: null },
+      { code: "K-LOFT", sell: 95000, cost_minor: null },
     ]);
   });
 });

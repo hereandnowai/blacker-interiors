@@ -5,6 +5,7 @@ import { ActivitiesController } from "./activities/activities.controller.js";
 import { AuditInterceptor } from "./audit/audit.interceptor.js";
 import { AccessGuard } from "./auth/access.guard.js";
 import { AllExceptionsFilter } from "./common/http-exception.filter.js";
+import { CatalogController } from "./catalog/catalog.controller.js";
 import { ClientsController } from "./clients/clients.controller.js";
 import { ConsentController } from "./consent/consent.controller.js";
 import { CrmSettingsController } from "./crm/crm-settings.controller.js";
@@ -57,6 +58,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     ProjectsController,
     NotificationsController,
     TemplatesController,
+    CatalogController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AccessGuard },

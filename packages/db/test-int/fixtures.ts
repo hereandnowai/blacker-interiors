@@ -182,6 +182,35 @@ export const FIXTURES: Record<string, Builder> = {
       ],
     );
   },
+  catalog_items: (ctx, t, tag) =>
+    one(
+      ctx,
+      "INSERT INTO app.catalog_items(tenant_id,name,category,pricing,unit) VALUES ($1,$2,'module','area','sqft')",
+      [t, `Item ${tag}`],
+    ),
+  price_lists: (ctx, t, tag) =>
+    one(
+      ctx,
+      "INSERT INTO app.price_lists(tenant_id,name,currency,valid_from) VALUES ($1,$2,'INR','2026-01-01')",
+      [t, `List ${tag}`],
+    ),
+  price_list_items: async (ctx, t, tag) => {
+    const item = await one(
+      ctx,
+      "INSERT INTO app.catalog_items(tenant_id,name,category,pricing,unit) VALUES ($1,$2,'service','lump_sum','ls')",
+      [t, `Priced ${tag}`],
+    );
+    const list = await one(
+      ctx,
+      "INSERT INTO app.price_lists(tenant_id,name,currency,valid_from) VALUES ($1,$2,'INR','2026-01-01')",
+      [t, `Prices ${tag}`],
+    );
+    return one(
+      ctx,
+      "INSERT INTO app.price_list_items(tenant_id,price_list_id,catalog_item_id,sell_minor) VALUES ($1,$2,$3,95000)",
+      [t, list, item],
+    );
+  },
   audit_events: (ctx, t, tag) =>
     one(
       ctx,

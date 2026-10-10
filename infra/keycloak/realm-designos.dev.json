@@ -224,6 +224,22 @@
       "realmRoles": []
     },
     {
+      "username": "estimator@blacker.example",
+      "email": "estimator@blacker.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Blacker",
+      "lastName": "Estimator",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-only-Passw0rd!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": []
+    },
+    {
       "username": "sales@blacker.example",
       "email": "sales@blacker.example",
       "emailVerified": true,

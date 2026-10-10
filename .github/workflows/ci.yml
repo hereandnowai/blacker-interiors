@@ -16,7 +16,7 @@ jobs:
         with: { fetch-depth: 0 }
       # Actions minutes are a free-tier quota (2,000 a month). The infrastructure proofs below (OpenTofu, compose,
       # replication, backup, failover) take about a third of a run and do not depend on application code, so on a
-      # feature branch they run only when a push touches infrastructure, workflows, guards or the pinned versions.
+      # feature branch they run only when a push touches infrastructure, workflows, guards or the pgBackRest pin.
       # They always run on main, on pull requests, and when the previous commit is not known.
       - name: Decide whether the infrastructure proofs need to run
         id: scope
@@ -28,7 +28,10 @@ jobs:
             && [ -n "$BEFORE" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
             # No pipe here: with pipefail, a grep that stops early would make the whole test fail.
-            if ! grep -qE '^(infra/|\.github/|tooling/|docs/dependencies\.md$)' <<<"$changed"; then infra=false; fi
+            # docs/dependencies.md matters only for the pgBackRest version the Postgres image is checked against.
+            pin=$(git diff "$BEFORE" "$GITHUB_SHA" -- docs/dependencies.md)
+            if ! grep -qE '^(infra/|\.github/|tooling/)' <<<"$changed" \
+              && ! grep -qE '^[+-].*pgBackRest' <<<"$pin"; then infra=false; fi
           fi
           echo "infra=$infra" >> "$GITHUB_OUTPUT"
           echo "infrastructure proofs: $infra"

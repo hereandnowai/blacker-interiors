@@ -67,6 +67,35 @@ model audit_events {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model catalog_items {
+  id               String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String                   @db.Uuid
+  code             String?
+  name             String
+  category         String
+  description      String?
+  pricing          String
+  unit             String
+  measure          String?
+  formula          String?
+  tax_code         String?
+  tags             String[]                 @default([])
+  active           Boolean                  @default(true)
+  search           Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((((COALESCE(name, ''::text) || ' '::text) || COALESCE(code, ''::text)) || ' '::text) || COALESCE(description, ''::text)))"))
+  created_at       DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime                 @default(now()) @db.Timestamptz(6)
+  created_by       String?                  @db.Uuid
+  tenants          tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  price_list_items price_list_items[]
+
+  @@unique([tenant_id, id])
+  @@index([search], type: Gin)
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model clients {
   id             String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id      String                   @db.Uuid
@@ -409,6 +438,52 @@ model pipeline_stages {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model price_list_items {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String        @db.Uuid
+  price_list_id   String        @db.Uuid
+  catalog_item_id String        @db.Uuid
+  sell_minor      BigInt
+  cost_minor      BigInt?
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime      @default(now()) @db.Timestamptz(6)
+  created_by      String?       @db.Uuid
+  catalog_items   catalog_items @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tenants         tenants       @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  price_lists     price_lists   @relation(fields: [tenant_id, price_list_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, price_list_id, catalog_item_id])
+  @@index([tenant_id, catalog_item_id], map: "price_list_items_item_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model price_lists {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String             @db.Uuid
+  name             String
+  currency         String             @db.Char(3)
+  region           String?
+  valid_from       DateTime           @db.Date
+  valid_to         DateTime?          @db.Date
+  active           Boolean            @default(true)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  created_by       String?            @db.Uuid
+  price_list_items price_list_items[]
+  currencies       currencies         @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  tenants          tenants            @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, currency, valid_from(sort: Desc)], map: "price_lists_valid_idx", where: raw("active"))
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model project_members {
   id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id   String      @db.Uuid
@@ -678,6 +753,7 @@ model tenants {
   created_by                       String?                    @db.Uuid
   activities                       activities[]
   audit_events                     audit_events[]
+  catalog_items                    catalog_items[]
   clients                          clients[]
   consents                         consents[]
   contacts                         contacts[]
@@ -691,6 +767,8 @@ model tenants {
   notification_preferences         notification_preferences[]
   notifications                    notifications[]
   pipeline_stages                  pipeline_stages[]
+  price_list_items                 price_list_items[]
+  price_lists                      price_lists[]
   project_members                  project_members[]
   projects                         projects[]
   properties                       properties[]
@@ -741,10 +819,11 @@ model countries {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model currencies {
-  code        String      @id @db.Char(3)
+  code        String        @id @db.Char(3)
   name        String
-  minor_units Int         @db.SmallInt
+  minor_units Int           @db.SmallInt
   leads       leads[]
+  price_lists price_lists[]
   projects    projects[]
   tenants     tenants[]
   countries   countries[]

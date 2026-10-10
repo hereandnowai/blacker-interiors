@@ -416,6 +416,7 @@ export {
   designSendBackSchema,
   designSteps,
   PALETTE_MAX,
+  placeDesignItemsSchema,
   ROOM_ASPECTS,
   saveDesignSchema,
   STYLE_PALETTES,
@@ -428,6 +429,7 @@ export {
   type DesignStatus,
   type DesignStep,
   type DesignStyle,
+  type PlaceDesignItemsInput,
   type RoomAspect,
   type SaveDesignInput,
 } from "./designs.js";

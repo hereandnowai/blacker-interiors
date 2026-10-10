@@ -180,6 +180,30 @@ export const arrangeDesignPicturesSchema = z
   .strict();
 export type ArrangeDesignPicturesInput = z.infer<typeof arrangeDesignPicturesSchema>;
 
+/**
+ * Where lines of a design stand, as the 3D view saves them: each line by its room's and its own place in the
+ * design's order, the wall it stands against (by the wall's id in the floor plan) and how far from the corner in
+ * whole micrometres; no wall means that it stands nowhere.
+ */
+export const placeDesignItemsSchema = z
+  .object({
+    places: z
+      .array(
+        z
+          .object({
+            room: z.number().int().min(0).max(DESIGN_ROOMS_MAX),
+            item: z.number().int().min(0).max(DESIGN_ITEMS_MAX),
+            wallKey: z.string().trim().min(1).max(64).nullable(),
+            fromCornerUm: z.number().int().min(0).max(100_000_000).nullable(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(500),
+  })
+  .strict();
+export type PlaceDesignItemsInput = z.infer<typeof placeDesignItemsSchema>;
+
 /** Why a design is sent back from review. */
 export const designSendBackSchema = z.object({ note: text(1000) }).strict();
 

@@ -475,6 +475,7 @@ export {
   deleteDesign,
   findDesigns,
   moveDesign,
+  placeDesignItems,
   saveDesign,
   type DesignItemRow,
   type DesignRoomRow,

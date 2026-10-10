@@ -315,6 +315,40 @@ export async function saveDesign(
 }
 
 /**
+ * Says where lines of a draft stand, without writing the design again: each by its room's and its own place in
+ * the design's order, with the wall it stands against and how far from the corner, or neither for a line that
+ * stands nowhere. False when the design is not there, is no longer a draft, or a line that is named is not in it;
+ * nothing is changed then.
+ */
+export async function placeDesignItems(
+  tx: TenantTx,
+  o: {
+    id: string;
+    userId: string | null;
+    places: readonly { room: number; item: number; wallKey: string | null; offsetMm: string | null }[];
+  },
+): Promise<boolean> {
+  assertUuid(o.id, "design id");
+  if (o.userId) assertUuid(o.userId, "user id");
+  const draft = await tx.$executeRaw`
+    UPDATE app.designs SET updated_by = ${o.userId}::uuid WHERE id = ${o.id}::uuid AND status = 'draft'`;
+  if (draft === 0) return false;
+  for (const place of o.places) {
+    assertDecimal(place.offsetMm, "A distance from the corner");
+    const placed = place.wallKey !== null && place.offsetMm !== null;
+    const changed = await tx.$executeRaw`
+      UPDATE app.design_items i
+         SET wall_key = ${placed ? place.wallKey : null}, offset_mm = ${placed ? place.offsetMm : null}::numeric
+        FROM app.design_rooms r
+       WHERE r.id = i.design_room_id AND r.design_id = ${o.id}::uuid
+         AND r.position = ${place.room}::int AND i.position = ${place.item}::int`;
+    // A line that is not there: the caller's transaction is given up, so nothing of this stays.
+    if (changed === 0) return false;
+  }
+  return true;
+}
+
+/**
  * Moves a design from one state to the next: submitted for review, approved, sent back with a note, or opened
  * again as its next version. False when the design is not there or is not in the state it is moved from.
  */

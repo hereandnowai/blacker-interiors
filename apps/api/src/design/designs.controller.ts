@@ -30,12 +30,14 @@ import {
   DESIGN_STYLES,
   designSendBackSchema,
   designSteps,
+  placeDesignItemsSchema,
   safeFileName,
   saveDesignSchema,
   sniffUploadType,
   STYLE_PALETTES,
   type ArrangeDesignPicturesInput,
   type DesignStep,
+  type PlaceDesignItemsInput,
   type SaveDesignInput,
 } from "@designos/config";
 import {
@@ -52,6 +54,7 @@ import {
   findFloorPlans,
   findProjects,
   moveDesign,
+  placeDesignItems,
   saveDesign,
   type DesignRoomWrite,
   type DesignRow,
@@ -264,6 +267,36 @@ const sceneView = z.object({
     }),
   ),
 });
+
+/**
+ * What the furnishing screen works from: the plan as it is drawn, and every line of a room that is in the plan,
+ * with its sizes and its place in whole micrometres (null where the line does not say), so that the screen can
+ * move a line and see at once where it stands and whether it fits.
+ */
+const furnishingView = z.object({
+  plan: z.unknown(),
+  lengthUnit: z.enum(LENGTH_UNITS),
+  canPlace: z.boolean(),
+  lines: z.array(
+    z.object({
+      /** The room's and the line's place in the design's order: what a place is saved by. */
+      room: z.number().int(),
+      item: z.number().int(),
+      roomKey: z.string(),
+      roomName: z.string(),
+      description: z.string(),
+      wallKey: z.string().nullable(),
+      fromCornerUm: z.number().int().nullable(),
+      widthUm: z.number().int().nullable(),
+      depthUm: z.number().int().nullable(),
+      heightUm: z.number().int().nullable(),
+      floorUm: z.number().int().nullable(),
+      kind: z.enum(DESIGN_ITEM_KINDS),
+      finish: z.string().nullable(),
+    }),
+  ),
+});
+type FurnishingView = z.infer<typeof furnishingView>;
 
 const tooManyPictures = (): ConflictException =>
   new ConflictException({
@@ -651,6 +684,90 @@ export class DesignsController {
         ),
       );
       return sceneOf(drawn, lines);
+    });
+  }
+
+  /** What the furnishing screen works from: the plan, and the lines of its rooms with their sizes and places. */
+  @RequirePermissions("designs.read")
+  @Get("designs/:id/furnishing")
+  @ApiZodResponse(200, furnishingView)
+  async furnishing(@Param("id", idParam) id: string): Promise<FurnishingView> {
+    return this.tdb.run(async (tx) => {
+      const row = await this.design(tx, id);
+      const [plan] = row.floorPlanId ? await findFloorPlans(tx, { id: row.floorPlanId }) : [];
+      if (!plan) throw notFound("Scene");
+      try {
+        readFloorPlan(plan.data);
+      } catch (err) {
+        if (err instanceof FloorPlanError) throw notFound("Scene");
+        throw err;
+      }
+      const um = (mm: string | null): number | null => (mm === null ? null : umOfMmText(mm));
+      return {
+        plan: plan.data,
+        lengthUnit: (await this.units(tx)).lengthUnit,
+        canPlace: this.steps(row).includes("save"),
+        lines: row.rooms.flatMap((room, r) =>
+          room.roomKey === null
+            ? []
+            : room.items.map((item, i) => ({
+                room: r,
+                item: i,
+                roomKey: room.roomKey ?? "",
+                roomName: room.name,
+                description: item.description,
+                wallKey: item.wallKey,
+                fromCornerUm: um(item.offsetMm),
+                widthUm: um(item.widthMm),
+                depthUm: um(item.depthMm),
+                heightUm: um(item.heightMm),
+                floorUm: um(item.floorMm),
+                kind: item.shapeKind,
+                finish: item.finish,
+              })),
+        ),
+      };
+    });
+  }
+
+  /**
+   * Says where lines of a draft stand, as the furnishing screen leaves them: the wall and the distance from the
+   * corner of each line that is named, or neither for one that is taken off its wall. Nothing else of the design
+   * changes. What does not fit is still saved, and said in the answer line by line, as when the design is saved.
+   */
+  @RequirePermissions("designs.write")
+  @AuditEntity({ type: "design" })
+  @Put("designs/:id/places")
+  @ApiZodBody(placeDesignItemsSchema)
+  @ApiZodResponse(200, designView)
+  async place(
+    @Param("id", idParam) id: string,
+    @ZodBody(placeDesignItemsSchema) body: PlaceDesignItemsInput,
+  ): Promise<DesignView> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      const row = await this.design(tx, id);
+      if (row.status !== "draft") throw wrongState();
+      for (const place of body.places) {
+        const line = row.rooms[place.room]?.items[place.item];
+        if (!line || row.rooms[place.room]?.roomKey === null)
+          throw new ConflictException({
+            code: "lines_changed",
+            message: "The design's lines are not the ones that were placed any more",
+          });
+      }
+      const placed = await placeDesignItems(tx, {
+        id,
+        userId: v.userId,
+        places: body.places.map((place) => ({
+          room: place.room,
+          item: place.item,
+          wallKey: place.wallKey,
+          offsetMm: place.wallKey === null ? null : mmText(place.fromCornerUm ?? 0),
+        })),
+      });
+      if (!placed) throw wrongState();
+      return this.view(tx, id);
     });
   }
 

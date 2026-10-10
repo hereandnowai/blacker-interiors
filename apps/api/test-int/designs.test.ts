@@ -418,6 +418,69 @@ describe("a project's designs", () => {
     await call("put", `/designs/${designId}`, DESIGNER)
       .send(saved([{ ...wardrobe, finish: "walnut" }]))
       .expect(400);
+    // The furnishing screen: what it works from, in whole micrometres, for whoever sees the design.
+    const furnishing = await call("get", `/designs/${designId}/furnishing`, SITE).expect(200);
+    expect(furnishing.body).toMatchObject({ lengthUnit: "ft", canPlace: false });
+    expect(furnishing.body.plan.levels[0].rooms).toHaveLength(2);
+    expect(
+      furnishing.body.lines.map(
+        (l: {
+          room: number;
+          item: number;
+          description: string;
+          wallKey: string | null;
+          fromCornerUm: number | null;
+          widthUm: number | null;
+        }) => [l.room, l.item, l.description, l.wallKey, l.fromCornerUm, l.widthUm],
+      ),
+    ).toEqual([
+      [0, 0, "Sliding wardrobe", top, 304_800, 2_133_600],
+      [0, 1, "Wall unit", top, 2_438_400, 609_600],
+      [0, 2, "Bedside table", null, null, null],
+    ]);
+    expect((await call("get", `/designs/${designId}/furnishing`, DESIGNER).expect(200)).body.canPlace).toBe(
+      true,
+    );
+    await call("get", `/designs/${designId}/furnishing`, EXEC).expect(404);
+    // Where lines stand is saved on its own: the wardrobe goes to the right wall, the wall unit off its wall.
+    const right = walls[1]?.key ?? "";
+    const places = (list: unknown[], email = DESIGNER) =>
+      call("put", `/designs/${designId}/places`, email).send({ places: list });
+    const moved = await places([
+      { room: 0, item: 0, wallKey: right, fromCornerUm: 500_000 },
+      { room: 0, item: 1, wallKey: null, fromCornerUm: null },
+    ]).expect(200);
+    expect(
+      moved.body.rooms[0].items.map(
+        (i: { description: string; wallKey: string | null; fromCorner: string | null; kind: string }) => [
+          i.description,
+          i.wallKey,
+          i.fromCorner,
+          i.kind,
+        ],
+      ),
+    ).toEqual([
+      ["Sliding wardrobe", right, `1'7.7"`, "wardrobe"],
+      ["Wall unit", null, null, "wall_unit"],
+      ["Bedside table", null, null, "box"],
+    ]);
+    // Nothing else of the design changed.
+    expect(moved.body).toMatchObject({ name: "Warm and plain", style: "indian_contemporary" });
+    expect(moved.body.rooms[0]).toMatchObject({ finishes: "Walnut veneer" });
+    // A line that is not there changes nothing, not even the lines named before it.
+    expect(
+      (
+        await places([
+          { room: 0, item: 0, wallKey: top, fromCornerUm: 0 },
+          { room: 0, item: 9, wallKey: top, fromCornerUm: 0 },
+        ]).expect(409)
+      ).body.error.code,
+    ).toBe("lines_changed");
+    expect(
+      (await call("get", `/designs/${designId}`, DESIGNER).expect(200)).body.rooms[0].items[0].wallKey,
+    ).toBe(right);
+    await places([{ room: 0, item: 0, wallKey: top, fromCornerUm: -1 }]).expect(400);
+    await places([{ room: 0, item: 0, wallKey: top, fromCornerUm: 0 }], SITE).expect(403);
     // Left as the tests after this one expect it: the wardrobe where it fits, and the bedside tables listed.
     await call("put", `/designs/${designId}`, DESIGNER)
       .send(

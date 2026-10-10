@@ -4344,5 +4344,104 @@
     "planNamed": "Floor plan: {name}",
     "planDrawn": "Floor plan as drawn: {name}",
     "indicative": "Views are indicative. Colours and finishes may differ from what is shown."
+  },
+  "aiSettings": {
+    "open": "AI",
+    "title": "AI",
+    "subtitle": "What AI may do in this workspace, the notice each person answers, and what was used.",
+    "saved": "Saved.",
+    "state": {
+      "heading": "Is AI on?",
+      "notSetUp": "AI is not set up on this server. Everything works by hand.",
+      "notEnabled": "AI is not switched on for this workspace yet. During the pilot the platform's owner switches it on, one workspace at a time.",
+      "policyOff": "This workspace has switched AI off. Everything works by hand.",
+      "on": "AI is on. A question goes to Groq first and, for staff, to Google AI Studio if Groq cannot answer.",
+      "groqOnly": "AI is on, with Groq only.",
+      "never": "AI never works out prices, quantities, tax or payment schedules. Those always come from your own rates and rules.",
+      "byHand": "Whenever AI cannot answer, the same work is done by hand, and nothing is lost."
+    },
+    "policy": {
+      "heading": "What this workspace allows",
+      "legend": "AI in this workspace",
+      "on": "Groq and Google AI Studio",
+      "onHint": "Google AI Studio is only used for staff who are signed in, never for visitors or clients.",
+      "groq_only": "Groq only",
+      "groq_onlyHint": "Nothing is ever sent to Google.",
+      "off": "Off",
+      "offHint": "Nothing is sent to anyone. Every feature works by hand.",
+      "save": "Save",
+      "errors": {
+        "generic": "Could not save. Try again."
+      }
+    },
+    "notice": {
+      "heading": "Before you use AI",
+      "intro": "Some features can ask an AI service for help, for example to suggest the words for a room in a presentation. They use the free services of two companies. Please read what happens to what is sent.",
+      "groq": "Groq does not use what is sent to train its models. It may keep it for up to 30 days to look for misuse. It is stored in the United States.",
+      "google": "Google AI Studio is only used when you are signed in as staff. Google may use what is sent to improve its products, and people at Google may read it.",
+      "care": "So do not put a client's name, phone number, e-mail or address into anything you send to AI.",
+      "choice": "If you do not accept, everything still works: you do the same work by hand.",
+      "granted": "You have accepted this notice.",
+      "declined": "You have not accepted this notice. AI features work by hand for you.",
+      "none": "You have not answered yet.",
+      "accept": "I accept",
+      "decline": "I do not accept"
+    },
+    "usage": {
+      "heading": "What was used in the last {days} days",
+      "jobs": "Questions",
+      "calls": "Calls to the providers",
+      "recent": "The latest questions",
+      "none": "Nothing was asked of AI yet.",
+      "task": "What for",
+      "ended": "How it ended",
+      "count": "How many",
+      "provider": "Provider",
+      "model": "Model",
+      "tokensIn": "Tokens sent",
+      "tokensOut": "Tokens received",
+      "seconds": "Seconds on average",
+      "when": "When"
+    },
+    "tasks": {
+      "floorplan_read": "Reading a floor plan",
+      "text_generate": "Writing a text",
+      "moderation_check": "Checking an upload"
+    },
+    "ended": {
+      "waiting": "Waiting",
+      "running": "Being answered",
+      "failed": "Given up after three tries",
+      "ok": "Answered",
+      "fallback": "Answered by the next model",
+      "repaired": "Answered after one correction",
+      "cached": "Answered from an earlier answer",
+      "ai_not_set_up": "By hand: AI is not set up on this server",
+      "ai_not_enabled": "By hand: AI is not switched on for the workspace",
+      "policy_off": "By hand: the workspace has AI off",
+      "consent_declined": "By hand: the notice was not accepted",
+      "allowance_used": "By hand: the month's allowance is used up",
+      "pool_used": "By hand: the day's shared allowance is used up",
+      "rate_limited": "By hand: the provider said \"too many\"",
+      "all_failed": "By hand: every model failed",
+      "breaker_open": "By hand: the models are being left alone after failures",
+      "no_key": "By hand: no key for a provider",
+      "region_manual": "By hand: not offered in this region",
+      "no_provider": "By hand: nobody may be asked",
+      "task_not_built": "By hand: not built yet",
+      "prompt_unknown": "By hand: the prompt is missing",
+      "input_incomplete": "By hand: something was missing",
+      "other": "By hand"
+    },
+    "callEnded": {
+      "ok": "Answered",
+      "rate_limited": "Too many calls",
+      "timeout": "Took too long",
+      "server": "The provider failed",
+      "refused": "The provider refused it",
+      "network": "Could not be reached",
+      "invalid_output": "Not what was asked for",
+      "error": "Failed"
+    }
   }
 }

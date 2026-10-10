@@ -376,3 +376,18 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   the shared counter going up by one per call. Not yet: Google AI Studio's own "thinking" setting (its
   parameter cannot be checked without a key; P3-Q1), a visitor's daily cap (with S14), a workspace's own keys,
   the workspace's policy and the pilot switch as endpoints, the screens.
+- 2026-10-11, S11 part 6, the workspace's AI page (done in code; its browser test has not run anywhere yet):
+  Settings, "AI" (`/t/<slug>/settings/ai`). It says in words whether AI is on and, if not, why (not set up on
+  the server, not switched on for the workspace, switched off by the workspace), and that AI never works out
+  prices, quantities, tax or payment schedules. Whoever looks after AI chooses what the workspace allows (Groq
+  and Google AI Studio, Groq only, off): `PUT /ai/policy`, through the database function
+  `platform.set_tenant_ai_policy` (migration `0066`), so that the change and its audit event are one
+  transaction; a job that was waiting is decided by the policy as it stands when it is handed out. Each person
+  with `ai.use` reads the notice about what the two free services do with what is sent and accepts it or not
+  (a consent record, as before; the last answer counts). Whoever looks after AI also sees what was used in the
+  last 30 days: questions by task and how they ended (answered, by hand and why), calls by provider and model
+  with tokens and time, and the latest questions. Wording in en, ta and ar (machine-drafted, Q42). The notice
+  tells people not to put a client's name, phone number or address into what they send: only texts are sent
+  so far; when plans are sent (S12, with blurring) the notice's text and its version change. Not built: the
+  platform owner's switch for a workspace as a screen (the seed switches Blacker on), a workspace's own keys.
+  E2E: `apps/web/e2e/phase3-ai.spec.ts`.

@@ -539,6 +539,41 @@ describe("asking AI", () => {
     ]);
   });
 
+  it("lets whoever looks after AI choose the workspace's policy, and nobody else", async () => {
+    const put = (email: string, policy: string, slug = "blacker") =>
+      h.http().put(`/t/${slug}/ai/policy`).set("Host", PLATFORM).set(h.as(email)).send({ policy });
+    await put(DESIGNER, "off").expect(403);
+    await put(ADMIN, "local_only").expect(400);
+    try {
+      expect((await put(ADMIN, "groq_only").expect(200)).body).toEqual({ policy: "groq_only" });
+      expect((await call("get", "/ai/status", DESIGNER).expect(200)).body).toMatchObject({
+        available: true,
+        policy: "groq_only",
+      });
+      // The other workspace's policy is its own, and the pilot's switch is not something a workspace turns.
+      const other = await h.pool.query(
+        "SELECT slug, ai_policy, ai_enabled FROM platform.tenants ORDER BY slug",
+      );
+      expect(other.rows).toEqual([
+        { slug: "blacker", ai_policy: "groq_only", ai_enabled: true },
+        { slug: "test-interiors", ai_policy: "off", ai_enabled: false },
+      ]);
+      // A job that was waiting is decided by the policy as it stands when it is handed out.
+      await drain();
+      const made = await ask(DESIGNER, { input: { room: `Dining ${RUN}`, style: "modern", ...WORDS } });
+      expect((await put(ADMIN, "off").expect(200)).body).toEqual({ policy: "off" });
+      const handed = await worker("/claim").expect(200);
+      expect(handed.body.job).toMatchObject({ id: made.id, context: { aiEnabled: true, aiPolicy: "off" } });
+      const audit = await h.pool.query(
+        "SELECT after FROM app.audit_events WHERE action = 'PUT /ai/policy' AND tenant_id = $1 ORDER BY created_at DESC LIMIT 2",
+        [tenants.get("blacker")],
+      );
+      expect(audit.rows.map((r) => r.after)).toEqual([{ policy: "off" }, { policy: "groq_only" }]);
+    } finally {
+      await put(ADMIN, "on").expect(200);
+    }
+  });
+
   it("shows what was used to whoever looks after AI in the workspace", async () => {
     await call("get", "/ai/usage", DESIGNER).expect(403);
     await call("get", "/ai/usage?days=0", ADMIN).expect(400);

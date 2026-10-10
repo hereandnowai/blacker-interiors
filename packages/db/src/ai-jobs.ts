@@ -4,6 +4,7 @@ import {
   type AiCall,
   type AiJobStatus,
   type AiOutcome,
+  type AiPolicy,
   type AiTask,
   type Audience,
 } from "@designos/config";
@@ -369,4 +370,16 @@ export async function summariseAiUsage(tx: TenantTx, o: { from: Date; to: Date }
       latencyMs: Number(r.latency_ms),
     })),
   };
+}
+
+/**
+ * Sets the workspace's own AI policy, inside the request's transaction (through a database function, because the
+ * app role cannot write the workspace's row). Gives back the policy as it now stands.
+ */
+export async function setTenantAiPolicy(tx: TenantTx, policy: AiPolicy): Promise<AiPolicy> {
+  const rows = await tx.$queryRaw<{ policy: AiPolicy | null }[]>`
+    SELECT platform.set_tenant_ai_policy(${policy}) AS policy`;
+  const now = rows[0]?.policy;
+  if (!now) throw new Error("setTenantAiPolicy: no workspace in this transaction");
+  return now;
 }

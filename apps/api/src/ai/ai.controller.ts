@@ -1,10 +1,20 @@
-import { Controller, Get, Inject, NotFoundException, Param, Query } from "@nestjs/common";
+import { Controller, Get, Inject, NotFoundException, Param, Put, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
-import { AI_JOB_STATUSES, AI_OUTCOMES, AI_TASKS, CONSENT_TEXT_VERSIONS, type Env } from "@designos/config";
-import { findAiJob, findRecentAiJobs, summariseAiUsage } from "@designos/db";
+import {
+  AI_JOB_STATUSES,
+  AI_OUTCOMES,
+  AI_POLICIES,
+  AI_TASKS,
+  CONSENT_TEXT_VERSIONS,
+  setAiPolicySchema,
+  type Env,
+  type SetAiPolicyInput,
+} from "@designos/config";
+import { findAiJob, findRecentAiJobs, setTenantAiPolicy, summariseAiUsage } from "@designos/db";
 import { z } from "zod";
 import { RequirePermissions, TenantMember } from "../auth/access.js";
-import { ApiZodResponse } from "../common/api-zod.js";
+import { AuditEntity } from "../audit/audit.decorators.js";
+import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
 import { ZodValidationPipe } from "../common/zod.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
@@ -19,7 +29,7 @@ const statusView = z.object({
   available: z.boolean(),
   /** The pilot's switch, which only the platform's owner turns. */
   enabled: z.boolean(),
-  policy: z.enum(["on", "groq_only", "off"]),
+  policy: z.enum(AI_POLICIES),
   /** Whether a worker can be let in on this server at all. */
   workerSet: z.boolean(),
   /** This person's answer to the disclosure of what the free tiers do with content. */
@@ -92,6 +102,19 @@ export class AiController {
         canManage: ctx.permissions?.has("ai.settings.manage") ?? false,
       };
     });
+  }
+
+  /**
+   * The workspace's own choice: every approved provider, Groq only, or no AI. Jobs that are waiting are decided by
+   * the policy as it stands when they are handed out, so "off" also stops what was asked for a moment ago.
+   */
+  @RequirePermissions("ai.settings.manage")
+  @AuditEntity({ type: "ai_policy", captureResult: true })
+  @Put("policy")
+  @ApiZodBody(setAiPolicySchema)
+  @ApiZodResponse(200, setAiPolicySchema)
+  async setPolicy(@ZodBody(setAiPolicySchema) body: SetAiPolicyInput): Promise<SetAiPolicyInput> {
+    return { policy: await this.tdb.run((tx) => setTenantAiPolicy(tx, body.policy)) };
   }
 
   /** A job's state, for the person who asked (or whoever looks after AI in the workspace). */

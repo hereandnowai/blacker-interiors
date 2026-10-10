@@ -510,6 +510,7 @@ export {
   finishAiJob,
   refuseAiJob,
   releaseAiJob,
+  setTenantAiPolicy,
   summariseAiUsage,
   type AiJobRow,
   type AiUsageSummary,

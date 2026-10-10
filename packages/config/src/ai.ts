@@ -95,3 +95,9 @@ export type ReleaseAiJobInput = z.infer<typeof releaseAiJobSchema>;
 /** The worker asks for one call's worth of a provider's shared daily allowance before it calls. */
 export const takeAiPoolSchema = z.object({ provider: z.enum(AI_PROVIDERS) }).strict();
 export type TakeAiPoolInput = z.infer<typeof takeAiPoolSchema>;
+
+/** What a workspace may choose: every approved provider, Groq only, or no AI at all. */
+export const AI_POLICIES = ["on", "groq_only", "off"] as const;
+export type AiPolicy = (typeof AI_POLICIES)[number];
+export const setAiPolicySchema = z.object({ policy: z.enum(AI_POLICIES) }).strict();
+export type SetAiPolicyInput = z.infer<typeof setAiPolicySchema>;

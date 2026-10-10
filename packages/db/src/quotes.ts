@@ -1,5 +1,6 @@
 import type { MeasureKey, QuoteDiscount, QuoteLineKind, QuoteRounding, QuoteStatus } from "@designos/config";
 import { assertUuid, Prisma, type TenantTx } from "./client.js";
+import { nextCounter } from "./counters.js";
 
 /**
  * Quotes (PRD M8, Phase 2 S5). A quote belongs to a project; what it says lives in its versions. This module only
@@ -352,21 +353,8 @@ export async function getQuoteVersion(
  * quotes started at the same moment never get the same number; a number is used up even if the quote is abandoned.
  */
 export async function nextQuoteSequence(tx: TenantTx, tenantId: string, year: number): Promise<number> {
-  assertUuid(tenantId);
   if (!Number.isInteger(year) || year < 2000 || year > 9999) throw new Error("nextQuoteSequence: not a year");
-  await tx.$executeRaw`
-    INSERT INTO app.tenant_settings(tenant_id, key, value)
-    VALUES (${tenantId}::uuid, ${QUOTE_COUNTER_KEY}, '{}'::jsonb)
-    ON CONFLICT (tenant_id, key) DO NOTHING`;
-  const rows = await tx.$queryRaw<{ last: number | null }[]>`
-    SELECT (value ->> ${String(year)})::int AS last
-      FROM app.tenant_settings WHERE key = ${QUOTE_COUNTER_KEY} FOR UPDATE`;
-  const next = (rows[0]?.last ?? 0) + 1;
-  await tx.$executeRaw`
-    UPDATE app.tenant_settings
-       SET value = jsonb_set(value, ARRAY[${String(year)}], to_jsonb(${next}::int))
-     WHERE key = ${QUOTE_COUNTER_KEY}`;
-  return next;
+  return nextCounter(tx, tenantId, QUOTE_COUNTER_KEY, String(year));
 }
 
 /** Starts a quote on a project with an empty first version in draft. */

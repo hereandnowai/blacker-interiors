@@ -230,6 +230,15 @@ export const FIXTURES: Record<string, Builder> = {
       [t, quote, version],
     );
   },
+  contracts: async (ctx, t, tag) => {
+    const { project, quote, version } = await quoteChain(ctx, t, tag);
+    return one(
+      ctx,
+      `INSERT INTO app.contracts(tenant_id,project_id,quote_id,quote_version_id,number,currency,value,total_minor)
+       VALUES ($1,$2,$3,$4,$5,'INR','{}'::jsonb,0)`,
+      [t, project, quote, version, `C-${tag}`],
+    );
+  },
   quote_templates: (ctx, t, tag) =>
     one(ctx, "INSERT INTO app.quote_templates(tenant_id,name,content) VALUES ($1,$2,'{}'::jsonb)", [
       t,
@@ -248,7 +257,7 @@ async function quoteChain(
   ctx: Ctx,
   t: string,
   tag: string,
-): Promise<{ quote: string; version: string; section: string }> {
+): Promise<{ project: string; quote: string; version: string; section: string }> {
   const client = await one(ctx, "INSERT INTO app.clients(tenant_id,name) VALUES ($1,$2)", [t, `QC ${tag}`]);
   const project = await one(ctx, "INSERT INTO app.projects(tenant_id,name,client_id) VALUES ($1,$2,$3)", [
     t,
@@ -270,7 +279,7 @@ async function quoteChain(
     "INSERT INTO app.quote_sections(tenant_id,version_id,position,title) VALUES ($1,$2,0,$3)",
     [t, version, `Section ${tag}`],
   );
-  return { quote, version, section };
+  return { project, quote, version, section };
 }
 
 export const newTag = (): string => randomUUID().slice(0, 8);

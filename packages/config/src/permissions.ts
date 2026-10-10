@@ -47,6 +47,11 @@ export const PERMISSIONS = [
   "quotes.delete",
   /** Keep the workspace's quote templates: save a quote's shape as one, rename and remove them. */
   "quotes.templates.manage",
+  // Contracts (Phase 4). Like quotes, a contract is reached through its project. `contracts.write` prepares one from
+  // an accepted quote; `contracts.approve` sends it for signature, records the signature, or cancels it (P4-Q8).
+  "contracts.read",
+  "contracts.write",
+  "contracts.approve",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -97,6 +102,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "quotes.approve",
     "quotes.delete",
     "quotes.templates.manage",
+    "contracts.read",
+    "contracts.write",
+    "contracts.approve",
   ],
   // A sales executive turns their own won lead into a project, and stays on it.
   sales_executive: [
@@ -111,9 +119,11 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "catalog.read",
     "quotes.read",
     "quotes.write",
+    "contracts.read",
+    "contracts.write",
   ],
   // The roles below reach a project when they are put on its team (P1-Q6).
-  designer: [...read, "ai.use", "projects.read", "catalog.read", "quotes.read"],
+  designer: [...read, "ai.use", "projects.read", "catalog.read", "quotes.read", "contracts.read"],
   // The estimator keeps the catalogue and its prices, and writes quotes for the projects they are on.
   estimator: [
     ...read,
@@ -123,6 +133,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "quotes.read",
     "quotes.write",
     "quotes.templates.manage",
+    "contracts.read",
+    "contracts.write",
   ],
   // A project manager runs every project and needs to know who the client is, but does not edit client records.
   project_manager: [
@@ -136,6 +148,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "projects.delete",
     "catalog.read",
     "quotes.read",
+    "contracts.read",
   ],
   site_supervisor: [...read, "projects.read"],
   procurement: [...read, "projects.read", "catalog.read"],
@@ -149,6 +162,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "projects.read_all",
     "catalog.read",
     "quotes.read",
+    "contracts.read",
   ],
 };
 

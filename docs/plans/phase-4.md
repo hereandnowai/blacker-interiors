@@ -88,6 +88,7 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
 | P4-Q10 | Rounding of an invoice. | An invoice is for exactly the amount the quote's payment schedule printed for its milestone (for the reference quote: 12,76,780.80, 6,38,390.40 and 2,12,796.80). The quote's rounding to the rupee is shared over the invoices and shown as its own small line, so that every column of the invoices adds up to the contract. Invoices are not rounded again one by one. |
 | P4-Q11 | Tally. | Sales vouchers with the party ledger named after the client, one sales ledger, and one ledger each for CGST, SGST, IGST and rounding; the ledger names are editable. **The accountant should try the first export in a test company.** |
 | P4-Q12 | Reminders. | Staff are told (in the app, and by e-mail or push by their own choices) three days before an invoice is due, on the day, and every seven days after. Nothing is sent to the client automatically in Phase 4. |
+| P4-Q13 | Can a signed contract be cancelled? | No. A contract can be cancelled (with a reason) until it is signed; after that its value changes through a change order, and what was invoiced is taken back with credit notes. A cancelled contract stays on record, and its quote can get a new one. |
 
 ## 6. What I need from you during the phase
 
@@ -119,4 +120,14 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   estimate: 12,76,780.80 + 6,38,390.40 + 2,12,796.80 = 21,27,968.00, with CGST and SGST adding up to the quote's;
   the same for the UAE fixture. Numbering (`INV/26-27/0001`, financial year from April in India) and the
   vocabulary are in `packages/config/src/billing.ts`.
-
+- 2026-10-10, S2 contracts, data and API (done in code): migration `0027_contracts.sql` (`app.contracts`, row-level
+  security, one contract in force per quote), `packages/db/src/contracts.ts`, and the API
+  (`apps/api/src/contracts/`): `POST /quotes/:id/contract` makes a contract from the accepted version, with the
+  value exactly as the quote was worked out (taxable amount per rate, each tax, rounding) and its payment schedule;
+  `GET /projects/:id/contracts`, `GET/PATCH/DELETE /contracts/:id`, and the steps `send`, `sign` (who signed, and
+  on which day, never a day to come) and `cancel` (with a reason). New permissions `contracts.read`, `.write`,
+  `.approve`, given to the roles that have the matching quote permission (P4-Q8). A quote that has a contract cannot
+  be removed. Numbers are `C-<year>-<number>` from a counter of their own (`packages/db/src/counters.ts`, which
+  quotes now share). Decisions taken here: a signed contract is not cancelled (P4-Q13, new); the `change_orders`
+  table moves to S8, where change orders are built end to end; the contract prefix becomes editable together with
+  the billing settings in S5.

@@ -171,6 +171,46 @@ model contacts {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model contracts {
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String         @db.Uuid
+  project_id         String         @db.Uuid
+  quote_id           String         @db.Uuid
+  quote_version_id   String         @db.Uuid
+  number             String
+  title              String?
+  status             String         @default("draft")
+  currency           String         @db.Char(3)
+  value              Json
+  total_minor        BigInt
+  schedule           Json           @default("[]")
+  retention_percent  Decimal        @default(0) @db.Decimal(5, 2)
+  sent_at            DateTime?      @db.Timestamptz(6)
+  sent_by            String?        @db.Uuid
+  signed_at          DateTime?      @db.Timestamptz(6)
+  signed_by_name     String?
+  signed_recorded_by String?        @db.Uuid
+  cancelled_at       DateTime?      @db.Timestamptz(6)
+  cancelled_by       String?        @db.Uuid
+  cancel_reason      String?
+  created_at         DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime       @default(now()) @db.Timestamptz(6)
+  created_by         String?        @db.Uuid
+  currencies         currencies     @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  tenants            tenants        @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects           projects       @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  quotes             quotes         @relation(fields: [tenant_id, quote_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  quote_versions     quote_versions @relation(fields: [tenant_id, quote_version_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, quote_id], map: "contracts_quote_idx", where: raw("(status <> 'cancelled'::text)"))
+  @@unique([tenant_id, id])
+  @@index([tenant_id, project_id], map: "contracts_project_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model lead_imports {
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id       String    @db.Uuid
@@ -526,6 +566,7 @@ model projects {
   updated_at        DateTime                 @default(now()) @db.Timestamptz(6)
   created_by        String?                  @db.Uuid
   activities        activities[]
+  contracts         contracts[]
   notifications     notifications[]
   project_members   project_members[]
   currencies        currencies?              @relation(fields: [budget_currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
@@ -743,6 +784,7 @@ model quote_versions {
   closed_by                               String?           @db.Uuid
   closed_at                               DateTime?         @db.Timestamptz(6)
   close_note                              String?
+  contracts                               contracts[]
   quote_documents                         quote_documents[]
   quote_sections                          quote_sections[]
   units_quote_versions_area_unitTounits   units             @relation("quote_versions_area_unitTounits", fields: [area_unit], references: [code], onDelete: NoAction, onUpdate: NoAction)
@@ -769,6 +811,7 @@ model quotes {
   created_at      DateTime          @default(now()) @db.Timestamptz(6)
   updated_at      DateTime          @default(now()) @db.Timestamptz(6)
   created_by      String?           @db.Uuid
+  contracts       contracts?
   quote_documents quote_documents[]
   quote_versions  quote_versions[]
   tenants         tenants           @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -944,6 +987,7 @@ model tenants {
   clients                          clients[]
   consents                         consents[]
   contacts                         contacts[]
+  contracts                        contracts[]
   lead_imports                     lead_imports[]
   lead_stage_events                lead_stage_events[]
   leads                            leads[]
@@ -1015,6 +1059,7 @@ model currencies {
   code           String           @id @db.Char(3)
   name           String
   minor_units    Int              @db.SmallInt
+  contracts      contracts[]
   leads          leads[]
   price_lists    price_lists[]
   projects       projects[]

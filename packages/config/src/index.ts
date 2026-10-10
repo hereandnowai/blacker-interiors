@@ -170,7 +170,13 @@ export {
 } from "./letterhead.js";
 export {
   BILLING_DOCUMENTS,
+  cancelContractSchema,
+  CONTRACT_ACTIONS,
   CONTRACT_STATUSES,
+  CONTRACT_TRANSITIONS,
+  contractScheduleSchema,
+  contractValueSchema,
+  DEFAULT_CONTRACT_PREFIX,
   DEFAULT_DOCUMENT_PREFIX,
   DOCUMENT_NUMBER_MAX,
   financialYearOf,
@@ -179,8 +185,13 @@ export {
   formatDocumentNumber,
   INVOICE_STATUSES,
   PAYMENT_METHODS,
+  signContractSchema,
+  updateContractSchema,
   type BillingDocument,
+  type ContractAction,
+  type ContractSchedule,
   type ContractStatus,
+  type ContractValue,
   type InvoiceStatus,
   type PaymentMethod,
 } from "./billing.js";

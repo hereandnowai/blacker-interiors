@@ -63,6 +63,7 @@ import {
   type QuoteTemplateRow,
   deleteQuote,
   deleteQuoteVersion,
+  findContracts,
   findProjects,
   findQuotes,
   getQuoteVersion,
@@ -1292,6 +1293,13 @@ export class QuotesController {
     let stale: string[] = [];
     const result = await this.tdb.run(async (tx) => {
       await this.quote(tx, id);
+      // A contract, also a cancelled one, is a record of what was agreed from this quote.
+      if ((await findContracts(tx, { quoteId: id })).length > 0) {
+        throw new ConflictException({
+          code: "quote_has_contract",
+          message: "This quote has a contract and cannot be removed",
+        });
+      }
       stale = await quoteDocumentKeys(tx, { quoteId: id });
       await deleteQuote(tx, id);
       return { id };

@@ -1,9 +1,95 @@
+import { z } from "zod";
+
 /**
  * Contracts and billing (PRD M9 and M10, Phase 4). The vocabulary shared by the database, the API and the screens,
  * and how documents are numbered. Nothing here works money out: that is `packages/calc`.
  */
 export const CONTRACT_STATUSES = ["draft", "sent", "signed", "cancelled"] as const;
 export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
+
+/** The steps of a contract's life. A signed contract stays: its value changes through a change order (P4-Q13). */
+export const CONTRACT_ACTIONS = ["send", "sign", "cancel"] as const;
+export type ContractAction = (typeof CONTRACT_ACTIONS)[number];
+export const CONTRACT_TRANSITIONS: Record<
+  ContractAction,
+  { from: readonly ContractStatus[]; to: ContractStatus }
+> = {
+  send: { from: ["draft"], to: "sent" },
+  // Signed on paper at the meeting: a contract need not have been sent first.
+  sign: { from: ["draft", "sent"], to: "signed" },
+  cancel: { from: ["draft", "sent"], to: "cancelled" },
+};
+export const DEFAULT_CONTRACT_PREFIX = "C";
+
+const minorUnits = z.number().int().min(-Number.MAX_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER);
+const percentText = z
+  .string()
+  .trim()
+  .regex(/^\d{1,3}(\.\d{1,4})?$/);
+
+/**
+ * A contract's value as it is kept: what tax is taken on at each rate, each tax on it, the quote's rounding, and
+ * the total they add up to, all in minor units. `rate` is null when there is no tax at all.
+ */
+export const contractValueSchema = z
+  .object({
+    groups: z
+      .array(
+        z
+          .object({
+            rate: percentText.nullable(),
+            taxableMinor: minorUnits,
+            components: z
+              .array(
+                z
+                  .object({
+                    name: z.enum(["CGST", "SGST", "IGST", "VAT", "SALES_TAX"]),
+                    rate: percentText,
+                    amountMinor: minorUnits,
+                  })
+                  .strict(),
+              )
+              .max(4),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(20),
+    taxableMinor: minorUnits,
+    taxMinor: minorUnits,
+    roundingMinor: minorUnits,
+    totalMinor: minorUnits,
+  })
+  .strict();
+export type ContractValue = z.infer<typeof contractValueSchema>;
+
+/** The payment schedule a contract was agreed with: what falls due at each milestone. */
+export const contractScheduleSchema = z
+  .array(
+    z.object({ label: z.string().min(1).max(200), percent: percentText, amountMinor: minorUnits }).strict(),
+  )
+  .max(12);
+export type ContractSchedule = z.infer<typeof contractScheduleSchema>;
+
+const retentionPercent = z
+  .string()
+  .trim()
+  .regex(/^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/);
+
+/** What can still be changed on a contract that has not gone out: its title and the retention (P4-Q4). */
+export const updateContractSchema = z
+  .object({
+    title: z.string().trim().max(200).nullable().optional(),
+    retentionPercent: retentionPercent.optional(),
+  })
+  .strict();
+
+/** Who signed for the client and on which day, as staff record it. */
+export const signContractSchema = z
+  .object({ signedByName: z.string().trim().min(1).max(200), signedOn: z.iso.date().optional() })
+  .strict();
+
+export const cancelContractSchema = z.object({ reason: z.string().trim().min(1).max(1000) }).strict();
 
 /** The documents that are numbered in a series of their own, with the prefix each starts with (P4-Q2). */
 export const BILLING_DOCUMENTS = ["tax_invoice", "proforma", "receipt", "credit_note"] as const;

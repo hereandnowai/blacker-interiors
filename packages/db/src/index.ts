@@ -55,6 +55,17 @@ export {
   type StoredLine,
   type StoredSection,
 } from "./quotes.js";
+export { nextCounter } from "./counters.js";
+export {
+  CONTRACT_COUNTER_KEY,
+  createContract,
+  deleteContract,
+  findContracts,
+  moveContract,
+  nextContractSequence,
+  updateContract,
+  type ContractRow,
+} from "./contracts.js";
 export {
   createQuoteTemplate,
   deleteQuoteTemplate,

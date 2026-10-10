@@ -545,6 +545,7 @@ test("the signed contract is invoiced by milestone, and the invoice is issued wi
 test("a change order changes the signed contract's value, and what is still to be invoiced follows", async ({
   page,
 }) => {
+  test.setTimeout(180_000); // printing the change order may start the worker's browser
   await signIn(page, USERS.sales);
   await page.waitForURL(/\/t\/blacker$/);
   await page.goto(contractUrl);
@@ -575,6 +576,10 @@ test("a change order changes the signed contract's value, and what is still to b
   const invoices = page.getByRole("region", { name: "Invoices" });
   await expect(invoices).toContainText("₹35,400");
   await expectNoA11yViolations(page, "contract with a draft change order (en)");
+  // The draft as a PDF, to hand to the client to sign.
+  const waiting = page.waitForEvent("download", { timeout: 120_000 });
+  await order.getByRole("button", { name: "Download CO-1 as PDF" }).click();
+  expect((await waiting).suggestedFilename()).toMatch(/^C-\d{4}-\d{4}-CO-1-en\.pdf$/);
 
   // The client agrees: the contract is worth more, and the two lines that are left share the rest at 30 to 10.
   await order.getByText("Record the client's agreement to CO-1", { exact: true }).click();
@@ -583,7 +588,9 @@ test("a change order changes the signed contract's value, and what is still to b
   await expect(order.getByText("Agreed", { exact: true })).toBeVisible();
   await expect(order).toContainText(`Agreed by ${CLIENT} on`);
   await expect(order.getByRole("term").last()).toHaveText("Contract value after");
-  await expect(order.getByRole("button")).toHaveCount(0);
+  // Agreed is agreed: it can still be printed, and nothing else.
+  await expect(order.getByRole("button")).toHaveCount(1);
+  await expect(order.getByRole("button", { name: "Download CO-1 as PDF" })).toBeVisible();
   await expect(invoices.getByRole("row").filter({ hasText: "Main advance (60%)" })).toContainText("₹70,800");
   await expect(invoices).toContainText("₹39,825");
   await expect(invoices).toContainText("₹13,275");

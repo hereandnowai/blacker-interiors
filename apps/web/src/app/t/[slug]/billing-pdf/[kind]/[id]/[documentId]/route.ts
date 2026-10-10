@@ -5,11 +5,15 @@ export const dynamic = "force-dynamic";
 const SLUG = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 /** Where the API keeps each kind: a receipt belongs to a payment. */
-const PATHS: Readonly<Record<string, string>> = { receipt: "payments", "credit-note": "credit-notes" };
+const PATHS: Readonly<Record<string, string>> = {
+  receipt: "payments",
+  "credit-note": "credit-notes",
+  "change-order": "change-orders",
+};
 
 /**
- * A receipt's or a credit note's PDF as a file to save. The browser asks this address (same origin); the API
- * behind it checks the session and that the reader may see the invoice, and hands out the stored file only if it
+ * A receipt's, a credit note's or a change order's PDF as a file to save. The browser asks this address (same origin); the API
+ * behind it checks the session and that the reader may see the project, and hands out the stored file only if it
  * is what was stored.
  */
 export async function GET(

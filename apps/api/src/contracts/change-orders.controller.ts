@@ -10,13 +10,16 @@ import {
   Param,
   Post,
   Put,
+  Res,
+  type StreamableFile,
 } from "@nestjs/common";
-import { ApiResponse, ApiTags } from "@nestjs/swagger";
+import { ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
 import {
   CalcError,
   changeOrderValue,
   currencyExponent,
   InvoiceError,
+  moneyFromDecimal,
   sumAmounts,
   type InvoiceAmounts,
   type TaxContext,
@@ -44,13 +47,25 @@ import {
   type ContractRow,
   type TenantTx,
 } from "@designos/db";
+import { LOCALES } from "@designos/i18n/locales";
+import { amountInWords, wordsSystemFor } from "@designos/i18n/words";
+import type { ChangeOrderDocumentInput } from "@designos/pdf-templates";
+import type { Response } from "express";
 import { z } from "zod";
 import { RequirePermissions } from "../auth/access.js";
 import { AuditEntity } from "../audit/audit.decorators.js";
 import { storedAmounts, toAmounts } from "../billing/amounts.js";
 import { contractPlan } from "../billing/contract-plan.js";
 import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
+import {
+  PrintedDocuments,
+  printedFileName,
+  printedView,
+  printRequest,
+  type PrintedView,
+} from "../common/printed-documents.js";
 import { ZodValidationPipe } from "../common/zod.js";
+import { readLetterhead } from "../letterhead/letterhead.controller.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 
@@ -103,7 +118,10 @@ const removed = z.object({ id: z.uuid() });
 @ApiTags("contracts")
 @Controller()
 export class ChangeOrdersController {
-  constructor(@Inject(TenantDb) private readonly tdb: TenantDb) {}
+  constructor(
+    @Inject(TenantDb) private readonly tdb: TenantDb,
+    @Inject(PrintedDocuments) private readonly printed: PrintedDocuments,
+  ) {}
 
   private viewer() {
     const ctx = requestContext.require();
@@ -415,5 +433,127 @@ export class ChangeOrdersController {
       if (!signed) throw this.wrongState();
       return this.view(tx, id);
     });
+  }
+
+  /** "C-2026-0001-CO-1-en.pdf": named after the contract and the change order. */
+  private fileName(order: ChangeOrderRow, locale: string): string {
+    return printedFileName(
+      `${order.contractNumber}-${formatChangeOrderNumber(order.seq)}`,
+      locale,
+      "change-order",
+    );
+  }
+
+  /**
+   * Asks for the change order as a PDF: to hand to the client to sign while it is a draft ("Draft" across it), and
+   * as the record of what was agreed afterwards. Nothing is worked out here: the figures are the ones kept.
+   */
+  @RequirePermissions("contracts.read")
+  @AuditEntity({ type: "change_order_document" })
+  @Post("change-orders/:id/pdf")
+  @HttpCode(202)
+  @ApiZodBody(printRequest)
+  @ApiZodResponse(202, printedView, "Accepted")
+  async requestPdf(
+    @Param("id", idParam) id: string,
+    @ZodBody(printRequest) body: z.infer<typeof printRequest>,
+  ): Promise<PrintedView> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      const { order, contract } = await this.order(tx, id);
+      const [view] = await this.views(tx, contract, [order]);
+      if (!view) throw new Error("The change order was not readable");
+      const tenant = await tx.tenants.findUnique({
+        where: { id: v.tenantId },
+        select: { name: true, default_locale: true, region: true, timezone: true },
+      });
+      const locale = body.locale ?? LOCALES.find((l) => l === tenant?.default_locale) ?? "en";
+      const [project] = await findProjects(tx, { id: contract.projectId });
+      if (!project) throw new NotFoundException({ code: "not_found", message: "Change order not found" });
+      const { letterhead, logo } = await readLetterhead(tx);
+      const day = new Intl.DateTimeFormat("en-CA", { timeZone: tenant?.timezone ?? "UTC" });
+      const p = project.property;
+      const place = [p?.locality, p?.city].filter((part): part is string => !!part).join(", ");
+      const document: ChangeOrderDocumentInput = {
+        locale,
+        letterhead: { name: tenant?.name ?? "", logo: null, ...letterhead },
+        to: {
+          name: project.client.name,
+          lines: [
+            p?.addressLine1,
+            p?.addressLine2,
+            [place, p?.postalCode].filter((part): part is string => !!part).join(" "),
+          ].filter((line): line is string => !!line),
+        },
+        number: view.number,
+        title: order.title,
+        date: day.format(order.createdAt),
+        contract: { number: contract.number, date: day.format(contract.signedAt ?? contract.createdAt) },
+        final: order.status === "signed",
+        currency: order.currency,
+        lines: order.lines.map((line) => ({
+          description: line.description,
+          effect: line.effect,
+          // What was typed, written in minor units: no figure is made here.
+          amountMinor: Number(moneyFromDecimal(line.amount, order.currency).minor),
+        })),
+        change: {
+          taxableMinor: order.amounts.taxableMinor,
+          components: order.amounts.groups.flatMap((group) => group.components),
+          totalMinor: order.totalMinor,
+        },
+        valueBeforeMinor: view.valueBeforeMinor,
+        valueAfterMinor: view.valueAfterMinor,
+        afterInWords: amountInWords(
+          BigInt(view.valueAfterMinor),
+          order.currency,
+          wordsSystemFor(locale, tenant?.region ?? ""),
+        ),
+        signed:
+          order.status === "signed" && order.signedAt && order.signedByName
+            ? { byName: order.signedByName, on: day.format(order.signedAt) }
+            : null,
+      };
+      const row = await this.printed.request(tx, {
+        kind: "change_order",
+        entityId: id,
+        locale,
+        input: {
+          document,
+          logo: logo ? { key: logo.key, sha256: logo.sha256, contentType: logo.contentType } : null,
+        },
+      });
+      return this.printed.view(row, this.fileName(order, locale));
+    });
+  }
+
+  @RequirePermissions("contracts.read")
+  @Get("change-orders/:id/pdf/:documentId")
+  @ApiZodResponse(200, printedView)
+  async pdfState(
+    @Param("id", idParam) id: string,
+    @Param("documentId", idParam) documentId: string,
+  ): Promise<PrintedView> {
+    return this.tdb.run(async (tx) => {
+      const { order } = await this.order(tx, id);
+      const row = await this.printed.find(tx, "change_order", id, documentId);
+      return this.printed.view(row, this.fileName(order, row.locale));
+    });
+  }
+
+  @RequirePermissions("contracts.read")
+  @Get("change-orders/:id/pdf/:documentId/file")
+  @ApiProduces("application/pdf")
+  @ApiResponse({ status: 200, description: "The PDF" })
+  async pdfFile(
+    @Param("id", idParam) id: string,
+    @Param("documentId", idParam) documentId: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const { order, row } = await this.tdb.run(async (tx) => ({
+      order: (await this.order(tx, id)).order,
+      row: await this.printed.find(tx, "change_order", id, documentId),
+    }));
+    return this.printed.send(res, row, this.fileName(order, row.locale));
   }
 }

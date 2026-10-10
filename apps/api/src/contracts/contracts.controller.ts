@@ -29,6 +29,7 @@ import {
   contractScheduleSchema,
   contractValueSchema,
   createContractSchema,
+  formatChangeOrderNumber,
   formatContractNumber,
   MERGE_FIELDS,
   mergeDocument,
@@ -50,6 +51,7 @@ import {
   deleteContract,
   deleteDocuments,
   findAttachments,
+  findChangeOrders,
   findContracts,
   findContractTemplates,
   findProjects,
@@ -86,7 +88,7 @@ import { hashStable } from "../quotes/quote-pdf.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 import { JOB_QUEUE, STORAGE } from "../tokens.js";
-import { scheduleFromQuote, valueFromQuote } from "./contract-model.js";
+import { scheduleFromQuote, valueAsSigned, valueFromQuote } from "./contract-model.js";
 import { contractDocumentInput, contractPdfFileName } from "./contract-pdf.js";
 
 const idParam = new ZodValidationPipe(z.uuid());
@@ -725,6 +727,11 @@ export class ContractsController {
       const [project] = await findProjects(tx, { id: contract.projectId });
       if (!project) throw new NotFoundException({ code: "not_found", message: "Contract not found" });
       const { letterhead, logo } = await readLetterhead(tx);
+      // The document is the contract as it was signed; change orders agreed since are listed under it.
+      const agreed = (await findChangeOrders(tx, { contractId: id })).filter(
+        (order) => order.status === "signed" && order.signedAt,
+      );
+      const signedValue = valueAsSigned(contract, agreed);
       const input = contractDocumentInput({
         locale,
         workspaceName: tenant?.name ?? "",
@@ -733,13 +740,22 @@ export class ContractsController {
         logo,
         client: project.client,
         property: project.property,
-        contract,
+        contract: { ...contract, value: signedValue, totalMinor: signedValue.totalMinor },
         sections: (await this.merged(tx, contract)).merged.sections,
         amountInWords: amountInWords(
-          BigInt(contract.totalMinor),
+          BigInt(signedValue.totalMinor),
           contract.currency,
           wordsSystemFor(locale, tenant?.region ?? ""),
         ),
+        changes: {
+          orders: agreed.map((order) => ({
+            number: formatChangeOrderNumber(order.seq),
+            title: order.title,
+            signedAt: order.signedAt ?? order.createdAt,
+            totalMinor: order.totalMinor,
+          })),
+          valueNowMinor: contract.totalMinor,
+        },
       });
       const { document, queued } = await requestDocument(tx, {
         tenantId: v.tenantId,

@@ -8,24 +8,30 @@ import { billingPdfState, requestBillingPdf } from "@/lib/invoice-actions";
 const POLL_MS = 1_500;
 const GIVE_UP_MS = 90_000;
 
+/** The part of the download address that names each kind. */
+const SEGMENT = { receipt: "receipt", credit_note: "credit-note", change_order: "change-order" } as const;
+
 /**
- * Downloads a receipt or a credit note as a PDF, in the language the page is read in: asks for it, waits while the
- * worker prints it, and then saves it. One button per document, so that a list of payments stays a list.
+ * Downloads a receipt, a credit note or a change order as a PDF, in the language the page is read in: asks for
+ * it, waits while the worker prints it, and then saves it. One button per document, so that a list stays a list.
  */
 export function BillingPdfButton({
   slug,
   kind,
   id,
   invoiceId,
+  returnTo,
   label,
   name,
 }: {
   slug: string;
-  kind: "receipt" | "credit_note";
-  /** The payment's id, or the credit note's. */
+  kind: keyof typeof SEGMENT;
+  /** The payment's id, the credit note's or the change order's. */
   id: string;
   /** The invoice whose page this is on: where to come back to after signing in again. */
-  invoiceId: string;
+  invoiceId?: string;
+  /** The page to come back to instead, for a document that is not on an invoice's page. */
+  returnTo?: string;
   /** What the button says, and what it is called for someone who cannot see where it stands. */
   label: string;
   name: string;
@@ -59,7 +65,7 @@ export function BillingPdfButton({
     if (!alive.current) return;
     if (latest.signIn) {
       window.location.assign(
-        `/auth/login?returnTo=${encodeURIComponent(`/t/${slug}/invoices/${invoiceId}`)}`,
+        `/auth/login?returnTo=${encodeURIComponent(returnTo ?? `/t/${slug}/invoices/${invoiceId ?? ""}`)}`,
       );
       return;
     }
@@ -69,9 +75,7 @@ export function BillingPdfButton({
     }
     setState({ kind: "ready" });
     // The address answers with a file to save, so the page stays where it is.
-    window.location.assign(
-      `/t/${slug}/billing-pdf/${kind === "receipt" ? "receipt" : "credit-note"}/${id}/${latest.id}`,
-    );
+    window.location.assign(`/t/${slug}/billing-pdf/${SEGMENT[kind]}/${id}/${latest.id}`);
   };
   const problem = state.kind === "problem" ? state.key : null;
 

@@ -300,9 +300,13 @@ export async function issueCreditNote(_previous: InvoiceState, formData: FormDat
   redirect(page);
 }
 
-const BILLING_PDF = { receipt: "payments", credit_note: "credit-notes" } as const;
+const BILLING_PDF: Readonly<Record<string, string>> = {
+  receipt: "payments",
+  credit_note: "credit-notes",
+  change_order: "change-orders",
+};
 
-/** Asks for a receipt (of a payment) or a credit note as a PDF in a language. */
+/** Asks for a receipt (of a payment), a credit note or a change order as a PDF in a language. */
 export async function requestBillingPdf(input: {
   slug: unknown;
   kind: unknown;
@@ -312,7 +316,7 @@ export async function requestBillingPdf(input: {
   const slug = text(input.slug);
   const id = text(input.id);
   const locale = text(input.locale);
-  const path = input.kind === "receipt" || input.kind === "credit_note" ? BILLING_PDF[input.kind] : null;
+  const path = typeof input.kind === "string" ? (BILLING_PDF[input.kind] ?? null) : null;
   if (!SLUG.test(slug) || !path || !UUID.test(id) || !/^(en|ta|hi|ar)$/.test(locale))
     return { ok: false, problem: "failed" };
   return pdfState(
@@ -330,7 +334,7 @@ export async function billingPdfState(input: {
   const slug = text(input.slug);
   const id = text(input.id);
   const documentId = text(input.documentId);
-  const path = input.kind === "receipt" || input.kind === "credit_note" ? BILLING_PDF[input.kind] : null;
+  const path = typeof input.kind === "string" ? (BILLING_PDF[input.kind] ?? null) : null;
   if (!SLUG.test(slug) || !path || !UUID.test(id) || !UUID.test(documentId))
     return { ok: false, problem: "failed" };
   return pdfState(await rawApi<{ id: string }>(`/${path}/${id}/pdf/${documentId}`, slug), false);

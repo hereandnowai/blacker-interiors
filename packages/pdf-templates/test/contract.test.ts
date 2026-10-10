@@ -155,4 +155,28 @@ describe("the contract as a page", () => {
     expect(html).not.toContain("<img src=x");
     expect(html).toContain("&lt;b&gt;Bold&lt;/b&gt;");
   });
+
+  it("lists the change orders agreed since signing, under the value that was signed", () => {
+    const html = page({
+      final: true,
+      changes: {
+        orders: [
+          { number: "CO-1", title: "A swing", on: "2026-10-14", totalMinor: 1180000 },
+          { number: "CO-2", title: "No loft", on: "2026-10-20", totalMinor: -590000 },
+        ],
+        valueNowMinor: 213386800,
+      },
+    });
+    const words = text(html);
+    expect(words).toContain("Total ₹21,27,968");
+    expect(words).toContain("Change orders agreed since");
+    expect(words).toContain("CO-1 : A swing 14 October 2026 +₹11,800");
+    expect(words).toContain("CO-2 : No loft 20 October 2026 -₹5,900");
+    expect(words).toContain("Contract value now ₹21,33,868");
+    // Without any, the page says nothing about change orders.
+    expect(text(page())).not.toContain("Change orders agreed since");
+    expect(text(page({ changes: { orders: [], valueNowMinor: 212796800 } }))).not.toContain(
+      "Contract value now",
+    );
+  });
 });

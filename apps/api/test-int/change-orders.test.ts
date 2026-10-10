@@ -1,4 +1,7 @@
+import { createMemoryStore } from "@designos/integrations-storage";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { JobQueue } from "../src/imports/job-queue.js";
+import { JOB_QUEUE, STORAGE } from "../src/tokens.js";
 import { PLATFORM, startApp, type Harness } from "./harness.js";
 
 let h: Harness;
@@ -7,6 +10,16 @@ const ACCOUNTS = "co-accounts@blacker.example";
 const EXEC = "co-exec@blacker.example";
 const OUTSIDER = "co-outsider@blacker.example";
 const UAE_ADMIN = "admin@test-interiors.example";
+const store = createMemoryStore();
+/** Stands in for the worker's queue. */
+const queued: { name: string; data: Record<string, unknown> }[] = [];
+const queue: JobQueue = {
+  enqueue: (name, data) => {
+    queued.push({ name, data });
+    return Promise.resolve();
+  },
+  close: () => Promise.resolve(),
+};
 let projectId = "";
 let contractId = "";
 let first = "";
@@ -68,7 +81,9 @@ async function contract(sign: boolean): Promise<string> {
 }
 
 beforeAll(async () => {
-  h = await startApp();
+  h = await startApp({
+    configure: (b) => b.overrideProvider(STORAGE).useValue(store).overrideProvider(JOB_QUEUE).useValue(queue),
+  });
   await h.addUser(MANAGER, "Mani Manager", "blacker", "sales_manager");
   await h.addUser(ACCOUNTS, "Anil Accounts", "blacker", "accounts");
   const exec = await h.addUser(EXEC, "Asha Exec", "blacker", "sales_executive");
@@ -348,6 +363,97 @@ describe("change orders", () => {
       ["CO-2", "signed", -118000],
       ["CO-3", "signed", 5900],
     ]);
+  });
+
+  it("are printed for the client to sign, and the contract is printed as it was signed with them listed", async () => {
+    // A draft says "Draft" across it; an agreed one says who agreed.
+    const draft = await call("post", `/contracts/${contractId}/change-orders`, MANAGER)
+      .send({ title: "A shelf", lines: [{ description: "Shelf", amount: "10", effect: "add" }] })
+      .expect(201);
+    const draftId = draft.body.id as string;
+    await call("post", `/change-orders/${draftId}/pdf`, OUTSIDER).send({}).expect(404);
+    await call("post", `/change-orders/${draftId}/pdf`, UAE_ADMIN, "test-interiors").send({}).expect(404);
+    await call("post", `/change-orders/${draftId}/pdf`, EXEC).send({ locale: "xx" }).expect(400);
+    const before = queued.length;
+    const asked = await call("post", `/change-orders/${draftId}/pdf`, EXEC).send({}).expect(202);
+    expect(asked.body).toMatchObject({ status: "pending", locale: "en" });
+    expect(asked.body.fileName).toMatch(/^C-\d{4}-\d{4}-CO-4-en\.pdf$/);
+    expect(queued.slice(before)).toEqual([
+      { name: "document-pdf", data: { tenantId: expect.any(String), documentId: asked.body.id } },
+    ]);
+    // The same again is the same document, and nothing more is queued.
+    const again = await call("post", `/change-orders/${draftId}/pdf`, EXEC).send({}).expect(202);
+    expect(again.body.id).toBe(asked.body.id);
+    expect(queued).toHaveLength(before + 1);
+    const kept = (await h.pool.query("SELECT kind, input FROM app.documents WHERE id=$1", [asked.body.id]))
+      .rows[0] as { kind: string; input: { document: Record<string, unknown> } };
+    expect(kept.kind).toBe("change_order");
+    expect(kept.input.document).toMatchObject({
+      number: "CO-4",
+      title: "A shelf",
+      final: false,
+      currency: "INR",
+      to: { name: "Change Sangeetha" },
+      lines: [{ description: "Shelf", effect: "add", amountMinor: 1000 }],
+      change: {
+        taxableMinor: 1000,
+        components: [
+          { name: "CGST", rate: "9", amountMinor: 90 },
+          { name: "SGST", rate: "9", amountMinor: 90 },
+        ],
+        totalMinor: 1180,
+      },
+      valueBeforeMinor: 15281,
+      valueAfterMinor: 16461,
+      afterInWords: "One hundred and sixty-four rupees and sixty-one paise only",
+      signed: null,
+    });
+    expect(
+      (await call("get", `/change-orders/${draftId}/pdf/${asked.body.id as string}`, EXEC).expect(200)).body,
+    ).toMatchObject({ id: asked.body.id, status: "pending" });
+    expect(
+      (await call("get", `/change-orders/${draftId}/pdf/${asked.body.id as string}/file`, EXEC).expect(409))
+        .body.error.code,
+    ).toBe("not_ready");
+    // Another change order's document is not this one's.
+    await call("get", `/change-orders/${first}/pdf/${asked.body.id as string}`, EXEC).expect(404);
+    const tamil = await call("post", `/change-orders/${first}/pdf`, EXEC).send({ locale: "ta" }).expect(202);
+    expect(tamil.body.fileName).toMatch(/-CO-1-ta\.pdf$/);
+    const agreed = (await h.pool.query("SELECT input FROM app.documents WHERE id=$1", [tamil.body.id]))
+      .rows[0] as {
+      input: { document: { final: boolean; signed: { byName: string } | null; valueAfterMinor: number } };
+    };
+    expect(agreed.input.document).toMatchObject({
+      final: true,
+      signed: { byName: "Sangeetha R" },
+      valueBeforeMinor: 118000,
+      valueAfterMinor: 127381,
+    });
+    await call("delete", `/change-orders/${draftId}`, MANAGER).expect(200);
+
+    // The contract's own document is about what was signed: 1,180.00. What was agreed since is listed under it.
+    const contract = await call("post", `/contracts/${contractId}/pdf`, MANAGER).send({}).expect(202);
+    const printed = (await h.pool.query("SELECT input FROM app.documents WHERE id=$1", [contract.body.id]))
+      .rows[0] as {
+      input: {
+        document: {
+          value: { taxableMinor: number; totalMinor: number; components: { amountMinor: number }[] };
+          amountInWords: string;
+          changes: { orders: { number: string; totalMinor: number }[]; valueNowMinor: number };
+        };
+      };
+    };
+    expect(printed.input.document.value).toMatchObject({ taxableMinor: 100000, totalMinor: 118000 });
+    expect(printed.input.document.value.components.map((c) => c.amountMinor)).toEqual([9000, 9000]);
+    expect(printed.input.document.amountInWords).toMatch(/^One thousand one hundred and eighty rupees/);
+    expect(printed.input.document.changes).toMatchObject({
+      orders: [
+        { number: "CO-1", totalMinor: 9381 },
+        { number: "CO-2", totalMinor: -118000 },
+        { number: "CO-3", totalMinor: 5900 },
+      ],
+      valueNowMinor: 15281,
+    });
   });
 
   it("work the same in the UAE workspace, in dirhams with VAT", async () => {

@@ -2,6 +2,7 @@ import { formatMoney, INTL_TAG, parseMoneyToMinor, type Locale } from "@designos
 import { Badge, buttonClass, Card, Field, focusRing, inputClass } from "@designos/ui";
 import { getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/action-form";
+import { BillingPdfButton } from "@/components/billing-pdf-button";
 import { removeChangeOrder, saveChangeOrder, signChangeOrder } from "@/lib/change-order-actions";
 import { CHANGE_ORDER_SPARE_LINES, type ChangeOrder, type ChangeOrderList } from "@/lib/change-orders";
 
@@ -220,6 +221,16 @@ export async function ChangeOrders({
                   })}
                 </p>
               ) : null}
+              <div>
+                <BillingPdfButton
+                  slug={slug}
+                  kind="change_order"
+                  id={order.id}
+                  returnTo={`/t/${slug}/contracts/${contractId}`}
+                  label={t("pdf")}
+                  name={t("pdfNamed", { number: order.number })}
+                />
+              </div>
               {order.actions.includes("sign") ? (
                 <details>
                   <summary className={`cursor-pointer rounded font-semibold text-ink ${focusRing}`}>

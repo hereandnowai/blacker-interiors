@@ -35,6 +35,14 @@ export function contractDocumentInput(o: {
   /** The wording with its merge fields filled in. */
   sections: { heading: string; clauses: string[] }[];
   amountInWords: string;
+  /**
+   * The change orders agreed since signing, with what the contract is worth now. `contract` then carries the value
+   * that was signed, which is what the document is about. Left out when there are none.
+   */
+  changes?: {
+    orders: { number: string; title: string; signedAt: Date; totalMinor: number }[];
+    valueNowMinor: number;
+  };
 }): StoredContractInput {
   const c = o.contract;
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: o.timezone });
@@ -72,6 +80,20 @@ export function contractDocumentInput(o: {
         c.status === "signed" && c.signedAt && c.signedByName
           ? { byName: c.signedByName, on: day.format(c.signedAt) }
           : null,
+      // Only when there are any: a contract without change orders prints exactly as it did before.
+      ...(o.changes && o.changes.orders.length > 0
+        ? {
+            changes: {
+              orders: o.changes.orders.map((order) => ({
+                number: order.number,
+                title: order.title,
+                on: day.format(order.signedAt),
+                totalMinor: order.totalMinor,
+              })),
+              valueNowMinor: o.changes.valueNowMinor,
+            },
+          }
+        : {}),
     },
   };
 }

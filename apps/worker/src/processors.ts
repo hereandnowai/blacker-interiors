@@ -34,10 +34,12 @@ import type { ObjectStore } from "@designos/integrations-storage";
 import type { Locale } from "@designos/i18n/locales";
 import {
   pageFooterHtml,
+  renderChangeOrderHtml,
   renderContractHtml,
   renderInvoiceHtml,
   renderQuoteHtml,
   renderReceiptHtml,
+  type ChangeOrderDocumentInput,
   type ContractDocumentInput,
   type InvoiceDocumentInput,
   type QuoteDocumentInput,
@@ -539,6 +541,13 @@ const PAGES: Record<DocumentKind, (input: unknown, logo: string | null) => { htm
       const { document } = input as StoredInvoiceInput;
       return {
         html: renderInvoiceHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
+        locale: document.locale,
+      };
+    },
+    change_order: (input, logo) => {
+      const { document } = input as { document: ChangeOrderDocumentInput };
+      return {
+        html: renderChangeOrderHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
         locale: document.locale,
       };
     },

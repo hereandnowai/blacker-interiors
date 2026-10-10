@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { createDb, seed } from "@designos/db";
 import { createMemoryStore } from "@designos/integrations-storage";
 import type {
+  ChangeOrderDocumentInput,
   ContractDocumentInput,
   InvoiceDocumentInput,
   ReceiptDocumentInput,
@@ -375,5 +376,78 @@ describe("document-pdf", () => {
     expect(noteText).toContain("Against invoice: INV/26-27/0001 (10 October 2026)");
     expect(noteText).toContain("The loft was left out");
     expect(noteText).toContain("₹118");
+  });
+
+  it("prints a change order for the client to sign, and a contract with the change orders agreed since", async () => {
+    const order: ChangeOrderDocumentInput = {
+      locale: "en",
+      letterhead: contract().letterhead,
+      to: { name: "Mrs. Sangeetha", lines: ["216/4, Golden opulence"] },
+      number: "CO-1",
+      title: "A swing, and no loft",
+      date: "2026-10-12",
+      contract: { number: "C-2026-0001", date: "2026-10-10" },
+      final: false,
+      currency: "INR",
+      lines: [
+        { description: "A swing in the balcony", effect: "add", amountMinor: 1000000 },
+        { description: "The loft is left out", effect: "remove", amountMinor: 500000 },
+      ],
+      change: {
+        taxableMinor: 500000,
+        components: [
+          { name: "CGST", rate: "9", amountMinor: 45000 },
+          { name: "SGST", rate: "9", amountMinor: 45000 },
+        ],
+        totalMinor: 590000,
+      },
+      valueBeforeMinor: 212796800,
+      valueAfterMinor: 213386800,
+      afterInWords: "Twenty one lakh thirty three thousand eight hundred sixty eight rupees only",
+      signed: null,
+    };
+    const printed = async (kind: string, document: unknown, pages = 1): Promise<string> => {
+      const made = await pool.query(
+        "INSERT INTO app.documents(tenant_id,kind,entity_id,locale,input,input_hash) VALUES ($1,$2,$3,'en',$4::jsonb,$5) RETURNING id",
+        [tenantId, kind, CONTRACT, JSON.stringify({ document, logo: null }), sha(Buffer.from(randomUUID()))],
+      );
+      const id = made.rows[0].id as string;
+      expect(await print(id)).toMatchObject({ status: "printed", pages });
+      const file = await store.get(`tenants/${tenantId}/${kind}s/${CONTRACT}/${id}.pdf`);
+      return textOf(file?.body ?? new Uint8Array());
+    };
+    const draft = await printed("change_order", order);
+    expect(draft).toContain("CHANGE ORDER");
+    expect(draft).toContain("Change order no.: CO-1");
+    expect(draft).toContain("Contract no.: C-2026-0001");
+    expect(draft).toContain("A swing in the balcony");
+    expect(draft).toContain("Taken off");
+    expect(draft).toContain("+₹5,900");
+    expect(draft).toContain("₹21,33,868");
+    expect(draft).toContain("Draft");
+    expect(draft).toContain("Signature and date");
+    const agreed = await printed("change_order", {
+      ...order,
+      final: true,
+      signed: { byName: "Sangeetha R", on: "2026-10-14" },
+    });
+    expect(agreed).toContain("Agreed by Sangeetha R on 14 October 2026.");
+    expect(agreed).not.toContain("Draft");
+
+    const withChanges = await printed(
+      "contract",
+      contract({
+        changes: {
+          orders: [{ number: "CO-1", title: "A swing, and no loft", on: "2026-10-14", totalMinor: 590000 }],
+          valueNowMinor: 213386800,
+        },
+      }),
+      // The list of change orders takes the contract onto a second page.
+      2,
+    );
+    expect(withChanges).toContain("Change orders agreed since");
+    expect(withChanges).toContain("A swing, and no loft");
+    expect(withChanges).toContain("Contract value now");
+    expect(withChanges).toContain("₹21,33,868");
   });
 });

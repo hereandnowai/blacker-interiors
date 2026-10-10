@@ -1824,7 +1824,12 @@
     "forClient": "عن العميل، {name}",
     "signHere": "التوقيع والتاريخ",
     "signedBy": "وقّعه {name} بتاريخ {date}.",
-    "draft": "مسودة"
+    "draft": "مسودة",
+    "changesTitle": "أوامر التغيير الموافق عليها بعد ذلك",
+    "changeNo": "أمر التغيير",
+    "changeOn": "تاريخ الموافقة",
+    "changeAmount": "التغيير",
+    "valueNow": "قيمة العقد الآن"
   },
   "billing": {
     "open": "الفوترة",
@@ -2182,6 +2187,8 @@
     "edit": "تعديل {number}",
     "remove": "إزالة",
     "removeNamed": "إزالة {number}",
+    "pdf": "تنزيل كملف PDF",
+    "pdfNamed": "تنزيل {number} كملف PDF",
     "statuses": {
       "draft": "مسودة",
       "signed": "تمت الموافقة"
@@ -2229,5 +2236,29 @@
       "contract_not_signed": "أمر التغيير يكون لعقد موقّع.",
       "generic": "لم ينجح ذلك. حاول مرة أخرى."
     }
+  },
+  "changeOrderPdf": {
+    "docTitle": "أمر التغيير {number} للعقد {contract}",
+    "heading": "أمر تغيير",
+    "client": "العميل",
+    "number": "رقم أمر التغيير",
+    "date": "التاريخ",
+    "contractNo": "رقم العقد",
+    "contractDate": "تاريخ العقد",
+    "no": "م",
+    "what": "العمل",
+    "effect": "مضاف أم محذوف",
+    "amount": "المبلغ",
+    "taxable": "التغيير قبل الضريبة",
+    "change": "التغيير في قيمة العقد",
+    "before": "قيمة العقد قبل هذا التغيير",
+    "after": "قيمة العقد بعد هذا التغيير",
+    "afterInWords": "قيمة العقد الجديدة كتابةً",
+    "terms": "يبقى كل ما عدا ذلك في العقد {contract} كما هو. ويتبع ما لم يُفوتر بعد قيمة العقد الجديدة.",
+    "forCompany": "عن {name}",
+    "forClient": "عن العميل، {name}",
+    "signHere": "التوقيع والتاريخ",
+    "agreedBy": "وافق عليه {name} في {date}.",
+    "draft": "مسودة"
   }
 }

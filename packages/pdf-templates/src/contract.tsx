@@ -36,6 +36,14 @@ export interface ContractDocumentInput {
   retentionPercent: string | null;
   /** Who signed for the client and on which day, once that is recorded. */
   signed: { byName: string; on: string } | null;
+  /**
+   * The change orders agreed since signing, and what the contract is worth with them. The value above is the one
+   * that was signed. Left out when there are none.
+   */
+  changes?: {
+    orders: { number: string; title: string; on: string; totalMinor: number }[];
+    valueNowMinor: number;
+  };
 }
 
 const fill = (template: string, values: Record<string, string | number>): string =>
@@ -192,6 +200,44 @@ export function ContractDocument({ input }: { input: ContractDocumentInput }) {
 
           {input.retentionPercent ? (
             <p className="block">{fill(t.retention, { percent: input.retentionPercent })}</p>
+          ) : null}
+          {input.changes && input.changes.orders.length > 0 ? (
+            <div className="block">
+              <h2>{t.changesTitle}</h2>
+              <table className="schedule">
+                <thead>
+                  <tr>
+                    <th>{t.changeNo}</th>
+                    <th>{t.changeOn}</th>
+                    <th className="num">{t.changeAmount}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {input.changes.orders.map((order, i) => (
+                    <tr key={i}>
+                      <td dir="auto">
+                        <span className="ltr">{order.number}</span>: <bdi>{order.title}</bdi>
+                      </td>
+                      <td>{date(order.on)}</td>
+                      <td className="num">
+                        <span className="ltr">
+                          {order.totalMinor > 0 ? "+" : ""}
+                          {money(order.totalMinor)}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <table className="totals">
+                <tbody>
+                  <tr className="final">
+                    <td>{t.valueNow}</td>
+                    <td className="num">{money(input.changes.valueNowMinor)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           ) : null}
 
           <section className="signatures">

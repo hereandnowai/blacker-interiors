@@ -1824,7 +1824,12 @@
     "forClient": "For the client, {name}",
     "signHere": "Signature and date",
     "signedBy": "Signed by {name} on {date}.",
-    "draft": "Draft"
+    "draft": "Draft",
+    "changesTitle": "Change orders agreed since",
+    "changeNo": "Change order",
+    "changeOn": "Agreed on",
+    "changeAmount": "Change",
+    "valueNow": "Contract value now"
   },
   "billing": {
     "open": "Billing",
@@ -2182,6 +2187,8 @@
     "edit": "Change {number}",
     "remove": "Remove",
     "removeNamed": "Remove {number}",
+    "pdf": "Download as PDF",
+    "pdfNamed": "Download {number} as PDF",
     "statuses": {
       "draft": "Draft",
       "signed": "Agreed"
@@ -2229,5 +2236,29 @@
       "contract_not_signed": "A change order is for a contract that is signed.",
       "generic": "That did not work. Please try again."
     }
+  },
+  "changeOrderPdf": {
+    "docTitle": "Change order {number} to contract {contract}",
+    "heading": "CHANGE ORDER",
+    "client": "Client",
+    "number": "Change order no.",
+    "date": "Date",
+    "contractNo": "Contract no.",
+    "contractDate": "Contract date",
+    "no": "No.",
+    "what": "Work",
+    "effect": "Added or taken off",
+    "amount": "Amount",
+    "taxable": "Change before tax",
+    "change": "Change to the contract value",
+    "before": "Contract value before this change",
+    "after": "Contract value after this change",
+    "afterInWords": "New contract value in words",
+    "terms": "Everything else in contract {contract} stays as it is. What is still to be invoiced follows the new contract value.",
+    "forCompany": "For {name}",
+    "forClient": "For the client, {name}",
+    "signHere": "Signature and date",
+    "agreedBy": "Agreed by {name} on {date}.",
+    "draft": "Draft"
   }
 }

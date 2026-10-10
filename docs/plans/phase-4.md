@@ -294,4 +294,11 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   change order take the contract one at a time, so that two of them cannot both read the old value. Still to
   come in S8: the change order as a PDF to hand to the client, then the Phase 4 exit (end-to-end run in both
   workspaces, zero-cost audit, demo script, docs).
+- 2026-10-10, S8 part 2, the change order as a PDF (done in code): each change order has **Download as PDF**. A
+  draft prints with "Draft" across it and a line for the client to sign; an agreed one says who agreed and when.
+  It shows the lines, the change with its tax, and the contract's value before and after, in English, Tamil or
+  Arabic (migration `0039_change_order_documents.sql`; `packages/pdf-templates/src/change-order.tsx`; the same
+  printing path as receipts). The contract's own PDF now stays the contract **as it was signed**: its value is
+  the signed one, and the change orders agreed since are listed under it with what the contract is worth now.
+  Still to come: the Phase 4 exit (end-to-end run in both workspaces, zero-cost audit, demo script, docs).
 

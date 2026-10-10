@@ -1,0 +1,5 @@
+{
+  "MIT": [{ "name": "fine-package", "versions": ["1.0.0"] }],
+  "(MIT OR GPL-3.0-only)": [{ "name": "choice-package", "versions": ["1.0.0"] }],
+  "CC-BY-NC-4.0": [{ "name": "non-commercial-package", "versions": ["2.0.0"] }]
+}

@@ -1,0 +1,7 @@
+{
+  "MIT": [{ "name": "fine-package", "versions": ["1.0.0"] }],
+  "MIT and ISC": [{ "name": "both-fine", "versions": ["1.0.0"] }],
+  "(MIT OR GPL-3.0-only)": [{ "name": "choice-package", "versions": ["1.0.0"] }],
+  "(Apache-2.0 AND MIT)": [{ "name": "two-licences", "versions": ["1.0.0"] }],
+  "EPL-2.0": [{ "name": "weak-copyleft-library", "versions": ["0.11.1"] }]
+}

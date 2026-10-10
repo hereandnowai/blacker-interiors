@@ -1,0 +1,4 @@
+{
+  "MIT AND ISC": [{ "name": "both-fine", "versions": ["1.0.0"] }],
+  "MIT AND FSL-1.1-Apache-2.0": [{ "name": "one-part-not-open-source", "versions": ["0.45.0"] }]
+}

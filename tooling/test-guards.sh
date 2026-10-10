@@ -21,4 +21,10 @@ import json; p="config/ai-models.allowlist.json"; d=json.load(open(p)); # id ass
 d["providers"]["groq"]["models"].append("qwen" + "/" + "fake-drift-model"); json.dump(d, open(p,"w"))
 PY
 if bash tooling/check-allowlist.sh >/dev/null 2>&1; then echo "FAIL: check-allowlist accepted drift"; exit 1; else echo "ok: check-allowlist fails on drift"; fi )
+# licences: a non-commercial licence fails, an AND-expression needs every part allowed, and the allowed forms pass
+for bad in bad-licences.json bad-licences-and.json; do
+  if LICENCES_JSON="$root/tooling/fixtures/$bad" bash "$root/tooling/check-licences.sh" >/dev/null 2>&1; then echo "FAIL: check-licences accepted $bad"; exit 1; else echo "ok: check-licences fails on $bad"; fi
+done
+LICENCES_JSON="$root/tooling/fixtures/good-licences.json" bash "$root/tooling/check-licences.sh" >/dev/null || { echo "FAIL: check-licences refused good-licences.json"; exit 1; }
+echo "ok: check-licences passes on good-licences.json"
 echo "GUARD SELF-TESTS PASSED"

@@ -170,6 +170,8 @@ Build scripts: `esbuild`, `lefthook`, `prisma`, `@prisma/engines`, `msgpackr-ext
 | jose | MIT | Yes | JWT/JWKS verification in API |
 | `@aws-sdk/client-s3` | Apache-2.0 | Yes | SeaweedFS S3 and R2 |
 | `@tus/server`, `@uppy/*` | MIT | Yes | chunked uploads |
+| elkjs 0.11.1 (transitive, through the Prisma CLI's Studio) | EPL-2.0 | Yes | not used at run time and not modified; EPL-2.0 is OSI-approved and allows commercial use, its copyleft covers only changes to the library's own files. Added to the licence allow-list in the Phase 1 zero-cost audit |
+| Sentry command-line tool (`sentry`, transitive through `@sentry/node`) | FSL-1.1-Apache-2.0 | Not installed | not an open-source licence, and the tool is not needed (only the error-reporting client is used, with self-hosted GlitchTip). Left out of the install by an override in `pnpm-workspace.yaml` |
 | nodemailer 10.0.15 | MIT-0 | Yes | the only e-mail library: `packages/integrations/email` speaks SMTP to Brevo's free relay and to the fallback mailbox, so no provider SDK (`@getbrevo/brevo`, Resend) is needed. It ships no type definitions; the few calls used are declared in `packages/integrations/email/src/nodemailer.d.ts` |
 | web-push 3.6.7 (with `@types/web-push` 3.6.4, MIT, development only) | MPL-2.0 | Yes | VAPID signing and message encryption, used unmodified behind `packages/integrations/push`; a mock provider serves development and tests. The browsers' push services (Google, Mozilla, Apple, Microsoft) are free and publish no quota, so nothing is metered; a subscription is accepted only at those hosts; `PUSH_PROVIDER=off` (the default) leaves the in-app notifications as the manual path |
 | ics | ISC | Yes | calendar attachments |

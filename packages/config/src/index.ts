@@ -263,6 +263,8 @@ export {
 export {
   createStockLocationSchema,
   MANUAL_STOCK_MOVEMENTS,
+  RECIPE_LINES_MAX,
+  recipeSchema,
   reorderLevelSchema,
   STOCK_LOCATION_KINDS,
   STOCK_MOVEMENT_KINDS,
@@ -271,6 +273,7 @@ export {
   stockTransferSchema,
   updateStockLocationSchema,
   type ManualStockMovement,
+  type RecipeInput,
   type StockLocationKind,
   type StockMovementInput,
   type StockMovementKind,

@@ -237,3 +237,101 @@ test("the estimator sees what is in stock, without ways to move it", async ({ pa
   await expect(page.getByRole("region", { name: "Move to another place" })).toHaveCount(0);
   await expect(page.getByRole("table", { name: "Movements" })).toContainText("Counted");
 });
+
+/**
+ * What a job needs (Phase 5 S3). A catalogue item gets a recipe: what one unit of it uses of a material. A quote
+ * line picked from that item, once the quote is accepted, puts the material on the project's list, with wastage,
+ * and the list says what is still missing.
+ */
+test("a recipe turns an accepted quote into the list of materials the project needs", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  const NAME = `Needs ${RUN}-${String(testInfo.retry)}`;
+  await signIn(page, USERS.admin);
+  await page.waitForURL(/\/t\/blacker$/);
+
+  // One square foot of wardrobe uses half a unit of edge banding, with 10% wastage.
+  await page.goto("/t/blacker/catalog?q=wardrobe");
+  await page
+    .getByRole("table", { name: "Catalogue" })
+    .getByRole("link", { name: "Wardrobe", exact: true })
+    .click();
+  const recipe = page.getByRole("region", { name: "Recipe: what one unit uses" });
+  const material = recipe.getByLabel("Row 1: material");
+  const edge = await material.getByRole("option", { name: /^Edge banding/ }).getAttribute("value");
+  await material.selectOption(edge ?? "");
+  await recipe.getByLabel("Row 1: how much one unit uses").fill("");
+  await recipe.getByRole("button", { name: "Save the recipe" }).click();
+  await expect(recipe.getByRole("alert")).toContainText("Say how much of each material one unit uses");
+  await recipe.getByLabel("Row 1: how much one unit uses").fill("0.5");
+  await recipe.getByLabel("Row 1: wastage in percent").fill("10");
+  await recipe.getByRole("button", { name: "Save the recipe" }).click();
+  await expect(recipe.getByText("Recipe saved.", { exact: true })).toBeVisible();
+  await expect(recipe.getByLabel("Row 1: how much one unit uses")).toHaveValue("0.5");
+  await expectNoA11yViolations(page, "catalogue item with a recipe (en)");
+
+  // A project whose accepted quote has 80 sq.ft of wardrobe, picked from the catalogue.
+  await page.goto("/t/blacker/clients/new");
+  await page.getByLabel("Name", { exact: true }).fill(`${NAME} client`);
+  await page.getByLabel("Phone").fill(`96${RUN}3${String(testInfo.retry)}`);
+  await page.getByRole("button", { name: "Save client" }).click();
+  await page.getByRole("region", { name: "Projects" }).getByRole("link", { name: "Add a project" }).click();
+  await page.getByLabel("Project name").fill(`${NAME} project`);
+  await page.getByRole("button", { name: "Save project" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `${NAME} project` })).toBeVisible();
+  const projectUrl = page.url();
+  // Nothing is needed before a quote is accepted.
+  await page
+    .getByRole("region", { name: "Materials" })
+    .getByRole("link", { name: "See what the project needs" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "Materials" })).toBeVisible();
+  await expect(page.getByText("No quote of this project has been accepted yet")).toBeVisible();
+  await page.getByRole("link", { name: "Back to the project" }).click();
+
+  await page.getByRole("region", { name: "Quotes" }).getByRole("button", { name: "Start a quote" }).click();
+  await page.waitForURL(/\/t\/blacker\/quotes\/[0-9a-f-]{36}$/);
+  await page.getByLabel("Title", { exact: true }).fill("Bedroom works");
+  await page.getByRole("button", { name: "Add a room or section" }).click();
+  await page.getByLabel("Room or section").fill("Bedroom");
+  const bedroom = page.getByRole("region", { name: "Bedroom", exact: true });
+  await bedroom.getByRole("button", { name: "Add from the catalogue" }).click();
+  const picker = bedroom.getByRole("region", { name: "Catalogue item" });
+  await picker.getByLabel("Search the catalogue").fill("wardrobe");
+  await picker.getByRole("button", { name: "Add Wardrobe", exact: true }).click();
+  await picker.getByRole("button", { name: "Close the catalogue" }).click();
+  const line = bedroom.locator("ol > li").nth(0);
+  await line.getByLabel("Width").fill("10");
+  await line.getByLabel("Height").fill("8");
+  await expect(line).toContainText("Measured: 80 sq.ft");
+  await page.getByRole("button", { name: "Save the quote" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  const steps = page.getByRole("region", { name: "Next steps" });
+  await steps.getByRole("button", { name: "Issue the quote" }).click();
+  await steps.getByRole("button", { name: "Yes, go ahead" }).click();
+  await expect(page.getByText("Issued", { exact: true })).toBeVisible();
+  await steps.getByRole("button", { name: "Mark as accepted" }).click();
+  await steps.getByRole("button", { name: "Yes, go ahead" }).click();
+  await expect(page.getByText("Accepted", { exact: true })).toBeVisible();
+
+  // 80 sq.ft at half a unit each is 40; with 10% on top, 44 are needed, and none has gone to the project yet.
+  await page.goto(`${projectUrl}/materials`);
+  await expect(page.getByText(/^Worked out from the accepted quotes: Q-\d{4}-\d{4} \(v1\)\.$/)).toBeVisible();
+  const row = page
+    .getByRole("table", { name: "Materials" })
+    .getByRole("row")
+    .filter({ hasText: "Edge banding" });
+  const cells = row.getByRole("cell");
+  await expect(cells.nth(1)).toContainText("44 ");
+  await expect(cells.nth(1)).toContainText("The work itself uses 40 ");
+  await expect(cells.nth(2)).toHaveText(/^0 /);
+  await expect(cells.nth(4)).toHaveText(/^44 /);
+  await expectNoA11yViolations(page, "materials a project needs (en)");
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("heading", { level: 1, name: "المواد" })).toBeVisible();
+  await expectNoA11yViolations(page, "materials a project needs (ar)");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});

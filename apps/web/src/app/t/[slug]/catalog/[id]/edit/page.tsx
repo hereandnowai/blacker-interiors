@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { forbidden } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { CatalogItemForm } from "@/components/catalog-item-form";
+import { RecipeForm, type Recipe } from "@/components/recipe-form";
 import { apiFetch, getMe } from "@/lib/api";
 import type { CatalogItem } from "@/lib/catalog";
 import { deleteCatalogItem } from "@/lib/catalog-actions";
@@ -13,10 +14,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function EditCatalogItemPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string; id: string }>;
+  searchParams: Promise<{ recipe?: string }>;
 }) {
   const { slug, id } = await params;
+  const said = await searchParams;
   const returnTo = `/t/${slug}/catalog/${id}/edit`;
   const me = await getMe(slug, returnTo);
   if (!me.permissions.includes("catalog.manage")) forbidden();
@@ -25,10 +29,19 @@ export default async function EditCatalogItemPage({
     tenant: slug,
     returnTo,
   });
+  const recipe = await apiFetch<Recipe>(`/catalog/items/${item.id}/recipe`, { tenant: slug, returnTo });
+  // What can be a material: everything else in the catalogue that is switched on.
+  const materials = (
+    await apiFetch<{ items: CatalogItem[] }>("/catalog/items?show=active&limit=500", {
+      tenant: slug,
+      returnTo,
+    })
+  ).items.filter((other) => other.id !== item.id);
   return (
     <>
       <PageHeader title={t("editTitle")} description={item.name} />
       <CatalogItemForm slug={slug} item={item} defaultUnit={item.unit} />
+      <RecipeForm slug={slug} recipe={recipe} materials={materials} saved={said.recipe === "saved"} />
       <details className="mt-7 max-w-3xl rounded-xl border border-line bg-surface p-5">
         <summary className={`cursor-pointer rounded font-semibold text-bad ${focusRing}`}>
           {t("delete")}

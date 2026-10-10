@@ -158,3 +158,12 @@ code on what is already there. No outside service is called by anything in this 
   manager, estimator, accounts, site supervisor) and `stock.manage` (the owner, procurement, project manager).
   Not in this slice: what stock is worth (comes with goods received, P5-Q2), and the site supervisor recording
   what was used at the site (S8).
+- 2026-10-10, S3, what a job needs (done in code): a catalogue item has a **recipe** (on the item's own page,
+  for whoever keeps the catalogue): what one unit of it uses of each material, and the wastage to add (migration
+  `0042_recipes.sql`). A project has a **Materials** page: the quantities of its accepted quotes times the
+  recipes, worked out exactly by the engine (`materialRequirement`; what to have is rounded up, never down), and
+  next to each material what has gone to the project, what is at its site, what is on hand everywhere, and what
+  is still missing (`shortfall`). Lines that add nothing are listed with the reason (no recipe yet, a lump sum,
+  a unit that is not the item's), and lines typed by hand are counted and said. Blacker has no recipes until you
+  fill them in (P5-Q1). Change orders do not add to the list: their lines are typed, not picked from the
+  catalogue. What is on order joins the page with purchase orders (S4).

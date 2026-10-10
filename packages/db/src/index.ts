@@ -325,3 +325,4 @@ export {
   type StockRefusal,
   type StockTotalRow,
 } from "./stock.js";
+export { findRecipes, projectMaterials, setRecipe, type RecipeLineRow } from "./recipes.js";

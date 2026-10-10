@@ -90,31 +90,56 @@ model audit_events {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model catalog_item_materials {
+  id                                                                             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                                                                      String        @db.Uuid
+  catalog_item_id                                                                String        @db.Uuid
+  material_item_id                                                               String        @db.Uuid
+  per_unit                                                                       Decimal       @db.Decimal(14, 4)
+  wastage_percent                                                                Decimal       @default(0) @db.Decimal(5, 2)
+  position                                                                       Int           @default(0)
+  created_at                                                                     DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at                                                                     DateTime      @default(now()) @db.Timestamptz(6)
+  created_by                                                                     String?       @db.Uuid
+  catalog_items_catalog_item_materials_tenant_id_catalog_item_idTocatalog_items  catalog_items @relation("catalog_item_materials_tenant_id_catalog_item_idTocatalog_items", fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tenants                                                                        tenants       @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  catalog_items_catalog_item_materials_tenant_id_material_item_idTocatalog_items catalog_items @relation("catalog_item_materials_tenant_id_material_item_idTocatalog_items", fields: [tenant_id, material_item_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, catalog_item_id, material_item_id])
+  @@unique([tenant_id, id])
+  @@index([tenant_id, material_item_id], map: "catalog_item_materials_material_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model catalog_items {
-  id                   String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id            String                   @db.Uuid
-  code                 String?
-  name                 String
-  category             String
-  description          String?
-  pricing              String
-  unit                 String
-  measure              String?
-  formula              String?
-  tax_code             String?
-  tags                 String[]                 @default([])
-  active               Boolean                  @default(true)
-  search               Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((((COALESCE(name, ''::text) || ' '::text) || COALESCE(code, ''::text)) || ' '::text) || COALESCE(description, ''::text)))"))
-  created_at           DateTime                 @default(now()) @db.Timestamptz(6)
-  updated_at           DateTime                 @default(now()) @db.Timestamptz(6)
-  created_by           String?                  @db.Uuid
-  tenants              tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  price_list_items     price_list_items[]
-  quote_lines          quote_lines[]
-  stock_movements      stock_movements[]
-  stock_reorder_levels stock_reorder_levels?
-  vendor_prices        vendor_prices[]
+  id                                                                                      String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                                                                               String                   @db.Uuid
+  code                                                                                    String?
+  name                                                                                    String
+  category                                                                                String
+  description                                                                             String?
+  pricing                                                                                 String
+  unit                                                                                    String
+  measure                                                                                 String?
+  formula                                                                                 String?
+  tax_code                                                                                String?
+  tags                                                                                    String[]                 @default([])
+  active                                                                                  Boolean                  @default(true)
+  search                                                                                  Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((((COALESCE(name, ''::text) || ' '::text) || COALESCE(code, ''::text)) || ' '::text) || COALESCE(description, ''::text)))"))
+  created_at                                                                              DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at                                                                              DateTime                 @default(now()) @db.Timestamptz(6)
+  created_by                                                                              String?                  @db.Uuid
+  catalog_item_materials_catalog_item_materials_tenant_id_catalog_item_idTocatalog_items  catalog_item_materials[] @relation("catalog_item_materials_tenant_id_catalog_item_idTocatalog_items")
+  catalog_item_materials_catalog_item_materials_tenant_id_material_item_idTocatalog_items catalog_item_materials[] @relation("catalog_item_materials_tenant_id_material_item_idTocatalog_items")
+  tenants                                                                                 tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  price_list_items                                                                        price_list_items[]
+  quote_lines                                                                             quote_lines[]
+  stock_movements                                                                         stock_movements[]
+  stock_reorder_levels                                                                    stock_reorder_levels?
+  vendor_prices                                                                           vendor_prices[]
 
   @@unique([tenant_id, id])
   @@index([search], type: Gin)
@@ -1352,6 +1377,7 @@ model tenants {
   activities                       activities[]
   attachments                      attachments[]
   audit_events                     audit_events[]
+  catalog_item_materials           catalog_item_materials[]
   catalog_items                    catalog_items[]
   change_orders                    change_orders[]
   clients                          clients[]

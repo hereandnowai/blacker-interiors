@@ -2483,5 +2483,52 @@
       "no_project": "That project is not there any more.",
       "generic": "That did not work. Please try again."
     }
+  },
+  "recipes": {
+    "title": "Recipe: what one unit uses",
+    "intro": "What one {unit} of this item uses of each material. From this and a quote's quantities, the list of materials for a job is worked out.",
+    "saved": "Recipe saved.",
+    "noMaterials": "The catalogue has no other items yet. Add the materials you buy to the catalogue first.",
+    "none": "No material",
+    "material": "Row {n}: material",
+    "perUnit": "Row {n}: how much one unit uses",
+    "perUnitHint": "How much",
+    "wastage": "Row {n}: wastage in percent",
+    "wastageHint": "Wastage %",
+    "hint": "How much is in the material's own unit, with up to four decimals (0.045 sheets of plywood for a square foot of wardrobe). Wastage is added on top. Leave a row without a material to leave it out; for more rows, save and come back.",
+    "save": "Save the recipe",
+    "errors": {
+      "perUnit": "Say how much of each material one unit uses: a number of more than nothing, with up to four decimals.",
+      "wastage": "Wastage is a percentage from 0 to 100.",
+      "twice": "A material is listed once.",
+      "own_material": "An item is not a material of itself.",
+      "no_such_material": "One of the materials is not in the catalogue any more.",
+      "generic": "That did not work. Please try again."
+    }
+  },
+  "requirement": {
+    "title": "Materials",
+    "about": "What this project needs in materials, from its accepted quotes, and what has gone to it so far.",
+    "open": "See what the project needs",
+    "back": "Back to the project",
+    "noQuote": "No quote of this project has been accepted yet, so nothing is needed yet.",
+    "from": "Worked out from the accepted quotes: {quotes}.",
+    "noNeeds": "The accepted quotes name no catalogue item that has a recipe, so the list is empty.",
+    "material": "Material",
+    "needed": "Needed",
+    "net": "The work itself uses {amount}",
+    "issued": "Gone to the project",
+    "atSite": "At the site",
+    "short": "Still missing",
+    "covered": "Covered",
+    "onHand": "On hand, all places",
+    "unlinked": "{count, plural, one {# line of the quotes was typed by hand and is not counted here.} other {# lines of the quotes were typed by hand and are not counted here.}}",
+    "skipped": {
+      "title": "Not counted",
+      "intro": "These lines were picked from the catalogue but add nothing to the list:",
+      "no_recipe": "Its catalogue item has no recipe yet.",
+      "no_quantity": "It is a lump sum, with no quantity.",
+      "unit_differs": "Its unit is not the unit of its catalogue item."
+    }
   }
 }

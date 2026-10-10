@@ -42148,6 +42148,494 @@
         ]
       }
     },
+    "/catalog/items/{id}/recipe": {
+      "get": {
+        "operationId": "RequirementController_getRecipe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "catalogItemId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "itemName": {
+                      "type": "string"
+                    },
+                    "itemUnit": {
+                      "type": "string",
+                      "enum": [
+                        "sqft",
+                        "sqm",
+                        "rft",
+                        "m",
+                        "cft",
+                        "cum",
+                        "no",
+                        "set",
+                        "ls",
+                        "sheet",
+                        "kg",
+                        "l",
+                        "box",
+                        "roll",
+                        "pair",
+                        "bag"
+                      ]
+                    },
+                    "materials": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "materialId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "module",
+                              "material",
+                              "finish",
+                              "hardware",
+                              "accessory",
+                              "service",
+                              "appliance"
+                            ]
+                          },
+                          "unit": {
+                            "type": "string",
+                            "enum": [
+                              "sqft",
+                              "sqm",
+                              "rft",
+                              "m",
+                              "cft",
+                              "cum",
+                              "no",
+                              "set",
+                              "ls",
+                              "sheet",
+                              "kg",
+                              "l",
+                              "box",
+                              "roll",
+                              "pair",
+                              "bag"
+                            ]
+                          },
+                          "perUnit": {
+                            "type": "string"
+                          },
+                          "wastagePercent": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "materialId",
+                          "name",
+                          "code",
+                          "category",
+                          "unit",
+                          "perUnit",
+                          "wastagePercent"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "catalogItemId",
+                    "itemName",
+                    "itemUnit",
+                    "materials"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "procurement"
+        ]
+      },
+      "put": {
+        "operationId": "RequirementController_putRecipe",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "materials": {
+                    "maxItems": 40,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "materialId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "perUnit": {
+                          "type": "string",
+                          "pattern": "^\\d{1,9}(\\.\\d{1,4})?$"
+                        },
+                        "wastagePercent": {
+                          "default": "0",
+                          "type": "string",
+                          "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                        }
+                      },
+                      "required": [
+                        "materialId",
+                        "perUnit",
+                        "wastagePercent"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "materials"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "catalogItemId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "itemName": {
+                      "type": "string"
+                    },
+                    "itemUnit": {
+                      "type": "string",
+                      "enum": [
+                        "sqft",
+                        "sqm",
+                        "rft",
+                        "m",
+                        "cft",
+                        "cum",
+                        "no",
+                        "set",
+                        "ls",
+                        "sheet",
+                        "kg",
+                        "l",
+                        "box",
+                        "roll",
+                        "pair",
+                        "bag"
+                      ]
+                    },
+                    "materials": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "materialId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "module",
+                              "material",
+                              "finish",
+                              "hardware",
+                              "accessory",
+                              "service",
+                              "appliance"
+                            ]
+                          },
+                          "unit": {
+                            "type": "string",
+                            "enum": [
+                              "sqft",
+                              "sqm",
+                              "rft",
+                              "m",
+                              "cft",
+                              "cum",
+                              "no",
+                              "set",
+                              "ls",
+                              "sheet",
+                              "kg",
+                              "l",
+                              "box",
+                              "roll",
+                              "pair",
+                              "bag"
+                            ]
+                          },
+                          "perUnit": {
+                            "type": "string"
+                          },
+                          "wastagePercent": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "materialId",
+                          "name",
+                          "code",
+                          "category",
+                          "unit",
+                          "perUnit",
+                          "wastagePercent"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "catalogItemId",
+                    "itemName",
+                    "itemUnit",
+                    "materials"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "procurement"
+        ]
+      }
+    },
+    "/projects/{id}/material-requirement": {
+      "get": {
+        "operationId": "RequirementController_requirement",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "quotes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "versionNo": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "versionNo"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "needs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "materialId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "module",
+                              "material",
+                              "finish",
+                              "hardware",
+                              "accessory",
+                              "service",
+                              "appliance"
+                            ]
+                          },
+                          "unit": {
+                            "type": "string",
+                            "enum": [
+                              "sqft",
+                              "sqm",
+                              "rft",
+                              "m",
+                              "cft",
+                              "cum",
+                              "no",
+                              "set",
+                              "ls",
+                              "sheet",
+                              "kg",
+                              "l",
+                              "box",
+                              "roll",
+                              "pair",
+                              "bag"
+                            ]
+                          },
+                          "net": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "string"
+                          },
+                          "issued": {
+                            "type": "string"
+                          },
+                          "atSite": {
+                            "type": "string"
+                          },
+                          "onHand": {
+                            "type": "string"
+                          },
+                          "short": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "materialId",
+                          "name",
+                          "code",
+                          "category",
+                          "unit",
+                          "net",
+                          "quantity",
+                          "issued",
+                          "atSite",
+                          "onHand",
+                          "short"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "skipped": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "quoteNumber": {
+                            "type": "string"
+                          },
+                          "section": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "no_recipe",
+                              "no_quantity",
+                              "unit_differs"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "quoteNumber",
+                          "section",
+                          "description",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "unlinked": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "quotes",
+                    "needs",
+                    "skipped",
+                    "unlinked"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "procurement"
+        ]
+      }
+    },
     "/contract-templates": {
       "get": {
         "operationId": "ContractTemplatesController_templates",

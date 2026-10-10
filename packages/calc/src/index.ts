@@ -88,3 +88,12 @@ export {
   type OpenShares,
 } from "./change-order.js";
 export { PurchaseError, unitPriceOfPack } from "./purchase.js";
+export {
+  materialRequirement,
+  RequirementError,
+  shortfall,
+  type MaterialNeed,
+  type NeedLine,
+  type RecipeLine,
+  type Requirement,
+} from "./requirement.js";

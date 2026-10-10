@@ -116,3 +116,41 @@ export const reorderLevelSchema = z
 
 export type StockMovementInput = z.infer<typeof stockMovementSchema>;
 export type StockTransferInput = z.infer<typeof stockTransferSchema>;
+
+/** How many materials a recipe may list. */
+export const RECIPE_LINES_MAX = 40;
+
+/**
+ * A catalogue item's recipe: what one unit of it uses of each material (in the material's own unit, more than
+ * nothing, up to four decimals) and the wastage to add (0 to 100 percent, up to two decimals). A material is
+ * listed once. An empty list takes the recipe away.
+ */
+export const recipeSchema = z
+  .object({
+    materials: z
+      .array(
+        z
+          .object({
+            materialId: z.uuid(),
+            perUnit: z
+              .string()
+              .trim()
+              .regex(/^\d{1,9}(\.\d{1,4})?$/)
+              .refine((v) => Number(v) > 0, { message: "More than nothing" }),
+            wastagePercent: z
+              .string()
+              .trim()
+              .regex(/^\d{1,3}(\.\d{1,2})?$/)
+              .refine((v) => Number(v) <= 100, { message: "At most 100" })
+              .default("0"),
+          })
+          .strict(),
+      )
+      .max(RECIPE_LINES_MAX),
+  })
+  .strict()
+  .refine((b) => new Set(b.materials.map((m) => m.materialId)).size === b.materials.length, {
+    message: "A material is listed once",
+    path: ["materials"],
+  });
+export type RecipeInput = z.infer<typeof recipeSchema>;

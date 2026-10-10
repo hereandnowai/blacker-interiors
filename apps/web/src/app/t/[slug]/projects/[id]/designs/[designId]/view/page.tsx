@@ -67,6 +67,19 @@ export default async function DesignViewPage({
           ) : null}
           <PlanView3dLoader
             scene={scene}
+            {...(design.steps.includes("save")
+              ? {
+                  picture: {
+                    slug,
+                    projectId: design.project.id,
+                    designId: design.id,
+                    take: t("view3d.take"),
+                    taking: t("view3d.taking"),
+                    taken: t.raw("view3d.taken") as string,
+                    failed: t("view3d.takeFailed"),
+                  },
+                }
+              : {})}
             labels={{
               canvas: t("view3d.canvas", { rooms: plan.roomCount, modules: modules.length }),
               corner: t3("corner"),

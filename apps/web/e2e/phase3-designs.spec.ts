@@ -117,6 +117,11 @@ test("the owner designs on a floor plan, has the design reviewed, and opens it a
   await expect(page.getByRole("button", { name: "From corner 1" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "From above the room" }).click();
   await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-look", /\.top$/);
+  // The view is kept as a picture of the design, called after the room.
+  await page.getByRole("button", { name: "Take a picture of this view" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Kept as a picture" })).toContainText(
+    "Kept as a picture of the design: Bed room.",
+  );
   await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-rooms", "2");
   await expectNoA11yViolations(page, "design in 3D (en)");
   await page.getByRole("link", { name: "Back to the design" }).click();
@@ -124,6 +129,10 @@ test("the owner designs on a floor plan, has the design reviewed, and opens it a
 
   // Pictures: two renders are sent, each named after its file. One is renamed, the other left out of the deck.
   const pictures = page.getByRole("region", { name: "Pictures" });
+  // The picture taken from the 3D view is there; it is removed again, to start from none.
+  await expect(pictures.getByLabel("Picture 1: what its sheet is called")).toHaveValue("Bed room");
+  await pictures.getByRole("button", { name: "Remove picture 1" }).click();
+  await expect(pictures.getByRole("status")).toHaveText("Removed: Bed room.");
   await expect(pictures).toContainText("No pictures yet.");
   await pictures.getByLabel("Choose pictures").setInputFiles([
     { name: "Bed room view.png", mimeType: "image/png", buffer: PICTURE },

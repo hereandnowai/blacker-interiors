@@ -781,7 +781,7 @@ export class DesignsController {
    * Adds a picture to a draft: a render of a room, a JPEG or a PNG as the body of the request, its name in the
    * `X-File-Name` header and what its page of the deck is called in `X-Picture-Title` (both percent-encoded;
    * without a title the file's name stands in). It goes to the end and into the deck. The file is kept as it was
-   * sent.
+   * sent. `X-Picture-Source: view` marks a picture that was taken from the 3D view; anything else is an upload.
    */
   @RequirePermissions("designs.write")
   @AuditEntity({ type: "design" })
@@ -794,6 +794,7 @@ export class DesignsController {
     @Body() body: unknown,
     @Headers("x-file-name") rawName: string | undefined,
     @Headers("x-picture-title") rawTitle: string | undefined,
+    @Headers("x-picture-source") rawSource: string | undefined,
   ): Promise<DesignView> {
     const v = this.viewer();
     if (!Buffer.isBuffer(body) || body.length === 0)
@@ -858,7 +859,8 @@ export class DesignsController {
           userId: v.userId,
           designId: id,
           title,
-          source: "upload",
+          // A render is recorded by the render service, never by a caller's word.
+          source: rawSource === "view" ? "view" : "upload",
         });
         if (!added) throw wrongState();
         return this.view(tx, id);

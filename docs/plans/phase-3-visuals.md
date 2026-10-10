@@ -208,3 +208,7 @@ Nothing paid, no account, no outside service at run time: the files are fetched 
   a room "Turn left" and "Turn right" turn the eye where it stands. Still open in V3: placing and sliding a
   module in the view itself with `snapToWall`, and the table that does the same from the keyboard (today a line
   gets its place in the design's form).
+- 2026-10-10, "take a picture" (done in code, ahead of the rest of V4): on a draft design's 3D page, **Take a
+  picture of this view** keeps what is shown as one of the design's pictures (a PNG of 1,600 by 1,200 pixels,
+  called after the room that is looked at, marked as taken from the view). It is a sketch picture: it goes into
+  the deck like any other, and can be renamed or left out on the design's page.

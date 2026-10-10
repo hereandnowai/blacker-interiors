@@ -4187,7 +4187,11 @@
       "toCheck": "{count, plural, one {# line does} other {# lines do}} not fit where it stands. The design page says why.",
       "canvas": "The design in 3D: {rooms, plural, one {# room} other {# rooms}} with {modules, plural, one {# box} other {# boxes}} for what stands in them.",
       "note": "A module is built from its parts in the size and the colour its line gives; a line without a height takes what is usual for its kind. The view shows where things stand and how much room they take. It is a sketch, not a photograph of the furniture.",
-      "back": "Back to the design"
+      "back": "Back to the design",
+      "take": "Take a picture of this view",
+      "taking": "Taking the picture…",
+      "taken": "Kept as a picture of the design: {title}. Rename it, or leave it out of the deck, on the design’s page.",
+      "takeFailed": "The picture could not be kept. Please try again."
     },
     "pictures": {
       "title": "Pictures",

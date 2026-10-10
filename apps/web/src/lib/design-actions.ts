@@ -163,7 +163,11 @@ export async function addDesignPicture(formData: FormData): Promise<DesignPictur
       `/designs/${designId}/pictures/${randomUUID()}`,
       slug,
       { bytes: Buffer.from(await file.arrayBuffer()), contentType: file.type, name: file.name },
-      { "X-Picture-Title": read(formData, "title").slice(0, 120) },
+      {
+        "X-Picture-Title": read(formData, "title").slice(0, 120),
+        // Taken from the 3D view by the page, or chosen from the designer's own files.
+        "X-Picture-Source": read(formData, "source") === "view" ? "view" : "upload",
+      },
     ),
     `/t/${slug}/projects/${projectId}`,
   );

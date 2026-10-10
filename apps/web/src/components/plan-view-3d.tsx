@@ -5,8 +5,12 @@ import { buttonClass, inputClass } from "@designos/ui";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { addDesignPicture } from "@/lib/design-actions";
 
 const HEIGHT = 480;
+/** A picture taken from the view: four to three, as a sheet of the deck is. */
+const PICTURE_WIDTH = 1600;
+const PICTURE_HEIGHT = 1200;
 const colour = (name: string, fallback: string): string =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 
@@ -28,6 +32,7 @@ const FIXED: Partial<Record<string, string>> = {
 export default function PlanView3d({
   scene: shown,
   labels,
+  picture,
 }: {
   /** The scene as `sceneOf` made it: metres, x right, y down the plan, z up. */
   scene: Scene;
@@ -47,12 +52,29 @@ export default function PlanView3d({
     fromCorner: string;
     fromAbove: string;
   };
+  /**
+   * On a draft design, for whoever may change it: the view as it is shown is kept as one of the design's
+   * pictures, called after the room that is looked at.
+   */
+  picture?: {
+    slug: string;
+    projectId: string;
+    designId: string;
+    take: string;
+    taking: string;
+    /** "{title}" is what the picture is called. */
+    taken: string;
+    failed: string;
+  };
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const act = useRef<(what: "corner" | "top" | "left" | "right" | "closer" | "farther") => void>(
     () => undefined,
   );
   const look = useRef<(key: string) => void>(() => undefined);
+  const shoot = useRef<() => Promise<Blob | null>>(() => Promise.resolve(null));
+  const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
+  const [taking, setTaking] = useState(false);
   const [view, setView] = useState<"corner" | "top">("corner");
   // The room that is looked at from inside ("" is the whole flat from outside), and where the eye stands in it.
   const [room, setRoom] = useState("");
@@ -196,6 +218,27 @@ export default function PlanView3d({
       else dolly(what === "closer" ? 0.8 : 1.25);
     };
 
+    // The view as a picture for the deck: drawn once at four to three, larger than the page shows it, and the
+    // page's own size put back.
+    shoot.current = () =>
+      new Promise((resolve) => {
+        const ratio = renderer.getPixelRatio();
+        const width = Math.max(1, Math.floor(el.clientWidth));
+        renderer.setPixelRatio(1);
+        renderer.setSize(PICTURE_WIDTH, PICTURE_HEIGHT, false);
+        camera.aspect = PICTURE_WIDTH / PICTURE_HEIGHT;
+        camera.updateProjectionMatrix();
+        draw();
+        // Read in the same turn as it was drawn, before the browser clears what was drawn.
+        renderer.domElement.toBlob((blob) => {
+          renderer.setPixelRatio(ratio);
+          renderer.setSize(width, HEIGHT);
+          camera.aspect = width / HEIGHT;
+          camera.updateProjectionMatrix();
+          draw();
+          resolve(blob);
+        }, "image/png");
+      });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     const canvas = renderer.domElement;
     canvas.setAttribute("aria-hidden", "true");
@@ -220,6 +263,7 @@ export default function PlanView3d({
       canvas.remove();
       act.current = () => undefined;
       look.current = () => undefined;
+      shoot.current = () => Promise.resolve(null);
     };
   }, [shown]);
 
@@ -236,6 +280,35 @@ export default function PlanView3d({
       {text}
     </button>
   );
+  const takePicture = async (): Promise<void> => {
+    if (!picture) return;
+    setTaking(true);
+    setNote({ text: picture.taking, bad: false });
+    const title = shown.floors.find((floor) => floor.roomId === room)?.name ?? labels.whole;
+    const blob = await shoot.current();
+    let ok = false;
+    if (blob) {
+      const form = new FormData();
+      form.set("slug", picture.slug);
+      form.set("projectId", picture.projectId);
+      form.set("designId", picture.designId);
+      form.set("title", title);
+      form.set("source", "view");
+      form.set("picture", new File([blob], "view.png", { type: "image/png" }));
+      const result = await addDesignPicture(form);
+      if (result.signIn) {
+        window.location.assign(`/auth/login?returnTo=${encodeURIComponent(window.location.pathname)}`);
+        return;
+      }
+      ok = result.ok;
+    }
+    setTaking(false);
+    setNote(
+      ok
+        ? { text: picture.taken.replace("{title}", title), bad: false }
+        : { text: picture.failed, bad: true },
+    );
+  };
   const spots = shown.cameras.filter((one) => one.roomId === room);
   const spotName = (one: Scene["cameras"][number]): string =>
     one.kind === "door"
@@ -299,6 +372,26 @@ export default function PlanView3d({
               {spotName(one)}
             </button>
           ))}
+        </div>
+      ) : null}
+      {picture ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            disabled={taking}
+            onClick={() => {
+              void takePicture();
+            }}
+            className={buttonClass("secondary")}
+          >
+            {picture.take}
+          </button>
+          <span
+            role="status"
+            className={note?.bad ? "text-sm font-semibold text-bad" : "text-sm text-ink-soft"}
+          >
+            {note?.text ?? ""}
+          </span>
         </div>
       ) : null}
       <div

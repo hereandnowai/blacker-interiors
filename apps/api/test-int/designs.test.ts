@@ -614,7 +614,24 @@ describe("a project's designs", () => {
     ]).expect(400);
     await arrange([], SITE).expect(403);
     // A picture is taken out, and its file with it.
-    await upload(designId, THIRD_PICTURE, png, "image/png", { title: "Kitchen" }).expect(200);
+    // A picture taken from the 3D view says so; a caller cannot pass one off as a render.
+    const taken = await call("post", `/designs/${designId}/pictures/${THIRD_PICTURE}`, DESIGNER)
+      .set("Content-Type", "image/png")
+      .set("X-File-Name", "view.png")
+      .set("X-Picture-Title", "Kitchen")
+      .set("X-Picture-Source", "view")
+      .send(png)
+      .expect(200);
+    expect(taken.body.pictures.at(-1)).toMatchObject({ id: THIRD_PICTURE, title: "Kitchen", source: "view" });
+    await call("delete", `/designs/${designId}/pictures/${THIRD_PICTURE}`, DESIGNER).expect(200);
+    const claimed = await call("post", `/designs/${designId}/pictures/${THIRD_PICTURE}`, DESIGNER)
+      .set("Content-Type", "image/png")
+      .set("X-File-Name", "view.png")
+      .set("X-Picture-Title", "Kitchen")
+      .set("X-Picture-Source", "render")
+      .send(png)
+      .expect(200);
+    expect(claimed.body.pictures.at(-1)).toMatchObject({ id: THIRD_PICTURE, source: "upload" });
     expect(kept(designId)).toHaveLength(3);
     const without = await call("delete", `/designs/${designId}/pictures/${THIRD_PICTURE}`, DESIGNER).expect(
       200,

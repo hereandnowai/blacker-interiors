@@ -29,6 +29,7 @@ import { RequirePermissions } from "../auth/access.js";
 import { AuditEntity } from "../audit/audit.decorators.js";
 import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
 import { toE164 } from "../common/phone.js";
+import { decodeCursor, encodeCursor } from "../common/cursor.js";
 import { ZodValidationPipe } from "../common/zod.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
@@ -160,14 +161,7 @@ export class ClientsController {
     @Query(new ZodValidationPipe(clientListQuery)) q: ClientListQuery,
   ): Promise<z.infer<typeof clientPage>> {
     const v = this.viewer();
-    let cursor: { at: Date; id: string } | undefined;
-    if (q.cursor) {
-      const [at, id] = Buffer.from(q.cursor, "base64url").toString("utf8").split("|");
-      cursor = { at: new Date(at ?? ""), id: id ?? "" };
-      if (Number.isNaN(cursor.at.getTime()) || !z.uuid().safeParse(cursor.id).success) {
-        throw new BadRequestException({ code: "invalid_cursor", message: "Invalid cursor" });
-      }
-    }
+    const cursor = q.cursor ? decodeCursor(q.cursor) : undefined;
     const rows = await this.tdb.run((tx) =>
       findClients(tx, {
         ...(v.seesAll ? {} : { visibleToOwner: v.userId }),
@@ -181,10 +175,7 @@ export class ClientsController {
     const last = page.at(-1);
     return {
       items: page.map(toResponse),
-      nextCursor:
-        rows.length > q.limit && last
-          ? Buffer.from(`${last.createdAt.toISOString()}|${last.id}`).toString("base64url")
-          : null,
+      nextCursor: rows.length > q.limit && last ? encodeCursor(last.createdAtExact, last.id) : null,
     };
   }
 

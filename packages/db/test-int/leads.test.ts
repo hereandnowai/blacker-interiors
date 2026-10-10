@@ -228,9 +228,9 @@ describe("findLeads", () => {
     const first = await db.withTenant(T3, (tx) => findLeads(tx, { limit: 2 }));
     const last = first[1];
     expect(first).toHaveLength(2);
-    expect(
-      await names({ limit: 2, cursor: { at: last?.createdAt ?? new Date(), id: last?.id ?? "" } }),
-    ).toEqual(["Arun Kumar", "Meena Subramanian"]);
+    expect(await names({ limit: 2, cursor: { at: last?.createdAtExact ?? "", id: last?.id ?? "" } })).toEqual(
+      ["Arun Kumar", "Meena Subramanian"],
+    );
   });
 
   it("shows nothing from another tenant", async () => {

@@ -1,14 +1,4 @@
-import {
-  BadRequestException,
-  Controller,
-  Get,
-  HttpCode,
-  Inject,
-  NotFoundException,
-  Param,
-  Post,
-  Query,
-} from "@nestjs/common";
+import { Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import {
   listNotifications,
@@ -21,6 +11,7 @@ import { z } from "zod";
 import { TenantMember } from "../auth/access.js";
 import { AuditEntity } from "../audit/audit.decorators.js";
 import { ApiZodResponse } from "../common/api-zod.js";
+import { decodeCursor, encodeCursor } from "../common/cursor.js";
 import { ZodValidationPipe } from "../common/zod.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
@@ -69,15 +60,7 @@ export class NotificationsController {
     @Query(new ZodValidationPipe(notificationQuery)) q: NotificationQuery,
   ): Promise<z.infer<typeof notificationList>> {
     const userId = this.userId();
-    // A cursor is "exact time|id" of the last item of the previous page.
-    let before: { at: string; id: string } | undefined;
-    if (q.cursor) {
-      const [at, id] = Buffer.from(q.cursor, "base64url").toString("utf8").split("|");
-      if (!at || !/^[0-9T:.Z-]{27}$/.test(at) || !z.uuid().safeParse(id).success) {
-        throw new BadRequestException({ code: "invalid_cursor", message: "Invalid cursor" });
-      }
-      before = { at, id: id ?? "" };
-    }
+    const before = q.cursor ? decodeCursor(q.cursor) : undefined;
     return this.tdb.run(async (tx) => {
       const rows = await listNotifications(tx, {
         userId,
@@ -95,10 +78,7 @@ export class NotificationsController {
       return {
         items: items.map(toResponse),
         unread: await unreadNotifications(tx, userId),
-        nextCursor:
-          rows.length > q.limit && last
-            ? Buffer.from(`${last.createdAtExact}|${last.id}`, "utf8").toString("base64url")
-            : null,
+        nextCursor: rows.length > q.limit && last ? encodeCursor(last.createdAtExact, last.id) : null,
         timezone: tenant.timezone,
       };
     });

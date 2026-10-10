@@ -196,7 +196,7 @@ describe("findClients and friends", () => {
     const first = await db.withTenant(T1, (tx) => findClients(tx, { limit: 2 }));
     const last = first.at(-1);
     const next = await db.withTenant(T1, (tx) =>
-      findClients(tx, { limit: 2, ...(last ? { cursor: { at: last.createdAt, id: last.id } } : {}) }),
+      findClients(tx, { limit: 2, ...(last ? { cursor: { at: last.createdAtExact, id: last.id } } : {}) }),
     );
     expect(next.some((c) => first.some((f) => f.id === c.id))).toBe(false);
     const other = await db.withTenant(T2, (tx) => findClients(tx, {}));

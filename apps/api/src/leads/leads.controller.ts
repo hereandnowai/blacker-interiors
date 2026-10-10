@@ -29,12 +29,14 @@ import {
   mergeLeads,
   moveLead,
   type LeadRow,
+  type PageAfter,
   type TenantTx,
 } from "@designos/db";
 import { z } from "zod";
 import { RequirePermissions } from "../auth/access.js";
 import { AuditEntity } from "../audit/audit.decorators.js";
 import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
+import { cursorParts, encodeCursor, pageBoundary } from "../common/cursor.js";
 import { toE164 } from "../common/phone.js";
 import { ZodValidationPipe } from "../common/zod.js";
 import { requestContext } from "../tenancy/tenant-context.js";
@@ -141,20 +143,14 @@ export class LeadsController {
     const v = this.viewer();
     // A cursor is "time|id" for the newest-first order and "score|time|id" for the score order.
     const byScore = q.sort === "score";
-    let cursor: { at: Date; id: string; score?: number } | undefined;
+    let cursor: (PageAfter & { score?: number }) | undefined;
     if (q.cursor) {
-      const parts = Buffer.from(q.cursor, "base64url").toString("utf8").split("|");
+      const parts = cursorParts(q.cursor, byScore ? 3 : 2);
       const [score, at, id] = byScore ? parts : [undefined, ...parts];
-      cursor = { at: new Date(at ?? ""), id: id ?? "", ...(byScore ? { score: Number(score) } : {}) };
-      const badScore = byScore && !/^\d{1,3}$/.test(score ?? "");
-      if (
-        parts.length !== (byScore ? 3 : 2) ||
-        badScore ||
-        Number.isNaN(cursor.at.getTime()) ||
-        !z.uuid().safeParse(cursor.id).success
-      ) {
+      if (byScore && !/^\d{1,3}$/.test(score ?? "")) {
         throw new BadRequestException({ code: "invalid_cursor", message: "Invalid cursor" });
       }
+      cursor = { ...pageBoundary(at, id), ...(byScore ? { score: Number(score) } : {}) };
     }
     const owner = q.owner === "me" ? v.userId : q.owner;
     const rows = await this.tdb.run((tx) =>
@@ -176,9 +172,7 @@ export class LeadsController {
       items: page.map(toResponse),
       nextCursor:
         rows.length > q.limit && last
-          ? Buffer.from(
-              `${byScore ? `${String(last.score)}|` : ""}${last.createdAt.toISOString()}|${last.id}`,
-            ).toString("base64url")
+          ? encodeCursor(...(byScore ? [String(last.score)] : []), last.createdAtExact, last.id)
           : null,
     };
   }

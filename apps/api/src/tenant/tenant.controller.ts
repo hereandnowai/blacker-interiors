@@ -1,17 +1,10 @@
-import {
-  BadRequestException,
-  Controller,
-  Get,
-  Inject,
-  NotFoundException,
-  Param,
-  Put,
-  Query,
-} from "@nestjs/common";
+import { Controller, Get, Inject, NotFoundException, Param, Put, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
+import { findAuditEvents } from "@designos/db";
 import { RequirePermissions, TenantMember } from "../auth/access.js";
 import { AuditEntity } from "../audit/audit.decorators.js";
 import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
+import { decodeCursor, encodeCursor } from "../common/cursor.js";
 import { ZodValidationPipe } from "../common/zod.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
@@ -141,45 +134,15 @@ export class TenantController {
   @Get("audit-events")
   @ApiZodResponse(200, auditPage)
   async audit(@Query(new ZodValidationPipe(auditQuery)) q: AuditQuery): Promise<z.infer<typeof auditPage>> {
-    let cursor: { at: Date; id: string } | undefined;
-    if (q.cursor) {
-      try {
-        const [at, id] = Buffer.from(q.cursor, "base64url").toString("utf8").split("|");
-        cursor = { at: new Date(at ?? ""), id: id ?? "" };
-        if (Number.isNaN(cursor.at.getTime()) || !cursor.id) throw new Error("bad cursor");
-      } catch {
-        throw new BadRequestException({ code: "invalid_cursor", message: "Invalid cursor" });
-      }
-    }
+    const cursor = q.cursor ? decodeCursor(q.cursor) : undefined;
     const rows = await this.tdb.run((tx) =>
-      tx.audit_events.findMany({
-        where: {
-          ...(q.entityType ? { entity_type: q.entityType } : {}),
-          ...(q.action ? { action: q.action } : {}),
-          ...(q.from || q.to
-            ? {
-                created_at: {
-                  ...(q.from ? { gte: new Date(q.from) } : {}),
-                  ...(q.to ? { lte: new Date(q.to) } : {}),
-                },
-              }
-            : {}),
-          ...(cursor
-            ? { OR: [{ created_at: { lt: cursor.at } }, { created_at: cursor.at, id: { lt: cursor.id } }] }
-            : {}),
-        },
-        orderBy: [{ created_at: "desc" }, { id: "desc" }],
-        take: q.limit + 1,
-        select: {
-          id: true,
-          created_at: true,
-          actor_user_id: true,
-          actor_kind: true,
-          action: true,
-          entity_type: true,
-          entity_id: true,
-          request_id: true,
-        },
+      findAuditEvents(tx, {
+        ...(q.entityType ? { entityType: q.entityType } : {}),
+        ...(q.action ? { action: q.action } : {}),
+        ...(q.from ? { from: new Date(q.from) } : {}),
+        ...(q.to ? { to: new Date(q.to) } : {}),
+        ...(cursor ? { cursor } : {}),
+        limit: q.limit + 1,
       }),
     );
     const page = rows.slice(0, q.limit);
@@ -187,18 +150,15 @@ export class TenantController {
     return {
       items: page.map((r) => ({
         id: r.id,
-        createdAt: r.created_at.toISOString(),
-        actorUserId: r.actor_user_id,
-        actorKind: r.actor_kind,
+        createdAt: r.createdAt.toISOString(),
+        actorUserId: r.actorUserId,
+        actorKind: r.actorKind,
         action: r.action,
-        entityType: r.entity_type,
-        entityId: r.entity_id,
-        requestId: r.request_id,
+        entityType: r.entityType,
+        entityId: r.entityId,
+        requestId: r.requestId,
       })),
-      nextCursor:
-        rows.length > q.limit && last
-          ? Buffer.from(`${last.created_at.toISOString()}|${last.id}`).toString("base64url")
-          : null,
+      nextCursor: rows.length > q.limit && last ? encodeCursor(last.createdAtExact, last.id) : null,
     };
   }
 }

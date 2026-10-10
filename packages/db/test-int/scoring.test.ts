@@ -134,7 +134,7 @@ describe("lead score", () => {
     expect(all[0]?.name).toBe("Everything");
 
     const paged: string[] = [];
-    let cursor: { at: Date; id: string; score: number } | undefined;
+    let cursor: { at: string; id: string; score: number } | undefined;
     for (let page = 0; page < 20; page += 1) {
       const rows = await db.withTenant(T1, (tx) =>
         findLeads(tx, { sort: "score", limit: 3, ...(cursor ? { cursor } : {}) }),
@@ -142,7 +142,7 @@ describe("lead score", () => {
       if (rows.length === 0) break;
       paged.push(...rows.map((l) => l.id));
       const last = rows.at(-1);
-      cursor = last ? { at: last.createdAt, id: last.id, score: last.score } : undefined;
+      cursor = last ? { at: last.createdAtExact, id: last.id, score: last.score } : undefined;
     }
     expect(paged).toEqual(all.map((l) => l.id)); // no lead skipped or repeated
 

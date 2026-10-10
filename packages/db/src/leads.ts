@@ -1,5 +1,6 @@
 import type { LeadPropertyType, LeadSource, LeadStatus } from "@designos/config";
 import { assertUuid, Prisma, type TenantTx } from "./client.js";
+import { exactTime, pageAfter, type PageAfter } from "./paging.js";
 import { scoreSql, scoringSettings } from "./scoring.js";
 
 /**
@@ -33,6 +34,8 @@ export interface LeadRow {
   /** The project this lead became, once it has been converted. */
   project: { id: string; name: string } | null;
   createdAt: Date;
+  /** `createdAt` to the microsecond, as text: the page boundary for the next page (see paging.ts). */
+  createdAtExact: string;
   updatedAt: Date;
 }
 
@@ -51,7 +54,7 @@ export interface LeadFilter {
   /** Newest first (the default), or the highest score first. */
   sort?: "newest" | "score";
   /** Where the previous page ended. `score` is needed when sorting by score. */
-  cursor?: { at: Date; id: string; score?: number };
+  cursor?: PageAfter & { score?: number };
   limit?: number;
 }
 
@@ -86,6 +89,7 @@ interface Raw {
   project_id: string | null;
   project_name: string | null;
   created_at: Date;
+  created_at_exact: string;
   updated_at: Date;
 }
 
@@ -136,11 +140,11 @@ export async function findLeads(tx: TenantTx, filter: LeadFilter): Promise<LeadR
   const byScore = filter.sort === "score";
   let after = Prisma.sql`true`;
   if (filter.cursor) {
-    assertUuid(filter.cursor.id, "cursor id");
+    const { at, id } = pageAfter(filter.cursor);
     after =
       byScore && filter.cursor.score !== undefined
-        ? Prisma.sql`(l.score, l.created_at, l.id) < (${filter.cursor.score}::int, ${filter.cursor.at}, ${filter.cursor.id}::uuid)`
-        : Prisma.sql`(l.created_at, l.id) < (${filter.cursor.at}, ${filter.cursor.id}::uuid)`;
+        ? Prisma.sql`(l.score, l.created_at, l.id) < (${filter.cursor.score}::int, ${at}, ${id})`
+        : Prisma.sql`(l.created_at, l.id) < (${at}, ${id})`;
   }
   const order = byScore
     ? Prisma.sql`l.score DESC, l.created_at DESC, l.id DESC`
@@ -158,6 +162,7 @@ export async function findLeads(tx: TenantTx, filter: LeadFilter): Promise<LeadR
     SELECT l.id, l.name, l.phone, l.email, l.source, l.property_type, l.configuration, l.locality, l.city,
            l.budget_min_minor, l.budget_max_minor, l.budget_currency, l.notes, l.status, l.owner_user_id,
            u.display_name AS owner_name, u.email AS owner_email, l.created_at, l.updated_at,
+           ${exactTime(Prisma.sql`l.created_at`)} AS created_at_exact,
            s.id AS stage_id, s.key AS stage_key, s.name AS stage_name, s.kind AS stage_kind,
            r.id AS lost_reason_id, r.key AS lost_reason_key, r.name AS lost_reason_name,
            l.first_response_due_at, l.first_response_at, l.score,
@@ -198,6 +203,7 @@ export async function findLeads(tx: TenantTx, filter: LeadFilter): Promise<LeadR
     score: r.score,
     project: r.project_id && r.project_name !== null ? { id: r.project_id, name: r.project_name } : null,
     createdAt: r.created_at,
+    createdAtExact: r.created_at_exact,
     updatedAt: r.updated_at,
   }));
 }

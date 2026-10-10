@@ -6,6 +6,8 @@ export {
   type ResolvedTenant,
   type TenantTx,
 } from "./client.js";
+export { exactTime, isExactTime, pageAfter, type PageAfter } from "./paging.js";
+export { findAuditEvents, type AuditEventRow } from "./audit.js";
 export { migrate } from "./migrate.js";
 export { syncSystemRoles } from "./sync-roles.js";
 export { seed, SEED_TENANTS } from "./seed.js";

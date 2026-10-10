@@ -6,6 +6,7 @@ import type {
   StyleKey,
 } from "@designos/config";
 import { assertUuid, Prisma, type TenantTx } from "./client.js";
+import { exactTime, pageAfter, type PageAfter } from "./paging.js";
 import { toPrefixQuery } from "./leads.js";
 
 /**
@@ -46,6 +47,8 @@ export interface ProjectRow {
   sourceLeadId: string | null;
   members: number;
   createdAt: Date;
+  /** `createdAt` to the microsecond, as text: the page boundary for the next page (see paging.ts). */
+  createdAtExact: string;
   updatedAt: Date;
 }
 
@@ -63,7 +66,7 @@ export interface ProjectFilter {
   q?: string;
   status?: ProjectStatus;
   clientId?: string;
-  cursor?: { at: Date; id: string };
+  cursor?: PageAfter;
   limit?: number;
 }
 
@@ -99,6 +102,7 @@ interface Raw {
   source_lead_id: string | null;
   members: number;
   created_at: Date;
+  created_at_exact: string;
   updated_at: Date;
 }
 
@@ -130,13 +134,14 @@ export async function findProjects(tx: TenantTx, filter: ProjectFilter): Promise
     );
   }
   if (filter.cursor) {
-    assertUuid(filter.cursor.id, "cursor id");
-    where.push(Prisma.sql`(p.created_at, p.id) < (${filter.cursor.at}, ${filter.cursor.id}::uuid)`);
+    const { at, id } = pageAfter(filter.cursor);
+    where.push(Prisma.sql`(p.created_at, p.id) < (${at}, ${id})`);
   }
   const limit = Math.min(Math.max(filter.limit ?? 50, 1), 201);
   const rows = await tx.$queryRaw<Raw[]>`
     SELECT p.id, p.name, p.status, p.budget_min_minor, p.budget_max_minor, p.budget_currency,
            p.style_preferences, p.scope, p.source_lead_id, p.created_at, p.updated_at,
+           ${exactTime(Prisma.sql`p.created_at`)} AS created_at_exact,
            c.id AS client_id, c.name AS client_name, c.kind AS client_kind, c.phone AS client_phone,
            c.email AS client_email,
            pr.id AS property_id, pr.label AS property_label, pr.property_type, pr.configuration, pr.address_line1,
@@ -193,6 +198,7 @@ export async function findProjects(tx: TenantTx, filter: ProjectFilter): Promise
     sourceLeadId: r.source_lead_id,
     members: r.members,
     createdAt: r.created_at,
+    createdAtExact: r.created_at_exact,
     updatedAt: r.updated_at,
   }));
 }

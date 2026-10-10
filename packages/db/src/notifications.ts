@@ -5,6 +5,7 @@ import {
   type Permission,
 } from "@designos/config";
 import { assertUuid, Prisma, type TenantTx } from "./client.js";
+import { exactTime, pageAfter, type PageAfter } from "./paging.js";
 
 /**
  * In-app notifications (PRD M15, Phase 1 S9). A row tells one person about one thing and keeps what they were told as
@@ -44,12 +45,10 @@ interface Raw {
   created_at_exact: string;
 }
 
-// A sweep writes many rows in the same instant, and a JavaScript date drops the microseconds: paging by it would skip
-// rows. So the page boundary travels as the exact text.
+// The page boundary is the exact creation time: a sweep writes many rows in the same instant (see paging.ts).
 const COLUMNS = Prisma.sql`
   n.id, n.kind, n.subject, n.lead_id, n.project_id, n.activity_id, n.detail, n.read_at, n.created_at,
-  to_char(n.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at_exact`;
-const EXACT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
+  ${exactTime(Prisma.sql`n.created_at`)} AS created_at_exact`;
 
 const toRow = (r: Raw): NotificationRow => ({
   id: r.id,
@@ -70,17 +69,14 @@ const toRow = (r: Raw): NotificationRow => ({
 /** One person's notifications, newest first. `before` continues after the last row of the previous page. */
 export async function listNotifications(
   tx: TenantTx,
-  filter: { userId: string; unreadOnly?: boolean; limit?: number; before?: { at: string; id: string } },
+  filter: { userId: string; unreadOnly?: boolean; limit?: number; before?: PageAfter },
 ): Promise<NotificationRow[]> {
   assertUuid(filter.userId, "user id");
   const where: Prisma.Sql[] = [Prisma.sql`n.user_id = ${filter.userId}::uuid`];
   if (filter.unreadOnly) where.push(Prisma.sql`n.read_at IS NULL`);
   if (filter.before) {
-    assertUuid(filter.before.id, "notification id");
-    if (!EXACT.test(filter.before.at)) throw new Error("listNotifications: not a page boundary");
-    where.push(
-      Prisma.sql`(n.created_at, n.id) < (${filter.before.at}::timestamptz, ${filter.before.id}::uuid)`,
-    );
+    const { at, id } = pageAfter(filter.before);
+    where.push(Prisma.sql`(n.created_at, n.id) < (${at}, ${id})`);
   }
   const limit = Math.min(Math.max(filter.limit ?? 50, 1), 100);
   const rows = await tx.$queryRaw<Raw[]>`

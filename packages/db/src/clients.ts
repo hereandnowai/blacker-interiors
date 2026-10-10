@@ -1,5 +1,6 @@
 import type { ClientKind, LeadPropertyType } from "@designos/config";
 import { assertUuid, Prisma, type TenantTx } from "./client.js";
+import { exactTime, pageAfter, type PageAfter } from "./paging.js";
 import { toPrefixQuery } from "./leads.js";
 
 /**
@@ -20,6 +21,8 @@ export interface ClientRow {
   contacts: number;
   properties: number;
   createdAt: Date;
+  /** `createdAt` to the microsecond, as text: the page boundary for the next page (see paging.ts). */
+  createdAtExact: string;
   updatedAt: Date;
 }
 
@@ -58,7 +61,7 @@ export interface ClientFilter {
   /** Free text: every word must match the start of a word in the name, phone or e-mail. */
   q?: string;
   kind?: ClientKind;
-  cursor?: { at: Date; id: string };
+  cursor?: PageAfter;
   limit?: number;
 }
 
@@ -82,8 +85,8 @@ export async function findClients(tx: TenantTx, filter: ClientFilter): Promise<C
     where.push(Prisma.sql`(${byText} OR ${byDigits})`);
   }
   if (filter.cursor) {
-    assertUuid(filter.cursor.id, "cursor id");
-    where.push(Prisma.sql`(c.created_at, c.id) < (${filter.cursor.at}, ${filter.cursor.id}::uuid)`);
+    const { at, id } = pageAfter(filter.cursor);
+    where.push(Prisma.sql`(c.created_at, c.id) < (${at}, ${id})`);
   }
   const limit = Math.min(Math.max(filter.limit ?? 50, 1), 201);
   const rows = await tx.$queryRaw<
@@ -101,11 +104,13 @@ export async function findClients(tx: TenantTx, filter: ClientFilter): Promise<C
       contacts: number;
       properties: number;
       created_at: Date;
+      created_at_exact: string;
       updated_at: Date;
     }[]
   >`
     SELECT c.id, c.kind, c.name, c.phone, c.email, c.notes, c.owner_user_id, c.source_lead_id,
            u.display_name AS owner_name, u.email AS owner_email, c.created_at, c.updated_at,
+           ${exactTime(Prisma.sql`c.created_at`)} AS created_at_exact,
            (SELECT count(*)::int FROM app.contacts k WHERE k.tenant_id = c.tenant_id AND k.client_id = c.id) AS contacts,
            (SELECT count(*)::int FROM app.properties p WHERE p.tenant_id = c.tenant_id AND p.client_id = c.id) AS properties
       FROM app.clients c
@@ -128,6 +133,7 @@ export async function findClients(tx: TenantTx, filter: ClientFilter): Promise<C
     contacts: r.contacts,
     properties: r.properties,
     createdAt: r.created_at,
+    createdAtExact: r.created_at_exact,
     updatedAt: r.updated_at,
   }));
 }

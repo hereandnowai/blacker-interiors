@@ -53,6 +53,20 @@ async function goodsChain(
   return { receipt, line, item, place };
 }
 
+/** A project of its own, for what happens on its site. */
+async function siteProject(ctx: Ctx, t: string, tag: string): Promise<string> {
+  const some = Math.random().toString(36).slice(2, 8);
+  const client = await one(ctx, "INSERT INTO app.clients(tenant_id,name) VALUES ($1,$2)", [
+    t,
+    `Site of ${tag} ${some}`,
+  ]);
+  return one(ctx, "INSERT INTO app.projects(tenant_id,name,client_id) VALUES ($1,$2,$3)", [
+    t,
+    `Site ${tag} ${some}`,
+    client,
+  ]);
+}
+
 /** A project with a schedule of two tasks. */
 async function scheduleChain(
   ctx: Ctx,
@@ -467,6 +481,19 @@ export const FIXTURES: Record<string, Builder> = {
       [t, order, item],
     );
   },
+  site_logs: async (ctx, t, tag) =>
+    one(
+      ctx,
+      "INSERT INTO app.site_logs(tenant_id,project_id,log_date,work_done) VALUES ($1,$2,current_date,'Carcass fixed')",
+      [t, await siteProject(ctx, t, tag)],
+    ),
+  site_attendance: async (ctx, t, tag) =>
+    one(
+      ctx,
+      `INSERT INTO app.site_attendance(tenant_id,project_id,work_date,position,worker_name,status)
+       VALUES ($1,$2,current_date,0,'Murugan','present')`,
+      [t, await siteProject(ctx, t, tag)],
+    ),
   project_schedules: async (ctx, t, tag) => (await scheduleChain(ctx, t, tag)).schedule,
   schedule_tasks: async (ctx, t, tag) => (await scheduleChain(ctx, t, tag)).task,
   schedule_dependencies: async (ctx, t, tag) => {

@@ -80,6 +80,10 @@ export const PERMISSIONS = [
   "schedule.read",
   "schedule.manage",
   "schedule.progress",
+  // Work on site (Phase 5, P5-Q11). `site.read` shows a project's daily logs, photos and attendance;
+  // `site.write` writes them (the site supervisor and the project manager).
+  "site.read",
+  "site.write",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -137,6 +141,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "invoices.read",
     "invoices.write",
     "schedule.read",
+    "site.read",
   ],
   // A sales executive turns their own won lead into a project, and stays on it.
   sales_executive: [
@@ -165,6 +170,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "quotes.read",
     "contracts.read",
     "schedule.read",
+    "site.read",
   ],
   // The estimator keeps the catalogue and its prices, and writes quotes for the projects they are on.
   estimator: [
@@ -204,6 +210,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "schedule.read",
     "schedule.manage",
     "schedule.progress",
+    "site.read",
+    "site.write",
   ],
   // The site supervisor sees what is in stock, to know what can be sent to the site, but not the catalogue's
   // prices; and where the factory stands with what the site is waiting for.
@@ -214,6 +222,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "production.read",
     "schedule.read",
     "schedule.progress",
+    "site.read",
+    "site.write",
   ],
   // Procurement keeps the vendors and what they charge, keeps the stock, and buys for the projects they are on.
   procurement: [
@@ -228,6 +238,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "purchases.write",
     "production.read",
     "schedule.read",
+    "site.read",
   ],
   // Accounts bill every client, so they see all of them; they do not edit them.
   accounts: [
@@ -247,6 +258,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "purchases.read",
     "production.read",
     "schedule.read",
+    "site.read",
   ],
 };
 

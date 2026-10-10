@@ -82,6 +82,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   const tr = await getTranslations("requirement");
   const tpr = await getTranslations("production");
   const ts = await getTranslations("schedule");
+  const tsite = await getTranslations("site");
   // Per currency (there is normally one); empty while no contract of the project is signed.
   const figures = me.permissions.includes("invoices.read")
     ? (
@@ -409,6 +410,22 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
                   className={`rounded font-semibold text-ink underline underline-offset-4 ${focusRing}`}
                 >
                   {ts("openProject")}
+                </Link>
+              </p>
+            </Card>
+          ) : null}
+          {me.permissions.includes("site.read") ? (
+            <Card aria-labelledby="project-site">
+              <h2 id="project-site" className="mb-2 text-lg font-bold text-ink">
+                {tsite("title")}
+              </h2>
+              <p className="text-ink-soft">{tsite("aboutProject")}</p>
+              <p className="mt-2">
+                <Link
+                  href={`${base}/${project.id}/site`}
+                  className={`rounded font-semibold text-ink underline underline-offset-4 ${focusRing}`}
+                >
+                  {tsite("openProject")}
                 </Link>
               </p>
             </Card>

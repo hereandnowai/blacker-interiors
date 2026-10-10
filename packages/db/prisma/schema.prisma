@@ -1018,6 +1018,8 @@ model projects {
   quotes            quotes[]
   rfqs              rfqs[]
   schedule_tasks    schedule_tasks[]
+  site_attendance   site_attendance[]
+  site_logs         site_logs[]
   stock_locations   stock_locations?
   stock_movements   stock_movements[]
 
@@ -1557,6 +1559,54 @@ model schedule_templates {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model site_attendance {
+  id               String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String      @db.Uuid
+  project_id       String      @db.Uuid
+  work_date        DateTime    @db.Date
+  position         Int
+  worker_name      String
+  trade            String?
+  status           String
+  daily_rate_minor BigInt?
+  currency         String?     @db.Char(3)
+  note             String?
+  created_at       DateTime    @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime    @default(now()) @db.Timestamptz(6)
+  created_by       String?     @db.Uuid
+  currencies       currencies? @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  tenants          tenants     @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects         projects    @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model site_logs {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String   @db.Uuid
+  project_id String   @db.Uuid
+  log_date   DateTime @db.Date
+  work_done  String
+  problems   String?
+  plan_next  String?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  created_by String?  @db.Uuid
+  updated_by String?  @db.Uuid
+  tenants    tenants  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects   projects @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, project_id, log_date])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model stock_locations {
   id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id       String            @db.Uuid
@@ -1874,6 +1924,8 @@ model tenants {
   schedule_dependencies            schedule_dependencies[]
   schedule_tasks                   schedule_tasks[]
   schedule_templates               schedule_templates[]
+  site_attendance                  site_attendance[]
+  site_logs                        site_logs[]
   stock_locations                  stock_locations[]
   stock_movements                  stock_movements[]
   stock_reorder_levels             stock_reorder_levels[]
@@ -1937,6 +1989,7 @@ model currencies {
   purchase_orders purchase_orders[]
   quote_versions  quote_versions[]
   rfqs            rfqs[]
+  site_attendance site_attendance[]
   stock_movements stock_movements[]
   vendor_prices   vendor_prices[]
   tenants         tenants[]

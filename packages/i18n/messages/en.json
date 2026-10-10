@@ -3206,5 +3206,91 @@
       "finishing": "Finishing and cleaning",
       "handover": "Handover"
     }
+  },
+  "site": {
+    "title": "Site",
+    "back": "Back to the project",
+    "aboutProject": "What was done on site each day, with photos, and who worked.",
+    "openProject": "Open the site days",
+    "day": "Day",
+    "showDay": "Show the day",
+    "today": "Go to today",
+    "log": {
+      "title": "Site log of {date}",
+      "saved": "The log is saved.",
+      "none": "Nothing was written for this day.",
+      "workDone": "What was done",
+      "problems": "What stood in the way",
+      "planNext": "Plan for the next day",
+      "save": "Save the log",
+      "by": "Last written by {name}."
+    },
+    "photos": {
+      "title": "Photos",
+      "saved": "The photos were added.",
+      "none": "No photos for this day.",
+      "logFirst": "Write the day's log first; photos can then be added to it.",
+      "alt": "Photo: {name}",
+      "remove": "Remove",
+      "removeNamed": "Remove the photo {name}",
+      "choose": "Photos to add",
+      "add": "Add the photos",
+      "working": "Making the photos smaller…",
+      "note": "A photo is made smaller before it is sent (2,000 pixels on its longest side). JPEG or PNG, up to 20 a day.",
+      "problems": {
+        "none": "Choose at least one photo.",
+        "too_large": "One of the photos is too large. A photo is at most 10 MB.",
+        "no_log": "Write the day's log first; photos can then be added to it.",
+        "file_kind": "One of the files is not a photo. A photo is a JPEG or a PNG.",
+        "file_missing": "One of the files was empty.",
+        "too_many_files": "A day's log carries at most 20 photos.",
+        "storage_unavailable": "The photos cannot be kept right now. Try again in a moment.",
+        "day_in_future": "That day has not come yet.",
+        "generic": "The photos could not be added. Try again."
+      }
+    },
+    "attendance": {
+      "title": "Attendance",
+      "saved": "The attendance is saved.",
+      "none": "Nobody was marked for this day.",
+      "intro": "Mark who worked. A row left as \"Not on the sheet\" is left out, so are rows without a name. The daily rate ({currency}) is only noted: nothing is paid or added up from here.",
+      "name": "Name",
+      "trade": "Trade",
+      "status": "Attendance",
+      "rate": "Daily rate",
+      "note": "Note",
+      "notListed": "Not on the sheet",
+      "statuses": {
+        "present": "Present",
+        "half_day": "Half a day",
+        "absent": "Absent"
+      },
+      "counts": {
+        "present": "{count, plural, one {# present} other {# present}}",
+        "half_day": "{count, plural, one {# half a day} other {# half a day}}",
+        "absent": "{count, plural, one {# absent} other {# absent}}"
+      },
+      "fields": {
+        "name": "Row {n}: name",
+        "trade": "Row {n}: trade",
+        "status": "Row {n}: attendance",
+        "rate": "Row {n}: daily rate ({currency})",
+        "note": "Row {n}: note"
+      },
+      "save": "Save the attendance"
+    },
+    "days": {
+      "title": "Other days",
+      "none": "Nothing has been written for other days yet.",
+      "photos": "{count, plural, one {# photo} other {# photos}}",
+      "workers": "{count, plural, one {# worker} other {# workers}}"
+    },
+    "errors": {
+      "workDone": "Say what was done.",
+      "worker_twice": "A worker is on the sheet twice.",
+      "rate": "A daily rate is a number, like 850 or 850.50.",
+      "day_in_future": "That day has not come yet.",
+      "generic": "That did not work. Try again."
+    }
   }
 }

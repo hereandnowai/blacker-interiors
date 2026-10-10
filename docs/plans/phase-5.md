@@ -121,6 +121,8 @@ code on what is already there. No outside service is called by anything in this 
 | P5-Q26 | Who is told when a job is dispatched? | Everyone who bills (accounts, the sales manager, the owner), in the app and by e-mail or push as each has chosen, including the person who dispatched it. It names the payment line and leads to the contract, where the invoice is raised. An order without a payment line tells nobody. |
 | P5-Q27 | What does a schedule start from? | From a template: one of your own (any project's schedule can be saved as one), or the starter that comes with the program: site measurement 2 days, design signed off 6, materials 7, site work 8, factory production 15, dispatch, installation 10, finishing 4, handover. Say what your usual job looks like and the starter becomes that. |
 | P5-Q28 | How does the plan follow what happens? | A task is planned from the day it really started, and ends on the day it really finished; what waits for it moves with it, in working days (your working days and holidays from Settings). The agreed plan (baseline) is taken once, with "Agree the plan", and never changes; tasks added later have no agreed dates. "Late" means not finished and past its planned last day. |
+| P5-Q29 | The daily site log. | One log per project and day: what was done, what stood in the way, the plan for the next day, and up to 20 photos. Whoever is on site (site supervisor, project manager) writes it; writing it again changes it, and the audit log keeps what was said before. A day to come cannot be written. Everyone on the project reads it. |
+| P5-Q30 | Who sees the daily rates on the attendance sheet? | Only those who write the sheet (site supervisor, project manager, owner). Everyone else on the project sees who worked, not what they are paid. |
 
 ## 6. What I need from you during the phase
 
@@ -244,3 +246,13 @@ code on what is already there. No outside service is called by anything in this 
   projects), `schedule.manage` (project manager, owner) and `schedule.progress` (also the site supervisor); a
   new notification kind `milestone_payment_due`; no new dependency. This meets exit criterion 3
   (`packages/calc/test/plan.test.ts`, `apps/api/test-int/schedule.test.ts`, `phase5-schedule.spec.ts`).
+- 2026-10-10, S8 part 1, the site day (done in code): every project has a **Site** page, day by day. **Site
+  log**: what was done, what stood in the way, the plan for the next day (P5-Q29). **Photos**: added to the
+  day's log, made smaller in the browser first (2,000 pixels on the longest side, P5-Q13), kept in your own
+  object store and shown on the page; JPEG or PNG, up to 20 a day. **Attendance**: who worked, by name and
+  trade, present, half a day or absent, with a daily rate that is only noted (P5-Q12, P5-Q30); the workers of
+  the last weeks are offered again so that names are not typed twice. The page lists the other days with what
+  was written. Everything is addressed by project and day, and a photo by an id the sender chooses, so sending
+  the same thing twice changes nothing: that is what the offline slice relies on. Migration `0048_site.sql`;
+  permissions `site.read` and `site.write`; photos are attachments of kind `site_photo`; no new dependency.
+  Not in this part: video (P5-Q13), snags, issues, inspections, change requests, visits and the handover pack.

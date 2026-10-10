@@ -122,3 +122,5 @@ The S3 gateway without any identity accepts unsigned requests, but a SigV4-signe
 ## 2026-10-10: one failed E2E test used to break every later admin sign-in
 Playwright starts a new worker process after a failure, and the TOTP secret of an enrolled admin lived only in memory. `apps/web/e2e/helpers.ts` now also keeps it in a file in the temp directory. When an admin test fails with "No OTP secret recorded", look for the first failure before it.
 
+## 2026-10-10: a job queued inside a request's transaction can reach the worker before the commit
+Symptom: a PDF stayed "pending" for ever although the worker logged `quote-pdf ... job completed` (it had found no row and skipped). Cause: the API enqueues inside the audit transaction so that a queue that is down leaves nothing behind; a quick worker reads before the commit. Fix: `onceCommitted` in `apps/worker/src/processors.ts` looks again after 300 ms and then throws `NotCommittedYetError` so the queue retries; only the last attempt gives up. Every new job that the API queues for a row it has just written must go through it.

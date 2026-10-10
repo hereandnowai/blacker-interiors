@@ -131,3 +131,9 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   quotes now share). Decisions taken here: a signed contract is not cancelled (P4-Q13, new); the `change_orders`
   table moves to S8, where change orders are built end to end; the contract prefix becomes editable together with
   the billing settings in S5.
+- 2026-10-10, S2 contracts, screens (done in code): an accepted quote shows a **Contract** card with "Make the
+  contract"; the contract page (`/t/<slug>/contracts/<id>`) shows what was agreed (taxable amount, each tax, the
+  total in figures and words, retention), the payment schedule and the history, and offers what the API allows:
+  change the title or the retention, mark as sent for signature, record the signature (who signed, which day),
+  cancel with a reason, remove a draft. The project lists its contracts; a quote with a contract no longer offers
+  "Delete". English, Tamil and Arabic (machine-drafted, Q42). End-to-end test `phase4-contracts.spec.ts`.

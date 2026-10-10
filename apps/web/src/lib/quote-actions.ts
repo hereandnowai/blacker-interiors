@@ -45,6 +45,8 @@ export async function deleteQuote(formData: FormData): Promise<void> {
   const result = await rawApi<{ id: string }>(`/quotes/${id}`, slug, { method: "DELETE" });
   if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
   if (result.status === 403) forbidden();
+  // A quote that has a contract stays: its page says so.
+  if (result.status === 409) redirect(`/t/${slug}/quotes/${id}`);
   revalidatePath(page);
   redirect(page);
 }

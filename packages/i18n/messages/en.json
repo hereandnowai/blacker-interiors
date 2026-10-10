@@ -1595,5 +1595,70 @@
       "storage": "The logo could not be stored right now. Try again in a moment.",
       "generic": "Could not save. Try again."
     }
+  },
+  "contracts": {
+    "title": "Contracts",
+    "fromQuote": "From quote {number}, version {n}",
+    "openQuote": "Open the quote",
+    "back": "Back to the project",
+    "quoteKept": "This quote has a contract, so it cannot be deleted.",
+    "statuses": {
+      "draft": "Draft",
+      "sent": "Sent for signature",
+      "signed": "Signed",
+      "cancelled": "Cancelled"
+    },
+    "make": {
+      "title": "Contract",
+      "intro": "The client has accepted this quote. A contract keeps what was agreed: the value, the tax and the payment schedule.",
+      "do": "Make the contract"
+    },
+    "value": {
+      "title": "What was agreed",
+      "taxable": "Taxable amount",
+      "rounding": "Rounding",
+      "total": "Contract value",
+      "words": "Amount in words",
+      "retention": "Retention: {percent}% of each invoice is held back until handover."
+    },
+    "history": {
+      "title": "History",
+      "created": "Prepared by {name} on {date}.",
+      "sent": "Sent for signature by {name} on {date}.",
+      "signed": "Signed by {signer} on {date}. Recorded by {name}.",
+      "cancelled": "Cancelled by {name} on {date}.",
+      "reason": "Reason: {reason}",
+      "someone": "someone"
+    },
+    "steps": {
+      "title": "Next steps",
+      "send": "Mark as sent for signature",
+      "sendNote": "Use this when the contract has gone to the client to be signed.",
+      "signTitle": "Record the signature",
+      "signNote": "A contract signed on paper or elsewhere is recorded here.",
+      "signedBy": "Who signed for the client",
+      "signedOn": "Signed on",
+      "sign": "Record the signature",
+      "editTitle": "Change the title or the retention",
+      "contractTitle": "Title",
+      "retention": "Retention (percent of each invoice held back until handover)",
+      "save": "Save",
+      "cancelTitle": "Cancel the contract",
+      "cancelIntro": "A cancelled contract stays on record. The quote can then get a new contract.",
+      "reason": "Reason",
+      "cancel": "Cancel the contract",
+      "deleteTitle": "Remove the contract",
+      "deleteIntro": "The contract has not gone out yet, so it can be removed. The quote stays.",
+      "delete": "Yes, remove"
+    },
+    "errors": {
+      "contract_wrong_state": "This contract has moved on since the page was loaded. Look at it again.",
+      "signed_in_future": "The day of signing cannot be a day to come.",
+      "signed_by": "Say who signed for the client.",
+      "signed_on": "The day of signing is not a date.",
+      "reason": "Say why the contract is cancelled.",
+      "retention": "The retention is a percentage from 0 to 100, with up to two decimals.",
+      "generic": "That did not work. Please try again."
+    }
   }
 }

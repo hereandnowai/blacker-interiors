@@ -1,0 +1,343 @@
+import { formatMoney, INTL_TAG, type Locale } from "@designos/i18n";
+import {
+  Badge,
+  buttonClass,
+  Card,
+  Field,
+  focusRing,
+  inputClass,
+  PageHeader,
+  Table,
+  Td,
+  Th,
+} from "@designos/ui";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { getLocale, getTranslations } from "next-intl/server";
+import { ActionForm } from "@/components/action-form";
+import { apiFetch } from "@/lib/api";
+import {
+  cancelContract,
+  deleteContract,
+  saveContract,
+  sendContract,
+  signContract,
+} from "@/lib/contract-actions";
+import { CONTRACT_STATUS_TONE, type Contract } from "@/lib/contracts";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("contracts"))("title") };
+}
+
+/**
+ * One contract (PRD M9). It keeps what was agreed when the client accepted the quote: the value with its tax, and
+ * the payment schedule. Every figure comes from the API, which took it from the engine; nothing is added up here.
+ * What can be done next (send for signature, record the signature, cancel, change, remove) is offered as the API
+ * allows it.
+ */
+export default async function ContractPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
+  const { slug, id } = await params;
+  const returnTo = `/t/${slug}/contracts/${id}`;
+  const t = await getTranslations("contracts");
+  const tq = await getTranslations("quotes");
+  const locale = (await getLocale()) as Locale;
+  const contract = await apiFetch<Contract>(`/contracts/${encodeURIComponent(id)}`, {
+    tenant: slug,
+    returnTo,
+  });
+  const project = await apiFetch<{ id: string; name: string; client: { name: string } }>(
+    `/projects/${contract.projectId}`,
+    { tenant: slug, returnTo },
+  );
+  const money = (minor: number): string => formatMoney(minor, contract.currency, locale);
+  const when = new Intl.DateTimeFormat(INTL_TAG[locale], {
+    dateStyle: "medium",
+    timeZone: contract.timezone,
+  });
+  const on = (iso: string | null): string => (iso ? when.format(new Date(iso)) : "");
+  const by = (name: string | null): string => name ?? t("history.someone");
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: contract.timezone }).format(new Date());
+  const h = contract.history;
+  const can = (step: Contract["actions"][number]): boolean => contract.actions.includes(step);
+  const messages: Record<string, string> = {};
+  for (const key of [
+    "contract_wrong_state",
+    "signed_in_future",
+    "signed_by",
+    "signed_on",
+    "reason",
+    "retention",
+    "generic",
+  ] as const)
+    messages[key] = t(`errors.${key}`);
+  const history: { text: string; note: string | null }[] = [
+    { text: t("history.created", { name: by(h.createdBy), date: on(contract.createdAt) }), note: null },
+    h.sentAt ? { text: t("history.sent", { name: by(h.sentBy), date: on(h.sentAt) }), note: null } : null,
+    contract.signedAt
+      ? {
+          text: t("history.signed", {
+            signer: h.signedByName ?? "",
+            date: on(contract.signedAt),
+            name: by(h.signedRecordedBy),
+          }),
+          note: null,
+        }
+      : null,
+    h.cancelledAt
+      ? {
+          text: t("history.cancelled", { name: by(h.cancelledBy), date: on(h.cancelledAt) }),
+          note: h.cancelReason ? t("history.reason", { reason: h.cancelReason }) : null,
+        }
+      : null,
+  ].filter((entry) => entry !== null);
+  const hidden = (
+    <>
+      <input type="hidden" name="slug" value={slug} />
+      <input type="hidden" name="id" value={contract.id} />
+    </>
+  );
+
+  return (
+    <>
+      <PageHeader
+        title={`${contract.number}${contract.title ? `: ${contract.title}` : ""}`}
+        description={`${project.client.name} · ${project.name}`}
+        actions={
+          <>
+            <Link href={`/t/${slug}/quotes/${contract.quoteId}`} className={buttonClass("secondary")}>
+              {t("openQuote")}
+            </Link>
+            <Link href={`/t/${slug}/projects/${project.id}`} className={buttonClass("ghost")}>
+              {t("back")}
+            </Link>
+          </>
+        }
+      />
+      <p className="mb-6 flex flex-wrap items-center gap-2">
+        <Badge tone={CONTRACT_STATUS_TONE[contract.status]}>{t(`statuses.${contract.status}`)}</Badge>
+        <Badge>{t("fromQuote", { number: contract.quoteNumber, n: contract.quoteVersionNo })}</Badge>
+      </p>
+      <div className="flex flex-col gap-6">
+        <Card aria-labelledby="contract-value" className="max-w-xl">
+          <h2 id="contract-value" className="mb-2 text-lg font-bold text-ink">
+            {t("value.title")}
+          </h2>
+          <dl className="flex flex-col gap-1">
+            {[
+              [t("value.taxable"), money(contract.value.taxableMinor)] as const,
+              ...contract.value.groups.flatMap((g) =>
+                g.components.map(
+                  (c) =>
+                    [
+                      `${tq.has(`taxNames.${c.name}`) ? tq(`taxNames.${c.name}`) : c.name} ${c.rate}%`,
+                      money(c.amountMinor),
+                    ] as const,
+                ),
+              ),
+              ...(contract.value.roundingMinor !== 0
+                ? [[t("value.rounding"), money(contract.value.roundingMinor)] as const]
+                : []),
+            ].map(([label, value], i) => (
+              <div key={i} className="flex justify-between gap-4 text-ink">
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+            <div className="mt-1 flex justify-between gap-4 border-t border-line pt-2">
+              <dt className="font-bold text-ink">{t("value.total")}</dt>
+              <dd className="font-bold text-ink">{money(contract.totalMinor)}</dd>
+            </div>
+          </dl>
+          <p className="mt-3 text-sm text-muted">{t("value.words")}</p>
+          <p className="text-ink">{contract.amountInWords}</p>
+          {Number(contract.retentionPercent) > 0 ? (
+            <p className="mt-3 text-ink">
+              {t("value.retention", { percent: contract.retentionPercent.replace(/\.?0+$/, "") })}
+            </p>
+          ) : null}
+        </Card>
+
+        <section aria-labelledby="contract-schedule" className="max-w-xl">
+          <h2 id="contract-schedule" className="mb-2 text-lg font-bold text-ink">
+            {tq("schedule.title")}
+          </h2>
+          {contract.schedule.length === 0 ? (
+            <p className="text-muted">{tq("schedule.none")}</p>
+          ) : (
+            <Table caption={tq("schedule.title")}>
+              <thead>
+                <tr>
+                  <Th>{tq("schedule.label")}</Th>
+                  <Th>{tq("schedule.percent")}</Th>
+                  <Th>{tq("schedule.amount")}</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {contract.schedule.map((m, i) => (
+                  <tr key={i}>
+                    <Td>{m.label}</Td>
+                    <Td>{m.percent}%</Td>
+                    <Td>{money(m.amountMinor)}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </section>
+
+        <Card aria-labelledby="contract-history" className="max-w-3xl">
+          <h2 id="contract-history" className="mb-2 text-lg font-bold text-ink">
+            {t("history.title")}
+          </h2>
+          <ul className="flex flex-col gap-1 text-ink">
+            {history.map((entry, i) => (
+              <li key={i}>
+                {entry.text}
+                {entry.note ? <span className="block text-sm text-ink-soft">{entry.note}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        {can("send") || can("sign") ? (
+          <Card aria-labelledby="contract-steps" className="max-w-3xl">
+            <h2 id="contract-steps" className="mb-3 text-lg font-bold text-ink">
+              {t("steps.title")}
+            </h2>
+            <div className="flex flex-col gap-6">
+              {can("send") ? (
+                <ActionForm action={sendContract} messages={messages} className="flex flex-col gap-2">
+                  {hidden}
+                  <p className="text-ink-soft">{t("steps.sendNote")}</p>
+                  <div>
+                    <button type="submit" className={buttonClass("secondary")}>
+                      {t("steps.send")}
+                    </button>
+                  </div>
+                </ActionForm>
+              ) : null}
+              {can("sign") ? (
+                <ActionForm action={signContract} messages={messages} className="flex flex-col gap-3">
+                  {hidden}
+                  <h3 className="font-semibold text-ink">{t("steps.signTitle")}</h3>
+                  <p className="text-ink-soft">{t("steps.signNote")}</p>
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field label={t("steps.signedBy")} htmlFor="contract-signed-by">
+                      <input
+                        id="contract-signed-by"
+                        name="signedByName"
+                        required
+                        maxLength={200}
+                        defaultValue={project.client.name}
+                        autoComplete="off"
+                        className={inputClass}
+                      />
+                    </Field>
+                    <Field label={t("steps.signedOn")} htmlFor="contract-signed-on">
+                      <input
+                        id="contract-signed-on"
+                        name="signedOn"
+                        type="date"
+                        required
+                        max={today}
+                        defaultValue={today}
+                        className={inputClass}
+                      />
+                    </Field>
+                    <button type="submit" className={buttonClass("primary")}>
+                      {t("steps.sign")}
+                    </button>
+                  </div>
+                </ActionForm>
+              ) : null}
+            </div>
+          </Card>
+        ) : null}
+      </div>
+
+      {can("edit") ? (
+        <details className="mt-7 max-w-3xl rounded-xl border border-line bg-surface p-5">
+          <summary className={`cursor-pointer rounded font-semibold text-ink ${focusRing}`}>
+            {t("steps.editTitle")}
+          </summary>
+          <ActionForm
+            key={`${contract.title ?? ""}|${contract.retentionPercent}`}
+            action={saveContract}
+            messages={messages}
+            className="mt-4 flex flex-col gap-3"
+          >
+            {hidden}
+            <Field label={t("steps.contractTitle")} htmlFor="contract-title">
+              <input
+                id="contract-title"
+                name="title"
+                maxLength={200}
+                defaultValue={contract.title ?? ""}
+                autoComplete="off"
+                className={inputClass}
+              />
+            </Field>
+            <Field label={t("steps.retention")} htmlFor="contract-retention">
+              <input
+                id="contract-retention"
+                name="retentionPercent"
+                inputMode="decimal"
+                required
+                maxLength={6}
+                defaultValue={contract.retentionPercent.replace(/\.?0+$/, "") || "0"}
+                autoComplete="off"
+                className={inputClass}
+              />
+            </Field>
+            <div>
+              <button type="submit" className={buttonClass("secondary")}>
+                {t("steps.save")}
+              </button>
+            </div>
+          </ActionForm>
+        </details>
+      ) : null}
+      {can("cancel") ? (
+        <details className="mt-7 max-w-3xl rounded-xl border border-line bg-surface p-5">
+          <summary className={`cursor-pointer rounded font-semibold text-bad ${focusRing}`}>
+            {t("steps.cancelTitle")}
+          </summary>
+          <p className="mt-3 text-ink-soft">{t("steps.cancelIntro")}</p>
+          <ActionForm action={cancelContract} messages={messages} className="mt-4 flex flex-col gap-3">
+            {hidden}
+            <Field label={t("steps.reason")} htmlFor="contract-cancel-reason">
+              <textarea
+                id="contract-cancel-reason"
+                name="reason"
+                required
+                rows={2}
+                maxLength={1000}
+                className={`${inputClass} py-2`}
+              />
+            </Field>
+            <div>
+              <button type="submit" className={buttonClass("secondary", "border-bad text-bad")}>
+                {t("steps.cancel")}
+              </button>
+            </div>
+          </ActionForm>
+        </details>
+      ) : null}
+      {can("delete") ? (
+        <details className="mt-7 max-w-3xl rounded-xl border border-line bg-surface p-5">
+          <summary className={`cursor-pointer rounded font-semibold text-bad ${focusRing}`}>
+            {t("steps.deleteTitle")}
+          </summary>
+          <p className="mt-3 text-ink-soft">{t("steps.deleteIntro")}</p>
+          <form action={deleteContract} className="mt-4">
+            {hidden}
+            <input type="hidden" name="quoteId" value={contract.quoteId} />
+            <button type="submit" className={buttonClass("secondary", "border-bad text-bad")}>
+              {t("steps.delete")}
+            </button>
+          </form>
+        </details>
+      ) : null}
+    </>
+  );
+}

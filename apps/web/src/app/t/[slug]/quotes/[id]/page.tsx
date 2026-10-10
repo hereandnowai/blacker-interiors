@@ -9,6 +9,8 @@ import { QuotePdf } from "@/components/quote-pdf";
 import { QuoteSteps } from "@/components/quote-steps";
 import { apiFetch, getMe } from "@/lib/api";
 import { ActionForm } from "@/components/action-form";
+import { makeContract } from "@/lib/contract-actions";
+import { CONTRACT_STATUS_TONE, type ContractSummary } from "@/lib/contracts";
 import { deleteQuote, saveQuoteAsTemplate } from "@/lib/quote-actions";
 import { STATUS_TONE, type Quote, type QuoteTemplateSummary } from "@/lib/quotes";
 
@@ -39,6 +41,7 @@ export default async function QuotePage({
   const returnTo = wanted ? `${base}?version=${wanted}` : base;
   const t = await getTranslations("quotes");
   const tt = await getTranslations("quoteTemplates");
+  const tc = await getTranslations("contracts");
   const locale = (await getLocale()) as Locale;
   const me = await getMe(slug, returnTo);
   const quote = await apiFetch<Quote>(
@@ -59,6 +62,20 @@ export default async function QuotePage({
         .items
     : [];
   const keepsTemplates = me.permissions.includes("quotes.templates.manage");
+  // An accepted quote becomes a contract; a quote has one in force, and keeps the ones that were cancelled.
+  const contracts = me.permissions.includes("contracts.read")
+    ? (
+        await apiFetch<{ items: ContractSummary[] }>(`/projects/${quote.projectId}/contracts`, {
+          tenant: slug,
+          returnTo,
+        })
+      ).items.filter((c) => c.quoteId === quote.id)
+    : [];
+  const inForce = contracts.find((c) => c.status !== "cancelled");
+  const mayMakeContract =
+    !inForce &&
+    me.permissions.includes("contracts.write") &&
+    quote.versions.some((x) => x.status === "accepted");
   const templateMessages: Record<string, string> = {};
   for (const key of ["name", "name_taken", "generic"] as const) templateMessages[key] = tt(`errors.${key}`);
   const when = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium", timeZone: quote.timezone });
@@ -211,6 +228,36 @@ export default async function QuotePage({
           <QuoteSteps slug={slug} quoteId={quote.id} versionNo={v.versionNo} actions={quote.actions} />
         </div>
       )}
+      {inForce || mayMakeContract ? (
+        <Card aria-labelledby="quote-contract" className="mt-6 max-w-3xl">
+          <h2 id="quote-contract" className="mb-2 text-lg font-bold text-ink">
+            {tc("make.title")}
+          </h2>
+          {inForce ? (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ink">
+              <Link
+                href={`/t/${slug}/contracts/${inForce.id}`}
+                className={`rounded font-semibold underline underline-offset-4 ${focusRing}`}
+              >
+                {inForce.number}
+              </Link>
+              <Badge tone={CONTRACT_STATUS_TONE[inForce.status]}>{tc(`statuses.${inForce.status}`)}</Badge>
+              <span className="ms-auto">{formatMoney(inForce.totalMinor, inForce.currency, locale)}</span>
+            </p>
+          ) : (
+            <>
+              <p className="text-ink-soft">{tc("make.intro")}</p>
+              <form action={makeContract} className="mt-3">
+                <input type="hidden" name="slug" value={slug} />
+                <input type="hidden" name="quoteId" value={quote.id} />
+                <button type="submit" className={buttonClass("primary")}>
+                  {tc("make.do")}
+                </button>
+              </form>
+            </>
+          )}
+        </Card>
+      ) : null}
       <div className="mt-6 max-w-3xl">
         <QuotePdf
           key={v.versionId}
@@ -263,7 +310,10 @@ export default async function QuotePage({
           </ActionForm>
         </details>
       ) : null}
-      {me.permissions.includes("quotes.delete") ? (
+      {me.permissions.includes("quotes.delete") && contracts.length > 0 ? (
+        <p className="mt-7 max-w-3xl text-muted">{tc("quoteKept")}</p>
+      ) : null}
+      {me.permissions.includes("quotes.delete") && contracts.length === 0 ? (
         <details className="mt-7 max-w-3xl rounded-xl border border-line bg-surface p-5">
           <summary className={`cursor-pointer rounded font-semibold text-bad ${focusRing}`}>
             {t("delete")}

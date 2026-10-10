@@ -18,6 +18,7 @@ import { LeadTimeline } from "@/components/lead-timeline";
 import { MapDisclosure } from "@/components/map-disclosure";
 import { ACTIVITY_KINDS, type Activity, type MapConfig } from "@/lib/activities";
 import { apiFetch, getMe, rawApi } from "@/lib/api";
+import { CONTRACT_STATUS_TONE, type ContractSummary } from "@/lib/contracts";
 import { memberLabel, type Member, type StageEvent } from "@/lib/leads";
 import { deleteProject, makeProjectLead, removeProjectMember, setProjectMember } from "@/lib/project-actions";
 import { PROJECT_STATUS_TONE, projectBudget, propertyAddress, type ProjectDetail } from "@/lib/projects";
@@ -57,6 +58,15 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   const quotes = seesQuotes
     ? (
         await apiFetch<{ items: QuoteSummary[] }>(`/projects/${project.id}/quotes`, {
+          tenant: slug,
+          returnTo,
+        })
+      ).items
+    : [];
+  const tc = await getTranslations("contracts");
+  const contracts = me.permissions.includes("contracts.read")
+    ? (
+        await apiFetch<{ items: ContractSummary[] }>(`/projects/${project.id}/contracts`, {
           tenant: slug,
           returnTo,
         })
@@ -274,6 +284,34 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
                   </button>
                 </form>
               ) : null}
+            </Card>
+          ) : null}
+          {contracts.length > 0 ? (
+            <Card aria-labelledby="project-contracts">
+              <h2 id="project-contracts" className="mb-2 text-lg font-bold text-ink">
+                {tc("title")}
+              </h2>
+              <ul className="flex flex-col">
+                {contracts.map((c) => (
+                  <li
+                    key={c.id}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line py-3 first:border-t-0"
+                  >
+                    <Link
+                      href={`/t/${slug}/contracts/${c.id}`}
+                      className={`rounded font-semibold text-ink underline-offset-4 hover:underline ${focusRing}`}
+                    >
+                      {c.number}
+                    </Link>
+                    <Badge tone={CONTRACT_STATUS_TONE[c.status]}>{tc(`statuses.${c.status}`)}</Badge>
+                    <span className="ms-auto text-ink">{formatMoney(c.totalMinor, c.currency, locale)}</span>
+                    <span className="basis-full text-sm text-muted">
+                      {tc("fromQuote", { number: c.quoteNumber, n: c.quoteVersionNo })}
+                      {c.title ? ` · ${c.title}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </Card>
           ) : null}
           <Card aria-labelledby="project-team">

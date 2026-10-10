@@ -353,6 +353,71 @@ describe("a project's designs", () => {
     expect(wrong.body.error.details).toEqual([
       { room: 0, item: 0, field: "fromCorner", code: "not_a_length" },
     ]);
+    // How a line is built and where it hangs: a wardrobe with its doors in its colour, a wall unit up the wall.
+    const built = await call("put", `/designs/${designId}`, DESIGNER)
+      .send(
+        saved([
+          { ...wardrobe, wallKey: top, fromCorner: "1", kind: "wardrobe", finish: "#B8693D" },
+          {
+            description: "Wall unit",
+            width: "2",
+            depth: "1",
+            wallKey: top,
+            fromCorner: "8",
+            kind: "wall_unit",
+            fromFloor: "4'6",
+          },
+          { description: "Bedside table", quantity: "2" },
+        ]),
+      )
+      .expect(200);
+    expect(
+      built.body.rooms[0].items.map(
+        (i: { kind: string; fromFloor: string | null; finish: string | null }) => [
+          i.kind,
+          i.fromFloor,
+          i.finish,
+        ],
+      ),
+    ).toEqual([
+      ["wardrobe", null, "#b8693d"],
+      ["wall_unit", `4'6"`, null],
+      ["box", null, null],
+    ]);
+    // The design as one scene, for whoever sees it: walls, floors, and each placed line built from its parts.
+    const scene = await call("get", `/designs/${designId}/scene`, SITE).expect(200);
+    expect(scene.body).toMatchObject({ version: 1, height: 3 });
+    expect(scene.body.floors.map((floor: { name: string }) => floor.name)).toEqual(["Bed room", "Living"]);
+    // Two rooms side by side share the wall between them: seven walls, none cut by a door.
+    expect(scene.body.walls).toHaveLength(7);
+    const modules = scene.body.modules as {
+      key: string;
+      kind: string;
+      finish: string | null;
+      parts: { role: string; centre: { z: number }; size: { height: number } }[];
+    }[];
+    expect(modules.map((module) => [module.key, module.kind, module.finish])).toEqual([
+      ["1.1", "wardrobe", "#b8693d"],
+      ["1.2", "wall_unit", null],
+    ]);
+    expect([...new Set(modules[0]?.parts.map((part) => part.role))]).toEqual([
+      "skirting",
+      "carcass",
+      "shutter",
+      "handle",
+    ]);
+    // The wall unit's foot is 4'6" (1.3716 m) from the floor; no height typed, so it is the usual 0.7 m.
+    expect(modules[1]?.parts[0]?.size.height).toBe(0.7);
+    expect(modules[1]?.parts[0]?.centre.z).toBeCloseTo(1.7216, 6);
+    expect(scene.body.cameras.some((camera: { kind: string }) => camera.kind === "top")).toBe(true);
+    await call("get", `/designs/${designId}/scene`, EXEC).expect(404);
+    // A kind that is not known, and a finish that is not a colour, are refused.
+    await call("put", `/designs/${designId}`, DESIGNER)
+      .send(saved([{ ...wardrobe, kind: "spaceship" }]))
+      .expect(400);
+    await call("put", `/designs/${designId}`, DESIGNER)
+      .send(saved([{ ...wardrobe, finish: "walnut" }]))
+      .expect(400);
     // Left as the tests after this one expect it: the wardrobe where it fits, and the bedside tables listed.
     await call("put", `/designs/${designId}`, DESIGNER)
       .send(
@@ -377,6 +442,8 @@ describe("a project's designs", () => {
       .send({ name: "No plan yet", rooms: [{ name: "Foyer", items: [] }] })
       .expect(200);
     expect(typed.body.rooms).toMatchObject([{ roomKey: null, name: "Foyer", type: "other", area: null }]);
+    // Without a plan there is nothing to raise.
+    await call("get", `/designs/${bare.body.id as string}/scene`, DESIGNER).expect(404);
     await call("delete", `/designs/${bare.body.id as string}`, DESIGNER).expect(204);
     await call("get", `/designs/${bare.body.id as string}`, DESIGNER).expect(404);
   });

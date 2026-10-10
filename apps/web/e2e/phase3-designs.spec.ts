@@ -97,15 +97,20 @@ test("the owner designs on a floor plan, has the design reviewed, and opens it a
     "Line 1, Sliding wardrobe: it is wider than the wall or runs past its end",
   );
   await bed.getByLabel("Bed room, line 1: how far from the corner").fill("1'6");
+  // How it is built, and its colour: one of the design's own.
+  await bed.getByLabel("Bed room, line 1: how it is built").selectOption({ label: "Wardrobe" });
+  await bed.getByLabel("Bed room, line 1: its colour").selectOption({ label: "Colour 5: #1f5c4d" });
   await page.getByRole("button", { name: "Save the design" }).click();
   await expect(bed.getByLabel("Bed room, line 1: how far from the corner")).toHaveValue(`1'6"`);
   await expect(bed.getByRole("note")).toHaveCount(0);
-  // In 3D it is a box in the bedroom, on the plan's walls.
+  await expect(bed.getByLabel("Bed room, line 1: how it is built")).toHaveValue("wardrobe");
+  // In 3D it stands in the bedroom, built from its parts: a skirting, a carcass, four doors and their handles.
   const inThreeD = page.getByRole("region", { name: "The design in 3D" });
   await expect(inThreeD).toContainText("1 line has a place in the rooms.");
   await inThreeD.getByRole("link", { name: "See the design in 3D" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "The design in 3D" })).toBeVisible();
   await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-modules", "1");
+  await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-parts", "10");
   await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-rooms", "2");
   await expectNoA11yViolations(page, "design in 3D (en)");
   await page.getByRole("link", { name: "Back to the design" }).click();

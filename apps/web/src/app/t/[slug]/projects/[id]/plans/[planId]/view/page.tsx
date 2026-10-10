@@ -1,3 +1,4 @@
+import { FloorPlanError, readFloorPlan, sceneOf, type Scene } from "@designos/floorplan";
 import { focusRing, PageHeader } from "@designos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -28,10 +29,17 @@ export default async function PlanViewPage({
     tenant: slug,
     returnTo: page,
   });
+  // The plan as a scene with nothing in it: the same description a design is drawn from.
+  let scene: Scene | null = null;
+  try {
+    scene = sceneOf(readFloorPlan(plan.data), []);
+  } catch (err) {
+    if (!(err instanceof FloorPlanError)) throw err;
+  }
   return (
     <>
       <PageHeader title={t("title")} description={t("intro", { name: plan.name })} />
-      {plan.roomCount === 0 ? (
+      {plan.roomCount === 0 || !scene ? (
         <p className="text-muted">{t("empty")}</p>
       ) : (
         <>
@@ -41,7 +49,7 @@ export default async function PlanViewPage({
             </p>
           ) : null}
           <PlanView3dLoader
-            data={plan.data}
+            scene={scene}
             labels={{
               canvas: t("canvas", { count: plan.roomCount }),
               corner: t("corner"),

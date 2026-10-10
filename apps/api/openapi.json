@@ -70631,6 +70631,35 @@
                                     "null"
                                   ]
                                 },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "box",
+                                    "wardrobe",
+                                    "loft",
+                                    "base_unit",
+                                    "wall_unit",
+                                    "tall_unit",
+                                    "tv_unit",
+                                    "shoe_rack",
+                                    "crockery_unit",
+                                    "study_table",
+                                    "cot",
+                                    "panel"
+                                  ]
+                                },
+                                "fromFloor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "finish": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "footprint": {
                                   "anyOf": [
                                     {
@@ -70690,6 +70719,9 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "kind",
+                                "fromFloor",
+                                "finish",
                                 "footprint",
                                 "problems"
                               ],
@@ -71195,6 +71227,35 @@
                                     "null"
                                   ]
                                 },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "box",
+                                    "wardrobe",
+                                    "loft",
+                                    "base_unit",
+                                    "wall_unit",
+                                    "tall_unit",
+                                    "tv_unit",
+                                    "shoe_rack",
+                                    "crockery_unit",
+                                    "study_table",
+                                    "cot",
+                                    "panel"
+                                  ]
+                                },
+                                "fromFloor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "finish": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "footprint": {
                                   "anyOf": [
                                     {
@@ -71254,6 +71315,9 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "kind",
+                                "fromFloor",
+                                "finish",
                                 "footprint",
                                 "problems"
                               ],
@@ -71618,11 +71682,49 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "kind": {
+                                "default": "box",
+                                "type": "string",
+                                "enum": [
+                                  "box",
+                                  "wardrobe",
+                                  "loft",
+                                  "base_unit",
+                                  "wall_unit",
+                                  "tall_unit",
+                                  "tv_unit",
+                                  "shoe_rack",
+                                  "crockery_unit",
+                                  "study_table",
+                                  "cot",
+                                  "panel"
+                                ]
+                              },
+                              "fromFloor": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 40
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "finish": {
+                                "anyOf": [
+                                  {},
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
                               "description",
-                              "quantity"
+                              "quantity",
+                              "kind"
                             ],
                             "additionalProperties": false
                           }
@@ -72034,6 +72136,35 @@
                                     "null"
                                   ]
                                 },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "box",
+                                    "wardrobe",
+                                    "loft",
+                                    "base_unit",
+                                    "wall_unit",
+                                    "tall_unit",
+                                    "tv_unit",
+                                    "shoe_rack",
+                                    "crockery_unit",
+                                    "study_table",
+                                    "cot",
+                                    "panel"
+                                  ]
+                                },
+                                "fromFloor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "finish": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "footprint": {
                                   "anyOf": [
                                     {
@@ -72093,6 +72224,9 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "kind",
+                                "fromFloor",
+                                "finish",
                                 "footprint",
                                 "problems"
                               ],
@@ -72213,6 +72347,337 @@
         "responses": {
           "204": {
             "description": "Removed"
+          }
+        },
+        "tags": [
+          "designs"
+        ]
+      }
+    },
+    "/designs/{id}/scene": {
+      "get": {
+        "operationId": "DesignsController_scene",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "number",
+                      "const": 1
+                    },
+                    "height": {
+                      "type": "number"
+                    },
+                    "floors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "roomId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "points": {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number"
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          }
+                        },
+                        "required": [
+                          "roomId",
+                          "name",
+                          "type",
+                          "points"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "walls": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "centre": {
+                            "type": "object",
+                            "properties": {
+                              "x": {
+                                "type": "number"
+                              },
+                              "y": {
+                                "type": "number"
+                              },
+                              "z": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "x",
+                              "y",
+                              "z"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "size": {
+                            "type": "object",
+                            "properties": {
+                              "length": {
+                                "type": "number"
+                              },
+                              "thickness": {
+                                "type": "number"
+                              },
+                              "height": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "length",
+                              "thickness",
+                              "height"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "angleDeg": {
+                            "type": "number"
+                          },
+                          "wallId": {
+                            "type": "string"
+                          },
+                          "part": {
+                            "type": "string",
+                            "enum": [
+                              "wall",
+                              "above",
+                              "below"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "centre",
+                          "size",
+                          "angleDeg",
+                          "wallId",
+                          "part"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "modules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "roomId": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "box",
+                              "wardrobe",
+                              "loft",
+                              "base_unit",
+                              "wall_unit",
+                              "tall_unit",
+                              "tv_unit",
+                              "shoe_rack",
+                              "crockery_unit",
+                              "study_table",
+                              "cot",
+                              "panel"
+                            ]
+                          },
+                          "finish": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "parts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "centre": {
+                                  "type": "object",
+                                  "properties": {
+                                    "x": {
+                                      "type": "number"
+                                    },
+                                    "y": {
+                                      "type": "number"
+                                    },
+                                    "z": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "x",
+                                    "y",
+                                    "z"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "size": {
+                                  "type": "object",
+                                  "properties": {
+                                    "length": {
+                                      "type": "number"
+                                    },
+                                    "thickness": {
+                                      "type": "number"
+                                    },
+                                    "height": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "length",
+                                    "thickness",
+                                    "height"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "angleDeg": {
+                                  "type": "number"
+                                },
+                                "role": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "centre",
+                                "size",
+                                "angleDeg",
+                                "role"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "roomId",
+                          "kind",
+                          "finish",
+                          "parts"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "cameras": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "roomId": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "door",
+                              "corner",
+                              "top"
+                            ]
+                          },
+                          "from": {
+                            "type": "object",
+                            "properties": {
+                              "x": {
+                                "type": "number"
+                              },
+                              "y": {
+                                "type": "number"
+                              },
+                              "z": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "x",
+                              "y",
+                              "z"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "to": {
+                            "type": "object",
+                            "properties": {
+                              "x": {
+                                "type": "number"
+                              },
+                              "y": {
+                                "type": "number"
+                              },
+                              "z": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "x",
+                              "y",
+                              "z"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "fovDeg": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "roomId",
+                          "kind",
+                          "from",
+                          "to",
+                          "fovDeg"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "height",
+                    "floors",
+                    "walls",
+                    "modules",
+                    "cameras"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -72610,6 +73075,35 @@
                                     "null"
                                   ]
                                 },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "box",
+                                    "wardrobe",
+                                    "loft",
+                                    "base_unit",
+                                    "wall_unit",
+                                    "tall_unit",
+                                    "tv_unit",
+                                    "shoe_rack",
+                                    "crockery_unit",
+                                    "study_table",
+                                    "cot",
+                                    "panel"
+                                  ]
+                                },
+                                "fromFloor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "finish": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "footprint": {
                                   "anyOf": [
                                     {
@@ -72669,6 +73163,9 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "kind",
+                                "fromFloor",
+                                "finish",
                                 "footprint",
                                 "problems"
                               ],
@@ -73174,6 +73671,35 @@
                                     "null"
                                   ]
                                 },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "box",
+                                    "wardrobe",
+                                    "loft",
+                                    "base_unit",
+                                    "wall_unit",
+                                    "tall_unit",
+                                    "tv_unit",
+                                    "shoe_rack",
+                                    "crockery_unit",
+                                    "study_table",
+                                    "cot",
+                                    "panel"
+                                  ]
+                                },
+                                "fromFloor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "finish": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "footprint": {
                                   "anyOf": [
                                     {
@@ -73233,6 +73759,9 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "kind",
+                                "fromFloor",
+                                "finish",
                                 "footprint",
                                 "problems"
                               ],
@@ -73760,6 +74289,35 @@
                                     "null"
                                   ]
                                 },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "box",
+                                    "wardrobe",
+                                    "loft",
+                                    "base_unit",
+                                    "wall_unit",
+                                    "tall_unit",
+                                    "tv_unit",
+                                    "shoe_rack",
+                                    "crockery_unit",
+                                    "study_table",
+                                    "cot",
+                                    "panel"
+                                  ]
+                                },
+                                "fromFloor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "finish": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "footprint": {
                                   "anyOf": [
                                     {
@@ -73819,6 +74377,9 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "kind",
+                                "fromFloor",
+                                "finish",
                                 "footprint",
                                 "problems"
                               ],
@@ -74324,6 +74885,35 @@
                                     "null"
                                   ]
                                 },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "box",
+                                    "wardrobe",
+                                    "loft",
+                                    "base_unit",
+                                    "wall_unit",
+                                    "tall_unit",
+                                    "tv_unit",
+                                    "shoe_rack",
+                                    "crockery_unit",
+                                    "study_table",
+                                    "cot",
+                                    "panel"
+                                  ]
+                                },
+                                "fromFloor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "finish": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "footprint": {
                                   "anyOf": [
                                     {
@@ -74383,6 +74973,9 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "kind",
+                                "fromFloor",
+                                "finish",
                                 "footprint",
                                 "problems"
                               ],
@@ -74888,6 +75481,35 @@
                                     "null"
                                   ]
                                 },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "box",
+                                    "wardrobe",
+                                    "loft",
+                                    "base_unit",
+                                    "wall_unit",
+                                    "tall_unit",
+                                    "tv_unit",
+                                    "shoe_rack",
+                                    "crockery_unit",
+                                    "study_table",
+                                    "cot",
+                                    "panel"
+                                  ]
+                                },
+                                "fromFloor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "finish": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "footprint": {
                                   "anyOf": [
                                     {
@@ -74947,6 +75569,9 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "kind",
+                                "fromFloor",
+                                "finish",
                                 "footprint",
                                 "problems"
                               ],
@@ -75450,6 +76075,35 @@
                                     "null"
                                   ]
                                 },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "box",
+                                    "wardrobe",
+                                    "loft",
+                                    "base_unit",
+                                    "wall_unit",
+                                    "tall_unit",
+                                    "tv_unit",
+                                    "shoe_rack",
+                                    "crockery_unit",
+                                    "study_table",
+                                    "cot",
+                                    "panel"
+                                  ]
+                                },
+                                "fromFloor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "finish": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "footprint": {
                                   "anyOf": [
                                     {
@@ -75509,6 +76163,9 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "kind",
+                                "fromFloor",
+                                "finish",
                                 "footprint",
                                 "problems"
                               ],
@@ -76059,6 +76716,35 @@
                                     "null"
                                   ]
                                 },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "box",
+                                    "wardrobe",
+                                    "loft",
+                                    "base_unit",
+                                    "wall_unit",
+                                    "tall_unit",
+                                    "tv_unit",
+                                    "shoe_rack",
+                                    "crockery_unit",
+                                    "study_table",
+                                    "cot",
+                                    "panel"
+                                  ]
+                                },
+                                "fromFloor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "finish": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
                                 "footprint": {
                                   "anyOf": [
                                     {
@@ -76118,6 +76804,9 @@
                                 "quantity",
                                 "wallKey",
                                 "fromCorner",
+                                "kind",
+                                "fromFloor",
+                                "finish",
                                 "footprint",
                                 "problems"
                               ],

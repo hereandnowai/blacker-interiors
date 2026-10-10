@@ -32,6 +32,10 @@ export interface DesignItem {
   /** Where it stands: the wall's key in the floor plan and how far from the room's corner. */
   wallKey: string | null;
   fromCorner: string | null;
+  /** How it is built in 3D; how far its foot is from the floor (null: what is usual for its kind); its colour. */
+  kind: DesignItemKind;
+  fromFloor: string | null;
+  finish: string | null;
   /** Its outline on the floor and its height, in micrometres, when it stands somewhere and has a size. */
   footprint: { points: { x: number; y: number }[]; heightUm: number | null } | null;
   /** What is wrong with where it stands, as keys under `designs.problems`. */
@@ -82,6 +86,23 @@ export interface DesignView extends DesignSummary {
   pictures: DesignPicture[];
   steps: DesignStep[];
 }
+
+/** What a line can be built like in the 3D view (the API's `DESIGN_ITEM_KINDS`). */
+export const DESIGN_ITEM_KINDS = [
+  "box",
+  "wardrobe",
+  "loft",
+  "base_unit",
+  "wall_unit",
+  "tall_unit",
+  "tv_unit",
+  "shoe_rack",
+  "crockery_unit",
+  "study_table",
+  "cot",
+  "panel",
+] as const;
+export type DesignItemKind = (typeof DESIGN_ITEM_KINDS)[number];
 
 export const DESIGN_STATUS_TONE = { draft: "warn", in_review: "neutral", approved: "good" } as const;
 export const ROOM_ASPECTS = ["finishes", "lighting", "ceiling", "flooring", "walls"] as const;

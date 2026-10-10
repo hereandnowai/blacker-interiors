@@ -1,10 +1,11 @@
+import type { Scene } from "@designos/floorplan";
 import { focusRing, PageHeader } from "@designos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { forbidden } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { PlanView3dLoader } from "@/components/plan-view-3d-loader";
-import { apiFetch, getMe } from "@/lib/api";
+import { apiFetch, getMe, rawApi } from "@/lib/api";
 import type { DesignView } from "@/lib/designs";
 import type { PlanView } from "@/lib/floor-plans";
 
@@ -40,13 +41,16 @@ export default async function DesignViewPage({
         returnTo: page,
       })
     : null;
+  // The design as one scene: the plan's walls and floors, and every line that has a place, built from its parts.
+  const answer = plan ? await rawApi<Scene>(`/designs/${encodeURIComponent(designId)}/scene`, slug) : null;
+  const scene = answer?.status === 200 ? (answer.body as Scene) : null;
   const lines = design.rooms.flatMap((room) => room.items);
-  const modules = lines.flatMap((item) => (item.footprint ? [item.footprint] : []));
+  const modules = scene?.modules ?? [];
   const toCheck = lines.filter((item) => item.problems.length > 0).length;
   return (
     <>
       <PageHeader title={t("view3d.title")} description={t("view3d.intro", { name: design.name })} />
-      {!plan || plan.roomCount === 0 ? (
+      {!plan || plan.roomCount === 0 || !scene ? (
         <p className="text-muted">{t("view3d.noPlan")}</p>
       ) : (
         <>
@@ -62,8 +66,7 @@ export default async function DesignViewPage({
             </p>
           ) : null}
           <PlanView3dLoader
-            data={plan.data}
-            modules={modules}
+            scene={scene}
             labels={{
               canvas: t("view3d.canvas", { rooms: plan.roomCount, modules: modules.length }),
               corner: t3("corner"),

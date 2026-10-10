@@ -22,6 +22,7 @@ import {
   arrangeDesignPicturesSchema,
   BUDGET_TIERS,
   createDesignSchema,
+  DESIGN_ITEM_KINDS,
   DESIGN_PICTURE_SOURCES,
   DESIGN_PICTURE_TITLE_MAX,
   DESIGN_PICTURES_MAX,
@@ -71,12 +72,16 @@ import {
   placementProblems,
   placeOnWall,
   readFloorPlan,
+  sceneOf,
   um2OfMm2Text,
   umOfMmText,
   wallsOfRoom,
   type FloorPlan,
   type LengthUnit,
   type Pt,
+  type Scene,
+  type SceneLine,
+  type ShapeKind,
 } from "@designos/floorplan";
 import { z } from "zod";
 import { RequirePermissions } from "../auth/access.js";
@@ -175,6 +180,10 @@ const designView = summary.extend({
           /** Where it stands: the wall's key and how far from the room's corner; both null when it is only listed. */
           wallKey: z.string().nullable(),
           fromCorner: z.string().nullable(),
+          /** How it is built; how far its foot is from the floor (null: what is usual for its kind); its colour. */
+          kind: z.enum(DESIGN_ITEM_KINDS),
+          fromFloor: z.string().nullable(),
+          finish: z.string().nullable(),
           /** Its outline on the floor and its height, in micrometres, when it stands somewhere and has a size. */
           footprint: z
             .object({
@@ -210,6 +219,52 @@ const deckRequest = printRequest.extend({ appendix: z.boolean().optional() }).st
 
 const notFound = (what = "Design"): NotFoundException =>
   new NotFoundException({ code: "not_found", message: `${what} not found` });
+// The kinds a line may be are the kinds a scene can build: the two lists are kept in two packages, and this
+// line stops compiling when they part.
+const SCENE_KINDS: readonly ShapeKind[] = DESIGN_ITEM_KINDS satisfies readonly ShapeKind[];
+const box = z.object({
+  centre: z.object({ x: z.number(), y: z.number(), z: z.number() }),
+  size: z.object({ length: z.number(), thickness: z.number(), height: z.number() }),
+  angleDeg: z.number(),
+});
+const point = z.object({ x: z.number(), y: z.number(), z: z.number() });
+/**
+ * A design as one scene (`sceneOf`): the plan's walls and floors and every line that has a place, built from
+ * its parts, in metres. The 3D view draws it, and so will the render service.
+ */
+const sceneView = z.object({
+  version: z.literal(1),
+  height: z.number(),
+  floors: z.array(
+    z.object({
+      roomId: z.string(),
+      name: z.string(),
+      type: z.string(),
+      points: z.array(z.tuple([z.number(), z.number()])),
+    }),
+  ),
+  walls: z.array(box.extend({ wallId: z.string(), part: z.enum(["wall", "above", "below"]) })),
+  modules: z.array(
+    z.object({
+      key: z.string(),
+      roomId: z.string(),
+      kind: z.enum(DESIGN_ITEM_KINDS),
+      finish: z.string().nullable(),
+      parts: z.array(box.extend({ role: z.string() })),
+    }),
+  ),
+  cameras: z.array(
+    z.object({
+      key: z.string(),
+      roomId: z.string(),
+      kind: z.enum(["door", "corner", "top"]),
+      from: point,
+      to: point,
+      fovDeg: z.number(),
+    }),
+  ),
+});
+
 const tooManyPictures = (): ConflictException =>
   new ConflictException({
     code: "too_many_pictures",
@@ -390,6 +445,9 @@ export class DesignsController {
             quantity: tidy(item.quantity),
             wallKey: item.wallKey,
             fromCorner: length(item.offsetMm),
+            kind: item.shapeKind,
+            fromFloor: length(item.floorMm),
+            finish: item.finish,
             footprint: placed[i]?.footprint ?? null,
             problems: placed[i]?.problems ?? [],
           })),
@@ -440,13 +498,13 @@ export class DesignsController {
       walls: room.walls ?? null,
       notes: room.notes ?? null,
       items: room.items.map((item, i) => {
-        const side = (field: "width" | "height" | "depth" | "fromCorner"): string | null => {
+        const side = (field: "width" | "height" | "depth" | "fromCorner" | "fromFloor"): string | null => {
           const typed = item[field] ?? null;
           if (typed === null) return null;
           const um = parseLength(typed, lengthUnit);
           if (um === null) problems.push({ room: r, item: i, field, code: "not_a_length" });
-          // A module may stand right in the corner: nothing from it.
-          else if (field === "fromCorner" && um < SIDE_MIN_UM) return mmText(um);
+          // A module may stand right in the corner, or on the floor: nothing from it.
+          else if ((field === "fromCorner" || field === "fromFloor") && um < SIDE_MIN_UM) return mmText(um);
           else if (um < SIDE_MIN_UM) problems.push({ room: r, item: i, field, code: "too_small" });
           else if (um > SIDE_MAX_UM) problems.push({ room: r, item: i, field, code: "too_large" });
           else return mmText(um);
@@ -464,6 +522,9 @@ export class DesignsController {
           // Against a wall and no distance typed means in the corner.
           wallKey: item.wallKey ?? null,
           offsetMm: item.wallKey ? (side("fromCorner") ?? "0.000") : null,
+          shapeKind: item.kind,
+          floorMm: side("fromFloor"),
+          finish: item.finish ?? null,
         };
       }),
     }));
@@ -543,6 +604,54 @@ export class DesignsController {
   @ApiZodResponse(200, designView)
   async get(@Param("id", idParam) id: string): Promise<DesignView> {
     return this.tdb.run((tx) => this.view(tx, id));
+  }
+
+  /**
+   * The design as one scene, for the 3D view: the walls and floors of the plan it stands on, and every line that
+   * has a place and a size, built from its parts. "Not found" for a design that stands on no plan that can be
+   * drawn.
+   */
+  @RequirePermissions("designs.read")
+  @Get("designs/:id/scene")
+  @ApiZodResponse(200, sceneView)
+  async scene(@Param("id", idParam) id: string): Promise<Scene> {
+    return this.tdb.run(async (tx) => {
+      const row = await this.design(tx, id);
+      const [plan] = row.floorPlanId ? await findFloorPlans(tx, { id: row.floorPlanId }) : [];
+      if (!plan) throw notFound("Scene");
+      let drawn: FloorPlan;
+      try {
+        drawn = readFloorPlan(plan.data);
+      } catch (err) {
+        if (err instanceof FloorPlanError) throw notFound("Scene");
+        throw err;
+      }
+      const lines: SceneLine[] = row.rooms.flatMap((room, r) =>
+        room.items.flatMap((item, i): SceneLine[] =>
+          room.roomKey === null ||
+          item.wallKey === null ||
+          item.offsetMm === null ||
+          item.widthMm === null ||
+          item.depthMm === null
+            ? []
+            : [
+                {
+                  key: `${String(r + 1)}.${String(i + 1)}`,
+                  roomId: room.roomKey,
+                  wallId: item.wallKey,
+                  fromCornerUm: umOfMmText(item.offsetMm),
+                  widthUm: umOfMmText(item.widthMm),
+                  depthUm: umOfMmText(item.depthMm),
+                  heightUm: item.heightMm === null ? null : umOfMmText(item.heightMm),
+                  floorUm: item.floorMm === null ? null : umOfMmText(item.floorMm),
+                  kind: SCENE_KINDS.find((kind) => kind === item.shapeKind) ?? "box",
+                  finish: item.finish,
+                },
+              ],
+        ),
+      );
+      return sceneOf(drawn, lines);
+    });
   }
 
   /** Writes a draft again as a whole: its head, its rooms and the items in them. */

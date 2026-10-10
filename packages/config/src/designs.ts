@@ -78,6 +78,26 @@ const quantity = z
   .regex(/^\d{1,6}(\.\d{1,3})?$/)
   .refine((v) => Number(v) > 0, { message: "A quantity is above nothing" });
 
+/**
+ * What a line of a design is built like in the 3D view and in a render (the same list as `SHAPE_KINDS` of
+ * `@designos/floorplan`, which builds each from its parts; the API checks that the two agree).
+ */
+export const DESIGN_ITEM_KINDS = [
+  "box",
+  "wardrobe",
+  "loft",
+  "base_unit",
+  "wall_unit",
+  "tall_unit",
+  "tv_unit",
+  "shoe_rack",
+  "crockery_unit",
+  "study_table",
+  "cot",
+  "panel",
+] as const;
+export type DesignItemKind = (typeof DESIGN_ITEM_KINDS)[number];
+
 /** A module or another catalogue item in a room: what it is, how large, and how many. */
 export const designItemSchema = z
   .object({
@@ -93,6 +113,13 @@ export const designItemSchema = z
       z.string().trim().min(1).max(64).nullable().optional(),
     ),
     fromCorner: typedLength.optional(),
+    /** How it is built, how far its foot is from the floor (nothing typed: what is usual for its kind), its colour. */
+    kind: z.enum(DESIGN_ITEM_KINDS).default("box"),
+    fromFloor: typedLength.optional(),
+    finish: z.preprocess(
+      (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+      colour.nullable().optional(),
+    ),
   })
   .strict();
 export type DesignItemInput = z.infer<typeof designItemSchema>;

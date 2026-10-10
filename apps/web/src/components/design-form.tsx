@@ -8,6 +8,7 @@ import {
   DESIGN_ITEMS_MAX,
   DESIGN_ROOMS_MAX,
   PALETTE_MAX,
+  DESIGN_ITEM_KINDS,
   ROOM_ASPECTS,
   sideOfWall,
   type DesignFormState,
@@ -25,6 +26,9 @@ interface ItemDraft {
   quantity: string;
   wallKey: string;
   fromCorner: string;
+  kind: string;
+  fromFloor: string;
+  finish: string;
 }
 interface RoomDraft {
   roomKey: string | null;
@@ -97,6 +101,9 @@ export function DesignForm({
         quantity: item.quantity,
         wallKey: item.wallKey ?? "",
         fromCorner: item.fromCorner ?? "",
+        kind: item.kind,
+        fromFloor: item.fromFloor ?? "",
+        finish: item.finish ?? "",
       })),
     })),
   );
@@ -138,6 +145,9 @@ export function DesignForm({
           quantity: line.quantity.trim() === "" ? "1" : line.quantity.trim(),
           wallKey: line.wallKey === "" ? null : line.wallKey,
           fromCorner: line.wallKey === "" ? "" : line.fromCorner,
+          kind: line.kind,
+          fromFloor: line.fromFloor,
+          finish: line.finish === "" ? null : line.finish,
         })),
     })),
   });
@@ -522,6 +532,57 @@ export function DesignForm({
                               className={`${inputClass} w-32`}
                             />
                           )}
+                          {line.wallKey === "" ? null : (
+                            <>
+                              <select
+                                value={line.kind}
+                                aria-label={t("items.fields.kind", at)}
+                                onChange={(event) => {
+                                  item(ri, li, { kind: event.target.value });
+                                }}
+                                className={`${inputClass} w-40`}
+                              >
+                                {DESIGN_ITEM_KINDS.map((kind) => (
+                                  <option key={kind} value={kind}>
+                                    {t(`items.kinds.${kind}`)}
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                value={line.fromFloor}
+                                onChange={(event) => {
+                                  item(ri, li, { fromFloor: event.target.value });
+                                }}
+                                maxLength={40}
+                                autoComplete="off"
+                                dir="ltr"
+                                aria-label={t("items.fields.fromFloor", at)}
+                                aria-invalid={bad("fromFloor")}
+                                placeholder={t("items.fromFloor")}
+                                className={`${inputClass} w-32`}
+                              />
+                              <select
+                                value={line.finish}
+                                aria-label={t("items.fields.finish", at)}
+                                onChange={(event) => {
+                                  item(ri, li, { finish: event.target.value });
+                                }}
+                                className={`${inputClass} w-40`}
+                              >
+                                <option value="">{t("items.noFinish")}</option>
+                                {/* The design's own colours, and the line's colour if it is no longer one of them. */}
+                                {[...new Set([...palette, ...(line.finish === "" ? [] : [line.finish])])].map(
+                                  (colour) => (
+                                    <option key={colour} value={colour}>
+                                      {palette.includes(colour)
+                                        ? t("items.finishColour", { n: palette.indexOf(colour) + 1, colour })
+                                        : t("items.finishOther", { colour })}
+                                    </option>
+                                  ),
+                                )}
+                              </select>
+                            </>
+                          )}
                         </>
                       ) : null}
                       <button
@@ -555,6 +616,9 @@ export function DesignForm({
                               quantity: "1",
                               wallKey: "",
                               fromCorner: "",
+                              kind: "box",
+                              fromFloor: "",
+                              finish: "",
                             },
                           ],
                         });

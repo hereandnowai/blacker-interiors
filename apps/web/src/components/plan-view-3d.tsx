@@ -1,41 +1,36 @@
 "use client";
 
-import { extrudeLevel, FloorPlanError, readFloorPlan, type FloorPlan } from "@designos/floorplan";
+import type { Scene } from "@designos/floorplan";
 import { buttonClass } from "@designos/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 const HEIGHT = 480;
-/** A module whose line gives no height is drawn as high as a base unit. */
-const MODULE_HEIGHT_UM = 900_000;
-/** The scene is in metres; the plan is in micrometres. */
-const m = (um: number): number => um / 1_000_000;
 const colour = (name: string, fallback: string): string =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 
-/**
- * A floor plan in 3D (PRD M4; Phase 3 S5): the walls raised from the plan and cut around doors and windows
- * (`extrudeLevel`), each room's floor, and a camera that goes round. It is a picture of the plan, not another
- * way to change it; the buttons do with the keyboard what a mouse does by dragging. Without WebGL the page
- * says so and shows nothing. A design adds its modules: each a box on its outline on the floor, as high as its
- * line says.
- */
-export interface Module3d {
-  points: readonly { x: number; y: number }[];
-  heightUm: number | null;
-}
-const NO_MODULES: readonly Module3d[] = [];
+/** What each part of a module is drawn in when its line has no colour of its own, and what never takes one. */
+const WOOD = "#d8c3a5";
+const FIXED: Partial<Record<string, string>> = {
+  handle: "#4a4a4a",
+  skirting: "#5a5046",
+  countertop: "#3b3b3b",
+  mattress: "#f2f0ea",
+};
 
+/**
+ * A plan, or a design on its plan, in 3D (PRD M4; Phase 3 S5 and V2): one scene (`sceneOf`) drawn as it is, the
+ * walls cut around doors and windows, each room's floor, every module from its parts in its colour, and a
+ * camera that goes round. It is a picture, not another way to change the plan; the buttons do with the keyboard
+ * what a mouse does by dragging. Without WebGL the page says so and shows nothing.
+ */
 export default function PlanView3d({
-  data,
-  modules = NO_MODULES,
+  scene: shown,
   labels,
 }: {
-  /** The plan's document as the API gave it. */
-  data: unknown;
-  /** What stands in the rooms: each outline on the floor in the plan's own micrometres, and how high it is. */
-  modules?: readonly Module3d[];
+  /** The scene as `sceneOf` made it: metres, x right, y down the plan, z up. */
+  scene: Scene;
   labels: {
     canvas: string;
     corner: string;
@@ -53,20 +48,11 @@ export default function PlanView3d({
   );
   const [view, setView] = useState<"corner" | "top">("corner");
   const [failed, setFailed] = useState(false);
-  const plan = useMemo((): FloorPlan | null => {
-    try {
-      return readFloorPlan(data);
-    } catch (err) {
-      if (err instanceof FloorPlanError) return null;
-      throw err;
-    }
-  }, [data]);
-  const level = plan?.levels[0];
-  const boxes = useMemo(() => (level ? extrudeLevel(level) : []), [level]);
+  const parts = shown.modules.reduce((sum, module) => sum + module.parts.length, 0);
 
   useEffect(() => {
     const el = holder.current;
-    if (!el || !level) return;
+    if (!el) return;
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -89,13 +75,39 @@ export default function PlanView3d({
       color: new THREE.Color(colour("--color-tint", "#efebe3")),
       side: THREE.DoubleSide,
     });
-    const unit = new THREE.MeshLambertMaterial({
-      color: new THREE.Color(colour("--color-accent", "#1f5c4d")),
-    });
-    made.push(wall, floor, unit);
+    made.push(wall, floor);
+    // One material a colour, however many parts wear it.
+    const paints = new Map<string, THREE.MeshLambertMaterial>();
+    const paint = (hex: string): THREE.MeshLambertMaterial => {
+      let material = paints.get(hex);
+      if (!material) {
+        material = new THREE.MeshLambertMaterial({ color: new THREE.Color(hex) });
+        paints.set(hex, material);
+        made.push(material);
+      }
+      return material;
+    };
     const all = new THREE.Box3();
-    for (const room of level.rooms) {
-      const shape = new THREE.Shape(room.polygon.map((p) => new THREE.Vector2(m(p.x), m(p.y))));
+    // A box of the scene: its length along its angle on the plan, which lies flat under the eye.
+    const stand = (
+      box: {
+        centre: { x: number; y: number; z: number };
+        size: { length: number; thickness: number; height: number };
+        angleDeg: number;
+      },
+      material: THREE.Material,
+    ): void => {
+      const geometry = new THREE.BoxGeometry(box.size.length, box.size.height, box.size.thickness);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(box.centre.x, box.centre.z, box.centre.y);
+      mesh.rotation.y = (-box.angleDeg * Math.PI) / 180;
+      scene.add(mesh);
+      all.expandByObject(mesh);
+      made.push(geometry);
+    };
+    for (const room of shown.floors) {
+      if (room.points.length < 3) continue;
+      const shape = new THREE.Shape(room.points.map(([x, y]) => new THREE.Vector2(x, y)));
       const geometry = new THREE.ShapeGeometry(shape);
       // The plan lies flat: across stays across, down the picture goes away from the eye.
       geometry.rotateX(Math.PI / 2);
@@ -104,27 +116,10 @@ export default function PlanView3d({
       all.expandByObject(mesh);
       made.push(geometry);
     }
-    for (const box of boxes) {
-      const geometry = new THREE.BoxGeometry(m(box.size.length), m(box.size.height), m(box.size.thickness));
-      const mesh = new THREE.Mesh(geometry, wall);
-      mesh.position.set(m(box.centre.x), m(box.centre.z), m(box.centre.y));
-      mesh.rotation.y = (-box.angleDeg * Math.PI) / 180;
-      scene.add(mesh);
-      all.expandByObject(mesh);
-      made.push(geometry);
-    }
-    for (const module of modules) {
-      if (module.points.length < 3) continue;
-      const high = m(module.heightUm ?? MODULE_HEIGHT_UM);
-      const shape = new THREE.Shape(module.points.map((p) => new THREE.Vector2(m(p.x), m(p.y))));
-      const geometry = new THREE.ExtrudeGeometry(shape, { depth: high, bevelEnabled: false });
-      // Laid flat like the floors, the box hangs below the floor; lifted by its height it stands on it.
-      geometry.rotateX(Math.PI / 2);
-      geometry.translate(0, high, 0);
-      const mesh = new THREE.Mesh(geometry, unit);
-      scene.add(mesh);
-      all.expandByObject(mesh);
-      made.push(geometry);
+    for (const box of shown.walls) stand(box, wall);
+    for (const module of shown.modules) {
+      const own = module.finish && /^#[0-9a-f]{6}$/i.test(module.finish) ? module.finish : WOOD;
+      for (const part of module.parts) stand(part, paint(FIXED[part.role] ?? own));
     }
     const middle = all.isEmpty() ? new THREE.Vector3() : all.getCenter(new THREE.Vector3());
     const size = all.isEmpty() ? 6 : Math.max(all.getSize(new THREE.Vector3()).length(), 2);
@@ -189,9 +184,8 @@ export default function PlanView3d({
       canvas.remove();
       act.current = () => undefined;
     };
-  }, [level, boxes, modules]);
+  }, [shown]);
 
-  if (!plan || !level) return null;
   if (failed) return <p className="text-ink-soft">{labels.noWebgl}</p>;
   const button = (what: Parameters<typeof act.current>[0], text: string, pressed?: boolean) => (
     <button
@@ -220,9 +214,10 @@ export default function PlanView3d({
         role="img"
         aria-label={labels.canvas}
         data-testid="plan-3d"
-        data-boxes={boxes.length}
-        data-rooms={level.rooms.length}
-        data-modules={modules.filter((module) => module.points.length >= 3).length}
+        data-boxes={shown.walls.length}
+        data-rooms={shown.floors.length}
+        data-modules={shown.modules.length}
+        data-parts={parts}
         data-view={view}
         className="overflow-hidden rounded-xl border border-line bg-surface"
         style={{ height: HEIGHT, touchAction: "none" }}

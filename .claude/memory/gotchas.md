@@ -143,3 +143,6 @@ E2E runs only in CI and Actions minutes are short. A client component can be tri
 ## 2026-10-10: a CI run that fails within seconds, with no steps, is the Actions allowance
 `gh run view <id>` shows the `guards` job failed with 0 steps and every other job skipped; the annotation says "The job was not started because recent account payments have failed or your spending limit needs to be increased". The 2,000 free minutes of the month are used up (the account's own count runs ahead of one made from job times). Nothing is wrong with the commit. The count starts again on the 1st.
 
+
+## 2026-10-10: the consent list test can fail in a full local run of the API suite
+`api.test.ts` "limits the full list to consent.read and to the tenant" expects the newest consent of the workspace to be a user's. Other test files write consents to the same workspace at the same time, so in a full run on the Mac it fails now and then; alone (`vitest run … test-int/api.test.ts`) it passes. It is a race between test files, not a fault in the code under test.

@@ -4071,8 +4071,25 @@
       },
       "wallN": "Wall {n}",
       "fromCorner": "From the corner",
-      "placeHint": "To give a line its place, choose the wall it stands against and how far along that wall it starts, measured from the corner of that wall (leave it empty for the corner itself). A line needs a width and a depth to have a place, and is drawn once however many it says. The 3D view shows where it ended up.",
+      "placeHint": "To give a line its place, choose the wall it stands against and how far along that wall it starts, measured from the corner of that wall (leave it empty for the corner itself). A line needs a width and a depth to have a place, and is drawn once however many it says. Then say how it is built (a wardrobe gets doors and handles, a base unit a countertop), how far its foot is from the floor if it hangs (empty takes what is usual: a wall unit at 1.4 m, a loft at 2.1 m), and its colour from the colours of the design. The 3D view shows the result.",
       "stands": "Stands against: {wall}, {distance} from the corner",
+      "kinds": {
+        "box": "Plain box",
+        "wardrobe": "Wardrobe",
+        "loft": "Loft",
+        "base_unit": "Base unit",
+        "wall_unit": "Wall unit",
+        "tall_unit": "Tall unit",
+        "tv_unit": "TV unit",
+        "shoe_rack": "Shoe rack",
+        "crockery_unit": "Crockery unit",
+        "study_table": "Study table",
+        "cot": "Cot",
+        "panel": "Panel"
+      },
+      "fromFloor": "From the floor",
+      "noFinish": "No colour",
+      "finishColour": "Colour {n}: {colour}",
       "fields": {
         "description": "{room}, line {n}: what it is",
         "catalogue": "{room}, line {n}: catalogue item",
@@ -4081,8 +4098,12 @@
         "depth": "{room}, line {n}: depth",
         "quantity": "{room}, line {n}: how many",
         "wall": "{room}, line {n}: against which wall",
-        "fromCorner": "{room}, line {n}: how far from the corner"
-      }
+        "fromCorner": "{room}, line {n}: how far from the corner",
+        "kind": "{room}, line {n}: how it is built",
+        "fromFloor": "{room}, line {n}: how far its foot is from the floor",
+        "finish": "{room}, line {n}: its colour"
+      },
+      "finishOther": "Another colour: {colour}"
     },
     "remove": "Remove",
     "save": "Save the design",
@@ -4119,7 +4140,8 @@
         "height": "height",
         "depth": "depth",
         "catalogItemId": "catalogue item",
-        "fromCorner": "distance from the corner"
+        "fromCorner": "distance from the corner",
+        "fromFloor": "height from the floor"
       },
       "whys": {
         "not_a_length": "is not a length (write 7'6\" or 2.1 m)",
@@ -4159,7 +4181,7 @@
       "noPlan": "This design does not stand on a floor plan with rooms, so there is nothing to raise.",
       "toCheck": "{count, plural, one {# line does} other {# lines do}} not fit where it stands. The design page says why.",
       "canvas": "The design in 3D: {rooms, plural, one {# room} other {# rooms}} with {modules, plural, one {# box} other {# boxes}} for what stands in them.",
-      "note": "A box is as wide, deep and high as its line says; a line without a height is drawn 0.9 m high. The boxes show where things stand and how much room they take. They are not pictures of the furniture.",
+      "note": "A module is built from its parts in the size and the colour its line gives; a line without a height takes what is usual for its kind. The view shows where things stand and how much room they take. It is a sketch, not a photograph of the furniture.",
       "back": "Back to the design"
     },
     "pictures": {

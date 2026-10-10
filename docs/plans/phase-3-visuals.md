@@ -195,3 +195,11 @@ Nothing paid, no account, no outside service at run time: the files are fetched 
   corner, above), in metres; the same plan and lines give the same scene value for value. Not yet: loose pieces,
   finishes as materials and lights (V4). Open in V2: the catalogue item's usual sizes and shape kind, and a
   design line's kind, height from the floor and finish (database, API and form).
+- 2026-10-10, V2 part 2 (done in code): a line of a design that has a place also says how it is built (one of
+  the twelve kinds), how far its foot is from the floor (empty takes what is usual for the kind) and its colour,
+  chosen from the design's own colours (`design_items.shape_kind`, `floor_mm`, `finish`; migration
+  `0060_design_item_shape.sql`). `GET /designs/:id/scene` gives the design as one scene, and both 3D pages now
+  draw a scene: a wardrobe has its skirting, doors and handles in its colour, a base unit its countertop, a loft
+  sits above. Colours only; materials come with V4. Still open in V2: a catalogue item's usual sizes and kind,
+  so that a line picked from the catalogue brings them. Known and left for V3: from the corner the outer walls
+  hide much of a room; V3 adds a camera for each room.

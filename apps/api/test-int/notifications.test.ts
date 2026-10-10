@@ -25,7 +25,7 @@ interface Inbox {
   timezone: string;
 }
 
-const call = (method: "get" | "post" | "patch", path: string, email: string, tenant = "blacker") =>
+const call = (method: "get" | "post" | "patch" | "put", path: string, email: string, tenant = "blacker") =>
   h.http()[method](`/t/${tenant}${path}`).set("Host", PLATFORM).set(h.as(email));
 const inbox = async (email: string, query = "", tenant = "blacker"): Promise<Inbox> =>
   (await call("get", `/notifications${query}`, email, tenant).expect(200)).body as Inbox;
@@ -143,5 +143,91 @@ describe("notifications", () => {
       .set(h.as(MANAGER))
       .expect(200);
     expect((await inbox(EXEC2)).items).toEqual([]);
+  });
+});
+
+describe("notification preferences", () => {
+  const ALL_ON = [
+    { kind: "follow_up_due", email: true, push: true },
+    { kind: "first_response_overdue", email: true, push: true },
+    { kind: "lead_assigned", email: true, push: true },
+    { kind: "quota_warning", email: true, push: true },
+  ];
+
+  it("starts with everything on, and says that e-mail is not set up here", async () => {
+    const res = await call("get", "/notifications/preferences", DESIGNER).expect(200);
+    expect(res.body).toEqual({ items: ALL_ON, emailAvailable: false });
+    await h.http().get("/t/blacker/notifications/preferences").set("Host", PLATFORM).expect(401);
+    await call("get", "/notifications/preferences", UAE).expect(403);
+  });
+
+  it("lets a person change their own choices only, validated and audited", async () => {
+    const saved = await call("put", "/notifications/preferences", EXEC)
+      .send({
+        items: [
+          { kind: "lead_assigned", email: false },
+          { kind: "follow_up_due", push: false },
+        ],
+      })
+      .expect(200);
+    const expected = ALL_ON.map((p) =>
+      p.kind === "lead_assigned"
+        ? { ...p, email: false }
+        : p.kind === "follow_up_due"
+          ? { ...p, push: false }
+          : p,
+    );
+    expect(saved.body).toEqual({ items: expected, emailAvailable: false });
+    expect((await call("get", "/notifications/preferences", EXEC).expect(200)).body.items).toEqual(expected);
+    expect((await call("get", "/notifications/preferences", EXEC2).expect(200)).body.items).toEqual(ALL_ON);
+
+    const bad = async (body: unknown): Promise<void> => {
+      const res = await call("put", "/notifications/preferences", EXEC)
+        .send(body as object)
+        .expect(400);
+      expect(res.body.error.code).toBe("validation_failed");
+    };
+    await bad({ items: [] });
+    await bad({ items: [{ kind: "lead_assigned" }] });
+    await bad({ items: [{ kind: "birthday", email: false }] });
+    await bad({ items: [{ kind: "lead_assigned", email: "no" }] });
+    await bad({ items: [{ kind: "lead_assigned", email: false, sms: true }] });
+    await bad({
+      items: [
+        { kind: "lead_assigned", email: false },
+        { kind: "lead_assigned", push: false },
+      ],
+    });
+    await bad({ items: [{ kind: "lead_assigned", email: true }], userId: exec2 });
+
+    const audit = await h.pool.query(
+      "SELECT action, after->'items'->2 AS third FROM app.audit_events WHERE entity_type='notification_preferences' AND actor_user_id=$1",
+      [exec],
+    );
+    expect(audit.rows).toEqual([
+      {
+        action: "PUT /notifications/preferences",
+        third: { kind: "lead_assigned", email: false, push: true },
+      },
+    ]);
+  });
+
+  it("says e-mail is available once the installation has it switched on", async () => {
+    const withMail = await startApp({
+      env: { EMAIL_PROVIDER: "mock", EMAIL_FROM: "no-reply@example.test" },
+    });
+    try {
+      const res = await withMail
+        .http()
+        .get("/t/blacker/notifications/preferences")
+        .set("Host", PLATFORM)
+        .set(withMail.as("designer@blacker.example"))
+        .expect(200);
+      expect(res.body.emailAvailable).toBe(true);
+    } finally {
+      await withMail.close();
+      delete process.env.EMAIL_PROVIDER;
+      delete process.env.EMAIL_FROM;
+    }
   });
 });

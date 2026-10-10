@@ -149,6 +149,17 @@ export const FIXTURES: Record<string, Builder> = {
       [t, user, lead, `Given ${tag}`],
     );
   },
+  notification_preferences: async (ctx, t) => {
+    // From inside another tenant no member is visible: any id will do there, the row is refused before it matters.
+    const member = (await ctx.q("SELECT user_id FROM app.memberships WHERE tenant_id=$1 LIMIT 1", [t]))
+      .rows[0] as { user_id: string } | undefined;
+    const user = member?.user_id ?? randomUUID();
+    return one(
+      ctx,
+      "INSERT INTO app.notification_preferences(tenant_id,user_id,kind,email) VALUES ($1,$2,'lead_assigned',false)",
+      [t, user],
+    );
+  },
   audit_events: (ctx, t, tag) =>
     one(
       ctx,

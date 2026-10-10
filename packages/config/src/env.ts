@@ -97,10 +97,45 @@ export const envSchema = z
     MAP_TILES_ATTRIBUTION: z.string().min(1).max(200).default("© OpenStreetMap contributors"),
     /** Tiles one workspace may fetch from the tile server in a day; tiles already cached do not count. */
     MAP_TILES_DAILY_CAP: z.coerce.number().int().min(0).max(1_000_000).default(3_000),
+
+    /** Where people open the app, for links in e-mails. Defaults to https://<platform host>. */
+    PUBLIC_URL: z.url().optional(),
+
+    /**
+     * E-mail (PRD M15). `smtp` sends through the free transactional relay and, when that is used up or unreachable,
+     * through the fallback mailbox if one is set; `mock` keeps messages in memory (tests, development); `off` sends
+     * nothing and people rely on the in-app notifications.
+     */
+    EMAIL_PROVIDER: z.enum(["off", "mock", "smtp"]).default("off"),
+    /** The sender address. Needed unless e-mail is off. */
+    EMAIL_FROM: z.email().optional(),
+    /** Messages the relay carries in a day for the whole installation (Brevo's free tier: 300). */
+    EMAIL_DAILY_CAP: z.coerce.number().int().min(0).max(100_000).default(300),
+    /** Messages one workspace may send in a day, so that one workspace cannot use up everyone's allowance. */
+    EMAIL_TENANT_DAILY_CAP: z.coerce.number().int().min(0).max(100_000).default(100),
+    SMTP_HOST: z.string().min(1).optional(),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+    SMTP_USER: z.string().min(1).optional(),
+    SMTP_PASSWORD: z.string().min(1).optional(),
+    /** The fallback mailbox (for example Gmail). It can only send as itself, hence its own sender address. */
+    SMTP_FALLBACK_HOST: z.string().min(1).optional(),
+    SMTP_FALLBACK_PORT: z.coerce.number().int().min(1).max(65535).default(465),
+    SMTP_FALLBACK_USER: z.string().min(1).optional(),
+    SMTP_FALLBACK_PASSWORD: z.string().min(1).optional(),
+    EMAIL_FALLBACK_FROM: z.email().optional(),
+    EMAIL_FALLBACK_DAILY_CAP: z.coerce.number().int().min(0).max(100_000).default(100),
   })
   .refine((e) => e.MAP_TILES_PROVIDER !== "http" || Boolean(e.MAP_TILES_URL), {
     message: "MAP_TILES_URL is required when MAP_TILES_PROVIDER is http",
     path: ["MAP_TILES_URL"],
+  })
+  .refine((e) => e.EMAIL_PROVIDER === "off" || Boolean(e.EMAIL_FROM), {
+    message: "EMAIL_FROM is required unless EMAIL_PROVIDER is off",
+    path: ["EMAIL_FROM"],
+  })
+  .refine((e) => e.EMAIL_PROVIDER !== "smtp" || Boolean(e.SMTP_HOST), {
+    message: "SMTP_HOST is required when EMAIL_PROVIDER is smtp",
+    path: ["SMTP_HOST"],
   })
   .transform((e) => {
     const base = e.PLATFORM_BASE_DOMAIN.toLowerCase();
@@ -118,13 +153,19 @@ export const envSchema = z
       audience: e.KEYCLOAK_AUDIENCE,
       allowedAuthorizedParties: e.KEYCLOAK_ALLOWED_AZP,
     } as const;
-    return { ...e, hosts, keycloak };
+    const publicUrl = (e.PUBLIC_URL ?? `https://${hosts.platform}`).replace(/\/+$/, "");
+    return { ...e, hosts, keycloak, publicUrl };
   });
 
 export type Env = z.infer<typeof envSchema>;
 
+/**
+ * An empty value means "not set": compose files pass `${NAME:-}` for optional settings, which arrives as an empty
+ * string and would otherwise be refused by a field that expects, say, an address.
+ */
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
-  const parsed = envSchema.safeParse(source);
+  const set = Object.fromEntries(Object.entries(source).filter(([, value]) => value !== ""));
+  const parsed = envSchema.safeParse(set);
   if (!parsed.success) {
     const issues = parsed.error.issues
       .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)

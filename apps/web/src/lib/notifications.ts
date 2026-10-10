@@ -34,6 +34,22 @@ export interface NotificationList {
   timezone: string;
 }
 
+export interface NotificationPreferences {
+  items: { kind: NotificationKind; email: boolean; push: boolean }[];
+  /** False while e-mail is switched off for the whole installation. */
+  emailAvailable: boolean;
+}
+
+/** The kinds a person can ever be sent, given what they may do: nobody is asked about news they cannot get. */
+export const kindsFor = (permissions: readonly string[]): NotificationKind[] =>
+  NOTIFICATION_KINDS.filter((kind) =>
+    kind === "follow_up_due"
+      ? true
+      : kind === "quota_warning"
+        ? permissions.includes("tenant.settings.update")
+        : permissions.includes("leads.read"),
+  );
+
 /** Where a notification leads: the project when it has one, else the lead; an allowance has no page of its own. */
 export const notificationHref = (
   slug: string,

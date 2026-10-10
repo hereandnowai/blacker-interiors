@@ -11,7 +11,8 @@ Tick each step. A step marked **(blocks)** stops the ones after it.
       Limit zone permissions to the one platform zone.
       Store it with `sops`; never paste it into chat or git.
 - [ ] **Oracle Cloud (blocks Node B).** Create the account in your home region (Q2), run `oci setup config`.
-- [ ] **Brevo.** Create the free account, make an SMTP key, store it with `sops`, and add the DKIM records OpenTofu prints.
+- [ ] **Brevo.** Create the free account, make an SMTP key, store it with `sops`, and add the DKIM records. The exact steps
+      are in `docs/runbooks/email.md`. Until then e-mail is off and notifications show in the app only.
 - [ ] **Groq and Google AI Studio** (no Phase 0 code, start the clock). One GroqCloud organisation with Zero Data Retention on, send
       `docs/legal/groq-support-ticket.md`; one AI Studio project with billing never enabled.
 - [ ] **Legal entity name, address, country (Q9)** and Blacker's GSTIN, address and logo (Q15). Placeholders are used until then.

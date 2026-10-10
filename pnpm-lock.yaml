@@ -411,6 +411,12 @@ importers:
       '@designos/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@designos/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@designos/integrations-email':
+        specifier: workspace:*
+        version: link:../../packages/integrations/email
       '@designos/observability':
         specifier: workspace:*
         version: link:../../packages/observability
@@ -514,6 +520,22 @@ importers:
 
   packages/i18n:
     devDependencies:
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.3
+        version: 5.0.3(@opentelemetry/api@1.9.1)(@types/node@26.6.4)(@vitest/coverage-v8@5.0.3)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.23.15))
+
+  packages/integrations/email:
+    dependencies:
+      nodemailer:
+        specifier: 10.0.15
+        version: 10.0.15
+    devDependencies:
+      '@vitest/coverage-v8':
+        specifier: 5.0.3
+        version: 5.0.3(vitest@5.0.3)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -3580,6 +3602,10 @@ packages:
   node-gyp-build-optional-packages@5.2.2:
     resolution: {integrity: sha512-s+w+rBWnpTMwSFbaE0UXsRlg7hU4FjekKU4eyAih5T8nJuNZT1nNsskXpxmeqSK9UzkBl6UgRlnKc8hz8IEqOw==}
     hasBin: true
+
+  nodemailer@10.0.15:
+    resolution: {integrity: sha512-EUqp5PhtcsYXs9Fq/lS7s/8zlTrnBqmzZWzFFROrNikMiz+om/YRKMwqN907t+0A1KKyT8jd39CBUbFZmaZmcA==}
+    engines: {node: '>=20.0.0'}
 
   oauth4webapi@3.8.8:
     resolution: {integrity: sha512-8N28E+a/oxfXWBgOMt+ZP/JUf/XR+IFbvkAEPP3gznXOMv9BpAAwiIj0TFNz3tGTPc0ZQ8zmWBNgN1nAys0gng==}
@@ -6956,6 +6982,8 @@ snapshots:
     dependencies:
       detect-libc: 2.1.2
     optional: true
+
+  nodemailer@10.0.15: {}
 
   oauth4webapi@3.8.8: {}
 

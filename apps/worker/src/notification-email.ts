@@ -1,0 +1,85 @@
+import type { NotificationEmailJob } from "@designos/db";
+import { directionOf, INTL_TAG, isLocale, loadMessages, type Locale } from "@designos/i18n";
+
+/**
+ * Turns a notification into an e-mail (PRD M15, Phase 1 S9 part 2): the same words as the inbox, in the reader's own
+ * language (the one they chose, else the workspace's), with times on the workspace's clock and a link to what it is
+ * about. Pure: no database, no network.
+ */
+export interface RenderedEmail {
+  subject: string;
+  text: string;
+  html: string;
+  locale: Locale;
+}
+
+const QUOTA_TEXT = { "maps:tiles": "maps_tiles", "email:send": "email_send" } as const;
+
+const fill = (template: string, values: Record<string, string>): string =>
+  template.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
+
+const escapeHtml = (text: string): string =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+
+/** Line breaks would end a header early; a subject is one line. */
+const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+/** Where the notification leads: the project when it has one, else the lead, else the inbox. */
+export function notificationUrl(publicUrl: string, job: NotificationEmailJob): string {
+  const base = `${publicUrl.replace(/\/+$/, "")}/t/${encodeURIComponent(job.workspace.slug)}`;
+  if (job.projectId) return `${base}/projects/${job.projectId}`;
+  if (job.leadId) return `${base}/leads/${job.leadId}`;
+  return `${base}/notifications`;
+}
+
+export function renderNotificationEmail(job: NotificationEmailJob, o: { publicUrl: string }): RenderedEmail {
+  const locale: Locale = isLocale(job.to.locale)
+    ? job.to.locale
+    : isLocale(job.workspace.locale)
+      ? job.workspace.locale
+      : "en";
+  const m = loadMessages(locale).notifications;
+  const kinds = loadMessages(locale).activities.kinds;
+  const when = job.dueAt
+    ? new Intl.DateTimeFormat(INTL_TAG[locale], {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: job.workspace.timezone,
+      }).format(job.dueAt)
+    : "";
+  const name = oneLine(job.subject);
+  const what = job.activityKind ? `${kinds[job.activityKind]}: ${name}` : name;
+  const values = { name, what, when, workspace: oneLine(job.workspace.name) };
+
+  let body: string;
+  if (job.kind === "quota_warning") {
+    const key = (QUOTA_TEXT as Record<string, keyof typeof m.quota | undefined>)[job.subject] ?? "other";
+    body = fill(m.quota[key], { used: String(job.used ?? 0), cap: String(job.cap ?? 0) });
+  } else {
+    body = fill(m.email.body[job.kind], values);
+  }
+  const subject = oneLine(fill(m.email.subject[job.kind], values)).slice(0, 300);
+  const hello = fill(m.email.hello, { name: oneLine(job.to.name ?? "") || job.to.address });
+  const open = fill(m.email.open, values);
+  const footer = fill(m.email.footer, values);
+  const url = notificationUrl(o.publicUrl, job);
+
+  const text = [hello, "", body, "", open, url, "", "-- ", footer].join("\n");
+  const html = [
+    `<!doctype html>`,
+    `<html lang="${locale}" dir="${directionOf(locale)}">`,
+    `<body style="font-family:system-ui,sans-serif;line-height:1.5;color:#1f2933">`,
+    `<p>${escapeHtml(hello)}</p>`,
+    `<p>${escapeHtml(body)}</p>`,
+    `<p>${escapeHtml(open)}<br><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>`,
+    `<p style="color:#667085;font-size:0.875em">${escapeHtml(footer)}</p>`,
+    `</body>`,
+    `</html>`,
+  ].join("\n");
+  return { subject, text, html, locale };
+}

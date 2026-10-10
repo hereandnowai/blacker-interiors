@@ -1,0 +1,137 @@
+import type { NotificationEmailJob } from "@designos/db";
+import { describe, expect, it } from "vitest";
+import { notificationUrl, renderNotificationEmail } from "../src/notification-email.js";
+
+const LEAD = "6f1f0a52-6c1e-4d0a-9a43-1d3b4f5a6b7c";
+const PROJECT = "0b9f7c11-2a3d-4e5f-8a9b-0c1d2e3f4a5b";
+
+const job = (over: Partial<NotificationEmailJob> = {}): NotificationEmailJob => ({
+  id: "c2b0f6de-58c5-4b0e-bb53-3f6f1f0a52aa",
+  kind: "follow_up_due",
+  subject: "Anitha Kumar",
+  leadId: LEAD,
+  projectId: null,
+  activityKind: "site_visit",
+  dueAt: new Date("2026-10-12T05:00:00Z"),
+  used: null,
+  cap: null,
+  attempt: 1,
+  to: { address: "asha@blacker.example", name: "Asha", locale: null },
+  workspace: { name: "Blacker Interiors", slug: "blacker", timezone: "Asia/Kolkata", locale: "en" },
+  ...over,
+});
+const at = { publicUrl: "https://designos.example.test/" };
+
+describe("links", () => {
+  it("leads to the project when there is one, else the lead, else the inbox", () => {
+    const base = "https://designos.example.test/t/blacker";
+    expect(notificationUrl(at.publicUrl, job())).toBe(`${base}/leads/${LEAD}`);
+    expect(notificationUrl(at.publicUrl, job({ projectId: PROJECT }))).toBe(`${base}/projects/${PROJECT}`);
+    expect(notificationUrl("http://localhost:3400", job({ leadId: null }))).toBe(
+      "http://localhost:3400/t/blacker/notifications",
+    );
+  });
+});
+
+describe("the message", () => {
+  it("says what is due and when, on the workspace's clock, with a link", () => {
+    const mail = renderNotificationEmail(job(), at);
+    expect(mail.locale).toBe("en");
+    expect(mail.subject).toBe("Follow-up due: Site visit: Anitha Kumar");
+    expect(mail.text).toContain("Hello Asha,");
+    expect(mail.text).toMatch(/Site visit: Anitha Kumar is due on 12 Oct 2026, 10:30\s?am\./i); // 05:00 UTC in India
+    expect(mail.text).toContain(
+      `Open it in Blacker Interiors:\nhttps://designos.example.test/t/blacker/leads/${LEAD}`,
+    );
+    expect(mail.text).toContain("notification settings in Blacker Interiors");
+    expect(mail.html).toContain('<html lang="en" dir="ltr">');
+    expect(mail.html).toContain(`<a href="https://designos.example.test/t/blacker/leads/${LEAD}">`);
+  });
+
+  it("has words for every kind", () => {
+    const late = renderNotificationEmail(job({ kind: "first_response_overdue", activityKind: null }), at);
+    expect(late.subject).toBe("Anitha Kumar is waiting for a first answer");
+    expect(late.text).toMatch(/Anitha Kumar has not had a first answer yet\. It was due by 12 Oct 2026/);
+
+    const given = renderNotificationEmail(
+      job({ kind: "lead_assigned", activityKind: null, dueAt: null }),
+      at,
+    );
+    expect(given.subject).toBe("A lead was given to you: Anitha Kumar");
+    expect(given.text).toContain("Anitha Kumar is now your lead.");
+
+    const quota = (subject: string) =>
+      renderNotificationEmail(
+        job({
+          kind: "quota_warning",
+          subject,
+          leadId: null,
+          activityKind: null,
+          dueAt: null,
+          used: 80,
+          cap: 100,
+        }),
+        at,
+      );
+    expect(quota("email:send").subject).toBe("Blacker Interiors: an allowance is nearly used up");
+    expect(quota("email:send").text).toContain("E-mails sent today: 80 of 100 used.");
+    expect(quota("maps:tiles").text).toContain("Map views today: 80 of 100 used.");
+    expect(quota("something:else").text).toContain("80 of 100 used.");
+    expect(quota("email:send").text).toContain("https://designos.example.test/t/blacker/notifications");
+    // An allowance without numbers still reads as a sentence.
+    const bare = renderNotificationEmail(
+      job({ kind: "quota_warning", subject: "x:y", leadId: null, activityKind: null, dueAt: null }),
+      at,
+    );
+    expect(bare.text).toContain("0 of 0 used.");
+  });
+
+  it("is written in the reader's language, else the workspace's, else English", () => {
+    const tamil = renderNotificationEmail(
+      job({ to: { address: "a@b.example", name: "ஆஷா", locale: "ta" } }),
+      at,
+    );
+    expect(tamil.locale).toBe("ta");
+    expect(tamil.subject).toBe("பின்தொடர்தல் கெடு: தள வருகை: Anitha Kumar");
+    expect(tamil.text).toContain("வணக்கம் ஆஷா,");
+    expect(tamil.html).toContain('<html lang="ta" dir="ltr">');
+
+    const arabic = renderNotificationEmail(
+      job({
+        workspace: { name: "Test Interiors", slug: "test-interiors", timezone: "Asia/Dubai", locale: "ar" },
+      }),
+      at,
+    );
+    expect(arabic.locale).toBe("ar");
+    expect(arabic.subject).toBe("حان موعد المتابعة: زيارة موقع: Anitha Kumar");
+    expect(arabic.html).toContain('<html lang="ar" dir="rtl">');
+    expect(arabic.text).toContain("https://designos.example.test/t/test-interiors/leads/");
+
+    const unknown = renderNotificationEmail(
+      job({
+        to: { address: "a@b.example", name: null, locale: "fr" },
+        workspace: { name: "Blacker Interiors", slug: "blacker", timezone: "Asia/Kolkata", locale: "xx" },
+      }),
+      at,
+    );
+    expect(unknown.locale).toBe("en");
+    expect(unknown.text).toContain("Hello a@b.example,"); // no name on record: the address stands in
+  });
+
+  it("keeps a hostile name from breaking the header or the page", () => {
+    const mail = renderNotificationEmail(
+      job({
+        subject: 'Eve\r\nBcc: all@x.example <script>alert("x")</script>',
+        workspace: { name: "A & B <Studio>", slug: "a-b", timezone: "Asia/Kolkata", locale: "en" },
+      }),
+      at,
+    );
+    expect(mail.subject).not.toMatch(/[\r\n]/);
+    expect(mail.subject).toContain("Eve Bcc: all@x.example");
+    expect(mail.html).not.toContain("<script>");
+    expect(mail.html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
+    expect(mail.html).toContain("A &amp; B &lt;Studio&gt;");
+    const long = renderNotificationEmail(job({ subject: "x".repeat(400) }), at);
+    expect(long.subject.length).toBeLessThanOrEqual(300);
+  });
+});

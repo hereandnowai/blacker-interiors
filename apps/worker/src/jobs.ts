@@ -20,6 +20,11 @@ export const jobSchemas = {
    * schedule and carries no tenant: the processor walks the workspaces and pins each one in turn.
    */
   "crm-reminders": z.object({ followUpLeadMinutes: z.number().int().min(0).max(1_440).default(15) }),
+  /**
+   * Sends the notifications that are waiting to go out by e-mail, a batch per workspace (Phase 1 S9). Runs on a
+   * schedule and carries no tenant; with e-mail switched off it does nothing.
+   */
+  "notification-emails": z.object({ batch: z.number().int().min(1).max(200).default(25) }),
   /** Creates the leads of a CSV import that the API has checked and queued (Phase 1 S6). */
   "lead-import": tenantEnvelope.extend({ importId: uuid }),
 } as const;
@@ -27,6 +32,7 @@ export const jobSchemas = {
 /** Jobs the worker schedules for itself: name, how often, and the payload. */
 export const RECURRING_JOBS = [
   { name: "crm-reminders", everyMs: 60_000, data: {} },
+  { name: "notification-emails", everyMs: 60_000, data: {} },
 ] as const satisfies readonly {
   name: keyof typeof jobSchemas;
   everyMs: number;

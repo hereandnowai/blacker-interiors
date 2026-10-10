@@ -48,3 +48,26 @@ export async function markAllNotificationsRead(formData: FormData): Promise<void
   revalidatePath(`/t/${slug}`, "layout");
   redirect(back);
 }
+
+const KINDS = ["follow_up_due", "first_response_overdue", "lead_assigned", "quota_warning"];
+
+/**
+ * Saves which kinds the person also wants by e-mail. The form lists the kinds it showed in `kinds`; a kind whose box
+ * is not ticked is switched off, a kind the form did not show is left alone.
+ */
+export async function saveNotificationPreferences(formData: FormData): Promise<void> {
+  const slug = read(formData, "slug");
+  if (!SLUG.test(slug)) notFound();
+  const page = `/t/${slug}/notifications`;
+  const shown = formData.getAll("kinds").filter((k): k is string => typeof k === "string");
+  const items = shown
+    .filter((k) => KINDS.includes(k))
+    .map((kind) => ({ kind, email: formData.get(`email:${kind}`) === "on" }));
+  if (items.length === 0) redirect(page);
+  const result = await rawApi<{ items: unknown[] }>("/notifications/preferences", slug, {
+    method: "PUT",
+    body: { items },
+  });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
+  redirect(`${page}?${result.status === 200 ? "saved=1" : "error=1"}#how-you-are-told`);
+}

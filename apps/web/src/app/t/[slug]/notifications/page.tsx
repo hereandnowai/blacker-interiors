@@ -3,15 +3,25 @@ import { Badge, buttonClass, Card, focusRing, PageHeader } from "@designos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { apiFetch } from "@/lib/api";
-import { markAllNotificationsRead, openNotification } from "@/lib/notification-actions";
-import { notificationHref, type Notification, type NotificationList } from "@/lib/notifications";
+import { apiFetch, getMe } from "@/lib/api";
+import {
+  markAllNotificationsRead,
+  openNotification,
+  saveNotificationPreferences,
+} from "@/lib/notification-actions";
+import {
+  kindsFor,
+  notificationHref,
+  type Notification,
+  type NotificationList,
+  type NotificationPreferences,
+} from "@/lib/notifications";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("notifications"))("title") };
 }
 
-const QUOTA_TEXT = { "maps:tiles": "maps_tiles" } as const;
+const QUOTA_TEXT = { "maps:tiles": "maps_tiles", "email:send": "email_send" } as const;
 
 /**
  * The signed-in person's notifications (PRD M15): follow-ups that are due, leads waiting for an answer, leads given
@@ -22,7 +32,7 @@ export default async function NotificationsPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ show?: string; cursor?: string }>;
+  searchParams: Promise<{ show?: string; cursor?: string; saved?: string; error?: string }>;
 }) {
   const { slug } = await params;
   const q = await searchParams;
@@ -33,10 +43,13 @@ export default async function NotificationsPage({
   const t = await getTranslations("notifications");
   const ta = await getTranslations("activities");
   const locale = (await getLocale()) as Locale;
-  const list = await apiFetch<NotificationList>(`/notifications?${query.toString()}`, {
-    tenant: slug,
-    returnTo: show === "unread" ? `${base}?show=unread` : base,
-  });
+  const returnTo = show === "unread" ? `${base}?show=unread` : base;
+  const [list, preferences, me] = await Promise.all([
+    apiFetch<NotificationList>(`/notifications?${query.toString()}`, { tenant: slug, returnTo }),
+    apiFetch<NotificationPreferences>("/notifications/preferences", { tenant: slug, returnTo }),
+    getMe(slug, returnTo),
+  ]);
+  const kinds = kindsFor(me.permissions);
   const when = new Intl.DateTimeFormat(INTL_TAG[locale], {
     dateStyle: "medium",
     timeStyle: "short",
@@ -184,6 +197,48 @@ export default async function NotificationsPage({
             </Link>
           </p>
         ) : null}
+      </Card>
+
+      <Card aria-labelledby="how-you-are-told" className="mt-7">
+        <h2 id="how-you-are-told" className="text-lg font-bold text-ink">
+          {t("preferences.title")}
+        </h2>
+        <p className="mt-1 max-w-prose text-muted">{t("preferences.intro")}</p>
+        {preferences.emailAvailable ? null : (
+          <p className="mt-3 max-w-prose rounded-lg bg-warn-tint p-3 text-warn">
+            {t("preferences.emailOff")}
+          </p>
+        )}
+        {q.error ? (
+          <p role="alert" className="mt-3 max-w-prose rounded-lg bg-bad-tint p-3 font-semibold text-bad">
+            {t("preferences.error")}
+          </p>
+        ) : q.saved ? (
+          <p role="status" className="mt-3 max-w-prose rounded-lg bg-good-tint p-3 font-semibold text-good">
+            {t("preferences.saved")}
+          </p>
+        ) : null}
+        <form action={saveNotificationPreferences} className="mt-3 flex flex-col gap-1">
+          <input type="hidden" name="slug" value={slug} />
+          <fieldset className="flex flex-col">
+            <legend className="mb-1 font-semibold text-ink">{t("preferences.email")}</legend>
+            {kinds.map((kind) => (
+              <label key={kind} className="flex min-h-11 items-center gap-2 text-ink">
+                <input type="hidden" name="kinds" value={kind} />
+                <input
+                  type="checkbox"
+                  name={`email:${kind}`}
+                  defaultChecked={preferences.items.find((p) => p.kind === kind)?.email ?? true}
+                  className={`size-4 accent-accent ${focusRing}`}
+                />
+                {t(`kinds.${kind}`)}
+              </label>
+            ))}
+          </fieldset>
+          <button type="submit" className={`${buttonClass("primary")} mt-2 self-start`}>
+            {t("preferences.save")}
+          </button>
+        </form>
       </Card>
     </>
   );

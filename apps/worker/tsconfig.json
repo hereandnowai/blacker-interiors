@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "rootDir": ".", "outDir": "dist", "types": ["node"], "verbatimModuleSyntax": false },
-  "include": ["src", "test-int", "vitest.config.ts", "vitest.int.config.ts"]
+  "include": ["src", "test", "test-int", "vitest.config.ts", "vitest.int.config.ts"]
 }

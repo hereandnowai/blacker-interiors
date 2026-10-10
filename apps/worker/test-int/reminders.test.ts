@@ -100,6 +100,6 @@ describe("crm-reminders", () => {
   });
 
   it("is scheduled every minute", () => {
-    expect(RECURRING_JOBS).toEqual([{ name: "crm-reminders", everyMs: 60_000, data: {} }]);
+    expect(RECURRING_JOBS).toContainEqual({ name: "crm-reminders", everyMs: 60_000, data: {} });
   });
 });

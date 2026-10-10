@@ -345,3 +345,28 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
     e-mail and web push (parts 2 and 3) switch those two channels per kind, not the inbox.
   - A notification keeps the name as it was when it was written, and is removed when the lead, project or follow-up
     it is about is deleted. Each person reads and marks only their own; marking as read is audited like any change.
+- 2026-10-10, S9 part 1 is green: CI and the end-to-end run pass at `845f23b`, which also carries a fix found on the
+  way: "show more" on the leads, clients, projects and audit lists skipped rows saved in the same instant (for
+  example the leads of one CSV import). Images for `845f23b` are built on Node A.
+- 2026-10-10, S9 part 2, notifications by e-mail (done in code): `packages/integrations/email` (SMTP through
+  nodemailer with a mock and a fallback route), migration `0018_notification_email.sql` (delivery state on each
+  notification, per-person preferences), `consumePoolQuota` for allowances the whole installation shares, the worker
+  job `notification-emails` (every minute), `GET` and `PUT /notifications/preferences`, and "How you are told" on the
+  Notifications page. Settings `EMAIL_*` and `SMTP_*`; runbook `docs/runbooks/email.md`.
+- Decisions taken in S9 part 2:
+  - One e-mail library, no provider SDK: Brevo's free relay and the fallback mailbox both speak SMTP.
+  - E-mail is off by default and stays off on the live site until the owner has a Brevo account (Q50). Nothing
+    depends on it: the inbox is the manual path.
+  - The notifications table is the queue. The worker claims rows, sends outside the transaction and records the
+    outcome; a message is never sent by two workers, and a worker that dies mid-send leaves the row to be taken up
+    again after ten minutes. A passing failure is retried up to five times, five minutes longer each time; a
+    notification older than 24 hours is no longer sent.
+  - Allowances: 100 messages a day per workspace, 300 a day through the relay, 100 a day through the fallback
+    (all settings). An attempt costs a unit. At 80% of a workspace's allowance its admins are notified; at 80% of the
+    shared one the worker logs a warning. When an allowance is used up the notification stays in the app only.
+  - Each message is written in the reader's own language (the one they chose, else the workspace's), with times on
+    the workspace's clock and a link to the lead or project.
+  - Preferences are per person and per kind, e-mail on unless switched off. A person is only asked about kinds
+    they can receive.
+  - An empty setting now reads as "not set" for every service, because compose passes optional settings as empty
+    text.

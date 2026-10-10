@@ -892,7 +892,33 @@
     },
     "quota": {
       "maps_tiles": "Map views today: {used} of {cap} used. When they run out, addresses still show as text.",
+      "email_send": "E-mails sent today: {used} of {cap} used. When they run out, notifications still show here in the app.",
       "other": "{used} of {cap} used."
+    },
+    "email": {
+      "subject": {
+        "follow_up_due": "Follow-up due: {what}",
+        "first_response_overdue": "{name} is waiting for a first answer",
+        "lead_assigned": "A lead was given to you: {name}",
+        "quota_warning": "{workspace}: an allowance is nearly used up"
+      },
+      "hello": "Hello {name},",
+      "body": {
+        "follow_up_due": "{what} is due on {when}.",
+        "first_response_overdue": "{name} has not had a first answer yet. It was due by {when}.",
+        "lead_assigned": "{name} is now your lead."
+      },
+      "open": "Open it in {workspace}:",
+      "footer": "You are getting this e-mail because of your notification settings in {workspace}. You can change them on the Notifications page."
+    },
+    "preferences": {
+      "title": "How you are told",
+      "intro": "Everything shows here in the app. Choose what should also reach you by e-mail.",
+      "email": "E-mail",
+      "save": "Save",
+      "saved": "Saved.",
+      "emailOff": "E-mail is not set up for this installation yet, so nothing is sent for now. Your choices are kept.",
+      "error": "Could not save. Try again."
     }
   }
 }

@@ -1,5 +1,6 @@
 import { loadEnv } from "@designos/config";
 import { createDb } from "@designos/db";
+import { createEmailRoutes } from "@designos/integrations-email";
 import { flushErrorReporting, initErrorReporting, initTracing } from "@designos/observability";
 import pino from "pino";
 import { createWorkerTelemetry, startMetricsServer } from "./telemetry.js";
@@ -19,7 +20,32 @@ const metricsServer = await startMetricsServer({
   host: process.env.WORKER_METRICS_HOST ?? "127.0.0.1",
   token: env.METRICS_TOKEN,
 });
-const worker = createWorker(connection, { db }, 4, telemetry);
+const routes = createEmailRoutes({
+  provider: env.EMAIL_PROVIDER,
+  from: env.EMAIL_FROM,
+  dailyCap: env.EMAIL_DAILY_CAP,
+  smtp: { host: env.SMTP_HOST, port: env.SMTP_PORT, user: env.SMTP_USER, password: env.SMTP_PASSWORD },
+  fallback: {
+    host: env.SMTP_FALLBACK_HOST,
+    port: env.SMTP_FALLBACK_PORT,
+    user: env.SMTP_FALLBACK_USER,
+    password: env.SMTP_FALLBACK_PASSWORD,
+    from: env.EMAIL_FALLBACK_FROM,
+    dailyCap: env.EMAIL_FALLBACK_DAILY_CAP,
+  },
+});
+const worker = createWorker(
+  connection,
+  {
+    db,
+    email: routes ? { routes, publicUrl: env.publicUrl, tenantDailyCap: env.EMAIL_TENANT_DAILY_CAP } : null,
+    warn: (details, message) => {
+      log.warn(details, message);
+    },
+  },
+  4,
+  telemetry,
+);
 await scheduleRecurringJobs(queue);
 
 worker.on("completed", (job) => {
@@ -32,6 +58,8 @@ worker.on("failed", (job, err) => {
 const shutdown = async (): Promise<void> => {
   metricsServer.close();
   await worker.close();
+  routes?.primary.provider.close();
+  routes?.fallback?.provider.close();
   await queue.close();
   await tracing.shutdown();
   await flushErrorReporting();

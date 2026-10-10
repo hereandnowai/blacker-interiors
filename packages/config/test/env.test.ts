@@ -78,3 +78,61 @@ describe("map tiles", () => {
     expect(() => loadEnv({ ...base, MAP_TILES_PROVIDER: "google" })).toThrow();
   });
 });
+
+describe("e-mail", () => {
+  it("is off unless configured, with the free relay's daily allowance as the default", () => {
+    const off = loadEnv(base);
+    expect([off.EMAIL_PROVIDER, off.EMAIL_DAILY_CAP, off.EMAIL_TENANT_DAILY_CAP]).toEqual(["off", 300, 100]);
+    expect([off.SMTP_PORT, off.SMTP_FALLBACK_PORT, off.EMAIL_FALLBACK_DAILY_CAP]).toEqual([587, 465, 100]);
+  });
+
+  it("needs a sender when on, and a server for SMTP", () => {
+    expect(() => loadEnv({ ...base, EMAIL_PROVIDER: "mock" })).toThrow(/EMAIL_FROM/);
+    expect(() => loadEnv({ ...base, EMAIL_PROVIDER: "mock", EMAIL_FROM: "nobody" })).toThrow(/EMAIL_FROM/);
+    const mock = loadEnv({ ...base, EMAIL_PROVIDER: "mock", EMAIL_FROM: "no-reply@example.test" });
+    expect(mock.EMAIL_FROM).toBe("no-reply@example.test");
+    expect(() => loadEnv({ ...base, EMAIL_PROVIDER: "smtp", EMAIL_FROM: "no-reply@example.test" })).toThrow(
+      /SMTP_HOST/,
+    );
+    const smtp = loadEnv({
+      ...base,
+      EMAIL_PROVIDER: "smtp",
+      EMAIL_FROM: "no-reply@example.test",
+      SMTP_HOST: "smtp.example.test",
+      SMTP_PORT: "2525",
+      EMAIL_TENANT_DAILY_CAP: "20",
+    });
+    expect([smtp.SMTP_HOST, smtp.SMTP_PORT, smtp.EMAIL_TENANT_DAILY_CAP]).toEqual([
+      "smtp.example.test",
+      2525,
+      20,
+    ]);
+    expect(() => loadEnv({ ...base, EMAIL_PROVIDER: "sendgrid" })).toThrow();
+  });
+
+  it("reads an empty value as not set, the way compose passes optional settings", () => {
+    const env = loadEnv({
+      ...base,
+      EMAIL_PROVIDER: "",
+      EMAIL_FROM: "",
+      SMTP_HOST: "",
+      SMTP_PORT: "",
+      EMAIL_FALLBACK_FROM: "",
+      METRICS_TOKEN: "",
+    });
+    expect([env.EMAIL_PROVIDER, env.EMAIL_FROM, env.SMTP_HOST, env.SMTP_PORT]).toEqual([
+      "off",
+      undefined,
+      undefined,
+      587,
+    ]);
+    expect(env.METRICS_TOKEN).toBeUndefined();
+  });
+
+  it("links to the platform host unless told where people open the app", () => {
+    expect(loadEnv(base).publicUrl).toBe("https://designos.example.test");
+    expect(loadEnv({ ...base, PUBLIC_URL: "http://localhost:3400/" }).publicUrl).toBe(
+      "http://localhost:3400",
+    );
+  });
+});

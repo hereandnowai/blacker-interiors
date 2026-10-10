@@ -30,6 +30,23 @@ x-backend-env: &backend-env
   MAP_TILES_PROVIDER: ${MAP_TILES_PROVIDER:-http}
   MAP_TILES_URL: "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
   MAP_TILES_DAILY_CAP: ${MAP_TILES_DAILY_CAP:-3000}
+  # E-mail (PRD M15). Off until the env file sets EMAIL_PROVIDER=smtp with the relay's details; the worker sends,
+  # the API only needs to know whether e-mail is on. Passwords come from the sops env file, never from here.
+  PUBLIC_URL: ${PLATFORM_URL:?}
+  EMAIL_PROVIDER: ${EMAIL_PROVIDER:-off}
+  EMAIL_FROM: ${EMAIL_FROM:-}
+  EMAIL_DAILY_CAP: ${EMAIL_DAILY_CAP:-300}
+  EMAIL_TENANT_DAILY_CAP: ${EMAIL_TENANT_DAILY_CAP:-100}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FALLBACK_HOST: ${SMTP_FALLBACK_HOST:-}
+  SMTP_FALLBACK_PORT: ${SMTP_FALLBACK_PORT:-465}
+  SMTP_FALLBACK_USER: ${SMTP_FALLBACK_USER:-}
+  SMTP_FALLBACK_PASSWORD: ${SMTP_FALLBACK_PASSWORD:-}
+  EMAIL_FALLBACK_FROM: ${EMAIL_FALLBACK_FROM:-}
+  EMAIL_FALLBACK_DAILY_CAP: ${EMAIL_FALLBACK_DAILY_CAP:-100}
 services:
   api:
     <<: *service

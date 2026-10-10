@@ -23,6 +23,8 @@ x-backend-env: &backend-env
   S3_SECRET_ACCESS_KEY: ${STAGING_S3_SECRET_ACCESS_KEY:?}
   KEYCLOAK_ISSUER: ${STAGING_URL:?}/kc/realms/designos
   KEYCLOAK_JWKS_URI: http://staging-keycloak:8080/kc/realms/designos/protocol/openid-connect/certs
+  # Links in e-mails point at staging. E-mail itself stays off here (the default), so staging never mails anyone.
+  PUBLIC_URL: ${STAGING_URL:?}
 services:
   staging-postgres:
     <<: *service

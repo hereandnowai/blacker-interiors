@@ -39,5 +39,37 @@ export const notificationList = z.object({
 export const unreadCount = z.object({ unread: z.number().int() });
 export const readAllResponse = z.object({ marked: z.number().int() });
 
+const preference = z.object({ kind: z.enum(NOTIFICATION_KINDS), email: z.boolean(), push: z.boolean() });
+
+/** The caller's choice for every kind. The in-app inbox has no switch. */
+export const preferencesResponse = z.object({
+  items: z.array(preference),
+  /** False while e-mail is switched off for the whole installation: choices are kept, nothing is sent. */
+  emailAvailable: z.boolean(),
+});
+
+/** Only the kinds and channels given are changed. */
+export const preferencesBody = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            kind: z.enum(NOTIFICATION_KINDS),
+            email: z.boolean().optional(),
+            push: z.boolean().optional(),
+          })
+          .strict()
+          .refine((i) => i.email !== undefined || i.push !== undefined, { message: "Nothing to change" }),
+      )
+      .min(1)
+      .max(NOTIFICATION_KINDS.length)
+      .refine((items) => new Set(items.map((i) => i.kind)).size === items.length, {
+        message: "Each kind may be given once",
+      }),
+  })
+  .strict();
+
+export type PreferencesBody = z.infer<typeof preferencesBody>;
 export type NotificationQuery = z.infer<typeof notificationQuery>;
 export type NotificationResponse = z.infer<typeof notificationResponse>;

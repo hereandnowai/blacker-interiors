@@ -138,7 +138,7 @@ Build scripts: `esbuild`, `lefthook`, `prisma`, `@prisma/engines`, `msgpackr-ext
 | zot | S | Apache-2.0 | Yes | self-hosted OCI registry on Node A, WireGuard and localhost only; replaces GHCR |
 | docker-socket-proxy (Tecnativa) | S | Apache-2.0 | Yes | filtered Docker API for the CI runner and deploy jobs; policy in ADR-0007 |
 | ufw, unattended-upgrades, chrony, fail2ban, smartmontools | OS | GPL-2.0/3.0 (OS packages, unmodified) | Yes | host hardening on both nodes |
-| Brevo free tier (transactional SMTP) | T | Brevo ToS | Yes | 300 emails/day; behind the email adapter; Gmail SMTP fallback; chosen over Resend (Q20) |
+| Brevo free tier (transactional SMTP) | T | Brevo ToS | Yes | 300 emails/day; behind the email adapter (`packages/integrations/email`, sent only by the worker); Gmail SMTP fallback; chosen over Resend (Q20). Metered in `QuotaCounter`: one shared counter per route per day (`EMAIL_DAILY_CAP` 300, `EMAIL_FALLBACK_DAILY_CAP` 100) and one per workspace per day (`EMAIL_TENANT_DAILY_CAP` 100) with the 80% notice to the workspace's admins. `EMAIL_PROVIDER=off` (the default) or a used-up allowance leaves the in-app notifications as the manual path; the mock provider serves development and tests |
 | gitleaks | L | MIT | Yes | secret scanning pre-commit and CI |
 | Tailscale client (admin SSH only) | T + L | Client BSD-3-Clause; coordination service free Personal plan (proprietary) | Yes | owner's admin access to both nodes only; never application traffic; fallback SSH over WireGuard |
 
@@ -170,8 +170,7 @@ Build scripts: `esbuild`, `lefthook`, `prisma`, `@prisma/engines`, `msgpackr-ext
 | jose | MIT | Yes | JWT/JWKS verification in API |
 | `@aws-sdk/client-s3` | Apache-2.0 | Yes | SeaweedFS S3 and R2 |
 | `@tus/server`, `@uppy/*` | MIT | Yes | chunked uploads |
-| nodemailer | MIT | Yes | SMTP fallback |
-| `@getbrevo/brevo` or Resend SDK | MIT | Yes | behind email adapter; free tiers: Brevo 300 emails/day, Resend 100/day and 3,000/month |
+| nodemailer 10.0.15 | MIT-0 | Yes | the only e-mail library: `packages/integrations/email` speaks SMTP to Brevo's free relay and to the fallback mailbox, so no provider SDK (`@getbrevo/brevo`, Resend) is needed. It ships no type definitions; the few calls used are declared in `packages/integrations/email/src/nodemailer.d.ts` |
 | web-push | MIT | Yes | VAPID |
 | ics | ISC | Yes | calendar attachments |
 | Leaflet 1.9.4 (`leaflet`, with `@types/leaflet` 1.9.22, MIT, development only) | BSD-2-Clause | Yes | used directly, without the `react-leaflet` wrapper (not needed, and its recent versions are under the Hippocratic License, which is not an open-source licence). Tiles from OpenStreetMap: ODbL data; the tile usage policy requires attribution and low volume. Tiles go through `packages/integrations/maps` and the API (`GET /map/tiles`): cached for a week, metered per workspace per day in `QuotaCounter` (`MAP_TILES_DAILY_CAP`, default 3,000), mock provider in development and tests, and `MAP_TILES_PROVIDER=off` or a failure falls back to the address text. Self-host tiles or switch provider by changing `MAP_TILES_URL` if volume grows |

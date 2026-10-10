@@ -75,6 +75,20 @@ test("a due follow-up arrives as a notification, which opens the lead and can be
   await expect(page.getByText("Nothing new. You have read everything.")).toBeVisible();
   await expect(bell).toHaveAccessibleName("Notifications");
   await expect(page.getByRole("button", { name: "Mark all as read" })).toHaveCount(0);
+
+  // How you are told: what also comes by e-mail is each person's own choice, kind by kind, and is remembered.
+  const how = page.getByRole("region", { name: "How you are told" });
+  await expect(how.getByRole("checkbox")).toHaveCount(3); // a sales manager is not told about allowances
+  await expect(how.getByLabel("A lead was given to you")).toBeChecked();
+  await how.getByLabel("A lead was given to you").uncheck();
+  await how.getByRole("button", { name: "Save" }).click();
+  await expect(how.getByText("Saved.")).toBeVisible();
+  await expect(how.getByLabel("A lead was given to you")).not.toBeChecked();
+  await expect(how.getByLabel("Follow-up due")).toBeChecked();
+  await expectNoA11yViolations(page, "notification preferences (en)");
+  await how.getByLabel("A lead was given to you").check();
+  await how.getByRole("button", { name: "Save" }).click();
+  await expect(how.getByLabel("A lead was given to you")).toBeChecked();
 });
 
 test("a designer has an inbox too, and it holds nothing of the manager's", async ({ page }) => {
@@ -82,4 +96,8 @@ test("a designer has an inbox too, and it holds nothing of the manager's", async
   await page.goto("/t/blacker/notifications");
   await expect(page.getByRole("heading", { level: 1, name: "Notifications" })).toBeVisible();
   await expect(page.getByText(LEAD)).toHaveCount(0);
+  // A designer is only asked about the news a designer can get.
+  const how = page.getByRole("region", { name: "How you are told" });
+  await expect(how.getByRole("checkbox")).toHaveCount(1);
+  await expect(how.getByLabel("Follow-up due")).toBeChecked();
 });

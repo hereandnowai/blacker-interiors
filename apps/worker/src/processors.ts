@@ -1,9 +1,33 @@
 import { createHash } from "node:crypto";
-import { raiseReminders, runLeadImport, type Db, type LeadImportRun } from "@designos/db";
+import {
+  claimNotificationEmails,
+  consumePoolQuota,
+  consumeQuota,
+  finishNotificationEmail,
+  notifyQuotaWarning,
+  raiseReminders,
+  runLeadImport,
+  type Db,
+  type LeadImportRun,
+  type NotificationEmailJob,
+} from "@designos/db";
+import { EmailError, type EmailRoute, type EmailRoutes } from "@designos/integrations-email";
 import type { JobData } from "./jobs.js";
+import { renderNotificationEmail } from "./notification-email.js";
+
+/** What sending e-mail needs: the routes, where the app lives (for links) and each workspace's daily allowance. */
+export interface EmailDeps {
+  routes: EmailRoutes;
+  publicUrl: string;
+  tenantDailyCap: number;
+}
 
 export interface Deps {
   db: Db;
+  /** Absent or null: e-mail is off and nothing is sent. */
+  email?: EmailDeps | null;
+  /** Things an operator should see, such as the shared allowance running low. */
+  warn?: (details: Record<string, unknown>, message: string) => void;
 }
 
 export interface NoopResult {
@@ -93,4 +117,140 @@ export function leadImport(
     importId: data.importId,
     lastAttempt: meta.lastAttempt,
   });
+}
+
+export interface NotificationEmailsResult {
+  tenants: number;
+  sent: number;
+  /** Not sent and not tried again: an allowance was used up. */
+  skipped: number;
+  /** Put back for a later attempt (the mail server could not be reached). */
+  retried: number;
+  /** Refused for good by the mail server, or not a message that can be sent. */
+  failed: number;
+}
+
+type Outcome = "sent" | "skipped" | "retried" | "failed";
+
+/**
+ * One route's share of the installation-wide daily allowance. The counter belongs to no workspace, so it is opened
+ * with the platform role. An attempt costs a unit whether or not the server takes the message.
+ */
+async function takeFromPool(deps: Deps, route: EmailRoute, period: string): Promise<boolean> {
+  const quota = await deps.db.asPlatform("notification e-mails: shared daily allowance", (tx) =>
+    consumePoolQuota(tx, { scope: "email", key: route.provider.name, period, cap: route.dailyCap }),
+  );
+  if (quota.crossed80) {
+    deps.warn?.(
+      { route: route.provider.name, used: quota.used, cap: quota.cap },
+      "e-mail allowance for the whole installation is at 80% for today",
+    );
+  }
+  return quota.allowed;
+}
+
+/** Sends one claimed notification and records how it ended. Never throws for a problem with a single message. */
+async function sendOne(
+  deps: Deps,
+  email: EmailDeps,
+  tenantId: string,
+  job: NotificationEmailJob,
+  period: string,
+): Promise<Outcome> {
+  const finish = (outcome: "sent" | "skipped" | "failed" | "retry", note: string): Promise<void> =>
+    deps.db.withTenant(tenantId, (tx) => finishNotificationEmail(tx, { id: job.id, outcome, note }));
+
+  // The workspace's own allowance first: it is the cheaper check and keeps one workspace from using up everyone's.
+  const own = await deps.db.withTenant(tenantId, async (tx) => {
+    const quota = await consumeQuota(tx, {
+      tenantId,
+      scope: "email",
+      key: "send",
+      period,
+      cap: email.tenantDailyCap,
+    });
+    if (quota.crossed80) {
+      await tx.audit_events.create({
+        data: {
+          tenant_id: tenantId,
+          actor_kind: "system",
+          action: "system.quota.80_percent",
+          entity_type: "quota",
+          entity_id: `email:send:${period}`,
+          after: { used: quota.used, cap: quota.cap },
+        },
+      });
+      await notifyQuotaWarning(tx, { scope: "email", key: "send", used: quota.used, cap: quota.cap });
+    }
+    return quota;
+  });
+  if (!own.allowed) {
+    await finish("skipped", "workspace_allowance");
+    return "skipped";
+  }
+
+  const rendered = renderNotificationEmail(job, { publicUrl: email.publicUrl });
+  const routes = [email.routes.primary, ...(email.routes.fallback ? [email.routes.fallback] : [])];
+  let lastProblem: EmailError | null = null;
+  for (const route of routes) {
+    if (!(await takeFromPool(deps, route, period))) continue;
+    try {
+      await route.provider.send({
+        from: { address: route.from, name: job.workspace.name },
+        to: { address: job.to.address, ...(job.to.name ? { name: job.to.name } : {}) },
+        subject: rendered.subject,
+        text: rendered.text,
+        html: rendered.html,
+      });
+      await finish("sent", route.provider.name);
+      return "sent";
+    } catch (err) {
+      if (!(err instanceof EmailError)) throw err;
+      if (err.reason !== "unavailable") {
+        await finish("failed", err.reason);
+        return "failed";
+      }
+      lastProblem = err; // this route is down: the next one may work
+    }
+  }
+  if (lastProblem) {
+    await finish("retry", "unavailable");
+    return "retried";
+  }
+  await finish("skipped", "allowance"); // every route has used up its day
+  return "skipped";
+}
+
+/**
+ * One sweep over every live workspace: claims the notifications that are waiting to go out by e-mail and sends them.
+ * A claim is committed before anything is sent, so a message is never sent by two workers; a worker that dies
+ * mid-send leaves the row to be taken up again later. A failure in one workspace does not stop the others; the job
+ * then fails as a whole so that it shows, and the next run carries on.
+ */
+export async function notificationEmails(
+  deps: Deps,
+  data: JobData<"notification-emails">,
+): Promise<NotificationEmailsResult> {
+  const result: NotificationEmailsResult = { tenants: 0, sent: 0, skipped: 0, retried: 0, failed: 0 };
+  const email = deps.email;
+  if (!email) return result;
+  const tenants = await deps.db.asPlatform("notification e-mails: list live workspaces", (tx) =>
+    tx.tenants.findMany({ where: { status: { in: ["trial", "active"] } }, select: { id: true } }),
+  );
+  result.tenants = tenants.length;
+  const period = new Date().toISOString().slice(0, 10);
+  const broken: string[] = [];
+  for (const tenant of tenants) {
+    try {
+      const jobs = await deps.db.withTenant(tenant.id, (tx) =>
+        claimNotificationEmails(tx, { limit: data.batch }),
+      );
+      for (const job of jobs) result[await sendOne(deps, email, tenant.id, job, period)] += 1;
+    } catch {
+      broken.push(tenant.id);
+    }
+  }
+  if (broken.length > 0)
+    throw new Error(`notification-emails failed for ${String(broken.length)} workspace(s)`);
+  return result;
 }

@@ -15,3 +15,5 @@ export PUBLIC_URL=http://localhost:3400 API_INTERNAL_URL=http://127.0.0.1:3401 A
 export SESSION_SECRET=ZGV2LW9ubHktc2Vzc2lvbi1zZWNyZXQtMzItYnl0ZXM=
 # Map tiles: blank tiles from the mock provider, so development and the end-to-end tests never call a tile server.
 export MAP_TILES_PROVIDER="${MAP_TILES_PROVIDER:-mock}"
+# E-mail: the mock keeps messages in the worker's memory, so development and the end-to-end tests send nothing.
+export EMAIL_PROVIDER="${EMAIL_PROVIDER:-mock}" EMAIL_FROM="${EMAIL_FROM:-no-reply@example.test}"

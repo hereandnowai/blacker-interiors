@@ -42,7 +42,17 @@ export {
   type CrmSettings,
   type RemindersRaised,
 } from "./sla.js";
-export { consumeQuota, type QuotaResult } from "./quota.js";
+export { consumePoolQuota, consumeQuota, type QuotaResult } from "./quota.js";
+export {
+  claimNotificationEmails,
+  EMAIL_MAX_AGE_HOURS,
+  EMAIL_MAX_ATTEMPTS,
+  finishNotificationEmail,
+  notificationPreferences,
+  saveNotificationPreferences,
+  type NotificationEmailJob,
+  type NotificationPreference,
+} from "./notification-email.js";
 export { findDuplicateLeads, mergeLeads, type DuplicateLead, type MergeResult } from "./duplicates.js";
 export {
   assignLead,

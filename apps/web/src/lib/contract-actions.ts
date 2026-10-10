@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { forbidden, notFound, redirect } from "next/navigation";
-import { rawApi } from "@/lib/api";
+import { UPLOAD_MAX_BYTES, UPLOAD_TYPES } from "@designos/config";
+import { rawApi, rawApiUpload } from "@/lib/api";
 
 const SLUG = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -285,4 +286,48 @@ export async function contractPdfState(input: {
   const documentId = text(input.documentId);
   if (!SLUG.test(slug) || !UUID.test(id) || !UUID.test(documentId)) return { ok: false, problem: "failed" };
   return pdfState(await rawApi<{ id: string }>(`/contracts/${id}/pdf/${documentId}`, slug), false);
+}
+
+/**
+ * Attaches the signed copy of a signed contract: a PDF, or a photograph of a page. The API reads what the file
+ * really is from its first bytes; here only what is obviously wrong is turned away before it is sent.
+ */
+export async function uploadSignedCopy(_previous: ContractState, formData: FormData): Promise<ContractState> {
+  const slug = read(formData, "slug");
+  const id = read(formData, "id");
+  if (!SLUG.test(slug) || !UUID.test(id)) notFound();
+  const page = `/t/${slug}/contracts/${id}`;
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "file_missing" };
+  if (file.size > UPLOAD_MAX_BYTES) return { error: "too_large" };
+  if (!(UPLOAD_TYPES as readonly string[]).includes(file.type)) return { error: "file_kind" };
+  const result = await rawApiUpload<{ id: string }>(`/contracts/${id}/signed-copies`, slug, {
+    bytes: Buffer.from(await file.arrayBuffer()),
+    contentType: file.type,
+    name: file.name,
+  });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
+  if (result.status === 403) forbidden();
+  if (result.status === 404) notFound();
+  if (result.status === 413) return { error: "too_large" };
+  if (result.status === 503) return { error: "storage_unavailable" };
+  if (result.status !== 201) return { error: codeOf(result.body) ?? "generic" };
+  revalidatePath(page);
+  redirect(page);
+}
+
+/** Removes a signed copy that was attached by mistake. */
+export async function removeSignedCopy(formData: FormData): Promise<void> {
+  const slug = read(formData, "slug");
+  const id = read(formData, "id");
+  const fileId = read(formData, "fileId");
+  if (!SLUG.test(slug) || !UUID.test(id) || !UUID.test(fileId)) notFound();
+  const page = `/t/${slug}/contracts/${id}`;
+  const result = await rawApi<{ id: string }>(`/contracts/${id}/signed-copies/${fileId}`, slug, {
+    method: "DELETE",
+  });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
+  if (result.status === 403) forbidden();
+  revalidatePath(page);
+  redirect(page);
 }

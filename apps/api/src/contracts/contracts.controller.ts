@@ -1,9 +1,12 @@
 import {
+  BadRequestException,
+  Body,
   ConflictException,
   Controller,
   Delete,
   ForbiddenException,
   Get,
+  Headers,
   HttpCode,
   Inject,
   NotFoundException,
@@ -17,6 +20,7 @@ import {
 } from "@nestjs/common";
 import { ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
 import {
+  ATTACHMENTS_MAX,
   cancelContractSchema,
   CONTRACT_ACTIONS,
   CONTRACT_STATUSES,
@@ -29,17 +33,24 @@ import {
   formatContractNumber,
   MERGE_FIELDS,
   mergeDocument,
+  safeFileName,
   signContractSchema,
+  sniffUploadType,
   updateContractSchema,
+  UPLOAD_TYPES,
   type ContractAction,
   type ContractDocumentContent,
   type Merged,
   type MergeValues,
 } from "@designos/config";
 import {
+  addAttachment,
+  attachmentKey,
   createContract,
+  deleteAttachment,
   deleteContract,
   deleteDocuments,
+  findAttachments,
   findContracts,
   findContractTemplates,
   findProjects,
@@ -51,6 +62,7 @@ import {
   nextContractSequence,
   requestDocument,
   updateContract,
+  type AttachmentRow,
   type ContractRow,
   type DocumentRow,
   type TenantTx,
@@ -59,7 +71,7 @@ import { INTL_TAG, LOCALES, type Locale } from "@designos/i18n/locales";
 import { formatMoney } from "@designos/i18n/money";
 import { amountInWords, wordsSystemFor } from "@designos/i18n/words";
 import type { ObjectStore } from "@designos/integrations-storage";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Response } from "express";
 import { z } from "zod";
 import { RequirePermissions } from "../auth/access.js";
@@ -78,8 +90,11 @@ import { contractDocumentInput, contractPdfFileName } from "./contract-pdf.js";
 
 const idParam = new ZodValidationPipe(z.uuid());
 
-/** The steps of a contract's life, plus changing and removing one that has not gone out. */
-const STEPS = [...CONTRACT_ACTIONS, "edit", "delete"] as const;
+/**
+ * The steps of a contract's life, plus changing and removing one that has not gone out, and attaching the signed
+ * copy to one that is signed.
+ */
+const STEPS = [...CONTRACT_ACTIONS, "edit", "delete", "attach"] as const;
 type Step = (typeof STEPS)[number];
 
 const contractSummary = z.object({
@@ -119,6 +134,18 @@ const contractView = contractSummary.extend({
   mergeFields: z.array(z.object({ name: z.enum(MERGE_FIELDS), value: z.string().nullable() })),
   /** What keeps the wording from going out: things written like a merge field that are none, and fields with nothing to give. */
   documentIssues: z.object({ unknown: z.array(z.string()), empty: z.array(z.enum(MERGE_FIELDS)) }),
+  /** The signed copies that were uploaded (a scan, or photographs of the pages), oldest first. */
+  signedCopies: z.array(
+    z.object({
+      id: z.uuid(),
+      fileName: z.string(),
+      contentType: z.enum(UPLOAD_TYPES),
+      bytes: z.number().int(),
+      sha256: z.string(),
+      uploadedAt: z.iso.datetime(),
+      uploadedBy: z.string().nullable(),
+    }),
+  ),
   /** What the caller may do to the contract, now. */
   actions: z.array(z.enum(STEPS)),
   /** Who moved the contract along and when; names as the workspace knows them. */
@@ -224,6 +251,7 @@ export class ContractsController {
     if (v.canApprove)
       steps.push(...CONTRACT_ACTIONS.filter((a) => CONTRACT_TRANSITIONS[a].from.includes(contract.status)));
     if (v.canWrite && contract.status === "draft") steps.push("delete");
+    if (v.canApprove && contract.status === "signed") steps.push("attach");
     return steps;
   }
 
@@ -285,11 +313,13 @@ export class ContractsController {
       select: { default_locale: true, region: true, timezone: true },
     });
     const wording = await this.merged(tx, contract);
+    const copies = await findAttachments(tx, { kind: "contract_signed_copy", entityId: contract.id });
     const people = [
       contract.createdBy,
       contract.sentBy,
       contract.signedRecordedBy,
       contract.cancelledBy,
+      ...copies.map((copy) => copy.createdBy),
     ].filter((id): id is string => id !== null);
     const names = new Map(
       people.length === 0
@@ -321,6 +351,15 @@ export class ContractsController {
         return { name, value: value === "" ? null : value };
       }),
       documentIssues: { unknown: wording.unknown, empty: wording.empty },
+      signedCopies: copies.map((copy) => ({
+        id: copy.id,
+        fileName: copy.fileName,
+        contentType: copy.contentType,
+        bytes: copy.bytes,
+        sha256: copy.sha256,
+        uploadedAt: copy.createdAt.toISOString(),
+        uploadedBy: name(copy.createdBy),
+      })),
       actions: this.steps(contract),
       history: {
         createdBy: name(contract.createdBy),
@@ -739,5 +778,153 @@ export class ContractsController {
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     return new StreamableFile(file.body);
+  }
+
+  /** The signed copy with this id, of this contract, if the caller can see the contract. */
+  private async signedCopy(tx: TenantTx, id: string, fileId: string): Promise<AttachmentRow> {
+    await this.contract(tx, id);
+    const [copy] = await findAttachments(tx, { kind: "contract_signed_copy", entityId: id, id: fileId });
+    if (!copy) throw new NotFoundException({ code: "not_found", message: "File not found" });
+    return copy;
+  }
+
+  /**
+   * Attaches the signed copy of a signed contract: a PDF, or a photograph of a page as JPEG or PNG. The file is
+   * the body of the request as it is; its name comes in the `X-File-Name` header (percent-encoded). What the file
+   * is, is read from its first bytes, not from its name or its content type. Kept with its SHA-256 and with who
+   * attached it and when: that row is the trail of a contract signed outside the app (PRD M9).
+   */
+  @RequirePermissions("contracts.approve")
+  // The audit event keeps the contract as it stands afterwards, with every file's name and checksum.
+  @AuditEntity({ type: "contract_signed_copy", captureResult: true })
+  @Post("contracts/:id/signed-copies")
+  @ApiZodResponse(201, contractView, "Created")
+  async attach(
+    @Param("id", idParam) id: string,
+    @Body() body: unknown,
+    @Headers("x-file-name") rawName: string | undefined,
+  ): Promise<ContractView> {
+    const v = this.viewer();
+    if (!Buffer.isBuffer(body) || body.length === 0)
+      throw new BadRequestException({
+        code: "file_missing",
+        message: "Send the file as the body of the request",
+      });
+    const type = sniffUploadType(body);
+    if (!type) {
+      throw new BadRequestException({
+        code: "file_kind",
+        message: "The file is not a PDF, a JPEG or a PNG",
+      });
+    }
+    let typed = "";
+    try {
+      typed = decodeURIComponent(rawName ?? "");
+    } catch {
+      typed = "";
+    }
+    const fileId = randomUUID();
+    const key = attachmentKey(v.tenantId, "contract_signed_copy", id, fileId, type);
+    const allowed = await this.tdb.run(async (tx) => {
+      const contract = await this.contract(tx, id);
+      if (contract.status !== "signed") {
+        throw new ConflictException({
+          code: "contract_not_signed",
+          message: "A signed copy is attached to a contract that is signed",
+        });
+      }
+      return (
+        (await findAttachments(tx, { kind: "contract_signed_copy", entityId: id })).length < ATTACHMENTS_MAX
+      );
+    });
+    const tooMany = (): ConflictException =>
+      new ConflictException({
+        code: "too_many_files",
+        message: `A contract carries at most ${String(ATTACHMENTS_MAX)} files`,
+      });
+    if (!allowed) throw tooMany();
+    // The file first, then the row that points at it: a row never points at nothing.
+    await this.storage.put(key, body, type).catch(() => {
+      throw new ServiceUnavailableException({
+        code: "storage_unavailable",
+        message: "The file cannot be kept right now. Please try again in a moment.",
+      });
+    });
+    try {
+      return await this.tdb.run(async (tx) => {
+        const added = await addAttachment(tx, {
+          id: fileId,
+          tenantId: v.tenantId,
+          userId: v.userId || null,
+          kind: "contract_signed_copy",
+          entityId: id,
+          fileName: safeFileName(typed, type),
+          contentType: type,
+          bytes: body.length,
+          sha256: createHash("sha256").update(body).digest("hex"),
+          objectKey: key,
+          max: ATTACHMENTS_MAX,
+        });
+        if (!added) throw tooMany();
+        return this.view(tx, await this.contract(tx, id));
+      });
+    } catch (err) {
+      await this.removeFiles([key]);
+      throw err;
+    }
+  }
+
+  /** A signed copy as it was attached, checked against the checksum that was recorded then. */
+  @RequirePermissions("contracts.read")
+  @Get("contracts/:id/signed-copies/:fileId/file")
+  @ApiProduces(...UPLOAD_TYPES)
+  @ApiResponse({ status: 200, description: "The file" })
+  async signedCopyFile(
+    @Param("id", idParam) id: string,
+    @Param("fileId", idParam) fileId: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const copy = await this.tdb.run((tx) => this.signedCopy(tx, id, fileId));
+    const file = await this.storage.get(copy.objectKey).catch(() => {
+      throw new ServiceUnavailableException({
+        code: "storage_unavailable",
+        message: "The file cannot be read right now. Please try again in a moment.",
+      });
+    });
+    // Evidence is never quietly replaced: a file that is gone or changed is reported, and its row stays.
+    if (!file || createHash("sha256").update(file.body).digest("hex") !== copy.sha256)
+      throw new ConflictException({
+        code: "file_damaged",
+        message: "The stored file is missing or has changed",
+      });
+    res.setHeader("Content-Type", copy.contentType);
+    // The name is plain text by now; the encoded form carries letters outside ASCII.
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${copy.fileName.replace(/[^\x20-\x7e]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(copy.fileName)}`,
+    );
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return new StreamableFile(file.body);
+  }
+
+  /** Removes a signed copy that was attached by mistake. The audit log keeps that it was there. */
+  @RequirePermissions("contracts.approve")
+  // The audit event keeps the contract as it stands afterwards, with every file's name and checksum.
+  @AuditEntity({ type: "contract_signed_copy", captureResult: true })
+  @Delete("contracts/:id/signed-copies/:fileId")
+  @HttpCode(200)
+  @ApiZodResponse(200, contractView)
+  async detach(
+    @Param("id", idParam) id: string,
+    @Param("fileId", idParam) fileId: string,
+  ): Promise<ContractView> {
+    const { view, stale } = await this.tdb.run(async (tx) => {
+      await this.signedCopy(tx, id, fileId);
+      const stale = await deleteAttachment(tx, { kind: "contract_signed_copy", entityId: id, id: fileId });
+      return { view: await this.view(tx, await this.contract(tx, id)), stale };
+    });
+    if (stale) await this.removeFiles([stale]);
+    return view;
   }
 }

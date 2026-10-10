@@ -38,6 +38,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
       });
       return;
     }
+    // The body parser refuses a request before any route sees it (too large, or JSON that is not JSON). That is the
+    // sender's mistake, not a fault of ours: it gets its own status, and is not reported as an error.
+    const refused = bodyRefusal(exception);
+    if (refused) {
+      res.status(refused.status).json({ error: { ...refused.body, requestId } });
+      return;
+    }
     this.log.error({ err: exception, requestId }, "Unhandled exception");
     captureError(exception, {
       ...(requestId ? { requestId } : {}),
@@ -47,6 +54,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
       .status(HttpStatus.INTERNAL_SERVER_ERROR)
       .json({ error: { code: "internal_error", message: "Internal server error", requestId } });
   }
+}
+
+/** What the body parser's refusal becomes; null for anything else. */
+function bodyRefusal(exception: unknown): { status: number; body: { code: string; message: string } } | null {
+  if (typeof exception !== "object" || exception === null) return null;
+  const { type, status } = exception as { type?: unknown; status?: unknown };
+  if (type === "entity.too.large" && status === 413)
+    return { status: 413, body: { code: "too_large", message: "The request is larger than is taken" } };
+  if (type === "entity.parse.failed" && status === 400)
+    return { status: 400, body: { code: "bad_request", message: "The request body could not be read" } };
+  return null;
 }
 
 function defaultCode(status: number): string {

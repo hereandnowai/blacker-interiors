@@ -249,6 +249,12 @@ export const FIXTURES: Record<string, Builder> = {
       t,
       `Clause ${tag}`,
     ]),
+  attachments: (ctx, t, tag) =>
+    one(
+      ctx,
+      "INSERT INTO app.attachments(tenant_id,kind,entity_id,file_name,content_type,bytes,sha256,object_key) VALUES ($1,'contract_signed_copy',gen_random_uuid(),'signed.pdf','application/pdf',10,repeat('c',64),$2)",
+      [t, `tenants/${t}/contract_signed_copy/${tag}.pdf`],
+    ),
   documents: (ctx, t) =>
     one(
       ctx,

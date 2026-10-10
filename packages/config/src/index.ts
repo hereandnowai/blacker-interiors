@@ -210,3 +210,14 @@ export {
   type MergeField,
   type MergeValues,
 } from "./contract-document.js";
+export {
+  ATTACHMENT_KINDS,
+  ATTACHMENTS_MAX,
+  safeFileName,
+  sniffUploadType,
+  UPLOAD_EXTENSION,
+  UPLOAD_MAX_BYTES,
+  UPLOAD_TYPES,
+  type AttachmentKind,
+  type UploadType,
+} from "./attachments.js";

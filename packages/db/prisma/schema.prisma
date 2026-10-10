@@ -43,6 +43,29 @@ model activities {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model attachments {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id    String   @db.Uuid
+  kind         String
+  entity_id    String   @db.Uuid
+  file_name    String
+  content_type String
+  bytes        Int
+  sha256       String
+  object_key   String
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+  created_by   String?  @db.Uuid
+  tenants      tenants  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, object_key])
+  @@index([tenant_id, kind, entity_id, created_at], map: "attachments_entity_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model audit_events {
   id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id     String   @db.Uuid
@@ -1045,6 +1068,7 @@ model tenants {
   updated_at                       DateTime                   @default(now()) @db.Timestamptz(6)
   created_by                       String?                    @db.Uuid
   activities                       activities[]
+  attachments                      attachments[]
   audit_events                     audit_events[]
   catalog_items                    catalog_items[]
   clients                          clients[]

@@ -20,8 +20,9 @@ const config: NextConfig = {
     "@designos/ui",
     "@designos/config",
   ],
-  // A CSV import is sent through a server action; the file may be 1 MB, which is the default limit for the whole request.
-  experimental: { authInterrupts: true, serverActions: { bodySizeLimit: "2mb" } },
+  // Files are sent through server actions: a CSV import of 1 MB, and the signed copy of a contract of up to 10 MB
+  // (`UPLOAD_MAX_BYTES`), with room for the rest of the form around it.
+  experimental: { authInterrupts: true, serverActions: { bodySizeLimit: "12mb" } },
   // Shared workspace packages are plain TypeScript with NodeNext-style `.js` import specifiers. Webpack maps them to the
   // `.ts` sources; Turbopack has no equivalent yet, so the app builds with webpack (`next dev --webpack`).
   webpack(webpackConfig: { resolve: { extensionAlias?: Record<string, string[]> } }) {

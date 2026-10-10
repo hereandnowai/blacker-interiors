@@ -90,6 +90,7 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
 | P4-Q12 | Reminders. | Staff are told (in the app, and by e-mail or push by their own choices) three days before an invoice is due, on the day, and every seven days after. Nothing is sent to the client automatically in Phase 4. |
 | P4-Q13 | Can a signed contract be cancelled? | No. A contract can be cancelled (with a reason) until it is signed; after that its value changes through a change order, and what was invoiced is taken back with credit notes. A cancelled contract stays on record, and its quote can get a new one. |
 | P4-Q14 | The wording of your contracts. | Blacker starts with a short sample ("Interior works agreement (sample wording)": parties, scope as in the quote, price, payment, changes). **It is a place to start, not legal advice and not your terms.** Please replace it with wording your lawyer agrees, under Settings, Contract templates. Other workspaces start without a template. |
+| P4-Q15 | Which files may be attached as a signed copy, and how large? | A PDF, or a photograph as JPEG or PNG; at most 10 MB each; at most 10 files on a contract. Only someone who may send contracts out attaches or removes one. |
 
 ## 6. What I need from you during the phase
 
@@ -158,4 +159,14 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   language is the same file; a damaged file is made again; a cancelled contract is not printed; a removed draft
   takes its files with it. The contract page has a "Download PDF" panel. The printed page was looked at in English
   and Arabic. S3 is complete.
+- 2026-10-10, S4 part 1, signed outside the app (done in code): a signed contract carries its **signed copy**: a
+  PDF or photographs of the pages, attached by someone who may send contracts out. A file is what its first bytes
+  say it is, whatever its name or the browser claims; its name is cleaned; it is kept in the object store with its
+  SHA-256, who attached it and when (`app.attachments`, migration `0030`, which payment proofs will use too), and
+  the audit event keeps the contract with its files' checksums. A copy is always downloaded, never shown in the
+  page; one that has changed in the store is reported, not handed out. The page carries the PRD's note: signatures
+  recorded here are simple signatures, and a contract that needs Aadhaar eSign or a qualified signature is signed
+  outside the app. Found on the way: a request body over the limit, or JSON that is not JSON, answered "500";
+  both now answer as the sender's mistake (413 and 400) and are no longer reported as errors. This part meets exit
+  criterion 4's first half (signed with the signing service switched off). New question P4-Q15.
 

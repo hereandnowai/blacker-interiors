@@ -251,6 +251,36 @@ test("an accepted quote becomes a contract, which is sent and signed", async ({ 
   await expect(history).toContainText(/Signed by Sangeetha R on .+\. Recorded by .+\./);
   await expect(next).toHaveCount(0);
   await expect(summaries).toHaveCount(0);
+
+  // The signed copy: attached, listed with who attached it, and handed back exactly as it was.
+  const copy = page.getByRole("region", { name: "Signed copy" });
+  await expect(copy).toContainText("No signed copy has been attached yet.");
+  await expect(copy).toContainText("Aadhaar eSign or a qualified signature is signed outside this app");
+  const scan = Buffer.from("%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n");
+  await copy
+    .getByLabel("File", { exact: true })
+    .setInputFiles({ name: "Signed contract.pdf", mimeType: "application/pdf", buffer: scan });
+  await copy.getByRole("button", { name: "Attach the signed copy" }).click();
+  const attached = copy.getByRole("listitem");
+  await expect(attached).toHaveCount(1);
+  await expect(attached).toContainText("Signed contract.pdf");
+  await expect(attached).toContainText(/Attached by .+ on .+\./);
+  const saving = page.waitForEvent("download");
+  await attached.getByRole("link", { name: "Signed contract.pdf" }).click();
+  const saved = await saving;
+  expect(saved.suggestedFilename()).toBe("Signed contract.pdf");
+  const parts: Buffer[] = [];
+  for await (const part of await saved.createReadStream()) parts.push(part as Buffer);
+  expect(Buffer.compare(Buffer.concat(parts), scan)).toBe(0);
+  // What is called a PDF but is none is refused.
+  await copy.getByLabel("File", { exact: true }).setInputFiles({
+    name: "notes.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("<html>no</html>"),
+  });
+  await copy.getByRole("button", { name: "Attach the signed copy" }).click();
+  await expect(copy.getByRole("alert")).toContainText("The file is not a PDF, a JPEG or a PNG.");
+  await expect(attached).toHaveCount(1);
   await expectNoA11yViolations(page, "signed contract (en)");
 
   // The project lists it; the quote points to it and can no longer be deleted.

@@ -6,7 +6,7 @@
 export const CONTRACT_STATUSES = ["draft", "sent", "signed", "cancelled"] as const;
 export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
 
-export const CONTRACT_STEPS = ["send", "sign", "cancel", "edit", "delete"] as const;
+export const CONTRACT_STEPS = ["send", "sign", "cancel", "edit", "delete", "attach"] as const;
 export type ContractStep = (typeof CONTRACT_STEPS)[number];
 
 /** A contract in a list (`GET /projects/:id/contracts`). */
@@ -71,6 +71,16 @@ export interface Contract extends ContractSummary {
   /** Every merge field with what it gives for this contract; null when it has nothing to give yet. */
   mergeFields: { name: string; value: string | null }[];
   documentIssues: { unknown: string[]; empty: string[] };
+  /** The signed copies that were uploaded (a scan, or photographs of the pages), oldest first. */
+  signedCopies: {
+    id: string;
+    fileName: string;
+    contentType: string;
+    bytes: number;
+    sha256: string;
+    uploadedAt: string;
+    uploadedBy: string | null;
+  }[];
   /** What the person may do to the contract now. */
   actions: ContractStep[];
   history: {

@@ -57,9 +57,11 @@ function requestJson(
   url: URL,
   headers: Record<string, string>,
   payload?: unknown,
+  /** A file sent as it is, in place of a JSON payload; the answer is JSON all the same. */
+  file?: { bytes: Buffer; contentType: string },
 ): Promise<{ status: number; body: unknown }> {
   const send = url.protocol === "https:" ? httpsRequest : httpRequest;
-  const data = payload === undefined ? undefined : JSON.stringify(payload);
+  const data = file ? file.bytes : payload === undefined ? undefined : JSON.stringify(payload);
   return new Promise((resolve, reject) => {
     const req = send(
       url,
@@ -68,11 +70,12 @@ function requestJson(
         headers: data
           ? {
               ...headers,
-              "Content-Type": "application/json",
+              "Content-Type": file ? file.contentType : "application/json",
               "Content-Length": String(Buffer.byteLength(data)),
             }
           : headers,
-        timeout: 10_000,
+        // A file of some megabytes takes longer to hand over than a form.
+        timeout: file ? 60_000 : 10_000,
       },
       (res) => {
         const chunks: Buffer[] = [];
@@ -114,6 +117,37 @@ export async function rawApi<T>(
       new URL(`${prefix}${path}`, e.API_INTERNAL_URL),
       { Authorization: `Bearer ${token}`, Host: e.platformHost, Accept: "application/json" },
       init?.body,
+    );
+    return { status: res.status, body: res.body as RawResult<T>["body"] };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Sends a file to the API as the body of the request, as the signed-in user. The name travels in a header
+ * (percent-encoded, so that any language survives it). Like `rawApi`, it never redirects or throws.
+ */
+export async function rawApiUpload<T>(
+  path: string,
+  tenant: string,
+  file: { bytes: Buffer; contentType: string; name: string },
+): Promise<RawResult<T> | null> {
+  const token = await accessToken();
+  if (!token) return null;
+  const e = env();
+  try {
+    const res = await requestJson(
+      "POST",
+      new URL(`/t/${encodeURIComponent(tenant)}${path}`, e.API_INTERNAL_URL),
+      {
+        Authorization: `Bearer ${token}`,
+        Host: e.platformHost,
+        Accept: "application/json",
+        "X-File-Name": encodeURIComponent(file.name),
+      },
+      undefined,
+      { bytes: file.bytes, contentType: file.contentType },
     );
     return { status: res.status, body: res.body as RawResult<T>["body"] };
   } catch {

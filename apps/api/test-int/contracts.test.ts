@@ -194,7 +194,9 @@ describe("a contract", () => {
       .expect(200);
     expect(signed.body).toMatchObject({
       status: "signed",
-      actions: [],
+      // Nothing is left to do but to attach the signed copy.
+      actions: ["attach"],
+      signedCopies: [],
       history: { signedByName: "Sangeetha R", signedRecordedBy: "Mani Manager" },
     });
     expect(Date.now() - new Date(signed.body.signedAt as string).getTime()).toBeLessThan(60_000);

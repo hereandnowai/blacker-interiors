@@ -55,6 +55,13 @@ export {
   type StoredLine,
   type StoredSection,
 } from "./quotes.js";
+export {
+  addAttachment,
+  attachmentKey,
+  deleteAttachment,
+  findAttachments,
+  type AttachmentRow,
+} from "./attachments.js";
 export { nextCounter } from "./counters.js";
 export {
   deleteDocuments,

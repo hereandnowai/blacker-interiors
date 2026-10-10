@@ -21,10 +21,12 @@ import { apiFetch } from "@/lib/api";
 import {
   cancelContract,
   deleteContract,
+  removeSignedCopy,
   saveContract,
   saveContractWording,
   sendContract,
   signContract,
+  uploadSignedCopy,
   type WordingResult,
 } from "@/lib/contract-actions";
 import {
@@ -75,11 +77,30 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
   const on = (iso: string | null): string => (iso ? when.format(new Date(iso)) : "");
   const by = (name: string | null): string => name ?? t("history.someone");
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: contract.timezone }).format(new Date());
+  /** "412 kB", "2.3 MB": a file's size as people read it. */
+  const size = (bytes: number): string =>
+    bytes < 1_000_000
+      ? new Intl.NumberFormat(INTL_TAG[locale], {
+          style: "unit",
+          unit: "kilobyte",
+          maximumFractionDigits: 0,
+        }).format(Math.max(1, Math.round(bytes / 1000)))
+      : new Intl.NumberFormat(INTL_TAG[locale], {
+          style: "unit",
+          unit: "megabyte",
+          maximumFractionDigits: 1,
+        }).format(bytes / 1_000_000);
   const h = contract.history;
   const can = (step: Contract["actions"][number]): boolean => contract.actions.includes(step);
   const messages: Record<string, string> = {};
   for (const key of [
     "contract_wrong_state",
+    "contract_not_signed",
+    "file_missing",
+    "file_kind",
+    "too_large",
+    "too_many_files",
+    "storage_unavailable",
     "document_fields_unfilled",
     "signed_in_future",
     "signed_by",
@@ -262,6 +283,80 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
             ))}
           </ul>
         </Card>
+
+        {contract.status === "signed" ? (
+          <Card aria-labelledby="contract-signed-copy" className="max-w-3xl">
+            <h2 id="contract-signed-copy" className="mb-2 text-lg font-bold text-ink">
+              {t("signedCopy.title")}
+            </h2>
+            <p className="text-ink-soft">{t("signedCopy.intro")}</p>
+            {contract.signedCopies.length === 0 ? (
+              <p className="mt-3 text-muted">{t("signedCopy.none")}</p>
+            ) : (
+              <ul className="mt-3 flex flex-col">
+                {contract.signedCopies.map((copy) => (
+                  <li
+                    key={copy.id}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line py-3 first:border-t-0"
+                  >
+                    <a
+                      href={`/t/${slug}/contracts/${contract.id}/signed-copies/${copy.id}`}
+                      className={`rounded font-semibold text-ink underline underline-offset-4 ${focusRing}`}
+                    >
+                      <bdi>{copy.fileName}</bdi>
+                    </a>
+                    <span className="text-sm text-muted">{size(copy.bytes)}</span>
+                    <span className="basis-full text-sm text-muted">
+                      {t("signedCopy.by", { name: by(copy.uploadedBy), date: on(copy.uploadedAt) })}
+                    </span>
+                    {can("attach") ? (
+                      <details className="basis-full text-sm">
+                        <summary
+                          aria-label={t("signedCopy.removeLabel", { name: copy.fileName })}
+                          className={`cursor-pointer rounded font-semibold text-bad ${focusRing}`}
+                        >
+                          {t("signedCopy.remove")}
+                        </summary>
+                        <p className="mt-2 text-ink-soft">{t("signedCopy.removeConfirm")}</p>
+                        <form action={removeSignedCopy} className="mt-2">
+                          {hidden}
+                          <input type="hidden" name="fileId" value={copy.id} />
+                          <button type="submit" className={buttonClass("secondary", "border-bad text-bad")}>
+                            {t("signedCopy.removeYes")}
+                          </button>
+                        </form>
+                      </details>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {can("attach") ? (
+              <ActionForm
+                // Empty again once the file is attached.
+                key={contract.signedCopies.length}
+                action={uploadSignedCopy}
+                messages={messages}
+                className="mt-4 flex flex-wrap items-end gap-3"
+              >
+                {hidden}
+                <Field label={t("signedCopy.file")} htmlFor="contract-signed-copy-file">
+                  <input
+                    id="contract-signed-copy-file"
+                    name="file"
+                    type="file"
+                    required
+                    accept="application/pdf,image/jpeg,image/png"
+                    className={`${inputClass} py-2`}
+                  />
+                </Field>
+                <button type="submit" className={buttonClass("secondary")}>
+                  {t("signedCopy.attach")}
+                </button>
+              </ActionForm>
+            ) : null}
+          </Card>
+        ) : null}
 
         {contract.status === "cancelled" ? null : (
           <div className="max-w-3xl">

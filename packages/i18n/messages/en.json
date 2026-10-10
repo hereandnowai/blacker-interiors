@@ -3843,7 +3843,63 @@
       "editNote": "Changing a plan that was checked makes it a draft again.",
       "remove": "Remove the plan",
       "removeNote": "The plan and its rooms are removed. This cannot be undone.",
-      "removeYes": "Yes, remove the plan"
+      "removeYes": "Yes, remove the plan",
+      "edit": "Open the editor",
+      "editIntro": "Draw rooms, move them and set their sizes on a drawing."
     }
+  },
+  "planEditor": {
+    "title": "Draw the plan",
+    "intro": "{name}: draw rooms, move them and set their sizes. Nothing is kept until you save.",
+    "notAPlan": "This plan cannot be opened in the editor.",
+    "listNote": "This plan was typed as a list. Once you change it here it is a drawn plan, and the list is no longer typed again.",
+    "drawing": "The drawing",
+    "tools": {
+      "title": "What the hand does on the drawing",
+      "select": "Move and reshape",
+      "room": "Draw a room",
+      "selectHint": "Pick a room up to move it. A room that is picked shows its corners: drag one to reshape it.",
+      "roomHint": "Press where a corner of the room is, and drag to the corner across from it."
+    },
+    "undo": "Undo",
+    "redo": "Redo",
+    "zoomIn": "Larger",
+    "zoomOut": "Smaller",
+    "fit": "Show all of it",
+    "canvas": "The plan as it is drawn. Everything that can be done on it can also be done in the list of rooms below.",
+    "newRoom": "Room {n}",
+    "rooms": {
+      "title": "Rooms",
+      "hint": "A size is typed as on a drawing (10'6\"), with its unit (3.2 m), or as a bare number in {unit}. Press Enter or leave the field to take it.",
+      "none": "No room yet. Draw one, or add one here.",
+      "fields": {
+        "name": "Room {n}: name",
+        "type": "Room {n}: kind of room",
+        "width": "Room {n}: width",
+        "length": "Room {n}: length",
+        "x": "Room {n}: from the left",
+        "y": "Room {n}: from the top"
+      },
+      "freeShape": "{count, plural, other {# corners}}: reshape it on the drawing",
+      "remove": "Remove",
+      "removeNamed": "Remove {name}",
+      "add": "Add a room",
+      "total": "{count, plural, =0 {No rooms} one {# room} other {# rooms}}: {area} {unit}"
+    },
+    "problems": {
+      "title": "This cannot be kept yet:",
+      "room_shape": "{name}: its outline crosses itself or has no area",
+      "other": "{name}: it does not fit the plan"
+    },
+    "errors": {
+      "generic": "That did not work. Please try again.",
+      "name": "Give the plan a name.",
+      "plan_invalid": "The plan cannot be kept as it is drawn. Put right what is listed above the name, and save again.",
+      "plan_not_a_plan": "The drawing could not be read. Load the page again.",
+      "plan_other_id": "This drawing belongs to another plan. Load the page again.",
+      "too_large": "The drawing is too large to keep."
+    },
+    "save": "Save the drawing",
+    "back": "Back to the plan without saving"
   }
 }

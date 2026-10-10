@@ -103,3 +103,28 @@ export function um2OfMm2Text(text: string): bigint {
   if (!found) throw new RangeError("not an area in square millimetres");
   return BigInt(found[1] ?? "0") * 1_000_000n + BigInt((found[2] ?? "").padEnd(6, "0"));
 }
+
+/** A number with at most so many decimals, without zeros at its end: 3.2, 10, 0.125. */
+function trimmed(value: number, decimals: number): string {
+  return value.toFixed(decimals).replace(/\.?0+$/, "");
+}
+
+/**
+ * A length as a person reads and types it, in the workspace's own unit: feet and inches to a tenth of an inch
+ * (10'6", 9'4.5"), metres to the millimetre (3.2 m), centimetres to a tenth (320 cm), whole millimetres
+ * (3200 mm), inches to a tenth (126"). What it gives, `parseLength` reads again.
+ */
+export function lengthText(um: number, unit: LengthUnit): string {
+  if (!Number.isFinite(um) || um < 0) throw new RangeError("a length is not negative");
+  if (unit === "ft") {
+    const tenths = Math.round(um / (UM_PER_INCH / 10));
+    const feet = Math.floor(tenths / 120);
+    return `${String(feet)}'${trimmed((tenths - feet * 120) / 10, 1)}"`;
+  }
+  if (unit === "in") return `${trimmed(Math.round(um / (UM_PER_INCH / 10)) / 10, 1)}"`;
+  // Rounded as whole millimetres first: a half is then rounded up, as a person would.
+  const mm = Math.round(um / UM_PER_MM);
+  if (unit === "m") return `${trimmed(mm / 1000, 3)} m`;
+  if (unit === "cm") return `${trimmed(mm / 10, 1)} cm`;
+  return `${String(mm)} mm`;
+}

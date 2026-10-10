@@ -195,3 +195,15 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   `plans.write`, `plans.verify`. No new dependency, no AI. Not in this part: uploading a PDF, a picture or a
   DXF (part 2, with the worker and two libraries); openings as rows (they stay in the document: nothing asks for
   them as rows) and a separate `assets` table (uploads will use the attachments that exist).
+- 2026-10-10, S4 part 1, the 2D editor (done in code): on a plan's page, **Open the editor**. The plan is on a
+  canvas (Konva 10.7.0 with react-konva 19.3.0, MIT, recorded in `docs/dependencies.md`): **Draw a room** by
+  dragging from one corner to the one across; pick a room up to move it; drag a corner of the room that is
+  picked to reshape it; larger, smaller, show all, undo and redo. Under the canvas, the list of rooms does the
+  same from the keyboard: add a room, name it, say what kind it is, and type its width, its length and where it
+  stands, as the drawing states them or in the workspace's unit. Areas follow as the hand draws (the same
+  functions the server uses), and what cannot be kept is said before saving. The walls follow the rooms: one
+  along every side, under an id that says whose it is, so that a door will stay in its wall when its room moves
+  (`packages/floorplan/src/edit.ts`). **Save the drawing** hands the whole plan to the server, which checks it
+  again; a plan that was typed as a list becomes a drawn plan when it is changed here. Not in this part: doors
+  and windows on the canvas, a picture under the plan to trace over, and setting the scale from a known length
+  (the functions for the last are written and tested: `calibratePlan`).

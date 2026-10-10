@@ -86,3 +86,35 @@ export async function planStep(_previous: PlanFormState, formData: FormData): Pr
   revalidatePath(base);
   redirect(step === "delete" ? `${base}?plan=removed` : page);
 }
+
+/** A drawing is a few hundred kilobytes at most; beyond this it is not a plan a person drew. */
+const DRAWING_MAX_CHARS = 2_000_000;
+
+/** Keeps the plan as the editor has it. The API checks it against the schema and by what can be drawn. */
+export async function savePlanDrawing(_previous: PlanFormState, formData: FormData): Promise<PlanFormState> {
+  const { slug, base } = place(formData);
+  const planId = read(formData, "planId");
+  if (!UUID.test(planId)) notFound();
+  const name = read(formData, "name").slice(0, 120);
+  if (name === "") return { error: "name" };
+  const raw = formData.get("data");
+  if (typeof raw !== "string" || raw.length > DRAWING_MAX_CHARS) return { error: "too_large" };
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return { error: "plan_not_a_plan" };
+  }
+  const page = `${base}/plans/${planId}`;
+  const result = await rawApi<unknown>(`/floor-plans/${planId}`, slug, {
+    method: "PUT",
+    body: { name, data },
+  });
+  if (!result || result.status === 401)
+    redirect(`/auth/login?returnTo=${encodeURIComponent(`${page}/edit`)}`);
+  if (result.status === 403) forbidden();
+  if (result.status === 404) notFound();
+  if (result.status !== 200) return { error: (result.body as Refusal).error?.code ?? "generic" };
+  revalidatePath(base);
+  redirect(`${page}?saved=1`);
+}

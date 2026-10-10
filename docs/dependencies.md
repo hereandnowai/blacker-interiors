@@ -159,7 +159,7 @@ Build scripts: `esbuild`, `lefthook`, `prisma`, `@prisma/engines`, `msgpackr-ext
 | BullMQ, ioredis | MIT | Yes | |
 | Playwright (Chromium) | Apache-2.0 (Chromium BSD-3) | Yes | |
 | sharp (libvips) | Apache-2.0 (libvips LGPL-3.0, dynamically linked) | Yes | |
-| Konva, react-konva | MIT | Yes | |
+| Konva 10.7.0, react-konva 19.3.0 | MIT | Yes | the 2D plan editor (`apps/web`, in the browser only; added in Phase 3 S4) |
 | Three.js, `@react-three/fiber`, `@react-three/drei` | MIT | Yes | |
 | dxf-parser | MIT | Yes | |
 | pdfjs-dist (floor plan PDF rasterising) | Apache-2.0 | Yes | |

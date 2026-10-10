@@ -154,3 +154,91 @@ test("the UAE workspace types a plan in metres and reads it in square metres", a
   await page.getByRole("button", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
+
+/**
+ * The 2D editor (Phase 3 S4). A blank plan is drawn: a room is added and sized from the keyboard, another is
+ * drawn with the mouse, and the drawing is saved. The plan's page then shows the rooms with their areas.
+ */
+test("the owner draws a blank plan in the editor, from the keyboard and with the mouse", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(150_000);
+  const NAME = `Drawn flat ${RUN}-${String(testInfo.retry)}`;
+  await signIn(page, USERS.admin);
+  await page.waitForURL(/\/t\/blacker$/);
+  await page.goto("/t/blacker/clients/new");
+  await page.getByLabel("Name", { exact: true }).fill(`${NAME} client`);
+  await page.getByLabel("Phone").fill(`87${RUN}3${String(testInfo.retry)}`);
+  await page.getByRole("button", { name: "Save client" }).click();
+  await page.getByRole("region", { name: "Projects" }).getByRole("link", { name: "Add a project" }).click();
+  await page.getByLabel("Project name").fill(`${NAME} project`);
+  await page.getByRole("button", { name: "Save project" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `${NAME} project` })).toBeVisible();
+  await page
+    .getByRole("region", { name: "Floor plans" })
+    .getByRole("link", { name: "Add a floor plan" })
+    .click();
+  await page.getByLabel("Name of the plan").fill("Traced flat");
+  await page.getByRole("button", { name: "Save the plan" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Traced flat" })).toBeVisible();
+  await page
+    .getByRole("region", { name: "What next" })
+    .getByRole("link", { name: "Open the editor" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "Draw the plan" })).toBeVisible();
+
+  const canvas = page.getByTestId("plan-canvas");
+  await expect(canvas.locator("canvas").first()).toBeVisible();
+  await expect(canvas).toHaveAttribute("data-rooms", "0");
+  const total = page.getByRole("region", { name: "Rooms" }).getByRole("status");
+  await expect(total).toHaveText("No rooms: 0.00 sq.ft");
+
+  // From the keyboard: a room is added, named, and given its size as the drawing states it.
+  await page.getByRole("button", { name: "Add a room" }).click();
+  await expect(canvas).toHaveAttribute("data-rooms", "1");
+  await page.getByLabel("Room 1: name", { exact: true }).fill("Hall");
+  await page.getByLabel("Room 1: kind of room", { exact: true }).selectOption({ label: "Living room" });
+  const width = page.getByLabel("Room 1: width", { exact: true });
+  await width.fill("twelve");
+  await width.press("Enter");
+  await expect(width).toHaveAttribute("aria-invalid", "true");
+  await width.fill(`12'`);
+  await width.press("Enter");
+  await expect(width).toHaveValue(`12'0"`);
+  await page.getByLabel("Room 1: length", { exact: true }).fill("10");
+  await page.getByLabel("Room 1: length", { exact: true }).press("Enter");
+  await expect(total).toHaveText("1 room: 120.00 sq.ft");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(total).not.toHaveText("1 room: 120.00 sq.ft");
+  await page.getByRole("button", { name: "Redo" }).click();
+  await expect(total).toHaveText("1 room: 120.00 sq.ft");
+
+  // With the mouse: a second room is drawn in the empty part of the canvas, to the right of the first.
+  await page.getByRole("button", { name: "Show all of it" }).click();
+  await page.getByRole("button", { name: "Smaller" }).click();
+  await page.getByRole("button", { name: "Draw a room" }).click();
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("the canvas is not on the page");
+  await page.mouse.move(box.x + box.width * 0.86, box.y + box.height * 0.3);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.97, box.y + box.height * 0.6, { steps: 5 });
+  await page.mouse.up();
+  await expect(canvas).toHaveAttribute("data-rooms", "2");
+  await expect(page.getByLabel("Room 2: name", { exact: true })).toHaveValue("Room 2");
+  await expect(page.getByRole("button", { name: "Move and reshape" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expectNoA11yViolations(page, "plan editor (en)");
+
+  await page.getByRole("button", { name: "Save the drawing" }).click();
+  await page.waitForURL(/\/plans\/[0-9a-f-]{36}\?saved=1$/);
+  await expect(page.getByText("The plan is saved.")).toBeVisible();
+  await expect(page.getByText("Drawn", { exact: true })).toBeVisible();
+  const rooms = page.getByRole("table", { name: "The rooms of the plan with their areas" });
+  await expect(rooms.getByRole("row").filter({ hasText: "Hall" })).toContainText("120.00");
+  await expect(rooms.getByRole("row").filter({ hasText: "Hall" })).toContainText("Not stated");
+  await expect(rooms.getByRole("row").filter({ hasText: "Room 2" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /^The plan drawn to scale: 2 rooms/ })).toBeVisible();
+});

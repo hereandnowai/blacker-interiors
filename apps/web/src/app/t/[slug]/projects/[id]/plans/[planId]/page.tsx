@@ -131,7 +131,7 @@ export default async function PlanPage({
           </Card>
         ) : null}
 
-        {can("verify") || can("unverify") || can("edit_rooms") || can("delete") ? (
+        {can("verify") || can("unverify") || can("edit") || can("delete") ? (
           <Card aria-labelledby="plan-steps" className="flex flex-col gap-4">
             <h2 id="plan-steps" className="text-lg font-bold text-ink">
               {t("steps.title")}
@@ -149,6 +149,16 @@ export default async function PlanPage({
                   </button>
                 </div>
               </ActionForm>
+            ) : null}
+            {can("edit") ? (
+              <div className="flex flex-col gap-2">
+                <p className="max-w-3xl text-ink-soft">{t("steps.editIntro")}</p>
+                <div>
+                  <Link href={`${page}/edit`} className={buttonClass("secondary")}>
+                    {t("steps.edit")}
+                  </Link>
+                </div>
+              </div>
             ) : null}
             {can("edit_rooms") ? (
               <details className="rounded-xl border border-line bg-surface p-4">

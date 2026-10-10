@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   areaIn,
+  lengthText,
   mm2Text,
   mmText,
   parseLength,
@@ -165,5 +166,33 @@ describe("a typed room list", () => {
       { index: 4, field: "width", code: "not_a_length" },
       { index: 5, field: "width", code: "not_a_length" },
     ]);
+  });
+});
+
+describe("a length as a person reads it", () => {
+  it("is written in the workspace's own unit, and reads back as the same length", () => {
+    expect(lengthText(3_048_000, "ft")).toBe(`10'0"`);
+    expect(lengthText(2_857_500, "ft")).toBe(`9'4.5"`);
+    expect(lengthText(3_200_400, "ft")).toBe(`10'6"`);
+    // Just under a foot rounds up to the next foot, not to twelve inches.
+    expect(lengthText(3_047_999, "ft")).toBe(`10'0"`);
+    expect(lengthText(0, "ft")).toBe(`0'0"`);
+    expect(lengthText(3_200_400, "in")).toBe(`126"`);
+    expect(lengthText(3_200_000, "m")).toBe("3.2 m");
+    expect(lengthText(3_000_000, "m")).toBe("3 m");
+    expect(lengthText(2_857_500, "m")).toBe("2.858 m");
+    expect(lengthText(3_205_000, "cm")).toBe("320.5 cm");
+    expect(lengthText(3_200_400, "mm")).toBe("3200 mm");
+    for (const [um, unit] of [
+      [3_048_000, "ft"],
+      [2_857_500, "ft"],
+      [3_200_000, "m"],
+      [3_205_000, "cm"],
+      [3_200_000, "mm"],
+      [3_200_400, "in"],
+    ] as const)
+      expect(parseLength(lengthText(um, unit)), `${String(um)} ${unit}`).toBe(um);
+    expect(() => lengthText(-1, "m")).toThrow(RangeError);
+    expect(() => lengthText(Number.NaN, "m")).toThrow(RangeError);
   });
 });

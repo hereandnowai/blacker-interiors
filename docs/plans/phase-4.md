@@ -91,6 +91,7 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
 | P4-Q13 | Can a signed contract be cancelled? | No. A contract can be cancelled (with a reason) until it is signed; after that its value changes through a change order, and what was invoiced is taken back with credit notes. A cancelled contract stays on record, and its quote can get a new one. |
 | P4-Q14 | The wording of your contracts. | Blacker starts with a short sample ("Interior works agreement (sample wording)": parties, scope as in the quote, price, payment, changes). **It is a place to start, not legal advice and not your terms.** Please replace it with wording your lawyer agrees, under Settings, Contract templates. Other workspaces start without a template. |
 | P4-Q15 | Which files may be attached as a signed copy, and how large? | A PDF, or a photograph as JPEG or PNG; at most 10 MB each; at most 10 files on a contract. Only someone who may send contracts out attaches or removes one. |
+| P4-Q16 | **E-signature through DocuSeal: the free edition cannot be handed a PDF through its API.** Checked on 2026-10-10 on DocuSeal's own pages: sending a PDF (or HTML, or DOCX) for signature through the API is a Pro feature (about 240 USD per user per year, plus 0.20 USD per signed document). The free self-hosted edition has an API and webhooks, but only for templates that were built by hand in DocuSeal's own screen. Your zero-cost rule forbids the paid edition. Which way do you want? (a) Staff open DocuSeal themselves, upload the contract PDF there, send it, and attach the signed copy here: free, works today, two screens. (b) A hand-built "signature page" template in DocuSeal that this app fills in (contract number, value, the PDF's checksum) and sends by itself: free and one click, but the client signs that page, not the contract's own pages. (c) Another free self-hosted tool that takes a PDF through its API (Documenso and OpenSign are candidates; each would need checking and an ADR). (d) Pay for DocuSeal Pro, as an adapter that is off unless you switch it on. | **(a)**: nothing more is built for now. Contracts are signed on paper or in a tool of your choice, and the signed copy is attached (S4 part 1). The adapter package is written once you choose, because (b), (c) and (d) are three different programs. |
 
 ## 6. What I need from you during the phase
 
@@ -169,4 +170,7 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   outside the app. Found on the way: a request body over the limit, or JSON that is not JSON, answered "500";
   both now answer as the sender's mistake (413 and 400) and are no longer reported as errors. This part meets exit
   criterion 4's first half (signed with the signing service switched off). New question P4-Q15.
+- 2026-10-10, S4 part 2, the signing service: **waiting for the owner (P4-Q16)**. The plan assumed DocuSeal's free
+  edition could be sent a PDF through its API; it cannot (a paid feature). No adapter was written, so that nothing
+  is built on a guess; S4 part 1 covers signing without a service. Exit criterion 4's second half stays open.
 

@@ -483,6 +483,17 @@ export {
   type DesignRow,
 } from "./designs.js";
 export {
+  claimDesignRender,
+  createDesignRender,
+  designRenderExists,
+  failLostRenders,
+  findDesignRenders,
+  findSameRender,
+  finishDesignRender,
+  type DesignRenderRow,
+  type RenderStatus,
+} from "./design-renders.js";
+export {
   addDesignPicture,
   arrangeDesignPictures,
   findDesignPictures,

@@ -594,6 +594,24 @@ describe("a project's designs", () => {
       .send({ name: "No plan yet", rooms: [{ name: "Foyer", items: [] }] })
       .expect(200);
     expect(typed.body.rooms).toMatchObject([{ roomKey: null, name: "Foyer", type: "other", area: null }]);
+    // Rendering is off unless the server switches it on: the page is told, and a request is refused.
+    expect(
+      (await call("get", `/designs/${bare.body.id as string}/renders`, DESIGNER).expect(200)).body,
+    ).toEqual({
+      enabled: false,
+      canRender: false,
+      items: [],
+    });
+    expect(
+      (
+        await call("post", `/designs/${bare.body.id as string}/renders`, DESIGNER)
+          .send({
+            title: "x",
+            camera: { from: { x: 0, y: 0, z: 1 }, to: { x: 1, y: 1, z: 1 }, fovDeg: 70 },
+          })
+          .expect(409)
+      ).body.error.code,
+    ).toBe("render_off");
     // Without a plan there is nothing to raise.
     await call("get", `/designs/${bare.body.id as string}/scene`, DESIGNER).expect(404);
     await call("delete", `/designs/${bare.body.id as string}`, DESIGNER).expect(204);

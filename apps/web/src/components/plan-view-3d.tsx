@@ -36,6 +36,7 @@ export default function PlanView3d({
   picture,
   onFloor,
   picking = false,
+  onEye,
 }: {
   /** The scene as `sceneOf` made it: metres, x right, y down the plan, z up. */
   scene: Scene;
@@ -72,6 +73,18 @@ export default function PlanView3d({
   /** Told where on the floor a click fell, in the plan's own metres; `picking` shows that one is waited for. */
   onFloor?: (at: { x: number; y: number }) => void;
   picking?: boolean;
+  /**
+   * Handed, once the view is there, a way to ask where the eye is now: for a render of what is looked at. The
+   * eye's place and what it looks at are in the scene's own metres.
+   */
+  onEye?: (
+    ask: () => {
+      from: { x: number; y: number; z: number };
+      to: { x: number; y: number; z: number };
+      fovDeg: number;
+      roomId: string;
+    },
+  ) => void;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const act = useRef<(what: "corner" | "top" | "left" | "right" | "closer" | "farther") => void>(
@@ -96,6 +109,14 @@ export default function PlanView3d({
   useEffect(() => {
     floorClick.current = onFloor;
   }, [onFloor]);
+  const lookedAt = useRef("");
+  useEffect(() => {
+    lookedAt.current = room;
+  }, [room]);
+  const eye = useRef(onEye);
+  useEffect(() => {
+    eye.current = onEye;
+  }, [onEye]);
 
   useEffect(() => {
     const el = holder.current;
@@ -178,6 +199,14 @@ export default function PlanView3d({
       else if (what === "right") turn(Math.PI / 8);
       else dolly(what === "closer" ? 0.8 : 1.25);
     };
+    // The view lies the plan flat: what is up in the scene is the view's second number, and down the plan its third.
+    const metres = (n: number): number => Math.round(n * 1000) / 1000;
+    eye.current?.(() => ({
+      from: { x: metres(camera.position.x), y: metres(camera.position.z), z: metres(camera.position.y) },
+      to: { x: metres(controls.target.x), y: metres(controls.target.z), z: metres(controls.target.y) },
+      fovDeg: camera.fov,
+      roomId: lookedAt.current,
+    }));
     // The first scene is looked at from the corner; a later one is drawn where the eye already is.
     let placed = false;
     stage.current = {

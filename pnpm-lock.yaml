@@ -456,6 +456,9 @@ importers:
       '@designos/integrations-push':
         specifier: workspace:*
         version: link:../../packages/integrations/push
+      '@designos/integrations-render':
+        specifier: workspace:*
+        version: link:../../packages/integrations/render
       '@designos/integrations-storage':
         specifier: workspace:*
         version: link:../../packages/integrations/storage
@@ -490,6 +493,9 @@ importers:
         specifier: 4.6.5
         version: 4.6.5
     devDependencies:
+      '@designos/floorplan':
+        specifier: workspace:*
+        version: link:../../packages/floorplan
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
@@ -647,6 +653,21 @@ importers:
       '@types/web-push':
         specifier: 3.6.4
         version: 3.6.4
+      '@vitest/coverage-v8':
+        specifier: 5.0.3
+        version: 5.0.3(vitest@5.0.3)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.3
+        version: 5.0.3(@opentelemetry/api@1.9.1)(@types/node@26.6.4)(@vitest/coverage-v8@5.0.3)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.6.1)(tsx@4.23.15))
+
+  packages/integrations/render:
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.4
+        version: 26.6.4
       '@vitest/coverage-v8':
         specifier: 5.0.3
         version: 5.0.3(vitest@5.0.3)

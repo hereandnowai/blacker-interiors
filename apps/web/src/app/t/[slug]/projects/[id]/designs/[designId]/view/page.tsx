@@ -5,7 +5,7 @@ import { forbidden } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { DesignFurnish } from "@/components/design-furnish";
 import { apiFetch, getMe, rawApi } from "@/lib/api";
-import type { DesignView, Furnishing } from "@/lib/designs";
+import type { DesignRenders, DesignView, Furnishing } from "@/lib/designs";
 import type { PlanView } from "@/lib/floor-plans";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -45,6 +45,9 @@ export default async function DesignViewPage({
     ? await rawApi<Furnishing>(`/designs/${encodeURIComponent(designId)}/furnishing`, slug)
     : null;
   const furnishing = answer?.status === 200 ? (answer.body as Furnishing) : null;
+  const rendered = furnishing
+    ? await rawApi<DesignRenders>(`/designs/${encodeURIComponent(designId)}/renders`, slug)
+    : null;
   return (
     <>
       <PageHeader title={t("view3d.title")} description={t("view3d.intro", { name: design.name })} />
@@ -62,6 +65,7 @@ export default async function DesignViewPage({
             projectId={design.project.id}
             designId={design.id}
             furnishing={furnishing}
+            renders={rendered?.status === 200 ? (rendered.body as DesignRenders) : null}
           />
         </>
       )}

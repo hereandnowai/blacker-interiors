@@ -1,0 +1,22 @@
+{
+  "name": "@designos/integrations-render",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Render adapter: Blender started as a separate program (ADR-0013), or a stand-in for tests and development",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "node -e \"\"",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.4",
+    "@vitest/coverage-v8": "5.0.3",
+    "typescript": "6.0.3",
+    "vitest": "5.0.3"
+  }
+}

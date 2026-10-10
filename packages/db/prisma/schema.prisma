@@ -484,6 +484,35 @@ model design_pictures {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model design_renders {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String    @db.Uuid
+  design_id   String    @db.Uuid
+  title       String
+  quality     String
+  scene       Json
+  camera      Json
+  scene_hash  String
+  status      String    @default("waiting")
+  error       String?
+  picture_id  String?   @db.Uuid
+  seconds     Int?
+  started_at  DateTime? @db.Timestamptz(6)
+  finished_at DateTime? @db.Timestamptz(6)
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime  @default(now()) @db.Timestamptz(6)
+  created_by  String?   @db.Uuid
+  designs     designs   @relation(fields: [tenant_id, design_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tenants     tenants   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, design_id, created_at], map: "design_renders_design")
+  @@index([tenant_id, design_id, scene_hash], map: "design_renders_hash")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model design_rooms {
   id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id    String         @db.Uuid
@@ -534,6 +563,7 @@ model designs {
   created_by      String?           @db.Uuid
   updated_by      String?           @db.Uuid
   design_pictures design_pictures[]
+  design_renders  design_renders[]
   design_rooms    design_rooms[]
   tenants         tenants           @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   floor_plans     floor_plans?      @relation(fields: [tenant_id, floor_plan_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -2241,6 +2271,7 @@ model tenants {
   cut_list_parts                   cut_list_parts[]
   design_items                     design_items[]
   design_pictures                  design_pictures[]
+  design_renders                   design_renders[]
   design_rooms                     design_rooms[]
   designs                          designs[]
   documents                        documents[]

@@ -231,6 +231,24 @@ export const placeDesignItemsSchema = z
   .strict();
 export type PlaceDesignItemsInput = z.infer<typeof placeDesignItemsSchema>;
 
+/** How carefully a render is made: a quick draft, or the final picture (PV-Q2). */
+export const RENDER_QUALITIES = ["draft", "final"] as const;
+export type RenderQuality = (typeof RENDER_QUALITIES)[number];
+const metres = z.number().min(-1_000).max(1_000);
+const scenePoint = z.object({ x: metres, y: metres, z: metres }).strict();
+/**
+ * A render that is asked for: where the eye is and what it looks at, in the scene's own metres, how wide it
+ * sees, what the picture's sheet is called, and how carefully it is made.
+ */
+export const requestRenderSchema = z
+  .object({
+    title: z.string().trim().min(1).max(DESIGN_PICTURE_TITLE_MAX),
+    quality: z.enum(RENDER_QUALITIES).default("draft"),
+    camera: z.object({ from: scenePoint, to: scenePoint, fovDeg: z.number().min(10).max(120) }).strict(),
+  })
+  .strict();
+export type RequestRenderInput = z.infer<typeof requestRenderSchema>;
+
 /** Why a design is sent back from review. */
 export const designSendBackSchema = z.object({ note: text(1000) }).strict();
 

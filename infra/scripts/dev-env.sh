@@ -19,3 +19,8 @@ export MAP_TILES_PROVIDER="${MAP_TILES_PROVIDER:-mock}"
 export EMAIL_PROVIDER="${EMAIL_PROVIDER:-mock}" EMAIL_FROM="${EMAIL_FROM:-no-reply@example.test}"
 # Web push: the mock has no key, so no browser can subscribe; the screens still show the push choices.
 export PUSH_PROVIDER="${PUSH_PROVIDER:-mock}"
+# Photo-like renders (ADR-0013): the stand-in answers at once with a small picture, so development and the
+# end-to-end tests need no Blender. For real renders on this machine set RENDER_PROVIDER=blender and BLENDER_BIN
+# before starting (docs/runbooks/renders.md).
+export RENDER_PROVIDER="${RENDER_PROVIDER:-mock}"
+if [ -n "${BLENDER_BIN:-}" ]; then export BLENDER_BIN; fi

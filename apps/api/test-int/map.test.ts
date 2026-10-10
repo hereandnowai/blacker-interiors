@@ -113,15 +113,16 @@ describe("map tiles through the adapter", () => {
     await tile(h, "10/1/1").expect(200); // already cached: still served
     await tile(h, "10/5/1", UAE, "test-interiors").expect(200); // the other workspace has its own quota
 
+    // Other allowances (renders, for one) raise the same kind of mark: this test counts the maps' own.
     const audit = await h.pool.query(
-      "SELECT t.slug, a.actor_kind, a.entity_id, a.after FROM app.audit_events a JOIN platform.tenants t ON t.id=a.tenant_id WHERE a.action='system.quota.80_percent'",
+      "SELECT t.slug, a.actor_kind, a.entity_id, a.after FROM app.audit_events a JOIN platform.tenants t ON t.id=a.tenant_id WHERE a.action='system.quota.80_percent' AND a.entity_id LIKE 'maps:%'",
     );
     expect(audit.rows).toEqual([
       { slug: "blacker", actor_kind: "system", entity_id: `maps:tiles:${today}`, after: { used: 4, cap: 5 } },
     ]);
     // Whoever looks after the workspace's settings is told, once; the person who happened to load the map is not.
     const told = await h.pool.query(
-      "SELECT u.email, n.subject, n.detail FROM app.notifications n JOIN platform.users u ON u.id=n.user_id JOIN platform.tenants t ON t.id=n.tenant_id WHERE n.kind='quota_warning' AND t.slug='blacker'",
+      "SELECT u.email, n.subject, n.detail FROM app.notifications n JOIN platform.users u ON u.id=n.user_id JOIN platform.tenants t ON t.id=n.tenant_id WHERE n.kind='quota_warning' AND n.subject='maps:tiles' AND t.slug='blacker'",
     );
     expect(told.rows.length).toBeGreaterThan(0);
     expect(told.rows.map((r) => r.email as string)).toContain("admin@blacker.example");

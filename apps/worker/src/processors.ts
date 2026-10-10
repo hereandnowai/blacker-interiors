@@ -1,14 +1,22 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { DESIGN_PICTURES_MAX, safeFileName } from "@designos/config";
 import {
+  addAttachment,
+  addDesignPicture,
+  attachmentKey,
+  claimDesignRender,
   claimNotificationEmails,
   claimNotificationPushes,
   consumePoolQuota,
   consumeQuota,
+  deleteAttachment,
+  designRenderExists,
   documentKey,
   documentToPrint,
   expireQuoteVersions,
   failDocument,
   failQuoteDocument,
+  finishDesignRender,
   finishDocument,
   getDocument,
   finishNotificationEmail,
@@ -30,6 +38,7 @@ import {
 } from "@designos/db";
 import { EmailError, type EmailRoute, type EmailRoutes } from "@designos/integrations-email";
 import { PushError, type PushProvider } from "@designos/integrations-push";
+import { RENDER_QUALITIES, RenderError, type RenderProvider } from "@designos/integrations-render";
 import type { ObjectStore } from "@designos/integrations-storage";
 import type { Locale } from "@designos/i18n/locales";
 import {
@@ -77,6 +86,8 @@ export interface Deps {
   /** The object store and the printer; without both no PDF can be made. */
   storage?: ObjectStore | null;
   pdf?: PdfPrinter | null;
+  /** The painter of photo-like renders (Blender, or its stand-in); absent or null: this worker makes none. */
+  render?: RenderProvider | null;
   /** Things an operator should see, such as the shared allowance running low. */
   warn?: (details: Record<string, unknown>, message: string) => void;
 }
@@ -767,4 +778,95 @@ export async function documentPdf(
     finish: (tx, file) => finishDocument(tx, { id: waiting.id, ...file }),
     fail: (tx, error) => failDocument(tx, { id: waiting.id, error }),
   });
+}
+
+export interface DesignRenderResult {
+  status: "rendered" | "skipped" | "failed";
+  seconds?: number;
+}
+
+/**
+ * Makes a photo-like render (Phase 3 V5, ADR-0013): the scene and the view that were kept with the request go to
+ * the painter, and the picture is kept with the design's other pictures, marked as a render. A request is taken
+ * once, so a job that runs twice renders once. What goes wrong is written on the request and not tried again: a
+ * render takes minutes, and the person can ask again. Only "the request is not there yet" is left to the queue.
+ */
+export async function designRender(
+  deps: Deps,
+  data: JobData<"design-render">,
+  meta: { lastAttempt: boolean },
+): Promise<DesignRenderResult> {
+  const { claimed } = await onceCommitted(
+    () =>
+      deps.db.withTenant(data.tenantId, async (tx) => {
+        const known = await designRenderExists(tx, data.renderId);
+        return { known, claimed: known ? await claimDesignRender(tx, data.renderId) : null };
+      }),
+    (found) => !found.known,
+    { lastAttempt: meta.lastAttempt, what: "The render to make" },
+  );
+  if (!claimed) return { status: "skipped" };
+  const started = Date.now();
+  const seconds = (): number => (Date.now() - started) / 1000;
+  const fail = async (error: string): Promise<DesignRenderResult> => {
+    await deps.db.withTenant(data.tenantId, (tx) =>
+      finishDesignRender(tx, { id: claimed.id, seconds: seconds(), error }),
+    );
+    return { status: "failed", seconds: seconds() };
+  };
+  const { storage, render } = deps;
+  if (!storage || !render) return fail("render_off");
+  let png: Uint8Array;
+  try {
+    const made = await render.render({
+      scene: claimed.scene,
+      camera: claimed.camera as Parameters<RenderProvider["render"]>[0]["camera"],
+      ...RENDER_QUALITIES[claimed.quality],
+    });
+    png = made.png;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    deps.warn?.({ renderId: claimed.id, err: message }, "design render: the painter gave up");
+    return fail(err instanceof RenderError && err.code === "timeout" ? "render_timeout" : "render_failed");
+  }
+  const pictureId = randomUUID();
+  const key = attachmentKey(data.tenantId, "design_picture", claimed.designId, pictureId, "image/png");
+  // The file first, then the rows that point at it: a row never points at nothing.
+  await storage.put(key, png, "image/png");
+  const problem = await deps.db.withTenant(data.tenantId, async (tx) => {
+    const file = await addAttachment(tx, {
+      id: pictureId,
+      tenantId: data.tenantId,
+      userId: claimed.createdBy,
+      kind: "design_picture",
+      entityId: claimed.designId,
+      fileName: safeFileName(`${claimed.title} render`, "image/png"),
+      contentType: "image/png",
+      bytes: png.length,
+      sha256: createHash("sha256").update(png).digest("hex"),
+      objectKey: key,
+      max: DESIGN_PICTURES_MAX,
+    });
+    if (!file) return "too_many_pictures";
+    const added = await addDesignPicture(tx, {
+      id: pictureId,
+      tenantId: data.tenantId,
+      userId: claimed.createdBy,
+      designId: claimed.designId,
+      title: claimed.title,
+      source: "render",
+    });
+    if (!added) {
+      // The design went to review, or was removed, while the picture was being made: its pictures do not change.
+      await deleteAttachment(tx, { kind: "design_picture", entityId: claimed.designId, id: pictureId });
+      return "design_moved_on";
+    }
+    await finishDesignRender(tx, { id: claimed.id, seconds: seconds(), pictureId });
+    return null;
+  });
+  if (problem) {
+    await storage.delete(key).catch(() => undefined);
+    return fail(problem);
+  }
+  return { status: "rendered", seconds: seconds() };
 }

@@ -418,6 +418,8 @@ export {
   PALETTE_MAX,
   placeDesignItemsSchema,
   QUARTER_TURNS,
+  RENDER_QUALITIES,
+  requestRenderSchema,
   ROOM_ASPECTS,
   saveDesignSchema,
   STYLE_PALETTES,
@@ -431,6 +433,8 @@ export {
   type DesignStep,
   type DesignStyle,
   type PlaceDesignItemsInput,
+  type RenderQuality,
+  type RequestRenderInput,
   type RoomAspect,
   type SaveDesignInput,
 } from "./designs.js";

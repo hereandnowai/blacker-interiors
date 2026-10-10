@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Queue names. The Python ai-worker consumes `ai` with the same envelope (ADR-0012); this worker never touches it. */
-export const QUEUES = { default: "default", ai: "ai" } as const;
+export const QUEUES = { default: "default", ai: "ai", render: "render" } as const;
 
 const uuid = z.uuid();
 
@@ -44,6 +44,11 @@ export const jobSchemas = {
   "quote-pdf": tenantEnvelope.extend({ documentId: uuid }),
   /** Prints a document other than a quote (a contract) that the API has put together and queued (Phase 4 S3). */
   "document-pdf": tenantEnvelope.extend({ documentId: uuid }),
+  /**
+   * Makes a photo-like render that the API has recorded and queued (Phase 3 V5, ADR-0013). It travels on the
+   * `render` queue, which only a worker with Blender beside it takes work from.
+   */
+  "design-render": tenantEnvelope.extend({ renderId: uuid }),
   /** Creates the leads of a CSV import that the API has checked and queued (Phase 1 S6). */
   "lead-import": tenantEnvelope.extend({ importId: uuid }),
 } as const;

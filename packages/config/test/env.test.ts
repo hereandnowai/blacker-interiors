@@ -161,3 +161,23 @@ describe("web push", () => {
     expect(on.VAPID_SUBJECT).toBe("mailto:admin@example.test");
   });
 });
+
+describe("photo-like renders", () => {
+  it("keeps rendering off unless it is switched on, and Blender needs its program named", () => {
+    const off = loadEnv(base);
+    expect([off.RENDER_PROVIDER, off.RENDER_TIMEOUT_SECONDS, off.RENDER_THREADS]).toEqual(["off", 600, 4]);
+    expect([off.RENDER_DRAFT_DAILY_CAP, off.RENDER_FINAL_DAILY_CAP]).toEqual([60, 20]);
+    // A worker takes work from both queues unless told which; the one beside Blender takes renders only.
+    expect(off.WORKER_QUEUES).toEqual(["default", "render"]);
+    expect(loadEnv({ ...base, WORKER_QUEUES: " render ," }).WORKER_QUEUES).toEqual(["render"]);
+    expect(loadEnv({ ...base, RENDER_PROVIDER: "mock" }).RENDER_PROVIDER).toBe("mock");
+    expect(() => loadEnv({ ...base, RENDER_PROVIDER: "blender" })).toThrow(/BLENDER_BIN/);
+    const on = loadEnv({
+      ...base,
+      RENDER_PROVIDER: "blender",
+      BLENDER_BIN: "/opt/blender/blender",
+      RENDER_THREADS: "6",
+    });
+    expect([on.BLENDER_BIN, on.RENDER_THREADS]).toEqual(["/opt/blender/blender", 6]);
+  });
+});

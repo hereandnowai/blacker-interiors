@@ -5,6 +5,7 @@ import type { WorkerTelemetry } from "./telemetry.js";
 import {
   auditExport,
   crmReminders,
+  designRender,
   leadImport,
   noop,
   notificationEmails,
@@ -57,6 +58,8 @@ export async function dispatch(
       return quotePdf(deps, parsed.data as never, meta);
     case "document-pdf":
       return documentPdf(deps, parsed.data as never, meta);
+    case "design-render":
+      return designRender(deps, parsed.data as never, meta);
   }
 }
 
@@ -91,11 +94,13 @@ export function createWorker(
   deps: Deps,
   concurrency = 4,
   telemetry?: WorkerTelemetry,
+  /** The queue to take work from: `default`, or `render` for the worker that has Blender beside it. */
+  queueName: string = QUEUES.default,
 ): Worker {
   const run = (job: Job): Promise<unknown> =>
     dispatch(deps, job.name, job.data, { lastAttempt: job.attemptsMade + 1 >= (job.opts.attempts ?? 1) });
   return new Worker(
-    QUEUES.default,
+    queueName,
     (job: Job) => (telemetry ? telemetry.instrument(job.name, () => run(job)) : run(job)),
     {
       connection,

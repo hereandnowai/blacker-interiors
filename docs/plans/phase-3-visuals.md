@@ -236,3 +236,22 @@ Nothing paid, no account, no outside service at run time: the files are fetched 
   nothing was added to the dependencies. Still open in V4: models from a free library where a simple shape is
   not enough (PV-Q3), finishes as materials and the firm's swatches (PV-Q4), lights, and the furnished top view
   as its own sheet of the deck (today: look from above and take a picture).
+- 2026-10-10, V5 part 1, the render service (done in code; real on the development Mac, not yet on Node A): the
+  owner confirmed the change of scope; PRD 13, ADR-0013 and the dependency record say so. Blender 5.2.2 LTS
+  (GPL, unmodified, a separate program) is installed on the Mac. `packages/integrations/render`: the stand-in
+  painter, and Blender started with a job file and the script in its `blender/` folder (that folder alone is
+  under the GPL), stopped when it runs over its time. A render is asked for on a draft design's 3D page (**Render
+  this view**, a quick draft or final quality) from where the eye is; the API keeps the scene and the view with
+  the request (`design_renders`, migration `0063`), finds a render of the same scene, view and quality instead
+  of making it twice, counts it against the workspace's allowance for the day, and queues it on the `render`
+  queue. The worker takes a request once, hands it to the painter, and keeps the picture with the design's
+  pictures, marked as a render; what goes wrong is written on the request. The page lists the renders and reads
+  the list again by itself until they are done. Off by default (`RENDER_PROVIDER`); the page says so.
+  **Measured on the Mac** (4 threads, a furnished bedroom): a draft of 1280 by 960 at 32 samples in about 35
+  seconds through the worker. Proved with the real Blender in `apps/worker/test-int/design-render.test.ts` (run
+  with `BLENDER_BIN` set) and by looking at the pictures: walls, door and window openings, a wardrobe with its
+  loft and handles, a sofa, a table and a rug, in their colours, with true light and soft shadows. Runbook:
+  `docs/runbooks/renders.md`. Open in V5: the container for Node A (the worker's code with Blender beside it,
+  on the `render` queue only), times measured there, and telling the person when a render is done when they
+  have left the page (a notification). V6 is the look: materials with texture, daylight from a sky picture,
+  bevelled edges, glass in the windows.

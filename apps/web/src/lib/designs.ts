@@ -89,6 +89,43 @@ export interface DesignView extends DesignSummary {
   steps: DesignStep[];
 }
 
+/** A photo-like render of a design, and what became of it. */
+export interface DesignRender {
+  id: string;
+  title: string;
+  quality: "draft" | "final";
+  status: "waiting" | "rendering" | "done" | "failed";
+  error: string | null;
+  pictureId: string | null;
+  seconds: number | null;
+  createdAt: string;
+}
+export interface DesignRenders {
+  /** Whether this server renders at all, and whether the reader may ask for a render of this design now. */
+  enabled: boolean;
+  canRender: boolean;
+  items: DesignRender[];
+}
+/** Where the eye is in the 3D view and what it looks at, in the scene's own metres, and the room it is in. */
+export interface ViewEye {
+  from: { x: number; y: number; z: number };
+  to: { x: number; y: number; z: number };
+  fovDeg: number;
+  roomId: string;
+}
+export const RENDER_ERRORS = [
+  "generic",
+  "render_off",
+  "render_allowance",
+  "render_timeout",
+  "render_failed",
+  "render_lost",
+  "design_moved_on",
+  "design_wrong_state",
+  "too_many_pictures",
+  "queue_unavailable",
+] as const;
+
 /** A line of a design as the furnishing screen works with it: its sizes and its place in whole micrometres. */
 export interface FurnishLine {
   room: number;

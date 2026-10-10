@@ -122,6 +122,16 @@ test("the owner designs on a floor plan, has the design reviewed, and opens it a
   await page.getByRole("button", { name: "Save where things stand" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
   await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-modules", "1");
+  // A photo-like render of the view: asked for here, made by the worker (a stand-in painter in this stack) and
+  // kept with the design's pictures. The page reads the list again by itself until it is done.
+  await page.getByRole("button", { name: "Render this view (quick draft)" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Asked for a render" })).toHaveText(
+    "Asked for a render: The whole flat.",
+  );
+  await expect(page.getByRole("list", { name: "The renders of this design" })).toContainText(
+    "It is among the design’s pictures.",
+    { timeout: 30_000 },
+  );
   // One room from inside it: this bedroom has no door in the plan, so it is first seen from a corner.
   await page.getByLabel("Look at").selectOption({ label: "Bed room" });
   await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-look", /\.corner1$/);
@@ -140,8 +150,12 @@ test("the owner designs on a floor plan, has the design reviewed, and opens it a
 
   // Pictures: two renders are sent, each named after its file. One is renamed, the other left out of the deck.
   const pictures = page.getByRole("region", { name: "Pictures" });
-  // The picture taken from the 3D view is there; it is removed again, to start from none.
-  await expect(pictures.getByLabel("Picture 1: what its sheet is called")).toHaveValue("Bed room");
+  // The render and the picture taken from the 3D view are there, in the order they were made; both are removed
+  // again, to start from none.
+  await expect(pictures.getByLabel("Picture 1: what its sheet is called")).toHaveValue("The whole flat");
+  await expect(pictures.getByLabel("Picture 2: what its sheet is called")).toHaveValue("Bed room");
+  await pictures.getByRole("button", { name: "Remove picture 1" }).click();
+  await expect(pictures.getByRole("status")).toHaveText("Removed: The whole flat.");
   await pictures.getByRole("button", { name: "Remove picture 1" }).click();
   await expect(pictures.getByRole("status")).toHaveText("Removed: Bed room.");
   await expect(pictures).toContainText("No pictures yet.");

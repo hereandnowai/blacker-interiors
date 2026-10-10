@@ -2,11 +2,13 @@ import { loadEnv } from "@designos/config";
 import { createDb } from "@designos/db";
 import { createEmailRoutes } from "@designos/integrations-email";
 import { createPushProvider } from "@designos/integrations-push";
+import { createRenderProvider } from "@designos/integrations-render";
 import { createS3Store } from "@designos/integrations-storage";
 import { flushErrorReporting, initErrorReporting, initTracing } from "@designos/observability";
 import pino from "pino";
 import { createChromiumPrinter } from "./pdf-printer.js";
 import { createWorkerTelemetry, startMetricsServer } from "./telemetry.js";
+import { QUEUES } from "./jobs.js";
 import { createConnection, createQueue, createWorker, scheduleRecurringJobs } from "./worker.js";
 
 const log = pino({ level: process.env.LOG_LEVEL ?? "info" });
@@ -53,33 +55,45 @@ const storage = createS3Store({
 });
 // The browser starts with the first PDF, not with the worker.
 const printer = createChromiumPrinter();
-const worker = createWorker(
-  connection,
-  {
-    db,
-    storage,
-    pdf: printer,
-    push: pushProvider ? { provider: pushProvider, publicUrl: env.publicUrl } : null,
-    email: routes ? { routes, publicUrl: env.publicUrl, tenantDailyCap: env.EMAIL_TENANT_DAILY_CAP } : null,
-    warn: (details, message) => {
-      log.warn(details, message);
-    },
+// Blender as a separate program (ADR-0013), or nothing: rendering is off unless it is switched on.
+const renderer = createRenderProvider({
+  provider: env.RENDER_PROVIDER,
+  blenderBin: env.BLENDER_BIN,
+  timeoutMs: env.RENDER_TIMEOUT_SECONDS * 1000,
+  threads: env.RENDER_THREADS,
+});
+const deps = {
+  db,
+  storage,
+  pdf: printer,
+  render: renderer,
+  push: pushProvider ? { provider: pushProvider, publicUrl: env.publicUrl } : null,
+  email: routes ? { routes, publicUrl: env.publicUrl, tenantDailyCap: env.EMAIL_TENANT_DAILY_CAP } : null,
+  warn: (details: Record<string, unknown>, message: string) => {
+    log.warn(details, message);
   },
-  4,
-  telemetry,
-);
-await scheduleRecurringJobs(queue);
+};
+// Which queues this worker takes work from: the one beside Blender takes renders only, one at a time.
+const workers = [
+  ...(env.WORKER_QUEUES.includes(QUEUES.default) ? [createWorker(connection, deps, 4, telemetry)] : []),
+  ...(env.WORKER_QUEUES.includes(QUEUES.render) && renderer
+    ? [createWorker(connection, deps, 1, telemetry, QUEUES.render)]
+    : []),
+];
+if (env.WORKER_QUEUES.includes(QUEUES.default)) await scheduleRecurringJobs(queue);
 
-worker.on("completed", (job) => {
-  log.info({ job: job.name, id: job.id }, "job completed");
-});
-worker.on("failed", (job, err) => {
-  log.error({ job: job?.name, id: job?.id, err: err.message }, "job failed");
-});
+for (const worker of workers) {
+  worker.on("completed", (job) => {
+    log.info({ job: job.name, id: job.id }, "job completed");
+  });
+  worker.on("failed", (job, err) => {
+    log.error({ job: job?.name, id: job?.id, err: err.message }, "job failed");
+  });
+}
 
 const shutdown = async (): Promise<void> => {
   metricsServer.close();
-  await worker.close();
+  await Promise.all(workers.map((worker) => worker.close()));
   await printer.close();
   routes?.primary.provider.close();
   routes?.fallback?.provider.close();

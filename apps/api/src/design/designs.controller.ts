@@ -8,6 +8,8 @@ import {
   Get,
   Headers,
   HttpCode,
+  HttpException,
+  HttpStatus,
   Inject,
   NotFoundException,
   Param,
@@ -31,13 +33,17 @@ import {
   designSendBackSchema,
   designSteps,
   placeDesignItemsSchema,
+  RENDER_QUALITIES,
+  requestRenderSchema,
   safeFileName,
   saveDesignSchema,
   sniffUploadType,
   STYLE_PALETTES,
   type ArrangeDesignPicturesInput,
   type DesignStep,
+  type Env,
   type PlaceDesignItemsInput,
+  type RequestRenderInput,
   type SaveDesignInput,
 } from "@designos/config";
 import {
@@ -45,17 +51,24 @@ import {
   addDesignPicture,
   arrangeDesignPictures,
   attachmentKey,
+  consumeQuota,
   createDesign,
+  createDesignRender,
   deleteAttachment,
   deleteDesign,
+  failLostRenders,
   findAttachments,
   findDesignPictures,
+  findDesignRenders,
   findDesigns,
+  findSameRender,
   findFloorPlans,
   findProjects,
   moveDesign,
+  notifyQuotaWarning,
   placeDesignItems,
   saveDesign,
+  type DesignRenderRow,
   type DesignRoomWrite,
   type DesignRow,
   type TenantTx,
@@ -105,7 +118,8 @@ import { ZodValidationPipe } from "../common/zod.js";
 import { readLetterhead } from "../letterhead/letterhead.controller.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
-import { STORAGE } from "../tokens.js";
+import type { JobQueue } from "../imports/job-queue.js";
+import { ENV, JOB_QUEUE, STORAGE } from "../tokens.js";
 
 const idParam = new ZodValidationPipe(z.uuid());
 const AREA_UNITS = ["sqft", "sqm"] as const;
@@ -306,6 +320,37 @@ const furnishingView = z.object({
 });
 type FurnishingView = z.infer<typeof furnishingView>;
 
+const renderView = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  quality: z.enum(RENDER_QUALITIES),
+  /** `waiting` until the worker takes it, `rendering` while Blender draws, then `done` or `failed`. */
+  status: z.enum(["waiting", "rendering", "done", "failed"]),
+  /** Why it failed, as a key under `designs.renders.errors`. */
+  error: z.string().nullable(),
+  /** The design's picture that was made, while it is still with the design. */
+  pictureId: z.uuid().nullable(),
+  seconds: z.number().int().nullable(),
+  createdAt: z.iso.datetime(),
+});
+type RenderView = z.infer<typeof renderView>;
+const rendersView = z.object({
+  /** Whether this server renders at all (`RENDER_PROVIDER`), and whether the caller may ask for one now. */
+  enabled: z.boolean(),
+  canRender: z.boolean(),
+  items: z.array(renderView),
+});
+const toRender = (row: DesignRenderRow): RenderView => ({
+  id: row.id,
+  title: row.title,
+  quality: row.quality,
+  status: row.status,
+  error: row.error,
+  pictureId: row.pictureId,
+  seconds: row.seconds,
+  createdAt: row.createdAt.toISOString(),
+});
+
 const tooManyPictures = (): ConflictException =>
   new ConflictException({
     code: "too_many_pictures",
@@ -331,6 +376,8 @@ export class DesignsController {
     @Inject(TenantDb) private readonly tdb: TenantDb,
     @Inject(PrintedDocuments) private readonly printed: PrintedDocuments,
     @Inject(STORAGE) private readonly storage: ObjectStore,
+    @Inject(JOB_QUEUE) private readonly queue: JobQueue,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   private viewer() {
@@ -674,6 +721,152 @@ export class DesignsController {
     return this.tdb.run((tx) => this.view(tx, id));
   }
 
+  /** The lines of a design that have a place and a size, as a scene takes them. */
+  private sceneLines(row: DesignRow): SceneLine[] {
+    return row.rooms.flatMap((room, r) =>
+      room.items.flatMap((item, i): SceneLine[] => {
+        const onFloor = item.floorXMm !== null && item.floorYMm !== null && item.turnDeg !== null;
+        const atWall = item.wallKey !== null && item.offsetMm !== null;
+        if (room.roomKey === null || item.widthMm === null || item.depthMm === null || !(onFloor || atWall))
+          return [];
+        return [
+          {
+            key: `${String(r + 1)}.${String(i + 1)}`,
+            roomId: room.roomKey,
+            ...(onFloor
+              ? {
+                  floor: {
+                    xUm: umOfMmText(item.floorXMm ?? "0"),
+                    yUm: umOfMmText(item.floorYMm ?? "0"),
+                    turnDeg: item.turnDeg ?? 0,
+                  },
+                }
+              : { wallId: item.wallKey ?? "", fromCornerUm: umOfMmText(item.offsetMm ?? "0") }),
+            widthUm: umOfMmText(item.widthMm),
+            depthUm: umOfMmText(item.depthMm),
+            heightUm: item.heightMm === null ? null : umOfMmText(item.heightMm),
+            floorUm: item.floorMm === null ? null : umOfMmText(item.floorMm),
+            kind: SCENE_KINDS.find((kind) => kind === item.shapeKind) ?? "box",
+            finish: item.finish,
+          },
+        ];
+      }),
+    );
+  }
+
+  /** A design's renders, newest first, and whether one can be asked for. */
+  @RequirePermissions("designs.read")
+  @Get("designs/:id/renders")
+  @ApiZodResponse(200, rendersView)
+  async renders(@Param("id", idParam) id: string): Promise<z.infer<typeof rendersView>> {
+    return this.tdb.run(async (tx) => {
+      const row = await this.design(tx, id);
+      const enabled = this.env.RENDER_PROVIDER !== "off";
+      return {
+        enabled,
+        canRender: enabled && row.floorPlanId !== null && this.steps(row).includes("save"),
+        items: (await findDesignRenders(tx, id)).map(toRender),
+      };
+    });
+  }
+
+  /**
+   * Asks for a photo-like render of a draft design from a place to look from (ADR-0013). The scene as it stands
+   * now is kept with the request and handed to the render worker; the picture arrives among the design's
+   * pictures when it is done. The same scene, view and quality is rendered once: asking again gives the render
+   * that is there. Each workspace has an allowance of drafts and of final renders a day.
+   */
+  @RequirePermissions("designs.write")
+  @AuditEntity({ type: "design_render", captureResult: true })
+  @Post("designs/:id/renders")
+  @HttpCode(202)
+  @ApiZodBody(requestRenderSchema)
+  @ApiZodResponse(202, renderView, "Accepted")
+  async requestRender(
+    @Param("id", idParam) id: string,
+    @ZodBody(requestRenderSchema) body: RequestRenderInput,
+  ): Promise<RenderView> {
+    const v = this.viewer();
+    if (this.env.RENDER_PROVIDER === "off")
+      throw new ConflictException({
+        code: "render_off",
+        message: "Rendering is switched off on this server",
+      });
+    return this.tdb.run(async (tx) => {
+      const row = await this.design(tx, id);
+      if (row.status !== "draft") throw wrongState();
+      const [plan] = row.floorPlanId ? await findFloorPlans(tx, { id: row.floorPlanId }) : [];
+      if (!plan) throw notFound("Scene");
+      let drawn: FloorPlan;
+      try {
+        drawn = readFloorPlan(plan.data);
+      } catch (err) {
+        if (err instanceof FloorPlanError) throw notFound("Scene");
+        throw err;
+      }
+      const scene = sceneOf(drawn, this.sceneLines(row));
+      const sceneHash = createHash("sha256")
+        .update(JSON.stringify({ scene, camera: body.camera, quality: body.quality }))
+        .digest("hex");
+      // A render whose worker died is given up first, so that its view can be asked for again.
+      await failLostRenders(tx, id);
+      const same = await findSameRender(tx, { designId: id, sceneHash });
+      if (same) return toRender(same);
+      if ((await findDesignPictures(tx, id)).length >= DESIGN_PICTURES_MAX) throw tooManyPictures();
+      const period = new Date().toISOString().slice(0, 10);
+      const quota = await consumeQuota(tx, {
+        tenantId: v.tenantId,
+        scope: "render",
+        key: body.quality,
+        period,
+        cap: body.quality === "final" ? this.env.RENDER_FINAL_DAILY_CAP : this.env.RENDER_DRAFT_DAILY_CAP,
+      });
+      if (!quota.allowed)
+        throw new HttpException(
+          { code: "render_allowance", message: "Today's renders for this workspace are used up" },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      if (quota.crossed80) {
+        await tx.audit_events.create({
+          data: {
+            tenant_id: v.tenantId,
+            actor_kind: "system",
+            action: "system.quota.80_percent",
+            entity_type: "quota",
+            entity_id: `render:${body.quality}:${period}`,
+            after: { used: quota.used, cap: quota.cap },
+          },
+        });
+        await notifyQuotaWarning(tx, {
+          scope: "render",
+          key: body.quality,
+          used: quota.used,
+          cap: quota.cap,
+        });
+      }
+      const made = await createDesignRender(tx, {
+        tenantId: v.tenantId,
+        userId: v.userId,
+        designId: id,
+        title: body.title,
+        quality: body.quality,
+        scene,
+        camera: body.camera,
+        sceneHash,
+      });
+      try {
+        // Inside the transaction: if the queue cannot take the job, nothing was asked for and it can be tried again.
+        await this.queue.enqueue("design-render", { tenantId: v.tenantId, renderId: made.id }, "render");
+      } catch {
+        throw new ServiceUnavailableException({
+          code: "queue_unavailable",
+          message: "The render could not be started right now. Please try again in a moment.",
+        });
+      }
+      return toRender(made);
+    });
+  }
+
   /**
    * The design as one scene, for the 3D view: the walls and floors of the plan it stands on, and every line that
    * has a place and a size, built from its parts. "Not found" for a design that stands on no plan that can be
@@ -694,35 +887,7 @@ export class DesignsController {
         if (err instanceof FloorPlanError) throw notFound("Scene");
         throw err;
       }
-      const lines: SceneLine[] = row.rooms.flatMap((room, r) =>
-        room.items.flatMap((item, i): SceneLine[] => {
-          const onFloor = item.floorXMm !== null && item.floorYMm !== null && item.turnDeg !== null;
-          const atWall = item.wallKey !== null && item.offsetMm !== null;
-          if (room.roomKey === null || item.widthMm === null || item.depthMm === null || !(onFloor || atWall))
-            return [];
-          return [
-            {
-              key: `${String(r + 1)}.${String(i + 1)}`,
-              roomId: room.roomKey,
-              ...(onFloor
-                ? {
-                    floor: {
-                      xUm: umOfMmText(item.floorXMm ?? "0"),
-                      yUm: umOfMmText(item.floorYMm ?? "0"),
-                      turnDeg: item.turnDeg ?? 0,
-                    },
-                  }
-                : { wallId: item.wallKey ?? "", fromCornerUm: umOfMmText(item.offsetMm ?? "0") }),
-              widthUm: umOfMmText(item.widthMm),
-              depthUm: umOfMmText(item.depthMm),
-              heightUm: item.heightMm === null ? null : umOfMmText(item.heightMm),
-              floorUm: item.floorMm === null ? null : umOfMmText(item.floorMm),
-              kind: SCENE_KINDS.find((kind) => kind === item.shapeKind) ?? "box",
-              finish: item.finish,
-            },
-          ];
-        }),
-      );
+      const lines = this.sceneLines(row);
       return sceneOf(drawn, lines);
     });
   }

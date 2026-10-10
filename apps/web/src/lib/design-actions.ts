@@ -8,6 +8,7 @@ import {
   DESIGN_PICTURE_MAX_BYTES,
   type DesignFormState,
   type DesignPicturesResult,
+  type DesignRenders,
   type DesignProblem,
 } from "@/lib/designs";
 
@@ -250,4 +251,40 @@ export async function saveDesignPlaces(input: {
     await rawApi<unknown>(`/designs/${designId}/places`, slug, { method: "PUT", body: { places } }),
     `/t/${slug}/projects/${projectId}`,
   );
+}
+
+/** Asks for a photo-like render of a draft design from where the eye is in the 3D view. */
+export async function requestDesignRender(input: {
+  slug: unknown;
+  designId: unknown;
+  title: unknown;
+  quality: unknown;
+  camera: unknown;
+}): Promise<DesignPicturesResult> {
+  const slug = typeof input.slug === "string" ? input.slug : "";
+  const designId = typeof input.designId === "string" ? input.designId : "";
+  const title = typeof input.title === "string" ? input.title.trim().slice(0, 120) : "";
+  if (!SLUG.test(slug) || !UUID.test(designId) || title === "" || typeof input.camera !== "object")
+    return { ok: false, problem: "generic" };
+  const result = await rawApi<unknown>(`/designs/${designId}/renders`, slug, {
+    method: "POST",
+    body: { title, quality: input.quality === "final" ? "final" : "draft", camera: input.camera },
+  });
+  if (!result || result.status === 401) return { ok: false, signIn: true };
+  if (result.status !== 202) return { ok: false, problem: (result.body as Refusal).error?.code ?? "generic" };
+  return { ok: true };
+}
+
+/** A design's renders as they stand now: the page asks again while one is waiting or being made. */
+export async function listDesignRenders(input: {
+  slug: unknown;
+  designId: unknown;
+}): Promise<{ ok: boolean; signIn?: boolean; renders?: DesignRenders }> {
+  const slug = typeof input.slug === "string" ? input.slug : "";
+  const designId = typeof input.designId === "string" ? input.designId : "";
+  if (!SLUG.test(slug) || !UUID.test(designId)) return { ok: false };
+  const result = await rawApi<DesignRenders>(`/designs/${designId}/renders`, slug);
+  if (!result || result.status === 401) return { ok: false, signIn: true };
+  if (result.status !== 200) return { ok: false };
+  return { ok: true, renders: result.body as DesignRenders };
 }

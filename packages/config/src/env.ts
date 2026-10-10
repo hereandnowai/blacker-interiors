@@ -154,6 +154,36 @@ export const envSchema = z
           .map((h) => h.trim().toLowerCase())
           .filter(Boolean),
       ),
+
+    /**
+     * Photo-like renders (ADR-0013). `blender` starts the Blender that `BLENDER_BIN` names as a separate program;
+     * `mock` answers at once with a small picture (tests, development); `off` makes none, and the pages say so.
+     */
+    RENDER_PROVIDER: z.enum(["off", "mock", "blender"]).default("off"),
+    BLENDER_BIN: z.string().min(1).optional(),
+    /** How long one render may take, and how many processor threads Blender may use (0 leaves it to Blender). */
+    RENDER_TIMEOUT_SECONDS: z.coerce.number().int().min(10).max(3_600).default(600),
+    RENDER_THREADS: z.coerce.number().int().min(0).max(64).default(4),
+    /** How many drafts and how many final renders a workspace may ask for in a day (PV-Q2). */
+    RENDER_DRAFT_DAILY_CAP: z.coerce.number().int().min(0).max(10_000).default(60),
+    RENDER_FINAL_DAILY_CAP: z.coerce.number().int().min(0).max(10_000).default(20),
+    /**
+     * Which queues this worker takes work from (comma-separated). The worker beside Blender takes `render` only;
+     * a worker without Blender must not take it.
+     */
+    WORKER_QUEUES: z
+      .string()
+      .default("default,render")
+      .transform((s) =>
+        s
+          .split(",")
+          .map((q) => q.trim())
+          .filter(Boolean),
+      ),
+  })
+  .refine((e) => e.RENDER_PROVIDER !== "blender" || Boolean(e.BLENDER_BIN), {
+    message: "BLENDER_BIN is required when RENDER_PROVIDER is blender",
+    path: ["BLENDER_BIN"],
   })
   .refine((e) => e.MAP_TILES_PROVIDER !== "http" || Boolean(e.MAP_TILES_URL), {
     message: "MAP_TILES_URL is required when MAP_TILES_PROVIDER is http",

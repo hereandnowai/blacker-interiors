@@ -3,7 +3,8 @@ import type { Redis } from "ioredis";
 
 /** Hands long work to the worker (`apps/worker`). The API never does that work in a request. */
 export interface JobQueue {
-  enqueue(name: string, data: Record<string, unknown>): Promise<void>;
+  /** `queue` is the worker's `default` queue unless said: renders have their own (`render`, ADR-0013). */
+  enqueue(name: string, data: Record<string, unknown>, queue?: "default" | "render"): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -12,22 +13,26 @@ export interface JobQueue {
  * The queue object is made on first use, so an API that never enqueues anything opens no extra connection.
  */
 export function createBullJobQueue(connect: () => Redis): JobQueue {
-  let queue: Queue | undefined;
+  const queues = new Map<string, Queue>();
   return {
-    async enqueue(name, data) {
-      queue ??= new Queue("default", {
-        connection: connect(),
-        defaultJobOptions: {
-          attempts: 3,
-          backoff: { type: "exponential", delay: 2_000 },
-          removeOnComplete: { age: 3_600, count: 1_000 },
-          removeOnFail: { age: 7 * 24 * 3_600 },
-        },
-      });
-      await queue.add(name, data);
+    async enqueue(name, data, queue = "default") {
+      let to = queues.get(queue);
+      if (!to) {
+        to = new Queue(queue, {
+          connection: connect(),
+          defaultJobOptions: {
+            attempts: 3,
+            backoff: { type: "exponential", delay: 2_000 },
+            removeOnComplete: { age: 3_600, count: 1_000 },
+            removeOnFail: { age: 7 * 24 * 3_600 },
+          },
+        });
+        queues.set(queue, to);
+      }
+      await to.add(name, data);
     },
     async close() {
-      await queue?.close();
+      await Promise.all([...queues.values()].map((queue) => queue.close()));
     },
   };
 }

@@ -19,10 +19,17 @@ import {
 import { buttonClass, inputClass } from "@designos/ui";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PlanView3dLoader } from "@/components/plan-view-3d-loader";
-import { saveDesignPlaces } from "@/lib/design-actions";
-import { sideOfWall, type FurnishLine, type Furnishing } from "@/lib/designs";
+import { listDesignRenders, requestDesignRender, saveDesignPlaces } from "@/lib/design-actions";
+import {
+  RENDER_ERRORS,
+  sideOfWall,
+  type DesignRenders,
+  type FurnishLine,
+  type Furnishing,
+  type ViewEye,
+} from "@/lib/designs";
 
 /** How far a press on "Nearer" or "Farther" moves a line along its wall: ten centimetres. */
 const STEP_UM = 100_000;
@@ -45,11 +52,14 @@ export function DesignFurnish({
   projectId,
   designId,
   furnishing,
+  renders: firstRenders,
 }: {
   slug: string;
   projectId: string;
   designId: string;
   furnishing: Furnishing;
+  /** The design's photo-like renders as they stood when the page was made; null when they could not be read. */
+  renders: DesignRenders | null;
 }) {
   const t = useTranslations("designs");
   const t3 = useTranslations("plan3d");
@@ -62,6 +72,24 @@ export function DesignFurnish({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [renders, setRenders] = useState(firstRenders);
+  const [asking, setAsking] = useState(false);
+  const [renderNote, setRenderNote] = useState<{ text: string; bad: boolean } | null>(null);
+  const askEye = useRef<(() => ViewEye) | null>(null);
+  // While a render is waiting or being made the list is read again every few seconds.
+  const pending =
+    renders?.items.some((one) => one.status === "waiting" || one.status === "rendering") ?? false;
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setInterval(() => {
+      void listDesignRenders({ slug, designId }).then((answer) => {
+        if (answer.ok && answer.renders) setRenders(answer.renders);
+      });
+    }, 4_000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [pending, slug, designId]);
 
   const drawn = useMemo(() => {
     try {
@@ -224,6 +252,38 @@ export function DesignFurnish({
     router.refresh();
   };
 
+  const renderNow = async (quality: "draft" | "final"): Promise<void> => {
+    const at = askEye.current?.();
+    if (!at) return;
+    setAsking(true);
+    setRenderNote(null);
+    const title = scene.floors.find((floor) => floor.roomId === at.roomId)?.name ?? t3("whole");
+    const result = await requestDesignRender({
+      slug,
+      designId,
+      title,
+      quality,
+      camera: { from: at.from, to: at.to, fovDeg: at.fovDeg },
+    });
+    if (result.signIn) {
+      window.location.assign(`/auth/login?returnTo=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
+    const problem = result.problem ?? "generic";
+    setRenderNote(
+      result.ok
+        ? { text: t("renders.asked", { title }), bad: false }
+        : {
+            text: t(
+              `renders.errors.${(RENDER_ERRORS as readonly string[]).includes(problem) ? problem : "generic"}`,
+            ),
+            bad: true,
+          },
+    );
+    const answer = await listDesignRenders({ slug, designId });
+    if (answer.ok && answer.renders) setRenders(answer.renders);
+    setAsking(false);
+  };
   const toCheck = [...worked.values()].filter((one) => one.problems.length > 0).length;
   const waiting = lines.find((one) => keyOf(one) === picking);
   return (
@@ -237,6 +297,9 @@ export function DesignFurnish({
       <PlanView3dLoader
         scene={scene}
         picking={picking !== null}
+        onEye={(ask) => {
+          askEye.current = ask;
+        }}
         {...(picking === null ? {} : { onFloor: dropped })}
         {...(canPlace
           ? {
@@ -268,6 +331,85 @@ export function DesignFurnish({
         }}
       />
       <p className="max-w-3xl text-sm text-ink-soft">{t("view3d.note")}</p>
+
+      {renders ? (
+        <section aria-labelledby="renders-title" className="flex flex-col gap-3">
+          <h2 id="renders-title" className="text-lg font-bold text-ink">
+            {t("renders.title")}
+          </h2>
+          {!renders.enabled ? (
+            <p className="max-w-3xl text-ink-soft">{t("renders.off")}</p>
+          ) : (
+            <>
+              <p className="max-w-3xl text-ink-soft">{t("renders.intro")}</p>
+              {renders.canRender ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={asking || changed.length > 0}
+                    onClick={() => {
+                      void renderNow("draft");
+                    }}
+                    className={buttonClass("secondary")}
+                  >
+                    {t("renders.draft")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={asking || changed.length > 0}
+                    onClick={() => {
+                      void renderNow("final");
+                    }}
+                    className={buttonClass("secondary")}
+                  >
+                    {t("renders.final")}
+                  </button>
+                  {changed.length > 0 ? (
+                    <span className="text-sm text-ink-soft">{t("renders.saveFirst")}</span>
+                  ) : null}
+                </div>
+              ) : null}
+              <p
+                role="status"
+                className={
+                  renderNote?.bad ? "text-sm font-semibold text-bad" : "min-h-6 text-sm text-ink-soft"
+                }
+              >
+                {renderNote?.text ?? ""}
+              </p>
+              {renders.items.length > 0 ? (
+                <ul aria-label={t("renders.list")} className="flex flex-col gap-2">
+                  {renders.items.map((one) => (
+                    <li
+                      key={one.id}
+                      data-render={one.status}
+                      className="rounded-xl border border-line bg-surface p-3 text-ink"
+                    >
+                      <span className="font-semibold" dir="auto">
+                        {one.title}
+                      </span>{" "}
+                      <span className="text-ink-soft">{t(`renders.qualities.${one.quality}`)}</span>
+                      <span className="block text-sm text-ink-soft">
+                        {one.status === "failed"
+                          ? t("renders.failed", {
+                              why: t(
+                                `renders.errors.${(RENDER_ERRORS as readonly string[]).includes(one.error ?? "") ? (one.error ?? "generic") : "generic"}`,
+                              ),
+                            })
+                          : one.status === "done"
+                            ? one.pictureId
+                              ? t("renders.done", { seconds: one.seconds ?? 0 })
+                              : t("renders.doneRemoved")
+                            : t(`renders.${one.status}`)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </>
+          )}
+        </section>
+      ) : null}
 
       {canPlace && lines.length > 0 ? (
         <section aria-labelledby="furnish-title" className="flex flex-col gap-3">

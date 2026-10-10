@@ -20,6 +20,7 @@
     "@designos/i18n": "workspace:*",
     "@designos/integrations-email": "workspace:*",
     "@designos/integrations-push": "workspace:*",
+    "@designos/integrations-render": "workspace:*",
     "@designos/integrations-storage": "workspace:*",
     "@designos/observability": "workspace:*",
     "@designos/pdf-templates": "workspace:*",
@@ -33,6 +34,7 @@
     "zod": "4.6.5"
   },
   "devDependencies": {
+    "@designos/floorplan": "workspace:*",
     "@types/pg": "8.23.1",
     "pg": "8.23.1",
     "typescript": "6.0.3",

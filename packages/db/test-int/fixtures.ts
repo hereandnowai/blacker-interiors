@@ -549,6 +549,19 @@ export const FIXTURES: Record<string, Builder> = {
       [t, room],
     );
   },
+  design_renders: async (ctx, t, tag) => {
+    const design = await one(
+      ctx,
+      "INSERT INTO app.designs(tenant_id,project_id,name) VALUES ($1,$2,'First look')",
+      [t, await siteProject(ctx, t, tag)],
+    );
+    return one(
+      ctx,
+      `INSERT INTO app.design_renders(tenant_id,design_id,title,quality,scene,camera,scene_hash)
+       VALUES ($1,$2,'Living','draft','{}'::jsonb,'{}'::jsonb,repeat('a',64))`,
+      [t, design],
+    );
+  },
   design_pictures: async (ctx, t, tag) => {
     const design = await one(
       ctx,

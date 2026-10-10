@@ -48,3 +48,8 @@ Source: PRD.md, CLAUDE.md, reference/
 - **Architecture risk, now explicit.** Node A is x86-64 and Node B is ARM64. PostgreSQL does not officially support physical replication or restore across CPU architectures, mainly because `char` is signed on x86 and unsigned on ARM. That corrupts lookups in `pg_trgm`, `ltree` and similar index types. Decision: keep the topology, ban those extensions with a CI guard, and make the S12 drill run on the real pair, including a restore on Node B of a backup taken on Node A. If the drill shows any mismatch, the fallback is logical replication or a second x86 node (a decision for the owner).
 - **ARM images.** Application images for failover are arm64 and are built natively on Node B by a second self-hosted runner (S13), tagged `<sha>-arm64`. Emulated builds on Node A were rejected as too slow.
 - **Monitoring while Node A is down.** Uptime Kuma runs on Node B with email notification, since ntfy lives on Node A.
+
+## Addendum 2026-10-10: no local models (Q32)
+
+The owner closed Q32 with no local models, so "local models (if any)" in the degraded modes above is "none":
+Node B alone loses nothing on the AI side.

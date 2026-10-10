@@ -129,8 +129,7 @@
   "aiPolicy": {
     "on": "All approved providers",
     "groq_only": "Groq only",
-    "off": "Off (manual only)",
-    "local_only": "Local only"
+    "off": "Off (manual only)"
   },
   "units": {
     "mm": "Millimetre",

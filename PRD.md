@@ -22,7 +22,7 @@
 ### Assumptions (resolved 2026-10-04)
 - A1. Superseded by D7.
 - A2. Superseded by D8.
-- A3. Node A has an NVIDIA GTX 1660 Ti (6 GB). It is not used for AI while local models are removed (Phases 0 and 1); the local-models decision is taken before Phase 3 planning (docs/open-questions.md Q32).
+- A3. Node A has an NVIDIA GTX 1660 Ti (6 GB). It is not used for AI: the owner decided on 2026-10-10 that there are no local models (docs/open-questions.md Q32).
 
 ## 2. Roles and personas
 Internal (tenant staff): Owner/Admin, Sales Manager, Sales Executive, Designer, Estimator, Project Manager, Site Supervisor, Procurement, Accounts.
@@ -45,10 +45,10 @@ Platform: Super Admin, Support Agent (read-only, audited, time-boxed access).
 - E-signature: DocuSeal (self-hosted).
 - Observability: OpenTelemetry, Prometheus, Grafana, Loki, GlitchTip.
 - Deployment: Docker Compose per node, cloudflared (Cloudflare Tunnel), OpenTofu for Cloudflare/Oracle config, GitHub Actions with a self-hosted runner on Node A.
-- Local models (optional, decision pending, see docs/open-questions.md Q32): Mac-local Ollama during build/pilot and Stable Diffusion 1.5 via diffusers on Node A for images. If dropped, the cloud chains in 7.3 are complete on their own. No other AI provider is permitted (4.5).
+- Local models: none. The owner closed Q32 on 2026-10-10 (docs/open-questions.md): no Mac-local Ollama during build/pilot and no Stable Diffusion 1.5 via diffusers on Node A for images. The cloud chains in 7.3 are complete on their own. No other AI provider is permitted (4.5).
 
 ### 3.1 Topology
-- Node A (Ubuntu, primary): all app services, Postgres primary, Valkey, SeaweedFS, workers, self-hosted OCI registry, optional local models (Q32).
+- Node A (Ubuntu, primary): all app services, Postgres primary, Valkey, SeaweedFS, workers, self-hosted OCI registry. No local models (Q32).
 - Node B (Oracle Always Free): Postgres streaming replica, standby app containers, backup target, external uptime checks of Node A.
 - Backups: pgBackRest continuous WAL archiving + nightly full backup to Node B; encrypted copy to Cloudflare R2 free tier; SeaweedFS replication to Node B. Monthly automated restore test.
 - Failover: scripted runbook promotes the Node B replica and starts cloudflared on Node B. Node B's tunnel connector stays stopped in normal operation.
@@ -87,7 +87,7 @@ Platform: Super Admin, Support Agent (read-only, audited, time-boxed access).
 - No paid SDK or service as a hard dependency. Paid adapters (card gateways, WhatsApp Business API, SMS) may be added later, disabled by default, enabled only with the tenant's own account at the tenant's cost.
 - Licences: no non-commercial licences (FLUX.1 dev is excluded). AGPL services (Grafana, DocuSeal, etc.) run unmodified as separate containers; any modification must be published.
 - Accepted fixed costs: domain renewal (already owned), electricity, one-time hardware.
-- **Non-negotiable AI provider rule (ADR-0011):** cloud AI providers are strictly the Groq free tier and the Google AI Studio free tier. No OpenRouter (free or paid), no paid AI service, no other cloud AI provider, ever. Optional local models (Q32) are the only other permitted providers. One platform account per provider: never create multiple accounts to multiply quotas. Tenants may add their own free Groq and AI Studio keys. AI is a bundled subscription feature with no cost pass-through.
+- **Non-negotiable AI provider rule (ADR-0011):** cloud AI providers are strictly the Groq free tier and the Google AI Studio free tier. No OpenRouter (free or paid), no paid AI service, no other cloud AI provider, ever. There are no local models (Q32, decided 2026-10-10). One platform account per provider: never create multiple accounts to multiply quotas. Tenants may add their own free Groq and AI Studio keys. AI is a bundled subscription feature with no cost pass-through.
 - **RULE 2 (NON-NEGOTIABLE): From Google AI Studio, only Gemma 4 models may be used, and only the model I approve. Currently approved: gemma-4-26b-a4b-it. No Gemini, Imagen or Veo models, ever. A CI check fails on any model ID outside the allow-list.**
 - **RULE 3 (NON-NEGOTIABLE): Model changes require owner approval.** Scope: every AI model ID in the project (Groq and Google AI Studio). (1) Never add, remove, rename, replace or re-order model IDs in config, code, prompts, tests or docs without the owner's explicit written approval in the current session. (2) Never call an unapproved model for any purpose, including evals, spikes or tests. (3) When a new model appears (e.g. Gemma 5) or an approved model is deprecated, change nothing; write a proposal in `docs/model-proposals/YYYY-MM-DD-<model>.md` (what changed, why, impact, eval plan, rollback) and stop. (4) After approval, record it in `docs/model-changes.md` (date, change, approved by Ruthran Raghavan, proposal link), then implement. Enforcement: `config/ai-models.allowlist.json` is the single source of truth; CI fails if it differs from the last entry in `docs/model-changes.md` or if any model ID in the repo is outside it; CODEOWNERS on both files; the runtime router never auto-discovers or auto-switches models, and the hourly model-list check only alerts.
 
@@ -187,7 +187,7 @@ Cloudflare Universal SSL covers the apex and one subdomain level only. Every hos
 
 ### M18. Administration
 - Tenant onboarding wizard, branding, custom hostname setup, users/roles, templates, numbering, workflows, AI policy, integrations, API keys, webhooks, audit viewer, import/export.
-- Tenant admin AI settings: AI policy (`on`, `groq_only`, `off`, and `local_only` if Q32 keeps local models), tenant region (drives the EEA/CH/UK rule), optional own Groq and AI Studio keys (entry, rotation, removal), usage versus allowance view, consent text preview.
+- Tenant admin AI settings: AI policy (`on`, `groq_only`, `off`; there is no `local_only`, Q32), tenant region (drives the EEA/CH/UK rule), optional own Groq and AI Studio keys (entry, rotation, removal), usage versus allowance view, consent text preview.
 - Super admin: tenants, tenant subscription invoicing (platform owner bills tenants via M10 features), usage metering, feature flags, system health, backup status.
 - Super admin AI: allowances per plan (capacity rationing only), hard caps, usage-and-quota dashboard (shared pool versus provider limits, per-tenant usage, cache hit rate, tenants on own keys, regional exclusions), provider health and model availability, eval results and chain order, per-provider kill switch.
 
@@ -196,7 +196,7 @@ Cloudflare Universal SSL covers the apex and one subdomain level only. Every hos
 - AI-optional: every AI feature has a manual equivalent; the app is fully usable with AI switched off.
 - Never used for pricing, BOQ calculation, tax, validation warnings or payment schedules.
 - All AI calls run as queued jobs: enqueued via `packages/ai`, executed only by `apps/ai-worker` through LangChain (Rule 4, 7.7, ADR-0012). No direct provider SDK calls anywhere.
-- Providers are strictly Groq free tier and Google AI Studio free tier (plus optional local models, Q32). No paid AI service, ever (4.5, ADR-0011).
+- Providers are strictly Groq free tier and Google AI Studio free tier (no local models, Q32). No paid AI service, ever (4.5, ADR-0011).
 - Google AI Studio is never called for tenants or end users in the EEA, Switzerland or the UK; consent is required before any free-tier provider sees user content (7.6).
 
 ### 7.2 AI types used
@@ -204,9 +204,9 @@ Cloudflare Universal SSL covers the apex and one subdomain level only. Every hos
 |---|---|---|
 | Vision + structured JSON | Yes | Floor plan reading, upload moderation |
 | Text generation | Yes | Deck copy, translations, lead summaries, follow-up drafts |
-| Image generation | No cloud provider (Rule 2 bans Gemini, Imagen, Veo) | Concept visuals come from designer uploads and catalog moodboards; Node A SD 1.5 only if Q32 keeps local models |
+| Image generation | No cloud provider (Rule 2 bans Gemini, Imagen, Veo) | Concept visuals come from designer uploads and catalog moodboards; Node A SD 1.5 is not used (Q32: no local models) |
 | Tool calling | Later | In-app assistant |
-| Embeddings | Later | Catalog search, similar past quotes (local bge-m3 + pgvector only if local models are kept, Q32; otherwise keyword search) |
+| Embeddings | Later | Catalog search, similar past quotes (keyword search; local bge-m3 + pgvector is not used, Q32) |
 
 ### 7.3 Model routing
 Cloud chains (the only cloud providers permitted):
@@ -216,9 +216,9 @@ Cloud chains (the only cloud providers permitted):
 | Floor plan reading | Groq `qwen/qwen3.8-27b` (vision + JSON schema) | Google AI Studio `gemma-4-26b-a4b-it` | n/a | Manual: "staff will complete your plan" |
 | Text tasks | Groq `openai/gpt-oss-120b` | Groq `qwen/qwen3.8-27b` | Google AI Studio `gemma-4-26b-a4b-it` | Feature hidden |
 | Moderation | Groq `qwen/qwen3.8-27b` | Google AI Studio `gemma-4-26b-a4b-it` | n/a | Hold for staff review |
-| Room visuals and moodboards | No cloud model (Rule 2) | n/a | n/a | Designer uploads / catalog moodboards (Node A SD 1.5 before them only if Q32 keeps local models) |
+| Room visuals and moodboards | No cloud model (Rule 2) | n/a | n/a | Designer uploads / catalog moodboards (Node A SD 1.5 is not used, Q32) |
 
-- If local models are kept (Q32): Mac-local (pilot) sits first in every chain, and Node A Stable Diffusion 1.5 sits before designer uploads for images.
+- There are no local models (Q32, decided 2026-10-10): no Mac-local step sits in any chain, and Node A Stable Diffusion 1.5 is not used for images.
 - Audience rule: Google AI Studio (`gemma-4-26b-a4b-it`) is used only for jobs initiated by authenticated tenant staff. Public visitors (self-serve generator) and client-portal users (homeowners) get the Groq steps only, then manual / feature hidden / staff review.
 - Regional rule: for tenants, staff or visitors in the EEA, Switzerland or the UK the Google AI Studio steps are removed from every chain; those users get Groq-only chains (floor plan, text, moderation) or the manual path (images). Until a legal review of the Groq DPA, EEA/CH/UK tenants get manual mode entirely.
 - Pilot rule: until Groq confirms free-tier commercial use in writing (Q33), AI features are enabled for tenant Blacker Interiors only; every other tenant gets manual mode (`tenant.aiEnabled` default false, super-admin controlled).
@@ -236,13 +236,13 @@ Cloud chains (the only cloud providers permitted):
 ### 7.5 Guardrails
 - Per-tenant and per-visitor daily caps; queue with user-facing status ("your design will be emailed in a few minutes").
 - Cache by file hash: the same plan is never processed twice.
-- Privacy and consent: the consent screen discloses that free-tier providers may use submitted content to improve their products (Google AI Studio unpaid services: content and human review; Groq: no training, temporary logging up to 30 days, US storage). Tenants or users who decline get manual mode. Tenant AI policy values: `on`, `groq_only`, `off` (and `local_only` if Q32 keeps local models).
+- Privacy and consent: the consent screen discloses that free-tier providers may use submitted content to improve their products (Google AI Studio unpaid services: content and human review; Groq: no training, temporary logging up to 30 days, US storage). Tenants or users who decline get manual mode. Tenant AI policy values: `on`, `groq_only`, `off` (there is no `local_only`, Q32).
 - Personal data redaction before any cloud call (not whole-title-block cropping): (1) the upload UI asks the user to crop to the plan area with a preview; (2) local, non-AI redaction in `apps/worker`: Tesseract OCR on our servers plus regex for phone numbers, emails and ID patterns; detected person names, phones, emails, street addresses and ID numbers are blurred, while plan information (unit label, configuration, total area, room labels, dimensions) is kept; (3) staff can review and adjust redaction boxes before AI processing; (4) low redaction confidence routes the job to staff review instead of the cloud. Tesseract is a self-hosted OCR library, not an AI provider (ADR-0011).
 - AI images watermarked "Concept visual"; never presented as final renders.
 - AI floor plans: a prospect's confirmation of the room list (D6 hybrid) is enough for an indicative deck with price ranges; staff verification in the editor is mandatory before any firm deck, BOQ or quote.
 
 ### 7.6 AI providers, compliance, capacity and plans (ADR-0011)
-Providers (non-negotiable): Groq free tier and Google AI Studio free tier only, one platform account each, plus optional local models (Q32). No OpenRouter, no paid AI service, ever.
+Providers (non-negotiable): Groq free tier and Google AI Studio free tier only, one platform account each. No local models (Q32). No OpenRouter, no paid AI service, ever.
 
 Compliance:
 - Google AI Studio is called only for authenticated tenant staff; visitors and client-portal users get Groq-only chains or manual (Q35 decision).
@@ -259,7 +259,7 @@ Plans: AI is a bundled subscription feature. Plan allowances (floor plan reads, 
 
 Usage-and-quota dashboard (M18, super admin and tenant admin views): calls by task, provider, model and outcome; tokens; cache hit rate; shared pool usage versus provider limits; per-tenant usage versus allowance; tenants on own keys; provider health and model availability; regional exclusions applied.
 
-Stages: build/pilot uses Mac-local first if Q32 keeps local models, otherwise the cloud chains directly; production uses the same cloud chains for every tenant. There is no separate "paid" stage.
+Stages: build/pilot and production use the same cloud chains for every tenant (there is no Mac-local stage: Q32 closed with no local models). There is no separate "paid" stage.
 
 Eval harness (Phase 3, Python + LangChain): an eval set of real floor plans with human-verified room data (consented, personal data removed); a script runs every prompt version against every allow-listed model only (Rule 3 forbids calling unapproved models even in evals or spikes) for `floorplan.read`, reports accuracy (room recall and precision, name match, stated-dimension exactness, area error), schema validity, latency and tokens per read; results are stored and drive chain order.
 
@@ -300,7 +300,7 @@ CI checks: fail on imports of `groq`, `google.genai`, `google.generativeai`, `op
 4. Verify (hybrid, D6): staff confirm in the editor with low-confidence items highlighted; mandatory before any firm deck, BOQ or quote. Prospects confirm the AI-read room list in a simple form, which is sufficient only for an indicative deck.
 5. Model: 3D extrusion; place catalog modules snapped to walls with clearance checks.
 6. Style: style, palette, budget tier, per-room options.
-7. Visuals per room, priority: designer renders > catalog moodboards. No cloud image model (Rule 2). Node A SD 1.5 concept visuals sit before designer uploads only if Q32 keeps local models.
+7. Visuals per room, priority: designer renders > catalog moodboards. No cloud image model (Rule 2). Node A SD 1.5 concept visuals are not used (Q32: no local models).
 8. Auto BOQ draft from modules and geometry using the tenant rate card; staff review before client sees it.
 9. Deck: HTML templates rendered by Playwright; sections: cover, about firm, floor plan, top view, room pages, material specs, indicative budget or BOQ, timeline, terms, contact. Branded, localised, versioned, lockable sections.
 10. Generation modes:
@@ -316,7 +316,7 @@ Tenant, CustomHostname, User, Role, Permission, Team, Lead, Activity, Client, Co
 | DNS, SSL, CDN, WAF, tunnel, custom hostnames | Cloudflare free plan | n/a |
 | Secondary node | Oracle Cloud Always Free | Second local machine |
 | Offsite backup | Cloudflare R2 free tier (10 GB) | Node B only |
-| AI (cloud), the only permitted providers | Groq free tier, Google AI Studio free tier (one platform account each; optional tenant own keys) | Optional local models (Q32), manual |
+| AI (cloud), the only permitted providers | Groq free tier, Google AI Studio free tier (one platform account each; optional tenant own keys) | Manual (no local models, Q32) |
 | FX rates on quotes (4.2) | Free public ECB-based source (e.g. Frankfurter) | Staff-entered rate |
 | Transactional email | Brevo or Resend free tier | Gmail SMTP |
 | Maps | Leaflet + OpenStreetMap | Address text only |
@@ -354,6 +354,6 @@ Each phase: plan, build, tests, docs, zero-cost audit (dependencies, licences, q
 - Tenant with own Groq key > call uses the tenant key; shared pool counter unchanged; tenant counter incremented.
 - Shared pool at provider limit > jobs queue fair-share across tenants; no 429 storm (at most one probe per minute per provider).
 - Tenant at 100% of image allowance > request refused with manual path; 80% notification sent once per period.
-- Grep check: no provider client or base URL other than Groq, Google AI Studio and (if Q32) local providers exists in the repo; no import of `groq`, `google.genai`, `google.generativeai`, `openai`, `anthropic`, `llama_index` or other AI SDKs outside LangChain integration packages; no LangSmith tracing variable set.
+- Grep check: no provider client or base URL other than Groq and Google AI Studio exists in the repo (no local providers, Q32); no import of `groq`, `google.genai`, `google.generativeai`, `openai`, `anthropic`, `llama_index` or other AI SDKs outside LangChain integration packages; no LangSmith tracing variable set.
 ## 13. Out of scope for v1
 Native mobile apps (PWA instead), in-house photoreal rendering, full CAD editing, vendor marketplace, paid adapters (card gateways, WhatsApp Business API, SMS), any paid or non-approved AI provider (permanently, not just v1).

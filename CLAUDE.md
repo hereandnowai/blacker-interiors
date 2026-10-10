@@ -28,7 +28,7 @@
 - Paid adapters, if ever written, are disabled by default behind a feature flag.
 
 ## AI (PRD section 7)
-- NON-NEGOTIABLE: AI providers are strictly the Groq free tier and the Google AI Studio free tier (one platform account each), plus optional local models if PRD Q32 keeps them. No OpenRouter (free or paid), no paid AI service, no other cloud AI provider, ever. Never create extra accounts to multiply quotas. See ADR-0011.
+- NON-NEGOTIABLE: AI providers are strictly the Groq free tier and the Google AI Studio free tier (one platform account each). No local models (PRD Q32, decided by the owner on 2026-10-10). No OpenRouter (free or paid), no paid AI service, no other cloud AI provider, ever. Never create extra accounts to multiply quotas. See ADR-0011.
 - Google AI Studio is never called for tenants or end users in the EEA, Switzerland or the UK (tenant region + `CF-IPCountry`); they get Groq-only or manual.
 - Consent before first AI use, disclosing free-tier data use; decline means manual mode. Before any cloud call: user crops to the plan area, local Tesseract OCR + regex redaction blurs personal text only (names, phones, emails, street addresses, ID numbers) and keeps plan information; staff may adjust; low confidence goes to staff review, never to the cloud.
 - Google AI Studio only for authenticated tenant staff; visitors and client-portal users get Groq-only or manual. Pilot: AI enabled for Blacker only until Groq confirms commercial use in writing (`tenant.aiEnabled`).

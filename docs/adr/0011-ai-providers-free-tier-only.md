@@ -67,3 +67,8 @@ Source: PRD 4.5, 7, M10, M18, 12.2, 12.4; extends ADR-0006 (AI provider router)
 **Alternatives considered.** OpenRouter or any paid API (forbidden by the project rule); multiple free accounts (forbidden by the rule and by provider terms); enabling Google Cloud billing to legitimise EEA use (forbidden: it makes every call a Paid Service); skipping the regional check and relying on terms being unenforced (rejected: breach of terms and a data-protection risk).
 
 **Verification.** PRD 12.2 and 12.4 fixtures with mocks: 429 → fallback; all fail → manual; cache hit; `off` → no call; `groq_only` → no AI Studio call; EEA tenant or visitor → no AI Studio call; consent declined → no call; tenant key → shared pool unchanged; pool at limit → queued, one probe per minute; 100% allowance → manual; CI provider allow-list and forbidden-vendor grep; key-encryption round-trip and no-plaintext-in-logs test.
+
+**Addendum (2026-10-10, Q32 closed; Phase 3 S1).** The owner decided that there are no local models
+(`docs/open-questions.md` Q32). The clauses above that begin "if Q32 keeps local models" no longer apply:
+`apps/ai-worker` instantiates `ChatGroq`, `ChatGoogleGenerativeAI` and LangChain fake models for tests, and
+nothing else. The two cloud providers and the approved models are exactly as before.

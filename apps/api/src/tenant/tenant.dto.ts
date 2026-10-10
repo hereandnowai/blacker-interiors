@@ -27,7 +27,7 @@ export const tenantResponse = z.object({
   timezone: z.string(),
   taxProfile: z.record(z.string(), z.unknown()),
   aiEnabled: z.boolean(),
-  aiPolicy: z.enum(["on", "groq_only", "off", "local_only"]),
+  aiPolicy: z.enum(["on", "groq_only", "off"]),
 });
 
 export const meResponse = z.object({

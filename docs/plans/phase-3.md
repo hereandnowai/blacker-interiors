@@ -161,3 +161,11 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
 ## 8. Progress log
 
 - 2026-10-10: plan written. Q32 closed by the owner (no local models; Konva, Three.js, Playwright). No code yet.
+- 2026-10-10, S1, tidy after Q32 (done in code): the workspace's AI policy is "every approved provider", "Groq
+  only" or "off"; "local only" is gone from the database (migration `0053_ai_policy_cloud_only.sql`), the API
+  and the three languages. The PRD, CLAUDE.md and `docs/non-negotiables.md` now say plainly that there are no
+  local models, and ADR-0006, ADR-0007 and ADR-0011 each have an addendum that says so. No model ID was added,
+  removed or moved: the names of the local models the PRD used to offer are still in the text, each now marked
+  "not used". Left alone on purpose: `config/ai-models.allowlist.json` with its note (P3-Q14). The "Local models"
+  section of `docs/dependencies.md` now says that nothing in it is installed or used; its rows stay as the
+  record of what was considered.

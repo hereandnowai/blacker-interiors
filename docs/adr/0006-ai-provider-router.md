@@ -27,3 +27,9 @@ Source: PRD.md, CLAUDE.md, reference/
 **Alternatives.** Direct provider SDK calls with an in-house router (forbidden by ADR-0012); LlamaIndex, Vercel AI SDK, Genkit (forbidden); LiteLLM proxy (another service and a second source of truth); LangGraph for the repair loop (deferred, needs owner approval).
 
 **Verification.** PRD 12.2 and 12.4: primary 429 → fallback; all fail → manual; duplicate upload → cache hit, no call; `off` → no call; `groq_only` → no AI Studio call; EEA visitor → no AI Studio call; breaker opens and closes; quota at cap blocks with a user-facing message; 90% coverage.
+
+**Addendum (2026-10-10, Q32 closed; Phase 3 S1).** The owner decided that there are no local models
+(`docs/open-questions.md` Q32). Every clause above that begins "if Q32" no longer applies: the registry holds the
+providers `groq` and `google-ai-studio` only, the workspace policy is `on`, `groq_only` or `off` (`local_only` was
+removed by migration `0053_ai_policy_cloud_only.sql`), and `image.concept` does not exist. No model ID and no
+chain order is changed by this; `config/ai-models.allowlist.json` is untouched.

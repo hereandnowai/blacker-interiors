@@ -177,8 +177,7 @@
                       "enum": [
                         "on",
                         "groq_only",
-                        "off",
-                        "local_only"
+                        "off"
                       ]
                     }
                   },

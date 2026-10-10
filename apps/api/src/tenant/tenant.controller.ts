@@ -60,7 +60,7 @@ export class TenantController {
       timezone: t.timezone,
       taxProfile: t.tax_profile as Record<string, unknown>,
       aiEnabled: t.ai_enabled,
-      aiPolicy: t.ai_policy as "on" | "groq_only" | "off" | "local_only",
+      aiPolicy: t.ai_policy as "on" | "groq_only" | "off",
     };
   }
 

@@ -219,7 +219,7 @@ Exact pins as of 2026-10-04 from PyPI; re-pin only through a reviewed lockfile c
 | pytest, pytest-cov, ruff | latest at Phase 3 | MIT | Yes | tests, lint, banned-import rule |
 | Forbidden | n/a | n/a | n/a | LangSmith (service and SDK tracing), LangGraph and `create_agent` in v1 without approval, LlamaIndex, Vercel AI SDK, Genkit, Haystack, direct `groq` / `google-genai` / `openai` / `anthropic` SDK usage |
 
-### Local models (ONLY if open question Q32 keeps them; otherwise none of this section is installed)
+### Local models (NOT installed and not used: the owner closed Q32 on 2026-10-10 with no local models; the rows are kept as the record of what was considered)
 
 | Dependency | Kind | Licence | Commercial OK | Notes |
 |---|---|---|---|---|

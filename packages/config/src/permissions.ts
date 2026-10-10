@@ -58,6 +58,10 @@ export const PERMISSIONS = [
   // invoices and, later, records payments (P4-Q8: accounts, the owner and the sales manager).
   "invoices.read",
   "invoices.write",
+  // Vendors (Phase 5). `vendors.read` shows who the firm buys from and what they charge, which is what things
+  // cost the firm; `vendors.manage` keeps the vendors and their prices (P5-Q11: procurement and the owner).
+  "vendors.read",
+  "vendors.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -145,6 +149,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "quotes.templates.manage",
     "contracts.read",
     "contracts.write",
+    "vendors.read",
   ],
   // A project manager runs every project and needs to know who the client is, but does not edit client records.
   project_manager: [
@@ -159,9 +164,11 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "catalog.read",
     "quotes.read",
     "contracts.read",
+    "vendors.read",
   ],
   site_supervisor: [...read, "projects.read"],
-  procurement: [...read, "projects.read", "catalog.read"],
+  // Procurement keeps the vendors and what they charge, and buys for the projects they are on.
+  procurement: [...read, "projects.read", "catalog.read", "vendors.read", "vendors.manage"],
   // Accounts bill every client, so they see all of them; they do not edit them.
   accounts: [
     ...read,
@@ -175,6 +182,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "contracts.read",
     "invoices.read",
     "invoices.write",
+    "vendors.read",
   ],
 };
 

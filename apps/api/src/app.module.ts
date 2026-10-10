@@ -28,6 +28,7 @@ import { ChangeOrdersController } from "./contracts/change-orders.controller.js"
 import { ContractTemplatesController } from "./contracts/contract-templates.controller.js";
 import { ContractsController } from "./contracts/contracts.controller.js";
 import { LetterheadController } from "./letterhead/letterhead.controller.js";
+import { VendorsController } from "./procurement/vendors.controller.js";
 import { QuotesController } from "./quotes/quotes.controller.js";
 import { TemplatesController } from "./templates/templates.controller.js";
 import { TenantController } from "./tenant/tenant.controller.js";
@@ -72,6 +73,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     LetterheadController,
     ContractsController,
     ChangeOrdersController,
+    VendorsController,
     ContractTemplatesController,
     BillingSettingsController,
     InvoicesController,

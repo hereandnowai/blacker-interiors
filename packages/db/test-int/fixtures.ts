@@ -239,6 +239,25 @@ export const FIXTURES: Record<string, Builder> = {
       [t, project, quote, version, `C-${tag}`],
     );
   },
+  vendors: (ctx, t, tag) =>
+    one(ctx, "INSERT INTO app.vendors(tenant_id,name) VALUES ($1,$2)", [t, `Vendor ${tag}`]),
+  vendor_prices: async (ctx, t, tag) => {
+    const vendor = await one(ctx, "INSERT INTO app.vendors(tenant_id,name) VALUES ($1,$2)", [
+      t,
+      `Priced vendor ${tag}`,
+    ]);
+    const item = await one(
+      ctx,
+      "INSERT INTO app.catalog_items(tenant_id,name,category,pricing,unit) VALUES ($1,$2,'material','area','sqft')",
+      [t, `Plywood ${tag}`],
+    );
+    return one(
+      ctx,
+      `INSERT INTO app.vendor_prices(tenant_id,vendor_id,catalog_item_id,currency,price_minor,pack_size,valid_from)
+       VALUES ($1,$2,$3,'INR',240000,32,current_date)`,
+      [t, vendor, item],
+    );
+  },
   change_orders: async (ctx, t, tag) => {
     const { project, quote, version } = await quoteChain(ctx, t, tag);
     const contract = await one(

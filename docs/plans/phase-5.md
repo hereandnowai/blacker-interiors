@@ -1,0 +1,148 @@
+# Phase 5 plan: procurement, production and work on site
+
+Status: written on 2026-10-10 with defaults, under the owner's standing instruction of 2026-10-09 ("build all the
+remaining phases and do not stop"). Nothing here waits for approval; the questions in section 5 have a default each,
+and an answer from the owner at any time changes the default.
+Scope: PRD section 11 Phase 5 (M11 procurement and inventory, M12 production, M13 project execution, and the
+offline app for the site team from PRD 4.4).
+
+**Why Phase 5 before Phase 3.** Phase 3 (AI, floor plan, design studio, deck, client portal) still waits for the
+owner's decisions on the AI models (Rule 3) and the last part of Q32. Phase 5 needs two things that Phase 3 would
+have given it, and it is planned to work without them and to take them up later:
+
+- **What a job needs in materials.** With a design studio this would come from the modules that were drawn. Without
+  it, it comes from the accepted quote: each catalogue item gets a "recipe" (what one unit of it uses), and the
+  quote's quantities do the rest (P5-Q1).
+- **The client's side** (booking a visit, seeing the schedule and the site photos). Until the client portal exists,
+  staff enter visits themselves and send the handover pack as a file.
+
+No AI is used anywhere in this phase.
+
+## 1. What you get at the end
+
+1. **Vendors**: who you buy from, what each one charges for what, and their tax details.
+2. **What a job needs**: from an accepted quote, the list of materials with quantities, and what of it is in stock.
+3. **Buying**: ask vendors for prices (RFQ), compare the answers, raise a purchase order with its own number and
+   PDF; an order above a set amount needs approval.
+4. **Receiving**: goods received against an order, in parts if they come in parts, with returns; stock goes up in
+   the store or at the site it was delivered to.
+5. **Stock**: what is where (main store, each site), every movement in and out, and what is running low.
+6. **Production**: a production order for a contract's factory-made items, moving through cutting, edge banding,
+   assembly, quality check and dispatch, with a cut list; dispatch tells the people who bill that the "on dispatch"
+   payment is due.
+7. **The schedule**: tasks with dates and dependencies as a Gantt chart, started from a template, with the plan as
+   first agreed kept beside what really happened.
+8. **On site**: tasks and checklists, a daily log with photos, who worked that day, inspections, a snag list,
+   issues, change requests (which become change orders), visits by the client, and the handover pack.
+9. **Offline**: the site team installs the app on a phone, and the daily log, attendance, checklists, snags and
+   photos work without a signal and send themselves when the phone is online again.
+
+**Exit criteria** (PRD 11 gives none for Phase 5, so these are proposed):
+
+1. From the reference quote (PRD 12.1), accepted, the material requirement is worked out by rule from recipes; a
+   purchase order for part of it is approved, received in two deliveries with a return, and the stock of the store
+   says exactly what arrived less what went back and what was issued to the site.
+2. A production order for that contract goes through all five stages; its dispatch raises the reminder for the
+   payment line it is linked to.
+3. A schedule made from a template shows baseline against actual after tasks slip; a dependency moves what follows.
+4. With the network switched off, a site supervisor writes a daily log with a photo, marks attendance, ticks a
+   checklist and raises a snag; switched on again, all of it arrives once, and nothing is lost or doubled.
+5. All quantities and money in purchase orders and stock are exact (no floating-point numbers), worked out in
+   `packages/calc`, with no AI.
+6. The usual: two workspaces with different currency, tax and units; every new table with row-level security and
+   an isolation test; every change audited; English, Tamil and Arabic; accessibility checks; zero-cost audit; demo.
+
+## 2. What is not in Phase 5
+
+- A cut list worked out from drawn modules, and nesting of panels on boards: these need the design studio's
+  modules (Phase 3). Phase 5 has a cut list that is typed or imported, and exported for the factory (P5-Q8).
+- Vendor bills, payments to vendors and input-tax accounts: the PRD does not ask for them in M11. A purchase order
+  and what was received are recorded; paying the vendor stays in your accounts program (P5-Q6).
+- Payroll. Attendance says who worked; wages are not worked out (P5-Q12).
+- The client's own view of the schedule, photos and visit booking: client portal, Phase 3.
+- Barcode or QR scanning of stock, and machine files for a panel saw or CNC.
+- Video editing or streaming: a video is a file that is uploaded and played back (P5-Q13).
+
+## 3. Slices
+
+| # | Slice | What you see |
+|---|---|---|
+| S1 | **Vendors.** `vendors`, `vendor_price_list_items`; permissions for the procurement role; screens. | A vendor with what they charge. |
+| S2 | **Materials and stock.** Materials as catalogue items of kind "material"; `stock_locations` (store, site), `stock_movements` as a ledger; stock per place; a low-stock level per material. | What is where. |
+| S3 | **What a job needs.** Recipes on catalogue items (`catalog_item_materials`); in `packages/calc`: quantities of an accepted quote times recipes, with wastage, exact; the requirement of a project against stock and against what is on order. Test-first with the reference quote. | The material list of a project. |
+| S4 | **Buying.** `rfqs`, `rfq_vendors`, `purchase_orders`, `purchase_order_lines`; numbers per series and year; totals and tax by the engine; approval above a limit; the PO as a PDF. | Ask, compare, order. |
+| S5 | **Receiving.** `goods_receipts` (GRN) and their lines against a PO; partial deliveries; returns; stock in and out through the ledger; a PO's state follows (open, part received, received, closed). | Goods in, stock up. |
+| S6 | **Production.** `production_orders` with their items and stages; who moved it when; the cut list (typed, CSV in and out); issue of materials from stock; dispatch notifies the people who bill for the linked payment line. | A job on the factory floor. |
+| S7 | **The schedule.** `tasks` with dates, dependencies and a baseline; `schedule_templates`; working days; the Gantt chart (drawn by us, with a table for screen readers); milestones tied to payment lines. | The plan against what happened. |
+| S8 | **On site.** Checklists, `site_logs` with photos, `attendance`, `inspections`, `snags`, `issues`, `change_requests` (one becomes a draft change order), `visits`, and the handover pack as a PDF with a zip of the documents. | The site supervisor's day. |
+| S9 | **Offline.** Web app manifest and a service worker written by us; the site screens keep what they need on the phone; what is entered offline waits in the phone's own store and is sent when online, once, in order. | Works in a basement. |
+| S10 | **Exit.** End-to-end tests for both workspaces and for offline; zero-cost audit; demo; docs. | Demo walkthrough. |
+
+## 4. New dependencies (licences recorded in `docs/dependencies.md` before they are added)
+
+| What | Why | Licence |
+|---|---|---|
+| Possibly `idb` | a small helper for the phone's own store (IndexedDB) in the offline slice; left out if plain code is enough | ISC |
+| Possibly a zip writer (`fflate` or `client-zip`) | the handover pack as one file | MIT |
+
+Nothing else is expected. The Gantt chart, the service worker, the CSV files and the purchase order PDF are our own
+code on what is already there. No outside service is called by anything in this phase.
+
+## 5. Questions for the owner (each has a default that applies until you say otherwise)
+
+| # | Question | Default |
+|---|---|---|
+| P5-Q1 | Where does "what a job needs" come from while there is no design studio? | From the accepted quote. Each catalogue item can have a recipe: what one unit of it uses (for example one square foot of wardrobe: so much plywood, laminate, edge band, hinges). The quote's quantities times the recipes, plus a wastage percent per material, give the list. An item without a recipe is listed as "no recipe yet" and is bought by hand. Blacker starts with no recipes: they are yours to fill in. |
+| P5-Q2 | How is stock valued? | Quantities are exact. Each material shows its last purchase price and a moving average cost, for information. Nothing is posted to accounts. |
+| P5-Q3 | Who approves a purchase order? | Whoever does procurement prepares it. Up to a limit (50,000 INR; 2,500 AED; editable) they send it themselves; above it, the owner or a project manager approves. |
+| P5-Q4 | Numbers. | `PO/26-27/0001`, `GRN/26-27/0001`, `RFQ/26-27/0001`, `PRD/26-27/0001`, by financial year like invoices; the prefixes are editable. |
+| P5-Q5 | Tax on purchases. | A purchase order line has a tax rate; the totals and the tax split are worked out by the same engine as a quote, with the vendor's state deciding CGST and SGST or IGST in India. It is printed on the PO. Input-tax credit is not tracked. |
+| P5-Q6 | Vendor bills and payments to vendors. | Not built (the PRD does not list them). A goods receipt can note the vendor's bill number and date for your accountant. |
+| P5-Q7 | Production stages. | Cutting, edge banding, assembly, quality check, dispatch, in that order; a stage can be sent back one step with a reason. The list is fixed in this phase. |
+| P5-Q8 | The cut list. | Typed or imported as CSV per production order (part, length, width, thickness, quantity, material, which edges are banded), and exported as CSV for the factory. Working it out from drawn modules comes with the design studio. |
+| P5-Q9 | "Dispatch triggering payment milestone." | A production order names the line of the contract's payment schedule that falls due on dispatch (the second line unless chosen otherwise). On dispatch, the people who bill get a notification to raise that invoice. The invoice is not raised by itself. |
+| P5-Q10 | The schedule's rules. | A task starts after the tasks it depends on have finished (finish to start, with a gap in days if given). Working days are the workspace's working days from its settings; Sunday is off unless set otherwise. The baseline is the plan on the day the schedule is first agreed, and is kept unchanged. |
+| P5-Q11 | Who does what on site. | The site supervisor writes logs, attendance, checklists, snags and issues for their own projects; the project manager schedules, inspects and closes; procurement buys; the owner sees all. New permissions are added for each of these. |
+| P5-Q12 | Attendance. | Per project and day: each worker by name and trade, present, half a day or absent. A daily rate can be noted. Wages are not worked out and nobody is paid from here. |
+| P5-Q13 | Photos and video. | A photo is made smaller on the phone (longest side 2,000 pixels) before it is sent, at most 10 MB. A video is at most 100 MB, MP4, and is sent only when online. Both are kept in your own object store on Node A; a site with daily photos uses roughly 1 to 3 GB a year. |
+| P5-Q14 | What works offline. | For the projects a person is on: today's tasks and checklists, the daily log, attendance, snags, and photos for them. They are kept on the phone and sent when it is online. If two people changed the same thing, the later one wins and the audit log keeps both. Buying, stock and money need a connection. |
+| P5-Q15 | Client visits. | Staff enter a visit (day, time, who comes, what for) and its outcome. The client booking it themselves comes with the client portal. |
+| P5-Q16 | The handover pack. | A PDF (what was built, the final contract value with its change orders, snags and their closure, warranty notes, selected photos) and a zip of the project's documents. |
+| P5-Q17 | Change requests. | Anyone on the project records a change the client or the site asks for; a person who writes contracts turns it into a draft change order (Phase 4), which then takes its usual path. |
+| P5-Q18 | Inspections. | Checklists per stage, kept as templates per workspace; each point passes, fails or does not apply, with a note and a photo; a failed point can become a snag. |
+| P5-Q19 | Stock places. | One "Main store" to start with, and every project's site as a place of its own. More stores can be added. Stock moves between places by a transfer. |
+| P5-Q20 | Units for materials. | Each material has one unit it is kept in (sheet, sq.ft, running ft, piece, kg, litre...). A vendor may sell in another unit with a fixed conversion (for example a box of 50). Quantities have up to three decimals. |
+
+## 6. What I need from you during the phase
+
+- Recipes for Blacker's main items, or leave to fill them in on screen later (P5-Q1).
+- Blacker's vendors and their price lists, if you want them loaded: send the list as a spreadsheet and an import
+  is added for it; until then they are typed in on screen.
+- An accountant's word on P5-Q5 and P5-Q6.
+- Deploys, as before. Nothing since the first slice of Phase 1 is on the live site yet.
+
+## 7. Risks
+
+- **Scope.** This is the largest phase so far (three modules and offline). It is cut into ten slices that each
+  stand on their own; the order puts what Blacker would use first.
+- **Recipes are data only you have.** Without them the material list is empty by design, not by fault.
+- **Offline is the hard part.** A phone's store can be cleared by the phone; entries that wait there are shown
+  with a count, and the app says so before a person signs out. It is tested with the network switched off in the
+  end-to-end run.
+- **Photos and video grow the disk on Node A**, which has no backup yet (see the Phase 4 audit, section 5).
+- **GitHub Actions minutes**: about 500 of 2,000 are left for October. Pushes are batched, two or three slices to
+  an end-to-end run.
+
+## 8. Progress log
+
+- 2026-10-10: plan written.
+- 2026-10-10, S1, vendors (done in code): a new entry **Buying** in the main menu, with **Vendors** under it.
+  A vendor has a name, how to reach them, where they are (the state decides the tax on a purchase later), their
+  tax number and payment terms; it can be switched off instead of removed. Each vendor has **what they charge**
+  for the catalogue's items: the price of one pack as they sell it (a sheet, a box of 50), how many of the item's
+  unit a pack holds, from which day, the least they sell and the days to deliver. The page says what one unit
+  comes to (worked out by the engine, `unitPriceOfPack`), so that vendors who sell in different packs can be
+  compared; `GET /catalog/items/:id/vendor-prices` lists who sells an item, the cheapest unit first. A later price
+  does not replace an earlier one. New permissions: `vendors.read` (the owner, procurement, estimator, project
+  manager, accounts) and `vendors.manage` (the owner and procurement). Migration `0040_vendors.sql`. Not done in
+  this slice: an import of vendors from a spreadsheet (waits for your list).

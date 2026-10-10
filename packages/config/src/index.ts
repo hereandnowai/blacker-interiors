@@ -252,3 +252,11 @@ export {
   type AttachmentKind,
   type UploadType,
 } from "./attachments.js";
+export {
+  createVendorSchema,
+  updateVendorSchema,
+  vendorPriceSchema,
+  type CreateVendor,
+  type UpdateVendor,
+  type VendorPriceInput,
+} from "./vendors.js";

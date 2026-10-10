@@ -8,6 +8,7 @@ import {
   Receipt,
   ScrollText,
   SlidersHorizontal,
+  Truck,
   UserPlus,
   type LucideIcon,
 } from "lucide-react";
@@ -25,6 +26,7 @@ const ICONS = {
   projects: FolderKanban,
   catalog: Package,
   invoices: Receipt,
+  buying: Truck,
   settings: SlidersHorizontal,
   audit: ScrollText,
 } as const satisfies Record<string, LucideIcon>;

@@ -112,6 +112,7 @@ model catalog_items {
   tenants          tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   price_list_items price_list_items[]
   quote_lines      quote_lines[]
+  vendor_prices    vendor_prices[]
 
   @@unique([tenant_id, id])
   @@index([search], type: Gin)
@@ -1116,6 +1117,67 @@ model tenant_settings {
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model vendor_prices {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String        @db.Uuid
+  vendor_id       String        @db.Uuid
+  catalog_item_id String        @db.Uuid
+  currency        String        @db.Char(3)
+  price_minor     BigInt
+  pack_size       Decimal       @default(1) @db.Decimal(14, 3)
+  pack_label      String?
+  min_packs       Decimal?      @db.Decimal(14, 3)
+  lead_days       Int?
+  vendor_code     String?
+  valid_from      DateTime      @db.Date
+  note            String?
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime      @default(now()) @db.Timestamptz(6)
+  created_by      String?       @db.Uuid
+  currencies      currencies    @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  catalog_items   catalog_items @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tenants         tenants       @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  vendors         vendors       @relation(fields: [tenant_id, vendor_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, vendor_id, catalog_item_id, valid_from])
+  @@index([tenant_id, catalog_item_id, valid_from(sort: Desc)], map: "vendor_prices_item_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model vendors {
+  id            String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id     String                   @db.Uuid
+  code          String?
+  name          String
+  contact_name  String?
+  phone         String?
+  email         String?
+  address       String?
+  city          String?
+  region        String?
+  country       String?                  @db.Char(2)
+  tax_number    String?
+  payment_terms String?
+  notes         String?
+  active        Boolean                  @default(true)
+  search        Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, ((((((COALESCE(name, ''::text) || ' '::text) || COALESCE(code, ''::text)) || ' '::text) || COALESCE(contact_name, ''::text)) || ' '::text) || COALESCE(city, ''::text)))"))
+  created_at    DateTime                 @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime                 @default(now()) @db.Timestamptz(6)
+  created_by    String?                  @db.Uuid
+  vendor_prices vendor_prices[]
+  tenants       tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([search], type: Gin)
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model backup_runs {
   id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   kind        String
@@ -1251,6 +1313,8 @@ model tenants {
   roles                            roles[]
   teams                            teams[]
   tenant_settings                  tenant_settings[]
+  vendor_prices                    vendor_prices[]
+  vendors                          vendors[]
   custom_hostnames                 custom_hostnames[]
   feature_flags                    feature_flags[]
   quota_counters                   quota_counters[]
@@ -1305,6 +1369,7 @@ model currencies {
   price_lists    price_lists[]
   projects       projects[]
   quote_versions quote_versions[]
+  vendor_prices  vendor_prices[]
   tenants        tenants[]
   countries      countries[]
 

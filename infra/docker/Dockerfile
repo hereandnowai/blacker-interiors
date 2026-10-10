@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# One Dockerfile, three targets: api, worker, web. Build context is the repository root:
+# One Dockerfile; targets: api, worker, render, ai-worker, web. Build context is the repository root:
 #   docker build -f infra/docker/Dockerfile --target api -t designos-api .
 # API and worker run TypeScript sources with tsx (the shared workspace packages are TypeScript); the web app is a
 # Next.js standalone build. Production dependencies only; no dev tooling in any final image.
@@ -84,6 +84,27 @@ ENV BLENDER_BIN=/opt/blender/blender RENDER_PROVIDER=blender WORKER_QUEUES=rende
 USER node
 WORKDIR /repo/apps/worker
 CMD ["node", "--import", "tsx", "src/main.ts"]
+
+# ---- ai-worker ----
+# The Python AI worker (ADR-0012): the only image that can call an AI model, and only the approved ones, through
+# LangChain. It has no database access and no Node: it talks to the API and takes the `ai` queue. The packages are
+# the exact versions of apps/ai-worker/uv.lock. The allow-list and the prompt files are copied in as they are.
+FROM python:3.12-slim-bookworm AS ai-worker
+ARG UV_VERSION=0.11.12
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOME=/tmp \
+    UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/repo/apps/ai-worker/.venv \
+    AI_ALLOWLIST_PATH=/repo/config/ai-models.allowlist.json AI_PROMPTS_DIR=/repo/packages/ai/prompts \
+    LANGSMITH_TRACING=false
+RUN pip install --no-cache-dir "uv==${UV_VERSION}"
+WORKDIR /repo/apps/ai-worker
+COPY apps/ai-worker/pyproject.toml apps/ai-worker/uv.lock apps/ai-worker/.python-version ./
+RUN uv sync --frozen --no-dev --no-install-project --no-cache
+COPY apps/ai-worker/src ./src
+RUN uv sync --frozen --no-dev --no-cache --compile-bytecode
+COPY config/ai-models.allowlist.json /repo/config/ai-models.allowlist.json
+COPY packages/ai/prompts /repo/packages/ai/prompts
+USER nobody
+CMD [".venv/bin/python", "-m", "designos_ai_worker.main"]
 
 # ---- web ----
 FROM node:${NODE_VERSION}-bookworm-slim AS web

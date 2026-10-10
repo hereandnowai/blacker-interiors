@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the api, worker and web images and proves each one starts and does its job against the dev data stack.
+# Builds the api, worker, web, render and ai-worker images and proves each one starts and does its job against the dev data stack.
 # Used by CI and runnable locally. KEEP=1 leaves the containers.
 set -uo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root"
@@ -13,7 +13,7 @@ bash "$root/infra/scripts/dev-up.sh" | tail -1
 for f in "$root"/packages/db/migrations/*.sql; do
   docker exec -i -e PGPASSWORD=dev-owner-pw designos-data-postgres-1 psql -h 127.0.0.1 -U designos_owner -d designos -v ON_ERROR_STOP=1 -q <"$f" >/dev/null 2>&1 || { echo "migration $(basename "$f") failed"; break; }
 done
-for t in api worker web render; do
+for t in api worker web render ai-worker; do
   if DOCKER_BUILDKIT=1 docker build -q -f infra/docker/Dockerfile --target "$t" -t "designos-$t:smoke" . >/dev/null; then ok "image $t builds"; else bad "image $t builds"; fi
 done
 common=(--network designos-net -e PLATFORM_BASE_DOMAIN=example.test -e EXTRA_PLATFORM_HOSTS=localhost
@@ -49,6 +49,20 @@ selftest=$(docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-op
   --memory 1g designos-worker:smoke node --import tsx src/pdf-selftest.ts 2>&1)
 [[ "$selftest" == *"pdf selftest ok: en"* && "$selftest" == *"pdf selftest ok: ar"* ]] \
   && ok "worker image prints a PDF, in English and Arabic, on a read-only file system" || bad "worker pdf selftest: $selftest"
+
+# The AI worker's image can start under the restrictions it runs with in production (ADR-0012): the allow-list,
+# every prompt and the pinned LangChain packages are in place. It calls no model and needs no key.
+aitest=$(docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+  --memory 512m --network none designos-ai-worker:smoke .venv/bin/python -m designos_ai_worker.selftest 2>&1)
+[[ "$aitest" == *"ai worker selftest ok"* ]] \
+  && ok "ai-worker image starts on a read-only file system without a network" || bad "ai worker selftest: $aitest"
+aiuser=$(docker run --rm designos-ai-worker:smoke id -un 2>&1)
+[ "$aiuser" = nobody ] && ok "ai-worker runs as an unprivileged user" || bad "ai-worker user: $aiuser"
+# Without its token it refuses to start, and says which setting is missing, not its value.
+ainotoken=$(docker run --rm --network none -e API_INTERNAL_URL=http://api:3001 -e PUBLIC_URL=https://x.example.test \
+  -e VALKEY_URL=redis://valkey:6379 designos-ai-worker:smoke 2>&1)
+[[ "$ainotoken" == *"missing settings: AI_WORKER_TOKEN"* ]] \
+  && ok "ai-worker refuses to start without its token" || bad "ai-worker without token: $ainotoken"
 
 # The render image can render under the restrictions it runs with in production (ADR-0013): Blender, the system
 # libraries it needs and our script are all there, and it needs nothing but /tmp to write to.

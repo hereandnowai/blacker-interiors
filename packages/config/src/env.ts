@@ -176,6 +176,8 @@ export const envSchema = z
      * exist. A long random text, the same in the worker's settings; it is not a provider's key.
      */
     AI_WORKER_TOKEN: z.string().min(32).max(200).optional(),
+    /** Where the prompt files are, when not in `packages/ai/prompts` (tests). */
+    AI_PROMPTS_DIR: z.string().min(1).optional(),
     /**
      * Which queues this worker takes work from (comma-separated). The worker beside Blender takes `render` only;
      * a worker without Blender must not take it.

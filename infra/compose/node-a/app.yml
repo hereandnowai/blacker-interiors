@@ -60,6 +60,9 @@ x-backend-env: &backend-env
   RENDER_PROVIDER: ${RENDER_PROVIDER:-off}
   RENDER_DRAFT_DAILY_CAP: ${RENDER_DRAFT_DAILY_CAP:-60}
   RENDER_FINAL_DAILY_CAP: ${RENDER_FINAL_DAILY_CAP:-20}
+  # AI (ADR-0011, ADR-0012). What lets the Python AI worker into the API. Empty means the API has no address for
+  # it at all, which is how it is until the `ai-worker` service below is wanted. See docs/runbooks/ai.md.
+  AI_WORKER_TOKEN: ${AI_WORKER_TOKEN:-}
 services:
   api:
     <<: *service
@@ -108,6 +111,26 @@ services:
       api: { condition: service_healthy }
     cpus: 4
     mem_limit: 4g
+  # The Python AI worker: the only container that holds a provider's key and the only one that calls a model
+  # (Groq and Google AI Studio free tiers, approved models only). It has no database: it asks the API for jobs
+  # and reports back. In a profile of its own (--profile ai), so a deploy without it is as before; it refuses
+  # to start without AI_WORKER_TOKEN, and calls no provider it has no key for.
+  ai-worker:
+    <<: *service
+    image: ${REGISTRY:-127.0.0.1:5000}/designos-ai-worker:${IMAGE_TAG:?}
+    profiles: [ai]
+    environment:
+      API_INTERNAL_URL: http://api:3001
+      PUBLIC_URL: ${PLATFORM_URL:?}
+      VALKEY_URL: redis://valkey:6379
+      AI_WORKER_TOKEN: ${AI_WORKER_TOKEN:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      AI_POLL_SECONDS: ${AI_POLL_SECONDS:-30}
+      LANGSMITH_TRACING: "false"
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 512m
   web:
     <<: *service
     image: ${REGISTRY:-127.0.0.1:5000}/designos-web:${IMAGE_TAG:?}

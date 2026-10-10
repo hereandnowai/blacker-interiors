@@ -14,7 +14,8 @@ import { aiConsentOf, AiJobs, aiJobView, toAiJobView, type AiJobView } from "./a
 const idParam = new ZodValidationPipe(z.uuid());
 
 const statusView = z.object({
-  /** Whether a question would reach a model at all: switched on for the workspace, and its policy not "off". */
+  /** Whether a question would reach a model at all: a worker can be let in, AI is on for the workspace, and its
+   * policy is not "off". */
   available: z.boolean(),
   /** The pilot's switch, which only the platform's owner turns. */
   enabled: z.boolean(),
@@ -81,7 +82,7 @@ export class AiController {
         tenant?.ai_policy === "on" || tenant?.ai_policy === "groq_only" ? tenant.ai_policy : "off";
       const enabled = tenant?.ai_enabled ?? false;
       return {
-        available: enabled && policy !== "off",
+        available: enabled && policy !== "off" && Boolean(this.env.AI_WORKER_TOKEN),
         enabled,
         policy,
         workerSet: Boolean(this.env.AI_WORKER_TOKEN),

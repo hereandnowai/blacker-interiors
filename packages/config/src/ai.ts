@@ -20,7 +20,7 @@ export const AI_OUTCOMES = ["ok", "fallback", "repaired", "cached"] as const;
 export type AiOutcome = (typeof AI_OUTCOMES)[number];
 
 /** Why a job ended without anyone being asked, as the API itself can tell before queueing. */
-export const AI_REFUSALS = ["ai_not_enabled", "policy_off", "consent_declined"] as const;
+export const AI_REFUSALS = ["ai_not_set_up", "ai_not_enabled", "policy_off", "consent_declined"] as const;
 export type AiRefusal = (typeof AI_REFUSALS)[number];
 
 /** How often a job is handed to a worker before it is given up, and after how long a silent worker has lost it. */

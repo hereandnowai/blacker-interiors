@@ -52,11 +52,13 @@ def run_task[T: BaseModel](
     breaker: CircuitBreaker,
     schema: type[T] | None = None,
     repair: ChatPromptTemplate | None = None,
+    has_key: Callable[[Step], bool] | None = None,
 ) -> RouterResult[T]:
     """Runs a task for a job. `schema` is what the answer must be; without one the answer is plain text.
 
     `repair`, when given, is tried once with the same model after an answer that is not what was asked for: it
-    is handed the answer and what was wrong with it.
+    is handed the answer and what was wrong with it. `has_key` says whether a step can be called at all: a
+    provider this installation has no key for is left out, as if it were not in the chain.
     """
     selection = select(approved, job)
     final = approved.finals.get(job.task, "manual")
@@ -64,7 +66,10 @@ def run_task[T: BaseModel](
         return RouterResult(
             "final", final=final, blocked=selection.blocked, region_excluded=selection.region_excluded
         )
-    steps = [step for step in selection.steps if breaker.allows(breaker_key(step))]
+    keyed = [step for step in selection.steps if has_key is None or has_key(step)]
+    if not keyed:
+        return RouterResult("final", final=final, blocked="no_key", region_excluded=selection.region_excluded)
+    steps = [step for step in keyed if breaker.allows(breaker_key(step))]
     if not steps:
         return RouterResult(
             "final", final=final, blocked="breaker_open", region_excluded=selection.region_excluded

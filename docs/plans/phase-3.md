@@ -323,3 +323,36 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   tokens and time metered. Not yet: the job records and the internal API the worker writes through, the queue
   loop, shared allowances and fair sharing, the cache by file, workspace keys, prompts as files, the CI job for
   Python, and every screen.
+- 2026-10-10, S11 part 3, the job records and the worker's side of the API (done in code): migration
+  `0065_ai_jobs.sql` (`app.ai_jobs`: a question, who asked, from where, whether the notice was accepted, and what
+  became of it; `app.ai_usage`: a row for every call the worker made). The rows are the queue: the worker asks
+  for the next job and gets the oldest one of the workspace that was served least recently, so that one
+  workspace cannot keep the others waiting (fair sharing). `AiJobs.ask` (`apps/api/src/ai/ai-jobs.service.ts`)
+  is the one way a feature asks: it ends at once on the task's final path when no worker can be let in, AI is
+  not on for the workspace, its policy is off or the notice was not accepted; it answers the same question from
+  the answer it has, without a call (PRD 12.2); otherwise it records the job and wakes the worker. The worker's
+  addresses `/internal/ai` (claim, finish, release) exist only for a caller that shows `AI_WORKER_TOKEN`, only
+  on the platform host; a report that names a model outside the approved file is refused whole. For the
+  workspace: `GET /ai/status`, `/ai/jobs/:id`, `/ai/usage`. A job a worker took and never came back about is
+  handed out again after 15 minutes, three times at most. No model is named in code or tests (tests read the
+  names from the approved file).
+- 2026-10-10, S11 part 4, the worker's loop and the prompts (done in code, and rehearsed for real): the new
+  package `packages/ai` holds the prompt files (`prompts/<name>.v<N>`, format in its README) and reads them for
+  the API, which refuses a job whose prompt does not exist, is for another task or lacks an input. The first
+  prompt is `deck-wording.v1` (two or three sentences about a room for the client's deck; it is told to say
+  nothing about prices). In `apps/ai-worker`: `prompts.py` (the same files into a `ChatPromptTemplate`),
+  `settings.py`, `api.py` (the only way to the data: httpx to `/internal/ai`), `worker.py` (`process` turns a
+  job into the report; `drain` takes jobs until none waits; a job that broke is handed back with the kind of
+  error only), `loop.py` (looks when the `ai` queue wakes it and every 30 seconds in any case), `main.py` and
+  `selftest.py`. The router leaves out a provider this installation has no key for (reason `no_key` when none
+  is left), so the worker runs with the Groq key alone while P3-Q1 is open. Only `text.generate` is built; the
+  other two tasks end on their final path (`task_not_built`) until S13. Image target `ai-worker` (Python 3.12
+  slim, uv, unprivileged, read-only), compose service `ai-worker` in the profile `ai`, the image smoke script
+  builds it and runs its self-test without a network; runbook `docs/runbooks/ai.md`. 68 Python tests at 100%
+  coverage. **Rehearsed on the Mac with everything real**: the API, a Valkey of its own, the Python worker and
+  the Groq key; a made-up living room was asked about, the worker took the job, the first approved model of the
+  chain answered in under a second, the answer and its tokens were recorded, and the same question asked again
+  was answered from the first answer without a call. Not built by Docker yet (no Docker on the Mac, no CI
+  minutes): the `ai-worker` image has to be built on Node A or in CI before it is relied on. Not yet: shared
+  allowances per provider and per workspace, a workspace's own keys, how a task calls its models (time-out,
+  reasoning effort) from configuration, the screens.

@@ -17,6 +17,7 @@
     "openapi:check": "tsx scripts/gen-openapi.ts --check"
   },
   "dependencies": {
+    "@designos/ai": "workspace:*",
     "@designos/auth": "workspace:*",
     "@designos/calc": "workspace:*",
     "@designos/config": "workspace:*",

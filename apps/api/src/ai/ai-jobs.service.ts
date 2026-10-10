@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
+import { promptProblem, readPrompt } from "@designos/ai";
 import {
   AI_JOB_STATUSES,
   AI_OUTCOMES,
@@ -9,6 +10,7 @@ import {
   type AiTask,
   type Allowlist,
   type Audience,
+  type Env,
 } from "@designos/config";
 import {
   answerAiJobFrom,
@@ -24,7 +26,7 @@ import type { JobQueue } from "../imports/job-queue.js";
 import { hashStable } from "../quotes/quote-pdf.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
-import { AI_ALLOWLIST, JOB_QUEUE } from "../tokens.js";
+import { AI_ALLOWLIST, ENV, JOB_QUEUE } from "../tokens.js";
 
 export const aiJobView = z.object({
   id: z.uuid(),
@@ -100,6 +102,7 @@ export class AiJobs {
     @Inject(TenantDb) private readonly tdb: TenantDb,
     @Inject(JOB_QUEUE) private readonly queue: JobQueue,
     @Inject(AI_ALLOWLIST) private readonly approved: Allowlist,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   /** What a task falls back to when nobody answers (manual, feature hidden, held for staff). */
@@ -108,6 +111,10 @@ export class AiJobs {
   }
 
   async ask(q: AiQuestion): Promise<AiJobRow> {
+    // A job that could never be answered is a mistake in the code that asks, found here and not in the worker:
+    // a prompt that does not exist or is for another task, or an input without something the prompt needs.
+    const problem = promptProblem(readPrompt(q.promptVersion, this.env.AI_PROMPTS_DIR), q.task, q.input);
+    if (problem) throw new Error(`This question cannot be asked of AI: ${problem}`);
     const tenantId = requestContext.requireTenant().id;
     const userId = requestContext.require().principal?.userId ?? null;
     const made = await this.tdb.run(async (tx) => {
@@ -128,13 +135,16 @@ export class AiJobs {
         inputHash: hashStable({ task: q.task, prompt: q.promptVersion, content: q.sameAs ?? q.input }),
         subject: q.subject,
       };
-      const refusal: AiRefusal | null = !tenant?.ai_enabled
-        ? "ai_not_enabled"
-        : tenant.ai_policy === "off"
-          ? "policy_off"
-          : !consented
-            ? "consent_declined"
-            : null;
+      // Without a worker token no worker can be let in: a job would wait for ever.
+      const refusal: AiRefusal | null = !this.env.AI_WORKER_TOKEN
+        ? "ai_not_set_up"
+        : !tenant?.ai_enabled
+          ? "ai_not_enabled"
+          : tenant.ai_policy === "off"
+            ? "policy_off"
+            : !consented
+              ? "consent_declined"
+              : null;
       if (refusal) return refuseAiJob(tx, { ...job, finalPath: this.finalPath(q.task), reason: refusal });
       const same = await findSameAiAnswer(tx, { task: q.task, inputHash: job.inputHash });
       return same ? answerAiJobFrom(tx, job, same) : createAiJob(tx, job);

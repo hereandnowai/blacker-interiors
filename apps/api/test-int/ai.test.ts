@@ -1,13 +1,31 @@
-import { CONSENT_TEXT_VERSIONS, type Allowlist } from "@designos/config";
+import { CONSENT_TEXT_VERSIONS, type Allowlist, type Env } from "@designos/config";
 import type { AiJobRow } from "@designos/db";
+import { copyFileSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promptsDir } from "@designos/ai";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AiJobs, type AiQuestion } from "../src/ai/ai-jobs.service.js";
 import type { JobQueue } from "../src/imports/job-queue.js";
 import { requestContext } from "../src/tenancy/tenant-context.js";
-import { AI_ALLOWLIST, JOB_QUEUE } from "../src/tokens.js";
+import { TenantDb } from "../src/tenancy/tenant-db.service.js";
+import { AI_ALLOWLIST, ENV, JOB_QUEUE } from "../src/tokens.js";
 import { PLATFORM, startApp, type Harness } from "./harness.js";
 
 let h: Harness;
+// The real prompt for a room's words, and made-up ones for the other tasks, in a folder of this test's own.
+const PROMPTS = mkdtempSync(join(tmpdir(), "ai-prompts-"));
+copyFileSync(join(promptsDir(), "deck-wording.v1"), join(PROMPTS, "deck-wording.v1"));
+writeFileSync(
+  join(PROMPTS, "deck-wording.v2"),
+  "task: text.generate\n--- human\nDescribe {room} in the {style} style.",
+);
+writeFileSync(
+  join(PROMPTS, "floorplan-read.v1"),
+  "task: floorplan.read\n--- human\nList the rooms of the plan.",
+);
+writeFileSync(join(PROMPTS, "moderation.v1"), "task: moderation.check\n--- human\nMay this be shown? {room}");
+const WORDS = { language: "English", palette: "warm white, teak", items: "sofa, TV unit", notes: "" };
 const TOKEN = "made-up-worker-token-".repeat(3);
 const RUN = String(Date.now()).slice(-6);
 const DESIGNER = `ai-designer-${RUN}@blacker.example`;
@@ -46,7 +64,7 @@ const ask = (email: string, q: Partial<AiQuestion> = {}, slug = "blacker"): Prom
         task: "text.generate",
         audience: "staff",
         promptVersion: "deck-wording.v1",
-        input: { room: `Living ${RUN}`, style: "modern" },
+        input: { room: `Living ${RUN}`, style: "modern", ...WORDS },
         ...q,
       }),
   );
@@ -70,7 +88,7 @@ const consent = (email: string, decision: "granted" | "declined") =>
 
 beforeAll(async () => {
   h = await startApp({
-    env: { AI_WORKER_TOKEN: TOKEN },
+    env: { AI_WORKER_TOKEN: TOKEN, AI_PROMPTS_DIR: PROMPTS },
     configure: (b) => b.overrideProvider(JOB_QUEUE).useValue(queue),
   });
   await h.addUser(DESIGNER, "Deepa Designer", "blacker", "designer");
@@ -160,7 +178,7 @@ describe("asking AI", () => {
       task: "text.generate",
       audience: "staff",
       promptVersion: "deck-wording.v1",
-      input: { room: `Living ${RUN}`, style: "modern" },
+      input: { room: `Living ${RUN}`, style: "modern", ...WORDS },
       attempt: 1,
       context: { aiEnabled: true, aiPolicy: "on", tenantRegion: "IN", actorCountry: "IN", consented: true },
     });
@@ -285,7 +303,7 @@ describe("asking AI", () => {
     queued.length = 0;
     await consent(OTHER, "granted");
     // The same words in another order, asked by a colleague: still the same question.
-    const again = await ask(OTHER, { input: { style: "modern", room: `Living ${RUN}` } });
+    const again = await ask(OTHER, { input: { ...WORDS, style: "modern", room: `Living ${RUN}` } });
     expect(again).toMatchObject({
       status: "done",
       outcome: "cached",
@@ -298,8 +316,8 @@ describe("asking AI", () => {
     // Another prompt, another task or other words are other questions.
     for (const other of [
       { promptVersion: "deck-wording.v2" },
-      { task: "moderation.check" as const },
-      { input: { room: `Living ${RUN}`, style: "classic" } },
+      { task: "moderation.check" as const, promptVersion: "moderation.v1" },
+      { input: { room: `Living ${RUN}`, style: "classic", ...WORDS } },
     ])
       expect((await ask(OTHER, other)).status).toBe("waiting");
     expect(queued).toHaveLength(3);
@@ -329,19 +347,28 @@ describe("asking AI", () => {
     expect(two).toMatchObject({ status: "done", outcome: "cached", result: { rooms: [] } });
   });
 
+  it("refuses a question that could never be answered, before anything is recorded", async () => {
+    queued.length = 0;
+    await expect(ask(DESIGNER, { promptVersion: "no-such-prompt.v1" })).rejects.toThrow(/no such prompt/);
+    await expect(ask(DESIGNER, { promptVersion: "../deck-wording.v1" })).rejects.toThrow(
+      /not a prompt's name/,
+    );
+    await expect(ask(DESIGNER, { task: "moderation.check" })).rejects.toThrow(
+      /deck-wording.v1 is a prompt for text.generate, not for moderation.check/,
+    );
+    await expect(ask(DESIGNER, { input: { room: "Living" } })).rejects.toThrow(
+      /deck-wording.v1 needs items, language, notes, palette, style/,
+    );
+    expect(queued).toEqual([]);
+  });
+
   it("offers the manual path where AI is not switched on for the workspace, or its policy is off", async () => {
     queued.length = 0;
     const admin = "admin@test-interiors.example";
     const status = await call("get", "/ai/status", admin, "test-interiors").expect(200);
     expect(status.body).toMatchObject({ available: false, enabled: false, policy: "off", canManage: true });
-    await call("post", "/consents", admin, "test-interiors")
-      .send({
-        purpose: "ai_free_tier_data_use",
-        decision: "granted",
-        textVersion: CONSENT_TEXT_VERSIONS.ai_free_tier_data_use,
-        locale: "en",
-      })
-      .expect(201);
+    // Whether the notice was accepted does not matter there: the switch comes first. (No consent is recorded in
+    // that workspace: another test file counts on it having none.)
     const off = await ask(
       admin,
       { task: "floorplan.read", promptVersion: "floorplan-read.v1" },
@@ -364,10 +391,37 @@ describe("asking AI", () => {
     expect(queued).toEqual([]);
   });
 
+  it("ends at once on the manual path on a server where no worker can be let in", async () => {
+    queued.length = 0;
+    // The same service as it is on a server without AI_WORKER_TOKEN: a job there would wait for ever.
+    const bare = new AiJobs(h.app.get(TenantDb), queue, h.app.get<Allowlist>(AI_ALLOWLIST), {
+      ...h.app.get<Env>(ENV),
+      AI_WORKER_TOKEN: undefined,
+    });
+    const made = await requestContext.run(
+      {
+        requestId: `test-${RUN}`,
+        tenant: { id: tenants.get("blacker") ?? "", slug: "blacker", source: "path" },
+        principal: { userId: h.userId(DESIGNER), email: DESIGNER },
+      },
+      () =>
+        bare.ask({
+          task: "text.generate",
+          audience: "staff",
+          promptVersion: "deck-wording.v1",
+          input: { room: `Study ${RUN}`, style: "modern", ...WORDS },
+        }),
+    );
+    expect(made).toMatchObject({ status: "final", finalPath: "feature_hidden", reason: "ai_not_set_up" });
+    expect(queued).toEqual([]);
+  });
+
   it("lets a job wait when the worker cannot be woken, and hands it out again when it broke", async () => {
     await drain();
     queueDown = true;
-    const made = await ask(DESIGNER, { input: { room: `Kitchen ${RUN}` } }).finally(() => {
+    const made = await ask(DESIGNER, {
+      input: { room: `Kitchen ${RUN}`, style: "modern", ...WORDS },
+    }).finally(() => {
       queueDown = false;
     });
     expect(made.status).toBe("waiting");

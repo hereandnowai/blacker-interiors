@@ -146,3 +146,9 @@ E2E runs only in CI and Actions minutes are short. A client component can be tri
 
 ## 2026-10-10: the consent list test failed now and then in a full local run of the API suite (fixed)
 `api.test.ts` "limits the full list to consent.read and to the tenant" expected the newest consent of the workspace to be a user's, while other test files write consents to the same workspace at the same moment. It now looks for a user's consent among the rows instead of in the first place. The same family as "count your own rows": never assert on "the newest row of a workspace".
+
+## 2026-10-10: the secret scanner reads "api:" followed by a long path as a key
+An address in a test whose host was named `api`, with a port and a long path after it, was flagged as `generic-api-key` (the word, a colon, then a long run of letters; writing the example out here trips the scanner too), and so was the compiled `.pyc` of a test beside it (gitleaks reads ignored files too). Name the host something else in tests (`backend:3001`), and delete stale `__pycache__` folders before running the guards. To see what was matched without printing a real secret: `gitleaks dir <folder> --redact --report-format json --report-path <file>` and read `RuleID`, `File`, `StartLine`.
+
+## 2026-10-10: the API's test database is kept between runs
+`designos_test_api` is not made again for each run, and files run in an order that changes. A test that leaves a row another file counts on not being there (a consent in the second workspace) passes once and breaks the next run. Leave the second workspace as the seed made it, or remove what you add.

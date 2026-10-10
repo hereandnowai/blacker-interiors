@@ -206,7 +206,8 @@ Exact pins as of 2026-10-04 from PyPI; re-pin only through a reviewed lockfile c
 | Package | Pinned version | Licence | Commercial OK | Notes |
 |---|---|---|---|---|
 | Python | 3.12.x | PSF-2.0 | Yes | `apps/ai-worker` runtime |
-| uv (lockfile and installs) | latest at Phase 3 | MIT / Apache-2.0 | Yes | dev tooling |
+| uv (lockfile and installs) | 0.11.12 | MIT / Apache-2.0 | Yes | dev tooling, and the installer in the `ai-worker` image (from PyPI); not in the running program |
+| python:3.12-slim-bookworm (image) | 3.12.x | PSF-2.0 (Debian parts under their own free licences) | Yes | base of the `ai-worker` image |
 | langchain-core | 1.6.6 | MIT | Yes | runnables, prompts, parsers, callbacks |
 | langchain-groq | 1.1.3 | MIT | Yes | `ChatGroq`; pulls the `groq` SDK (Apache-2.0) transitively; direct import of `groq` is banned in our code |
 | langchain-google-genai | 4.4.0 | MIT | Yes | `ChatGoogleGenerativeAI`; requires `google-genai>=2.20,<3` (Apache-2.0) transitively; direct import banned |
@@ -215,7 +216,7 @@ Exact pins as of 2026-10-04 from PyPI; re-pin only through a reviewed lockfile c
 | bullmq (Python client) | 3.3.0 | MIT (per repository and the package's classifier; its metadata licence field is empty; checked at install, 2026-10-10) | Yes | consumes the `ai` queue from Valkey; taking a job from the TypeScript producer was proved on 2026-10-10 (`docs/evals/spikes.md`) |
 | langsmith (library only, transitive) | 0.14.7 | MIT | Yes | comes with `langchain-core` and cannot be left out. The LangSmith service stays forbidden: tracing is forced off and any LangSmith key removed when `apps/ai-worker` is imported; our code never imports it (ruff rule) |
 | opentelemetry-sdk, opentelemetry-exporter-otlp | 1.45.0 | Apache-2.0 | Yes | custom callback handler exports spans |
-| httpx | latest at Phase 3 | BSD-3-Clause | Yes | calls to the internal API |
+| httpx | 0.28.1 | BSD-3-Clause | Yes | the worker's calls to the API's `/internal/ai` (its only way to the data); the same version LangChain's provider packages bring in |
 | datamodel-code-generator | 0.83.0 | MIT | Yes | JSON Schema to Pydantic in CI |
 | json-schema-to-zod (npm) | not added | ISC | Yes | not needed: the Zod checks are written by our own generator, `packages/floorplan/scripts/generate.mjs` (ADR-0005 addendum, 2026-10-10) |
 | pytest, pytest-cov, ruff | latest at Phase 3 | MIT | Yes | tests, lint, banned-import rule |

@@ -1,0 +1,22 @@
+{
+  "name": "@designos/ai",
+  "version": "0.0.0",
+  "private": true,
+  "description": "What the web stack knows of AI: the prompt files the Python worker fills in (PRD 7.7). It calls no model.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "node -e \"\"",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.4",
+    "@vitest/coverage-v8": "5.0.3",
+    "typescript": "6.0.3",
+    "vitest": "5.0.3"
+  }
+}

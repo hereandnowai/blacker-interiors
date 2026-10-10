@@ -25,24 +25,32 @@ docker rm -f designos-smoke-api designos-smoke-worker designos-smoke-web >/dev/n
 
 docker run -d --name designos-smoke-api "${common[@]}" -p 127.0.0.1:3777:3001 designos-api:smoke >/dev/null
 for _ in $(seq 1 40); do curl -fsS -o /dev/null http://127.0.0.1:3777/readyz 2>/dev/null && break; sleep 1; done
+# Checks below look inside captured text with [[ ]], never "cmd | grep -q": with pipefail, grep leaving at the first
+# match makes a command that is still writing fail, and the check with it.
 ready=$(curl -sS http://127.0.0.1:3777/readyz 2>/dev/null)
-echo "$ready" | grep -q '"status":"ready"' && ok "api is ready (database and valkey reachable)" || bad "api is ready: $ready"
+[[ "$ready" == *'"status":"ready"'* ]] && ok "api is ready (database and valkey reachable)" || bad "api is ready: $ready"
 [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: nope.invalid' http://127.0.0.1:3777/me)" = 404 ] && ok "api rejects an unknown host with 404" || bad "api unknown host"
 [ "$(docker exec designos-smoke-api id -un)" = node ] && ok "api runs as an unprivileged user" || bad "api user"
 docker exec designos-smoke-api test -f /repo/config/ai-models.allowlist.json && ok "api image carries the model allow-list" || bad "allow-list present"
 docker exec designos-smoke-api sh -c 'test ! -d /repo/reference && test ! -d /repo/docs' && ok "api image carries no client reference files or docs" || bad "image contents"
 
 docker run -d --name designos-smoke-worker "${common[@]}" designos-worker:smoke >/dev/null
-for _ in $(seq 1 30); do docker logs designos-smoke-worker 2>&1 | grep -q "worker started" && break; sleep 1; done
-docker logs designos-smoke-worker 2>&1 | grep -q "worker started" && ok "worker starts and connects" || bad "worker starts: $(docker logs designos-smoke-worker 2>&1 | tail -3)"
+worker_log=""
+for _ in $(seq 1 30); do
+  worker_log=$(docker logs designos-smoke-worker 2>&1)
+  [[ "$worker_log" == *"worker started"* ]] && break
+  sleep 1
+done
+[[ "$worker_log" == *"worker started"* ]] && ok "worker starts and connects" || bad "worker starts: $(printf '%s\n' "$worker_log" | tail -3)"
 
 docker run -d --name designos-smoke-web --network designos-net -p 127.0.0.1:3778:3000 \
   -e PUBLIC_URL=http://localhost:3778 -e API_INTERNAL_URL=http://designos-smoke-api:3001 -e VALKEY_URL=redis://valkey:6379 \
   -e KEYCLOAK_ISSUER=http://localhost:58080/realms/designos -e KEYCLOAK_CLIENT_SECRET=x -e SESSION_SECRET=ZGV2LW9ubHktc2Vzc2lvbi1zZWNyZXQtMzItYnl0ZXM= designos-web:smoke >/dev/null
 for _ in $(seq 1 40); do curl -fsS -o /dev/null http://127.0.0.1:3778/ 2>/dev/null && break; sleep 1; done
 body=$(curl -sS http://127.0.0.1:3778/ 2>/dev/null)
-echo "$body" | grep -q "Run your interior design business" && ok "web serves the landing page" || bad "web landing page"
-curl -sSI http://127.0.0.1:3778/ | grep -qi "content-security-policy" && ok "web sets security headers" || bad "web security headers"
+[[ "$body" == *"Run your interior design business"* ]] && ok "web serves the landing page" || bad "web landing page"
+web_headers=$(curl -sSI http://127.0.0.1:3778/ 2>/dev/null | tr '[:upper:]' '[:lower:]')
+[[ "$web_headers" == *"content-security-policy"* ]] && ok "web sets security headers" || bad "web security headers"
 [ "$(docker exec designos-smoke-web id -un)" = node ] && ok "web runs as an unprivileged user" || bad "web user"
 
 echo "---- $pass passed, $failn failed"

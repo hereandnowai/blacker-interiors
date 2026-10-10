@@ -84,6 +84,8 @@ export async function signIn(
 }
 
 export async function expectNoA11yViolations(page: Page, label: string): Promise<void> {
+  // The title of a page arrives a moment after its first paint; a scan in between would miss it.
+  await expect.poll(() => page.title(), { message: `document title on ${label}` }).not.toBe("");
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();

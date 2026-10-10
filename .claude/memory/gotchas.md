@@ -98,3 +98,9 @@ The package index imports every message catalogue. In the browser use `@designos
 ## 2026-10-10: a new notification kind is listed by hand in several tests
 Adding a kind to `NOTIFICATION_KINDS` needs: a migration that re-states both CHECK constraints (the config test reads the newest one, `0024_quote_notifications.sql`), the lists in `apps/api/test-int/notifications.test.ts` and `packages/db/test-int/notification-email.test.ts`, `kindsFor` and `KINDS` in the web, messages in three languages, and the checkbox counts in `apps/web/e2e/phase1-notifications.spec.ts`.
 
+## 2026-10-10: a form in a layout must not take the current address from the server
+A layout is not rendered again when someone moves between its pages, so `headers().get("x-designos-url")` in a layout component is the address of the first full load. Use `CurrentUrlField` (`apps/web/src/components/current-url-field.tsx`), as the language switcher does. In E2E, switching language after a link click is what shows it.
+
+## 2026-10-10: `docker logs | grep -q` in a smoke script is a race under pipefail
+Same family as the 2026-10-04 entry: `grep -q` leaves at the first match and the writer gets a broken pipe. Capture the output in a variable and test it with `[[ "$text" == *"needle"* ]]` (`infra/scripts/images-smoke.sh`).
+

@@ -10,8 +10,10 @@ import {
   Param,
   Post,
   Put,
+  Res,
+  StreamableFile,
 } from "@nestjs/common";
-import { ApiResponse, ApiTags } from "@nestjs/swagger";
+import { ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
 import {
   BUDGET_TIERS,
   createDesignSchema,
@@ -36,12 +38,18 @@ import {
   type DesignRow,
   type TenantTx,
 } from "@designos/db";
+import { LOCALES } from "@designos/i18n/locales";
+import type { DeckDocumentInput } from "@designos/pdf-templates";
+import type { Response } from "express";
 import {
   areaIn,
+  drawingOf,
+  FloorPlanError,
   LENGTH_UNITS,
   lengthText,
   mmText,
   parseLength,
+  readFloorPlan,
   um2OfMm2Text,
   umOfMmText,
   type LengthUnit,
@@ -50,7 +58,15 @@ import { z } from "zod";
 import { RequirePermissions } from "../auth/access.js";
 import { AuditEntity } from "../audit/audit.decorators.js";
 import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
+import {
+  PrintedDocuments,
+  printedFileName,
+  printedView,
+  printRequest,
+  type PrintedView,
+} from "../common/printed-documents.js";
 import { ZodValidationPipe } from "../common/zod.js";
+import { readLetterhead } from "../letterhead/letterhead.controller.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 
@@ -151,7 +167,10 @@ const tidy = (decimal: string): string => (decimal.includes(".") ? decimal.repla
 @ApiTags("designs")
 @Controller()
 export class DesignsController {
-  constructor(@Inject(TenantDb) private readonly tdb: TenantDb) {}
+  constructor(
+    @Inject(TenantDb) private readonly tdb: TenantDb,
+    @Inject(PrintedDocuments) private readonly printed: PrintedDocuments,
+  ) {}
 
   private viewer() {
     const ctx = requestContext.require();
@@ -512,5 +531,137 @@ export class DesignsController {
       const row = await this.design(tx, id);
       if (row.status !== "draft" || !(await deleteDesign(tx, id))) throw wrongState();
     });
+  }
+
+  /**
+   * Asks for the design deck: the design as a PDF for the client, on the letterhead, in a language. The same
+   * content is printed once. A design that is not approved yet prints with "Draft" on it.
+   */
+  @RequirePermissions("designs.read")
+  @AuditEntity({ type: "design_document" })
+  @Post("designs/:id/pdf")
+  @HttpCode(202)
+  @ApiZodBody(printRequest)
+  @ApiZodResponse(202, printedView, "Accepted")
+  async requestPdf(
+    @Param("id", idParam) id: string,
+    @ZodBody(printRequest) body: z.infer<typeof printRequest>,
+  ): Promise<PrintedView> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      const view = await this.view(tx, id);
+      if (view.roomCount === 0)
+        throw new ConflictException({
+          code: "design_empty",
+          message: "A design without rooms has nothing to show",
+        });
+      const row = await this.design(tx, id);
+      const project = await this.project(tx, row.projectId);
+      const tenant = await tx.tenants.findUnique({
+        where: { id: v.tenantId },
+        select: { name: true, default_locale: true },
+      });
+      const locale = body.locale ?? LOCALES.find((l) => l === tenant?.default_locale) ?? "en";
+      const { letterhead, logo } = await readLetterhead(tx);
+      const [plan] = row.floorPlanId ? await findFloorPlans(tx, { id: row.floorPlanId }) : [];
+      let drawing: ReturnType<typeof drawingOf> = null;
+      if (plan) {
+        try {
+          drawing = drawingOf(readFloorPlan(plan.data));
+        } catch (err) {
+          if (!(err instanceof FloorPlanError)) throw err;
+        }
+      }
+      const areaOf = new Map(
+        (plan?.rooms ?? []).map((room) => [room.key, areaIn(um2OfMm2Text(room.areaMm2), view.areaUnit)]),
+      );
+      const document: DeckDocumentInput = {
+        locale,
+        letterhead: { name: tenant?.name ?? "", logo: null, ...letterhead },
+        project: project.name,
+        client: project.client.name,
+        design: {
+          name: view.name,
+          version: view.version,
+          style: view.style,
+          budgetTier: view.budgetTier,
+          palette: view.palette,
+          brief: view.brief,
+          approved: view.status === "approved",
+        },
+        areaUnit: view.areaUnit,
+        plan:
+          plan && drawing
+            ? {
+                name: plan.name,
+                totalArea: areaIn(um2OfMm2Text(plan.areaMm2), view.areaUnit),
+                box: drawing.box,
+                rooms: drawing.rooms.map((room) => ({
+                  name: room.name,
+                  area: areaOf.get(room.id) ?? "",
+                  points: room.points,
+                  middle: room.middle,
+                  width: room.width,
+                })),
+                walls: drawing.walls,
+                gaps: drawing.gaps,
+              }
+            : null,
+        rooms: view.rooms.map((room) => ({
+          name: room.name,
+          type: room.type,
+          area: room.area,
+          choices: (["finishes", "lighting", "ceiling", "flooring", "walls"] as const).flatMap((aspect) =>
+            room[aspect] ? [{ aspect, text: room[aspect] }] : [],
+          ),
+          notes: room.notes,
+          items: room.items.map((item) => ({
+            description: item.description,
+            size: [item.width, item.height, item.depth].filter((side) => side !== null).join(" x ") || null,
+            quantity: item.quantity,
+          })),
+        })),
+      };
+      const printed = await this.printed.request(tx, {
+        kind: "design_deck",
+        entityId: id,
+        locale,
+        input: {
+          document,
+          logo: logo ? { key: logo.key, sha256: logo.sha256, contentType: logo.contentType } : null,
+        },
+      });
+      return this.printed.view(printed, printedFileName("", locale, "design-deck"));
+    });
+  }
+
+  @RequirePermissions("designs.read")
+  @Get("designs/:id/pdf/:documentId")
+  @ApiZodResponse(200, printedView)
+  async pdfState(
+    @Param("id", idParam) id: string,
+    @Param("documentId", idParam) documentId: string,
+  ): Promise<PrintedView> {
+    return this.tdb.run(async (tx) => {
+      await this.design(tx, id);
+      const row = await this.printed.find(tx, "design_deck", id, documentId);
+      return this.printed.view(row, printedFileName("", row.locale, "design-deck"));
+    });
+  }
+
+  @RequirePermissions("designs.read")
+  @Get("designs/:id/pdf/:documentId/file")
+  @ApiProduces("application/pdf")
+  @ApiResponse({ status: 200, description: "The PDF" })
+  async pdfFile(
+    @Param("id", idParam) id: string,
+    @Param("documentId", idParam) documentId: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const row = await this.tdb.run(async (tx) => {
+      await this.design(tx, id);
+      return this.printed.find(tx, "design_deck", id, documentId);
+    });
+    return this.printed.send(res, row, printedFileName("", row.locale, "design-deck"));
   }
 }

@@ -4116,6 +4116,32 @@
       },
       "plan_not_verified": "The floor plan under this design has not been checked by a person yet. Check the plan first.",
       "design_nothing_to_estimate": "Nothing goes into any room of the design yet."
+    },
+    "deck": {
+      "title": "The design deck",
+      "note": "The design as a document for the client, on your letterhead: the look, the floor plan and every room.",
+      "draftNote": "The design as a document, on your letterhead. Until the design is approved it says \"Draft\" on it.",
+      "pdf": "Download the design deck (PDF)"
     }
+  },
+  "deckPdf": {
+    "docTitle": "Design proposal: {project}",
+    "heading": "DESIGN PROPOSAL",
+    "forClient": "Prepared for {name}",
+    "design": "{name}, version {n}",
+    "draft": "Not yet approved",
+    "look": "The look",
+    "style": "Style",
+    "noStyle": "Not chosen yet",
+    "budget": "Budget",
+    "colours": "Colours",
+    "brief": "What you asked for",
+    "plan": "Floor plan",
+    "planNote": "Drawn to scale from the plan's own measurements. All rooms together: {area} {unit}.",
+    "rooms": "Room by room",
+    "whatGoesIn": "What goes in",
+    "notes": "Notes",
+    "item": "{quantity} x {description}",
+    "draftMark": "Draft"
   }
 }

@@ -15,6 +15,7 @@ const SEGMENT = {
   change_order: "change-order",
   purchase_order: "purchase-order",
   handover_pack: "handover-pack",
+  design_deck: "design-deck",
 } as const;
 
 /**

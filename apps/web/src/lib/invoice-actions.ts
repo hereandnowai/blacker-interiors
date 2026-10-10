@@ -307,6 +307,8 @@ const BILLING_PDF: Readonly<Record<string, string>> = {
   purchase_order: "purchase-orders",
   // The handover pack is filed under its project.
   handover_pack: "handovers",
+  // The design deck is filed under its design.
+  design_deck: "designs",
 };
 
 /** Asks for a receipt (of a payment), a credit note or a change order as a PDF in a language. */

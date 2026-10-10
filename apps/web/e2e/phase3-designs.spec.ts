@@ -112,6 +112,13 @@ test("the owner designs on a floor plan, has the design reviewed, and opens it a
   await expect(page.getByText("Approved", { exact: true })).toBeVisible();
   await expect(steps).toContainText(/Approved by .+ on .+\./);
 
+  // The deck: the approved design as a PDF for the client, printed by the worker.
+  test.setTimeout(300_000); // printing may start the worker's browser
+  const deck = page.getByRole("region", { name: "The design deck" });
+  const waiting = page.waitForEvent("download", { timeout: 120_000 });
+  await deck.getByRole("button", { name: "Download the design deck (PDF)" }).click();
+  expect((await waiting).suggestedFilename()).toBe("design-deck-en.pdf");
+
   // Opened again: version 2, a draft to change.
   await steps.getByRole("button", { name: "Open it again as the next version" }).click();
   await expect(page.getByText("Version 2", { exact: true })).toBeVisible();

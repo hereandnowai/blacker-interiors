@@ -5,6 +5,7 @@ import Link from "next/link";
 import { forbidden } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/action-form";
+import { BillingPdfButton } from "@/components/billing-pdf-button";
 import { DesignForm } from "@/components/design-form";
 import { apiFetch, getMe, rawApi } from "@/lib/api";
 import { designStep, estimateDesign } from "@/lib/design-actions";
@@ -195,6 +196,27 @@ export default async function DesignPage({
             ))}
           </>
         )}
+
+        {design.roomCount > 0 ? (
+          <Card aria-labelledby="design-deck" className="flex flex-col gap-3">
+            <h2 id="design-deck" className="text-lg font-bold text-ink">
+              {t("deck.title")}
+            </h2>
+            <p className="max-w-3xl text-ink-soft">
+              {t(design.status === "approved" ? "deck.note" : "deck.draftNote")}
+            </p>
+            <div>
+              <BillingPdfButton
+                slug={slug}
+                kind="design_deck"
+                id={design.id}
+                returnTo={page}
+                label={t("deck.pdf")}
+                name={t("deck.pdf")}
+              />
+            </div>
+          </Card>
+        ) : null}
 
         {design.steps.some((step) => step !== "save") || canEstimate ? (
           <Card aria-labelledby="design-steps" className="flex flex-col gap-4">

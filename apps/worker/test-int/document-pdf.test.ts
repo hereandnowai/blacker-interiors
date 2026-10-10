@@ -4,6 +4,7 @@ import { createMemoryStore } from "@designos/integrations-storage";
 import type {
   ChangeOrderDocumentInput,
   ContractDocumentInput,
+  DeckDocumentInput,
   HandoverDocumentInput,
   InvoiceDocumentInput,
   PurchaseOrderDocumentInput,
@@ -552,5 +553,73 @@ describe("document-pdf", () => {
     expect(text).toContain("₹1,23,900");
     expect(text).toContain("Skirting gap");
     expect(text).toContain("Hardware: 5 years from the maker.");
+  });
+  it("prints a design deck with the look, the plan and the rooms, and says so until it is approved", async () => {
+    const deck = (approved: boolean): DeckDocumentInput => ({
+      locale: "en",
+      letterhead: contract().letterhead,
+      project: "213/4, Golden opulence",
+      client: "Mrs. Sangeetha",
+      design: {
+        name: "Warm and plain",
+        version: 1,
+        style: "indian_contemporary",
+        budgetTier: "premium",
+        palette: ["#fbf3e4", "#1f5c4d"],
+        brief: "Warm wood, brass handles.",
+        approved,
+      },
+      areaUnit: "sqft",
+      plan: {
+        name: "Flat",
+        totalArea: "120.00",
+        box: { x: -200, y: -200, width: 3700, height: 4300 },
+        rooms: [
+          {
+            name: "Bed room",
+            area: "120.00",
+            points: [
+              [150, 150],
+              [3198, 150],
+              [3198, 3807.6],
+              [150, 3807.6],
+            ],
+            middle: [1674, 1978.8],
+            width: 3048,
+          },
+        ],
+        walls: [{ x1: 0, y1: 75, x2: 3348, y2: 75, thickness: 150 }],
+        gaps: [{ x1: 1000, y1: 75, x2: 1900, y2: 75, thickness: 150 }],
+      },
+      rooms: [
+        {
+          name: "Bed room",
+          type: "bedroom",
+          area: "120.00",
+          choices: [{ aspect: "finishes", text: "Walnut veneer" }],
+          notes: null,
+          items: [{ description: "Sliding wardrobe", size: `7'0" x 6'10.7"`, quantity: "1" }],
+        },
+      ],
+    });
+    const printed = async (document: DeckDocumentInput): Promise<string> => {
+      const made = await pool.query(
+        "INSERT INTO app.documents(tenant_id,kind,entity_id,locale,input,input_hash) VALUES ($1,'design_deck',$2,'en',$3::jsonb,$4) RETURNING id",
+        [tenantId, CONTRACT, JSON.stringify({ document, logo: null }), sha(Buffer.from(randomUUID()))],
+      );
+      const id = made.rows[0].id as string;
+      expect(await print(id)).toMatchObject({ status: "printed" });
+      const file = await store.get(`tenants/${tenantId}/design_decks/${CONTRACT}/${id}.pdf`);
+      return textOf(file?.body ?? new Uint8Array());
+    };
+    const approved = await printed(deck(true));
+    expect(approved).toContain("DESIGN PROPOSAL");
+    expect(approved).toContain("Prepared for Mrs. Sangeetha");
+    expect(approved).toContain("Indian contemporary");
+    expect(approved).toContain("All rooms together: 120.00 sq.ft.");
+    expect(approved).toContain("Walnut veneer");
+    expect(approved).toContain("1 x Sliding wardrobe");
+    expect(approved).not.toContain("Not yet approved");
+    expect(await printed(deck(false))).toContain("Not yet approved");
   });
 });

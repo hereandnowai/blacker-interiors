@@ -9,3 +9,4 @@ export * from "./extrude.js";
 export * from "./placement.js";
 export * from "./plan.js";
 export * from "./edit.js";
+export * from "./drawing.js";

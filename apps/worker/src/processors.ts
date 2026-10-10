@@ -37,6 +37,7 @@ import {
   renderChangeOrderHtml,
   renderContractHtml,
   renderInvoiceHtml,
+  renderDeckHtml,
   renderHandoverHtml,
   renderPurchaseOrderHtml,
   renderQuoteHtml,
@@ -44,6 +45,7 @@ import {
   type ChangeOrderDocumentInput,
   type ContractDocumentInput,
   type InvoiceDocumentInput,
+  type DeckDocumentInput,
   type HandoverDocumentInput,
   type PurchaseOrderDocumentInput,
   type QuoteDocumentInput,
@@ -552,6 +554,13 @@ const PAGES: Record<DocumentKind, (input: unknown, logo: string | null) => { htm
       const { document } = input as { document: ChangeOrderDocumentInput };
       return {
         html: renderChangeOrderHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
+        locale: document.locale,
+      };
+    },
+    design_deck: (input, logo) => {
+      const { document } = input as { document: DeckDocumentInput };
+      return {
+        html: renderDeckHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
         locale: document.locale,
       };
     },

@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { JobQueue } from "../src/imports/job-queue.js";
+import { JOB_QUEUE } from "../src/tokens.js";
 import { PLATFORM, startApp, type Harness } from "./harness.js";
 
 let h: Harness;
@@ -16,6 +18,14 @@ let planId = "";
 let otherPlanId = "";
 let designId = "";
 let wardrobeId = "";
+const queued: { name: string; data: Record<string, unknown> }[] = [];
+const queue: JobQueue = {
+  enqueue: (name, data) => {
+    queued.push({ name, data });
+    return Promise.resolve();
+  },
+  close: () => Promise.resolve(),
+};
 
 const call = (
   method: "get" | "post" | "put" | "patch" | "delete",
@@ -46,7 +56,7 @@ const saved = (items: Record<string, unknown>[]) => ({
 });
 
 beforeAll(async () => {
-  h = await startApp();
+  h = await startApp({ configure: (b) => b.overrideProvider(JOB_QUEUE).useValue(queue) });
   await h.addUser(DESIGNER, "Deepa Designer", "blacker", "designer");
   await h.addUser(PM, "Prem Manager", "blacker", "project_manager");
   await h.addUser(MANAGER, "Mani Manager", "blacker", "sales_manager");
@@ -349,6 +359,74 @@ describe("a project's designs", () => {
     expect(listed.body.items).toHaveLength(2);
     // Whoever does not write quotes does not start one from a design either.
     await start(SITE, { designId }).expect(403);
+  });
+
+  it("are printed as a deck for the client: asked for once per content and language, by whoever sees the design", async () => {
+    const asked = await call("post", `/designs/${designId}/pdf`, SITE).send({ locale: "en" }).expect(202);
+    expect(asked.body).toMatchObject({ status: "pending", fileName: "design-deck-en.pdf" });
+    expect(queued.at(-1)).toMatchObject({ name: "document-pdf", data: { documentId: asked.body.id } });
+    // What the printer is handed: the design as it stands, with the plan as lines to draw.
+    const kept = await h.pool.query("SELECT kind, input FROM app.documents WHERE id = $1", [asked.body.id]);
+    expect(kept.rows[0].kind).toBe("design_deck");
+    const document = kept.rows[0].input.document as Record<string, unknown> & {
+      plan: { rooms: Record<string, unknown>[]; walls: unknown[] };
+      rooms: Record<string, unknown>[];
+    };
+    expect(document).toMatchObject({
+      locale: "en",
+      project: `Design 213/4 ${RUN}`,
+      client: `Design client ${RUN}`,
+      // Opened again as version 2 and not approved since: the deck will say so.
+      design: {
+        name: "Warm and plain",
+        version: 2,
+        style: "indian_contemporary",
+        budgetTier: "premium",
+        approved: false,
+      },
+      areaUnit: "sqft",
+    });
+    expect(document.plan).toMatchObject({ name: "Flat", totalArea: "285.31" });
+    expect(document.plan.rooms).toMatchObject([
+      { name: "Bed room", area: "120.00" },
+      { name: "Living", area: "165.31" },
+    ]);
+    expect(document.plan.walls.length).toBeGreaterThan(3);
+    expect(document.rooms[0]).toMatchObject({
+      name: "Bed room",
+      type: "bedroom",
+      area: "120.00",
+      choices: [
+        { aspect: "finishes", text: "Walnut veneer" },
+        { aspect: "lighting", text: "Warm cove light" },
+      ],
+      items: [
+        { description: "Sliding wardrobe", size: `7'0" x 6'10.7" x 2'0"`, quantity: "1" },
+        { description: "Bedside table", size: null, quantity: "2" },
+      ],
+    });
+    // Asked for again, the same content is the same document; another language is another.
+    const again = await call("post", `/designs/${designId}/pdf`, PM).send({ locale: "en" }).expect(202);
+    expect(again.body.id).toBe(asked.body.id);
+    const arabic = await call("post", `/designs/${designId}/pdf`, PM).send({ locale: "ar" }).expect(202);
+    expect(arabic.body).toMatchObject({ fileName: "design-deck-ar.pdf" });
+    expect(arabic.body.id).not.toBe(asked.body.id);
+    const state = await call("get", `/designs/${designId}/pdf/${asked.body.id as string}`, SITE).expect(200);
+    expect(state.body).toMatchObject({ id: asked.body.id, status: "pending" });
+    // Not for someone who does not see the project, and not for a design with nothing in it.
+    await call("post", `/designs/${designId}/pdf`, EXEC).send({ locale: "en" }).expect(404);
+    await call("get", `/designs/${designId}/pdf/${asked.body.id as string}`, EXEC).expect(404);
+    const bare = await call("post", `/projects/${projectId}/designs`, DESIGNER)
+      .send({ name: "Bare" })
+      .expect(201);
+    expect(
+      (
+        await call("post", `/designs/${bare.body.id as string}/pdf`, DESIGNER)
+          .send({ locale: "en" })
+          .expect(409)
+      ).body.error.code,
+    ).toBe("design_empty");
+    await call("delete", `/designs/${bare.body.id as string}`, DESIGNER).expect(204);
   });
 
   it("are seen by whoever sees the project, and changed only by those who may", async () => {

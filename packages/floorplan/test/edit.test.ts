@@ -7,6 +7,7 @@ import {
   calibratePlan,
   changeOpening,
   changeRoom,
+  drawingOf,
   levelProblems,
   moveRoom,
   nextId,
@@ -334,5 +335,41 @@ describe("the scale of a plan that was traced", () => {
     expect(() => calibratePlan(plan, { x: 0, y: 0 }, { x: 10, y: 0 }, 1.5)).toThrow(RangeError);
     for (const factor of [0, -1, Number.NaN, Number.POSITIVE_INFINITY])
       expect(() => rescale(plan, factor), String(factor)).toThrow(RangeError);
+  });
+});
+
+describe("a plan as lines to draw", () => {
+  it("gives the rooms, the walls and the gaps of doors and windows in millimetres, in a box with a margin", () => {
+    const withDoor = addOpening(twoRooms(), {
+      wallId: "r1.0",
+      kind: "door",
+      offsetUm: 1_000_000,
+      widthUm: 900_000,
+    });
+    const stray = addOpening(withDoor.plan, {
+      wallId: "nowhere",
+      kind: "window",
+      offsetUm: 0,
+      widthUm: 900_000,
+    });
+    const drawing = drawingOf(stray.plan);
+    expect(drawing?.box).toEqual({ x: -200, y: -200, width: 6850, height: 3700 });
+    expect(drawing?.rooms[0]).toEqual({
+      id: "r1",
+      name: "Bedroom",
+      points: [
+        [150, 150],
+        [4150, 150],
+        [4150, 3150],
+        [150, 3150],
+      ],
+      middle: [2150, 1650],
+      width: 4000,
+    });
+    expect(drawing?.walls).toHaveLength(8);
+    expect(drawing?.walls[0]).toEqual({ x1: 0, y1: 75, x2: 4300, y2: 75, thickness: 150 });
+    // The door is a stretch of its wall; an opening in no wall is not drawn.
+    expect(drawing?.gaps).toEqual([{ x1: 1000, y1: 75, x2: 1900, y2: 75, thickness: 150 }]);
+    expect(drawingOf(blank())).toBeNull();
   });
 });

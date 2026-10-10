@@ -263,3 +263,14 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   (`packages/calc`), worked out when the quote is stored; no AI. `POST /projects/:id/quotes` takes `designId`;
   the mapping is `contentFromDesign` in `apps/api/src/quotes/quote-model.ts`. Not yet: a link back from the
   quote to its design, and the budget tier steering the estimate (it only records the client's level so far).
+- 2026-10-10, S8 part 1, the design deck as a PDF (done in code): on a design's page, **Download the design deck
+  (PDF)**, in the language the page is read in. On your letterhead: whose design it is; the look (style, budget,
+  colours, what the client asked for); the floor plan on a page of its own, drawn to scale from the plan's own
+  measurements with every room's name and area and with doors and windows as gaps (P3-Q3); and room by room what
+  was chosen and what goes in, with sizes. A design that is not approved yet prints with "Draft" across the page
+  and "Not yet approved" under the title. It is printed by the same worker and kept in the same store as every
+  other document (kind `design_deck`, migration `0057_design_deck.sql`; `POST /designs/:id/pdf`); the same
+  content in the same language is printed once. The drawing data is one pure function shared with the page
+  (`drawingOf` in `packages/floorplan`). Not yet (the rest of S8): about the firm, a budget page from the
+  estimate, the timeline, terms, room pictures, sharing by link with opens and time per page, and lockable
+  sections. The deck is not yet "comparable to the reference deck" (exit criterion 2): it has no pictures.

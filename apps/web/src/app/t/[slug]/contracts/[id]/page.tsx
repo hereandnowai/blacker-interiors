@@ -15,6 +15,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/action-form";
+import { ContractPdf } from "@/components/contract-pdf";
 import { ContractWordingEditor } from "@/components/contract-wording-editor";
 import { apiFetch } from "@/lib/api";
 import {
@@ -261,6 +262,18 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
             ))}
           </ul>
         </Card>
+
+        {contract.status === "cancelled" ? null : (
+          <div className="max-w-3xl">
+            <ContractPdf
+              // Starts afresh when the contract moves on: what is printed is then another document.
+              key={contract.status}
+              slug={slug}
+              contractId={contract.id}
+              draft={contract.status === "draft"}
+            />
+          </div>
+        )}
 
         {can("send") || can("sign") ? (
           <Card aria-labelledby="contract-steps" className="max-w-3xl">

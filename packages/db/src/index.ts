@@ -57,6 +57,19 @@ export {
 } from "./quotes.js";
 export { nextCounter } from "./counters.js";
 export {
+  deleteDocuments,
+  DOCUMENT_KINDS,
+  documentKey,
+  documentToPrint,
+  failDocument,
+  finishDocument,
+  getDocument,
+  requestDocument,
+  type DocumentKind,
+  type DocumentRow,
+  type DocumentStatus,
+} from "./documents.js";
+export {
   createContractClause,
   createContractTemplate,
   deleteContractClause,

@@ -93,6 +93,7 @@ test("the manager keeps a clause library and writes a contract template", async 
  * it is a draft, marks it as sent for signature and records who signed; the project and the quote show it.
  */
 test("an accepted quote becomes a contract, which is sent and signed", async ({ page }) => {
+  test.setTimeout(240_000); // a long path, and the first PDF starts the worker's browser
   await signIn(page, USERS.sales);
   await page.waitForURL(/\/t\/blacker$/);
 
@@ -176,6 +177,27 @@ test("an accepted quote becomes a contract, which is sent and signed", async ({ 
   await expect(wording).not.toContainText("{{");
   await expectNoA11yViolations(page, "contract in draft (en)");
 
+  // As a PDF: a draft, in English.
+  const pdf = page.getByRole("region", { name: "PDF" });
+  await expect(pdf).toContainText('This contract has not gone out yet: the PDF says "Draft" across it.');
+  const waiting = page.waitForEvent("download", { timeout: 120_000 });
+  await pdf.getByRole("button", { name: "Download PDF" }).click();
+  const refused = pdf
+    .getByRole("alert")
+    .waitFor({ timeout: 120_000 })
+    .then(async () => {
+      throw new Error(`The page says: ${await pdf.getByRole("alert").innerText()}`);
+    });
+  refused.catch(() => undefined);
+  const download = await Promise.race([waiting, refused]);
+  expect(download.suggestedFilename()).toMatch(/^C-\d{4}-\d{4}-en\.pdf$/);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer);
+  const bytes = Buffer.concat(chunks);
+  expect(bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  expect(bytes.length).toBeGreaterThan(20_000);
+  await expect(pdf).toContainText("The PDF is ready.");
+
   // A field that has nothing to give (the project has no address) keeps the contract from going out.
   const rewrite = page.locator("details").filter({ hasText: "Change the wording" });
   await rewrite.locator(":scope > summary").click();
@@ -216,6 +238,7 @@ test("an accepted quote becomes a contract, which is sent and signed", async ({ 
   await expect(history).toContainText(/Sent for signature by .+ on .+\./);
   await expect(wording).toContainText("The wording was fixed when the contract went out.");
   await expect(rewrite).toHaveCount(0);
+  await expect(pdf).not.toContainText("has not gone out yet");
   await expect(change).toHaveCount(0);
   const summaries = page.locator("details > summary");
   await expect(summaries).toHaveText(["Cancel the contract"]);

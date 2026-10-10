@@ -40,3 +40,10 @@ Source: PRD.md, CLAUDE.md, reference/
 - The template file pins its JSX mode in its first lines, because the worker runs under `tsx`, which takes its
   compiler settings from the directory it starts in rather than from the package the file is in.
 
+**Addendum (2026-10-10, Phase 4 S3).** Contracts are printed through the same printer. Documents other than quotes
+share one table, `app.documents` (`kind`, `entity_id`), one job, `document-pdf`, and one set of steps in the worker
+(`printStored`), so that invoices need no third copy; `app.quote_documents` stays as it is. The letterhead and the
+page's styles moved to `packages/pdf-templates/src/letterhead.tsx` and are shared by the quote and the contract;
+the quote's page did not change (its snapshot is the proof). The API queues a print job inside the transaction that
+writes the row, so the worker looks again when the row is not there yet (`onceCommitted`).
+

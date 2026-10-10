@@ -17,6 +17,11 @@ Design: `docs/adr/0003-pdf-rendering-playwright.md`.
 The same quote, letterhead and language asked for again is the same document and the same file. A newer document of
 a version and language removes the older ones.
 
+**Contracts** (and later invoices) are printed the same way, with their own names: the row is in `app.documents`
+(`kind` says what it is of, `entity_id` which one), the job is `document-pdf`, and the file is kept under
+`tenants/<workspace>/contracts/<contract>/<document>.pdf`. Everything below applies to them with those names.
+A cancelled contract is not printed; removing a draft contract removes its files.
+
 ## Check that an installation can print
 
 No database, queue or network is needed:
@@ -39,7 +44,7 @@ Both print `pdf selftest ok: en ...` and `pdf selftest ok: ar ...`. CI runs the 
 | What is seen | Where to look |
 | --- | --- |
 | "The PDF could not be started right now" | the API could not reach the queue (Valkey). Nothing was recorded; try again. |
-| "Preparing the PDF…" and then "taking longer than usual" | the worker is not running, or not taking jobs: `docker logs` of the worker; `quote-pdf` jobs in the queue. |
+| "Preparing the PDF…" and then "taking longer than usual" | the worker is not running, or not taking jobs: `docker logs` of the worker; `quote-pdf` jobs in the queue. A document that has waited ten minutes is queued again the next time it is asked for. |
 | "The PDF could not be made" | the row is `failed`; `error` on `app.quote_documents` says why (three tries were made). Asking again puts it back in line. |
 | `error` mentions the browser or a missing library | run the self-test in the image (above). The image must be built with BuildKit so that the Chromium layer is there. |
 | `error`: "The worker has no object store or no printer" | the worker started without its settings: check `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`. |
@@ -51,6 +56,7 @@ Useful queries (as the platform role):
 ```sql
 SELECT status, count(*) FROM app.quote_documents GROUP BY status;
 SELECT id, quote_id, locale, error, updated_at FROM app.quote_documents WHERE status = 'failed' ORDER BY updated_at DESC LIMIT 20;
+SELECT kind, status, count(*) FROM app.documents GROUP BY kind, status;
 ```
 
 ## The object store's keys

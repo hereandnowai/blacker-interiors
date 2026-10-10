@@ -4,8 +4,13 @@ import {
   claimNotificationPushes,
   consumePoolQuota,
   consumeQuota,
+  documentKey,
+  documentToPrint,
   expireQuoteVersions,
+  failDocument,
   failQuoteDocument,
+  finishDocument,
+  getDocument,
   finishNotificationEmail,
   finishQuoteDocument,
   getQuoteDocument,
@@ -19,11 +24,19 @@ import {
   type LeadImportRun,
   type NotificationEmailJob,
   type NotificationPushJob,
+  type TenantTx,
 } from "@designos/db";
 import { EmailError, type EmailRoute, type EmailRoutes } from "@designos/integrations-email";
 import { PushError, type PushProvider } from "@designos/integrations-push";
 import type { ObjectStore } from "@designos/integrations-storage";
-import { pageFooterHtml, renderQuoteHtml, type QuoteDocumentInput } from "@designos/pdf-templates";
+import type { Locale } from "@designos/i18n/locales";
+import {
+  pageFooterHtml,
+  renderContractHtml,
+  renderQuoteHtml,
+  type ContractDocumentInput,
+  type QuoteDocumentInput,
+} from "@designos/pdf-templates";
 import type { JobData } from "./jobs.js";
 import { countPdfPages, type PdfPrinter } from "./pdf-printer.js";
 import { renderNotificationEmail, renderNotificationPush } from "./notification-email.js";
@@ -442,18 +455,94 @@ export interface QuotePdfResult {
   pages?: number;
 }
 
-/** What the API kept with the document: the page's content, and where the logo is. */
+/** Where the logo a document was put together with is kept, with its checksum. */
+interface LogoRef {
+  key: string;
+  sha256: string;
+  contentType: string;
+}
+
+/** What the API kept with a quote's document: the page's content, and where the logo is. */
 interface StoredDocumentInput {
   document: QuoteDocumentInput;
-  logo: { key: string; sha256: string; contentType: string } | null;
+  logo: LogoRef | null;
+}
+
+/** The same for a contract's document. */
+interface StoredContractInput {
+  document: ContractDocumentInput;
+  logo: LogoRef | null;
+}
+
+/**
+ * Prints a page that the API has put together, stores the file and records its checksum, size and page count.
+ * While retries remain a failure is left to the queue; the last attempt records it, so that nobody is left
+ * watching "preparing" for ever. `what` names the document in the log.
+ */
+async function printStored(
+  deps: Deps,
+  o: {
+    tenantId: string;
+    documentId: string;
+    lastAttempt: boolean;
+    what: string;
+    logo: LogoRef | null;
+    /** The page as HTML, once the logo is known (a `data:` URI, or null), and the language of its page numbers. */
+    page: (logo: string | null) => { html: string; locale: Locale };
+    /** Where the file is kept. */
+    key: string;
+    finish: (
+      tx: TenantTx,
+      file: { objectKey: string; sha256: string; bytes: number; pages: number },
+    ) => Promise<{ done: boolean; stale: string[] }>;
+    fail: (tx: TenantTx, error: string) => Promise<boolean>;
+  },
+): Promise<QuotePdfResult> {
+  try {
+    const { storage, pdf } = deps;
+    if (!storage || !pdf) throw new Error("The worker has no object store or no printer");
+    let logo: string | null = null;
+    if (o.logo) {
+      const file = await storage.get(o.logo.key);
+      const intact = file && createHash("sha256").update(file.body).digest("hex") === o.logo.sha256;
+      if (file && intact) {
+        logo = `data:${o.logo.contentType};base64,${Buffer.from(file.body).toString("base64")}`;
+      } else {
+        // The logo was replaced or removed since: the name is set in type instead, as without a logo.
+        deps.warn?.({ documentId: o.documentId, key: o.logo.key }, `${o.what}: the logo is not in the store`);
+      }
+    }
+    const { html, locale } = o.page(logo);
+    const bytes = await pdf.print(html, { footerHtml: pageFooterHtml(locale) });
+    const pages = countPdfPages(bytes);
+    if (bytes.length === 0 || pages === 0) throw new Error("The printer returned no pages");
+    await storage.put(o.key, bytes, "application/pdf");
+    const finished = await deps.db.withTenant(o.tenantId, (tx) =>
+      o.finish(tx, {
+        objectKey: o.key,
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+        bytes: bytes.length,
+        pages,
+      }),
+    );
+    // Not waiting any more (what it is of was removed meanwhile): the file has no document, so it goes.
+    const unused = finished.done ? finished.stale : [o.key];
+    await Promise.all(unused.map((stale) => storage.delete(stale).catch(() => undefined)));
+    return finished.done ? { status: "printed", bytes: bytes.length, pages } : { status: "skipped" };
+  } catch (err) {
+    if (!o.lastAttempt) throw err;
+    const message = err instanceof Error ? err.message : String(err);
+    await deps.db.withTenant(o.tenantId, (tx) => o.fail(tx, message));
+    deps.warn?.({ documentId: o.documentId, err: message }, `${o.what}: given up`);
+    return { status: "failed" };
+  }
 }
 
 /**
  * Prints a quote's PDF (PRD M8, ADR-0003, Phase 2 S8). The API has already put together what the document says and
  * kept it with the row, so this only lays it out, prints it, stores the file and records its checksum, size and
  * page count. Documents of the same version and language that were asked for earlier are removed with their files.
- * A print that fails is tried again by the queue; after the last try the document is marked as failed, and asking
- * for it again puts it back in line.
+ * While retries remain a failure is left to the queue; the last attempt marks the document as failed.
  */
 export async function quotePdf(
   deps: Deps,
@@ -471,50 +560,55 @@ export async function quotePdf(
     { lastAttempt: meta.lastAttempt, what: "The document to print" },
   );
   if (!waiting) return { status: "skipped" };
-  try {
-    const { storage, pdf } = deps;
-    if (!storage || !pdf) throw new Error("The worker has no object store or no printer");
-    const input = waiting.input as unknown as StoredDocumentInput;
-    let logo: string | null = null;
-    if (input.logo) {
-      const file = await storage.get(input.logo.key);
-      const intact = file && createHash("sha256").update(file.body).digest("hex") === input.logo.sha256;
-      if (file && intact) {
-        logo = `data:${input.logo.contentType};base64,${Buffer.from(file.body).toString("base64")}`;
-      } else {
-        // The logo was replaced or removed since: the name is set in type instead, as without a logo.
-        deps.warn?.(
-          { documentId: waiting.id, key: input.logo.key },
-          "quote pdf: the logo is not in the store",
-        );
-      }
-    }
-    const html = renderQuoteHtml({ ...input.document, letterhead: { ...input.document.letterhead, logo } });
-    const bytes = await pdf.print(html, { footerHtml: pageFooterHtml(input.document.locale) });
-    const pages = countPdfPages(bytes);
-    if (bytes.length === 0 || pages === 0) throw new Error("The printer returned no pages");
-    const key = quoteDocumentKey(data.tenantId, waiting.quoteId, waiting.id);
-    await storage.put(key, bytes, "application/pdf");
-    const finished = await deps.db.withTenant(data.tenantId, (tx) =>
-      finishQuoteDocument(tx, {
-        id: waiting.id,
-        objectKey: key,
-        sha256: createHash("sha256").update(bytes).digest("hex"),
-        bytes: bytes.length,
-        pages,
+  const input = waiting.input as unknown as StoredDocumentInput;
+  return printStored(deps, {
+    tenantId: data.tenantId,
+    documentId: waiting.id,
+    lastAttempt: meta.lastAttempt,
+    what: "quote pdf",
+    logo: input.logo,
+    page: (logo) => ({
+      html: renderQuoteHtml({ ...input.document, letterhead: { ...input.document.letterhead, logo } }),
+      locale: input.document.locale,
+    }),
+    key: quoteDocumentKey(data.tenantId, waiting.quoteId, waiting.id),
+    finish: (tx, file) => finishQuoteDocument(tx, { id: waiting.id, ...file }),
+    fail: (tx, error) => failQuoteDocument(tx, { id: waiting.id, error }),
+  });
+}
+
+/**
+ * Prints a document other than a quote (Phase 4 S3: a contract) in the same way: what it says was put together
+ * by the API and kept with the row; its kind says which page it is laid out as.
+ */
+export async function documentPdf(
+  deps: Deps,
+  data: JobData<"document-pdf">,
+  meta: { lastAttempt: boolean },
+): Promise<QuotePdfResult> {
+  const { waiting } = await onceCommitted(
+    () =>
+      deps.db.withTenant(data.tenantId, async (tx) => {
+        const waiting = await documentToPrint(tx, data.documentId);
+        return { waiting, known: waiting !== null || (await getDocument(tx, data.documentId)) !== null };
       }),
-    );
-    // Not waiting any more (the quote was removed meanwhile): the file has no document, so it goes.
-    const unused = finished.done ? finished.stale : [key];
-    await Promise.all(unused.map((stale) => storage.delete(stale).catch(() => undefined)));
-    return finished.done ? { status: "printed", bytes: bytes.length, pages } : { status: "skipped" };
-  } catch (err) {
-    if (!meta.lastAttempt) throw err;
-    const message = err instanceof Error ? err.message : String(err);
-    await deps.db.withTenant(data.tenantId, (tx) =>
-      failQuoteDocument(tx, { id: waiting.id, error: message }),
-    );
-    deps.warn?.({ documentId: waiting.id, err: message }, "quote pdf: given up");
-    return { status: "failed" };
-  }
+    (found) => !found.known,
+    { lastAttempt: meta.lastAttempt, what: "The document to print" },
+  );
+  if (!waiting) return { status: "skipped" };
+  const input = waiting.input as unknown as StoredContractInput;
+  return printStored(deps, {
+    tenantId: data.tenantId,
+    documentId: waiting.id,
+    lastAttempt: meta.lastAttempt,
+    what: `${waiting.kind} pdf`,
+    logo: input.logo,
+    page: (logo) => ({
+      html: renderContractHtml({ ...input.document, letterhead: { ...input.document.letterhead, logo } }),
+      locale: input.document.locale,
+    }),
+    key: documentKey(data.tenantId, waiting.kind, waiting.entityId, waiting.id),
+    finish: (tx, file) => finishDocument(tx, { id: waiting.id, ...file }),
+    fail: (tx, error) => failDocument(tx, { id: waiting.id, error }),
+  });
 }

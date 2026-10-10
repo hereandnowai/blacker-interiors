@@ -1,9 +1,11 @@
 import { loadMessages, type Locale } from "@designos/i18n";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { ContractDocument, type ContractDocumentInput } from "./contract.js";
 import { QuoteDocument, type QuoteDocumentInput } from "./quote.js";
 
 export { safeColour, textOn } from "./colour.js";
+export { ContractDocument, type ContractDocumentInput } from "./contract.js";
 export {
   QuoteDocument,
   type Letterhead,
@@ -18,6 +20,11 @@ export {
  */
 export function renderQuoteHtml(input: QuoteDocumentInput): string {
   return `<!doctype html>${renderToStaticMarkup(createElement(QuoteDocument, { input }))}`;
+}
+
+/** The contract as one self-contained HTML page, like the quote. */
+export function renderContractHtml(input: ContractDocumentInput): string {
+  return `<!doctype html>${renderToStaticMarkup(createElement(ContractDocument, { input }))}`;
 }
 
 /** "Page 2 of 3" for the foot of each printed page, with the two numbers left for the printer to fill in. */

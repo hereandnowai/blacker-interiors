@@ -1,0 +1,218 @@
+import { createHash, randomUUID } from "node:crypto";
+import { createDb, seed } from "@designos/db";
+import { createMemoryStore } from "@designos/integrations-storage";
+import type { ContractDocumentInput } from "@designos/pdf-templates";
+import pg from "pg";
+import { extractText, getDocumentProxy } from "unpdf";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { countPdfPages, createChromiumPrinter, type PdfPrinter } from "../src/pdf-printer.js";
+import { NotCommittedYetError } from "../src/processors.js";
+import { dispatch, InvalidJobError } from "../src/worker.js";
+import { urls } from "./env.js";
+
+const pool = new pg.Pool({ connectionString: urls.platform, max: 2 });
+const db = createDb({ appUrl: urls.app, platformUrl: urls.platform });
+const store = createMemoryStore();
+const printer = createChromiumPrinter();
+const CONTRACT = randomUUID();
+let tenantId = "";
+
+const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+
+/** The reference estimate as a contract: 21,27,968 with central and state tax, 60 / 30 / 10. */
+const contract = (over: Partial<ContractDocumentInput> = {}): ContractDocumentInput => ({
+  locale: "en",
+  letterhead: {
+    name: "Blacker Interiors",
+    logo: null,
+    bandColour: "#efe3d5",
+    footerColour: "#7a4a2e",
+    address: "#685, 2nd floor, Mosque complex, P.H.Road, Aminjikarai, Ch-29.",
+    phone: "9884225678",
+    email: null,
+    website: null,
+    signatoryName: "K. Kulasekaran",
+    signatoryTitle: "Proprietor",
+  },
+  to: { name: "Mrs. Sangeetha", lines: ["216/4, Golden opulence", "Chennai"] },
+  number: "C-2026-0001",
+  title: "Interiors for 216/4",
+  date: "2026-10-10",
+  quoteNumber: "Q-2026-0007",
+  final: true,
+  currency: "INR",
+  sections: [
+    { heading: "Parties", clauses: ['Between Blacker Interiors ("the Company") and Mrs. Sangeetha.'] },
+    { heading: "Scope of work", clauses: ["The works described in quote Q-2026-0007."] },
+  ],
+  value: {
+    taxableMinor: 180336250,
+    components: [
+      { name: "CGST", rate: "9", amountMinor: 16230263 },
+      { name: "SGST", rate: "9", amountMinor: 16230262 },
+    ],
+    roundingMinor: 25,
+    totalMinor: 212796800,
+  },
+  amountInWords: "Twenty-one lakh twenty-seven thousand nine hundred and sixty-eight rupees only",
+  schedule: [
+    { label: "Main advance", percent: "60", amountMinor: 127678080 },
+    { label: "After dispatch of materials from the factory", percent: "30", amountMinor: 63839040 },
+    { label: "Within 2 days of completion", percent: "10", amountMinor: 21279680 },
+  ],
+  retentionPercent: null,
+  signed: null,
+  ...over,
+});
+
+/** A document waiting to be printed, as the API leaves it. */
+async function waiting(
+  document: ContractDocumentInput,
+  o: { logo?: { key: string; sha256: string; contentType: string } | null; tag?: string } = {},
+): Promise<string> {
+  const made = await pool.query(
+    "INSERT INTO app.documents(tenant_id,kind,entity_id,locale,input,input_hash) VALUES ($1,'contract',$2,$3,$4::jsonb,$5) RETURNING id",
+    [
+      tenantId,
+      CONTRACT,
+      document.locale,
+      JSON.stringify({ document, logo: o.logo ?? null }),
+      sha(Buffer.from(o.tag ?? randomUUID())),
+    ],
+  );
+  return made.rows[0].id as string;
+}
+const row = async (id: string) =>
+  (
+    await pool.query(
+      "SELECT status, object_key, sha256, bytes, pages, error FROM app.documents WHERE id=$1",
+      [id],
+    )
+  ).rows[0] as
+    | {
+        status: string;
+        object_key: string | null;
+        sha256: string | null;
+        bytes: number | null;
+        pages: number | null;
+        error: string | null;
+      }
+    | undefined;
+const print = (documentId: string, o: { pdf?: PdfPrinter | null; lastAttempt?: boolean } = {}) =>
+  dispatch(
+    { db, storage: store, pdf: o.pdf === undefined ? printer : o.pdf },
+    "document-pdf",
+    { tenantId, documentId },
+    { lastAttempt: o.lastAttempt ?? true },
+  );
+const textOf = async (bytes: Uint8Array): Promise<string> => {
+  const { text } = await extractText(await getDocumentProxy(Uint8Array.from(bytes)), { mergePages: true });
+  return text.replace(/\s+/g, " ");
+};
+
+beforeAll(async () => {
+  await seed(urls.platform);
+  tenantId = (await pool.query("SELECT id FROM platform.tenants WHERE slug='blacker'")).rows[0].id as string;
+});
+
+afterAll(async () => {
+  await printer.close();
+  await pool.query("DELETE FROM app.documents WHERE entity_id=$1", [CONTRACT]);
+  await db.close();
+  await pool.end();
+});
+
+describe("document-pdf", () => {
+  it("prints a waiting contract, stores it with its checksum, and the PDF says what the contract says", async () => {
+    const id = await waiting(contract());
+    const result = await print(id);
+    expect(result).toMatchObject({ status: "printed" });
+    const pages = (result as { pages: number }).pages;
+    const done = await row(id);
+    const key = `tenants/${tenantId}/contracts/${CONTRACT}/${id}.pdf`;
+    expect(done).toMatchObject({ status: "ready", object_key: key, pages, error: null });
+    const file = await store.get(key);
+    if (!file) throw new Error("the file was not stored");
+    expect(file.contentType).toBe("application/pdf");
+    expect(Buffer.from(file.body.slice(0, 5)).toString("latin1")).toBe("%PDF-");
+    expect(done?.sha256).toBe(sha(file.body));
+    expect(done?.bytes).toBe(file.body.length);
+    expect(countPdfPages(file.body)).toBe(pages);
+
+    const text = await textOf(file.body);
+    expect(text).toContain("BLACKER INTERIORS"); // the name in type, as there is no logo
+    expect(text).toContain("Mrs. Sangeetha");
+    expect(text).toContain("Contract no.: C-2026-0001");
+    expect(text).toContain("10 October 2026");
+    expect(text).toContain("AGREEMENT");
+    expect(text).toContain("1. Parties");
+    expect(text).toMatch(/2\.1\s+The works described in quote Q-2026-0007\./);
+    expect(text).toContain("₹18,03,362.50");
+    expect(text).toContain("CGST 9%");
+    expect(text).toContain("₹21,27,968");
+    expect(text).toContain("Twenty-one lakh twenty-seven thousand nine hundred and sixty-eight rupees only");
+    expect(text).toContain("₹12,76,780.80");
+    expect(text).toContain("For Blacker Interiors");
+    expect(text).toContain("Signature and date");
+    expect(text).toMatch(/Page 1 of \d/);
+    // Printed once: the same job again finds nothing waiting.
+    expect(await print(id)).toEqual({ status: "skipped" });
+  });
+
+  it("prints Draft across a contract that has not gone out, and who signed once that is recorded", async () => {
+    const draft = await waiting(contract({ final: false, retentionPercent: "5" }));
+    await print(draft);
+    const text = await textOf(
+      (await store.get(`tenants/${tenantId}/contracts/${CONTRACT}/${draft}.pdf`))?.body ?? new Uint8Array(),
+    );
+    expect(text).toContain("Draft");
+    expect(text).toContain("Retention: 5% of each invoice is held back until handover.");
+    // The draft took the place of the document printed before it, file and all.
+    expect(store.keys().filter((key) => key.includes(CONTRACT))).toEqual([
+      `tenants/${tenantId}/contracts/${CONTRACT}/${draft}.pdf`,
+    ]);
+
+    const signed = await waiting(contract({ signed: { byName: "Sangeetha R", on: "2026-10-12" } }));
+    await print(signed);
+    const after = await textOf(
+      (await store.get(`tenants/${tenantId}/contracts/${CONTRACT}/${signed}.pdf`))?.body ?? new Uint8Array(),
+    );
+    expect(after).toContain("Signed by Sangeetha R on 12 October 2026.");
+    expect(after).not.toContain("Draft");
+  });
+
+  it("reads right to left in Arabic", async () => {
+    const id = await waiting(contract({ locale: "ar", currency: "AED" }));
+    expect(await print(id)).toMatchObject({ status: "printed" });
+    const file = await store.get(`tenants/${tenantId}/contracts/${CONTRACT}/${id}.pdf`);
+    const text = await textOf(file?.body ?? new Uint8Array());
+    expect(text).toContain("C-2026-0001");
+    expect(text).toMatch(/[؀-ۿ]/);
+  });
+
+  it("leaves a failure to the queue while retries remain, and records it on the last attempt", async () => {
+    const broken: PdfPrinter = {
+      print: () => Promise.reject(new Error("the browser is gone")),
+      close: () => Promise.resolve(),
+    };
+    const id = await waiting(contract({ title: "Will not print" }));
+    await expect(print(id, { pdf: broken, lastAttempt: false })).rejects.toThrow("the browser is gone");
+    expect((await row(id))?.status).toBe("pending");
+    expect(await print(id, { pdf: broken })).toEqual({ status: "failed" });
+    expect(await row(id)).toMatchObject({ status: "failed", error: "the browser is gone", object_key: null });
+  });
+
+  it("waits for a row that is not committed yet, and is safe from other workspaces and bad jobs", async () => {
+    const never = randomUUID();
+    await expect(print(never, { lastAttempt: false })).rejects.toBeInstanceOf(NotCommittedYetError);
+    expect(await print(never)).toEqual({ status: "skipped" });
+    await expect(dispatch({ db }, "document-pdf", { tenantId })).rejects.toBeInstanceOf(InvalidJobError);
+    const uae = (await pool.query("SELECT id FROM platform.tenants WHERE slug='test-interiors'")).rows[0]
+      .id as string;
+    const id = await waiting(contract({ title: "Mine" }));
+    expect(
+      await dispatch({ db, storage: store, pdf: printer }, "document-pdf", { tenantId: uae, documentId: id }),
+    ).toEqual({ status: "skipped" });
+    expect((await row(id))?.status).toBe("pending");
+  });
+});

@@ -118,9 +118,12 @@ function stable(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** The SHA-256 of what would be printed: the same hash means the same PDF. */
-export const hashInput = (input: StoredDocumentInput): string =>
+/** The SHA-256 of what would be printed, whatever document it is: the same hash means the same PDF. */
+export const hashStable = (input: unknown): string =>
   createHash("sha256").update(stable(input)).digest("hex");
+
+/** The same for a quote's document. */
+export const hashInput = (input: StoredDocumentInput): string => hashStable(input);
 
 /** "Q-2026-0007-v2-en.pdf": the name a downloaded file gets. Only plain characters, whatever the number holds. */
 export const pdfFileName = (number: string, versionNo: number, locale: string): string =>

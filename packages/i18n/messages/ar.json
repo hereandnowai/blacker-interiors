@@ -1766,6 +1766,32 @@
         "title_taken": "يحمل بند آخر هذا العنوان.",
         "generic": "لم ينجح ذلك. حاول مرة أخرى."
       }
+    },
+    "pdf": {
+      "draftNote": "لم يُرسل هذا العقد بعد: يظهر على ملف PDF كلمة \"مسودة\"."
     }
+  },
+  "contractPdf": {
+    "docTitle": "العقد {number}",
+    "heading": "اتفاقية",
+    "client": "العميل",
+    "contractNo": "رقم العقد",
+    "date": "التاريخ",
+    "quoteNo": "رقم عرض السعر",
+    "value": "قيمة الاتفاقية",
+    "taxable": "المبلغ الخاضع للضريبة",
+    "rounding": "التقريب",
+    "total": "الإجمالي",
+    "amountInWords": "المبلغ كتابةً",
+    "schedule": "جدول الدفعات",
+    "milestone": "الدفعة",
+    "percent": "النسبة",
+    "amount": "المبلغ",
+    "retention": "المحتجز: تُحجز نسبة {percent}% من كل فاتورة حتى التسليم.",
+    "forCompany": "عن {name}",
+    "forClient": "عن العميل، {name}",
+    "signHere": "التوقيع والتاريخ",
+    "signedBy": "وقّعه {name} بتاريخ {date}.",
+    "draft": "مسودة"
   }
 }

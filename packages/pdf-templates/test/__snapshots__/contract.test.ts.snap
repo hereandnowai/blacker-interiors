@@ -1,0 +1,155 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the contract as a page > carries the letterhead, the parties, the numbered wording, the value, the schedule and the signature lines 1`] = `
+"<!doctype html><html lang="en" dir="ltr"><head><meta charSet="utf-8"/><title>Contract C-2026-0001</title><style>@font-face{font-family:"Noto Sans";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Ext";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Ext";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Tamil";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Tamil";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Arabic";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Arabic";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Devanagari";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Devanagari";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+
+@page { size: A4; margin: 14mm 12mm 16mm 12mm; }
+* { box-sizing: border-box; }
+html { font-family: "Noto Sans", "Noto Sans Ext", "Noto Sans Tamil", "Noto Sans Arabic", "Noto Sans Devanagari", sans-serif; font-size: 9.5pt; line-height: 1.4; color: #111111; }
+body { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.band { display: flex; align-items: center; justify-content: flex-end; min-height: 30mm; padding: 6mm 8mm; }
+.band img { max-height: 22mm; max-width: 70mm; }
+.band .name { font-size: 20pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.meta { display: flex; justify-content: space-between; gap: 10mm; margin-top: 10mm; }
+.meta .to .label { margin-bottom: 2mm; }
+.meta .to .who { font-weight: 700; padding-inline-start: 5mm; }
+.meta .to .line { padding-inline-start: 5mm; }
+.meta .facts { text-align: end; }
+.subject { margin: 7mm 0 5mm; font-weight: 700; }
+table { width: calc(100% - 0.4mm); margin-inline: 0.2mm; border-collapse: collapse; }
+table.lines { table-layout: fixed; font-size: 9pt; }
+table.lines th, table.lines td { padding: 1mm 1.2mm; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+tr.section { break-after: avoid; }
+tr.grand { break-before: avoid; }
+th, td { border: 0.3mm solid #8a8a8a; padding: 1mm 1.5mm; vertical-align: top; text-align: start;
+  overflow-wrap: anywhere; }
+th { background: #f1dfa6; font-weight: 700; }
+td.num, th.num { text-align: end; }
+td.num { white-space: nowrap; }
+tr.section td { background: #f7edc8; font-weight: 700; }
+tr.grand td { background: #f1dfa6; font-weight: 700; }
+td.strong { font-weight: 700; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+[dir="auto"] { unicode-bidi: plaintext; }
+.block { margin-top: 7mm; break-inside: avoid; }
+.totals { margin-inline-start: auto; width: 60%; }
+.totals td { border: none; padding: 0.8mm 1.5mm; }
+.totals tr.final td { border-top: 0.3mm solid #111111; font-weight: 700; }
+.words { margin-top: 6mm; font-weight: 700; }
+h2 { font-size: 10pt; margin: 7mm 0 2mm; }
+h3 { font-size: 9.5pt; margin: 3mm 0 0; }
+.materials td { border: none; padding: 0.5mm 1.5mm 0.5mm 0; }
+.materials td.label { font-weight: 700; width: 38%; }
+.terms p { margin: 0; }
+.schedule { width: 70%; }
+.regards { margin-top: 9mm; break-inside: avoid; }
+.foot { margin-top: 10mm; padding: 4mm 8mm; text-align: center; break-inside: avoid; }
+.foot .contacts span + span::before { content: "  ·  "; }
+.draft { position: fixed; top: 42%; left: 0; right: 0; text-align: center; font-size: 90pt; font-weight: 700;
+  color: rgba(0,0,0,0.07); transform: rotate(-28deg); z-index: 0; pointer-events: none; }
+main { position: relative; z-index: 1; }
+
+
+h1 { font-size: 13pt; margin: 8mm 0 1mm; text-align: center; letter-spacing: 0.04em; }
+.subject { margin: 0 0 5mm; text-align: center; }
+.wording h2 { break-after: avoid; }
+.wording p { margin: 0 0 1.5mm; display: flex; gap: 2mm; }
+.wording p .no { flex: none; min-width: 8mm; color: #444444; }
+.wording p .text { white-space: pre-line; }
+.signatures { display: flex; gap: 12mm; margin-top: 12mm; break-inside: avoid; }
+.signatures .party { flex: 1; }
+.signatures .who { font-weight: 700; }
+.signatures .line { margin-top: 16mm; border-top: 0.3mm solid #111111; padding-top: 1mm; font-size: 8.5pt;
+  color: #444444; }
+.signatures .done { margin-top: 6mm; }
+</style></head><body><main><header class="band" style="background:#efe3d5;color:#111111"><span class="name">Blacker Interiors</span></header><section class="meta"><div class="to"><div class="label">Client -</div><div class="who" dir="auto">Mrs. Sangeetha</div><div class="line" dir="auto">216/4, Golden opulence</div><div class="line" dir="auto">Chennai</div></div><div class="facts"><div>Contract no.: <span class="ltr">C-2026-0001</span></div><div>Date: 10 October 2026</div><div>Quote no.: <span class="ltr">Q-2026-0007</span></div></div></section><h1>AGREEMENT</h1><p class="subject"><bdi>Interiors for 216/4</bdi></p><div class="wording"><div><h2>1. <bdi>Parties</bdi></h2><p><span class="no ltr">1.1</span><span class="text" dir="auto">Between Blacker Interiors (&quot;the Company&quot;) and Mrs. Sangeetha (&quot;the Client&quot;).</span></p></div><div><h2>2. <bdi>Scope of work</bdi></h2><p><span class="no ltr">2.1</span><span class="text" dir="auto">The works described in quote Q-2026-0007.</span></p><p><span class="no ltr">2.2</span><span class="text" dir="auto">Nothing else.
+Unless agreed in writing.</span></p></div></div><div class="block"><h2>Value of the agreement</h2><table class="totals"><tbody><tr><td>Taxable amount</td><td class="num">₹18,03,362.50</td></tr><tr><td>CGST 9%</td><td class="num">₹1,62,302.63</td></tr><tr><td>SGST 9%</td><td class="num">₹1,62,302.62</td></tr><tr><td>Rounding</td><td class="num">₹0.25</td></tr><tr class="final"><td>Total</td><td class="num">₹21,27,968</td></tr></tbody></table><p class="words">Amount in words: <bdi>Twenty-one lakh twenty-seven thousand nine hundred and sixty-eight rupees only</bdi></p></div><div class="block"><h2>Payment schedule</h2><table class="schedule"><thead><tr><th>Milestone</th><th class="num">Percent</th><th class="num">Amount</th></tr></thead><tbody><tr><td dir="auto">Main advance</td><td class="num"><span class="ltr">60%</span></td><td class="num">₹12,76,780.80</td></tr><tr><td dir="auto">After dispatch of materials from the factory</td><td class="num"><span class="ltr">30%</span></td><td class="num">₹6,38,390.40</td></tr><tr><td dir="auto">Within 2 days of completion</td><td class="num"><span class="ltr">10%</span></td><td class="num">₹2,12,796.80</td></tr></tbody></table></div><section class="signatures"><div class="party"><div class="who" dir="auto">For Blacker Interiors</div><div class="line"><span dir="auto">K. Kulasekaran (Proprietor)</span></div></div><div class="party"><div class="who" dir="auto">For the client, Mrs. Sangeetha</div><div class="line">Signature and date</div></div></section><footer class="foot" style="background:#7a4a2e;color:#ffffff"><div dir="auto">#685, 2nd floor, Mosque complex, P.H.Road, Aminjikarai, Ch-29.</div><div class="contacts"><span class="ltr">9884225678</span></div></footer></main></body></html>"
+`;
+
+exports[`the contract as a page > reads right to left in Arabic and says its fixed words in Tamil 1`] = `
+"<!doctype html><html lang="ar" dir="rtl"><head><meta charSet="utf-8"/><title>العقد C-2026-0001</title><style>@font-face{font-family:"Noto Sans";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Ext";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Ext";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Tamil";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Tamil";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Arabic";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Arabic";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Devanagari";font-style:normal;font-weight:400;src:url(font) format("woff2")}
+@font-face{font-family:"Noto Sans Devanagari";font-style:normal;font-weight:700;src:url(font) format("woff2")}
+
+@page { size: A4; margin: 14mm 12mm 16mm 12mm; }
+* { box-sizing: border-box; }
+html { font-family: "Noto Sans", "Noto Sans Ext", "Noto Sans Tamil", "Noto Sans Arabic", "Noto Sans Devanagari", sans-serif; font-size: 9.5pt; line-height: 1.4; color: #111111; }
+body { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.band { display: flex; align-items: center; justify-content: flex-end; min-height: 30mm; padding: 6mm 8mm; }
+.band img { max-height: 22mm; max-width: 70mm; }
+.band .name { font-size: 20pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.meta { display: flex; justify-content: space-between; gap: 10mm; margin-top: 10mm; }
+.meta .to .label { margin-bottom: 2mm; }
+.meta .to .who { font-weight: 700; padding-inline-start: 5mm; }
+.meta .to .line { padding-inline-start: 5mm; }
+.meta .facts { text-align: end; }
+.subject { margin: 7mm 0 5mm; font-weight: 700; }
+table { width: calc(100% - 0.4mm); margin-inline: 0.2mm; border-collapse: collapse; }
+table.lines { table-layout: fixed; font-size: 9pt; }
+table.lines th, table.lines td { padding: 1mm 1.2mm; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+tr.section { break-after: avoid; }
+tr.grand { break-before: avoid; }
+th, td { border: 0.3mm solid #8a8a8a; padding: 1mm 1.5mm; vertical-align: top; text-align: start;
+  overflow-wrap: anywhere; }
+th { background: #f1dfa6; font-weight: 700; }
+td.num, th.num { text-align: end; }
+td.num { white-space: nowrap; }
+tr.section td { background: #f7edc8; font-weight: 700; }
+tr.grand td { background: #f1dfa6; font-weight: 700; }
+td.strong { font-weight: 700; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+[dir="auto"] { unicode-bidi: plaintext; }
+.block { margin-top: 7mm; break-inside: avoid; }
+.totals { margin-inline-start: auto; width: 60%; }
+.totals td { border: none; padding: 0.8mm 1.5mm; }
+.totals tr.final td { border-top: 0.3mm solid #111111; font-weight: 700; }
+.words { margin-top: 6mm; font-weight: 700; }
+h2 { font-size: 10pt; margin: 7mm 0 2mm; }
+h3 { font-size: 9.5pt; margin: 3mm 0 0; }
+.materials td { border: none; padding: 0.5mm 1.5mm 0.5mm 0; }
+.materials td.label { font-weight: 700; width: 38%; }
+.terms p { margin: 0; }
+.schedule { width: 70%; }
+.regards { margin-top: 9mm; break-inside: avoid; }
+.foot { margin-top: 10mm; padding: 4mm 8mm; text-align: center; break-inside: avoid; }
+.foot .contacts span + span::before { content: "  ·  "; }
+.draft { position: fixed; top: 42%; left: 0; right: 0; text-align: center; font-size: 90pt; font-weight: 700;
+  color: rgba(0,0,0,0.07); transform: rotate(-28deg); z-index: 0; pointer-events: none; }
+main { position: relative; z-index: 1; }
+
+
+h1 { font-size: 13pt; margin: 8mm 0 1mm; text-align: center; letter-spacing: 0.04em; }
+.subject { margin: 0 0 5mm; text-align: center; }
+.wording h2 { break-after: avoid; }
+.wording p { margin: 0 0 1.5mm; display: flex; gap: 2mm; }
+.wording p .no { flex: none; min-width: 8mm; color: #444444; }
+.wording p .text { white-space: pre-line; }
+.signatures { display: flex; gap: 12mm; margin-top: 12mm; break-inside: avoid; }
+.signatures .party { flex: 1; }
+.signatures .who { font-weight: 700; }
+.signatures .line { margin-top: 16mm; border-top: 0.3mm solid #111111; padding-top: 1mm; font-size: 8.5pt;
+  color: #444444; }
+.signatures .done { margin-top: 6mm; }
+</style></head><body><main><header class="band" style="background:#efe3d5;color:#111111"><span class="name">Blacker Interiors</span></header><section class="meta"><div class="to"><div class="label">العميل -</div><div class="who" dir="auto">Mrs. Sangeetha</div><div class="line" dir="auto">216/4, Golden opulence</div><div class="line" dir="auto">Chennai</div></div><div class="facts"><div>رقم العقد: <span class="ltr">C-2026-0001</span></div><div>التاريخ: 10 أكتوبر 2026</div><div>رقم عرض السعر: <span class="ltr">Q-2026-0007</span></div></div></section><h1>اتفاقية</h1><p class="subject"><bdi>Interiors for 216/4</bdi></p><div class="wording"><div><h2>1. <bdi>Parties</bdi></h2><p><span class="no ltr">1.1</span><span class="text" dir="auto">Between Blacker Interiors (&quot;the Company&quot;) and Mrs. Sangeetha (&quot;the Client&quot;).</span></p></div><div><h2>2. <bdi>Scope of work</bdi></h2><p><span class="no ltr">2.1</span><span class="text" dir="auto">The works described in quote Q-2026-0007.</span></p><p><span class="no ltr">2.2</span><span class="text" dir="auto">Nothing else.
+Unless agreed in writing.</span></p></div></div><div class="block"><h2>قيمة الاتفاقية</h2><table class="totals"><tbody><tr><td>المبلغ الخاضع للضريبة</td><td class="num">‏1,803,362.50 د.إ.‏</td></tr><tr><td>ضريبة مركزية 9%</td><td class="num">‏162,302.63 د.إ.‏</td></tr><tr><td>ضريبة الولاية 9%</td><td class="num">‏162,302.62 د.إ.‏</td></tr><tr><td>التقريب</td><td class="num">‏0.25 د.إ.‏</td></tr><tr class="final"><td>الإجمالي</td><td class="num">‏2,127,968 د.إ.‏</td></tr></tbody></table><p class="words">المبلغ كتابةً: <bdi>Twenty-one lakh twenty-seven thousand nine hundred and sixty-eight rupees only</bdi></p></div><div class="block"><h2>جدول الدفعات</h2><table class="schedule"><thead><tr><th>الدفعة</th><th class="num">النسبة</th><th class="num">المبلغ</th></tr></thead><tbody><tr><td dir="auto">Main advance</td><td class="num"><span class="ltr">60%</span></td><td class="num">‏1,276,780.80 د.إ.‏</td></tr><tr><td dir="auto">After dispatch of materials from the factory</td><td class="num"><span class="ltr">30%</span></td><td class="num">‏638,390.40 د.إ.‏</td></tr><tr><td dir="auto">Within 2 days of completion</td><td class="num"><span class="ltr">10%</span></td><td class="num">‏212,796.80 د.إ.‏</td></tr></tbody></table></div><section class="signatures"><div class="party"><div class="who" dir="auto">عن Blacker Interiors</div><div class="line"><span dir="auto">K. Kulasekaran (Proprietor)</span></div></div><div class="party"><div class="who" dir="auto">عن العميل، Mrs. Sangeetha</div><div class="line">التوقيع والتاريخ</div></div></section><footer class="foot" style="background:#7a4a2e;color:#ffffff"><div dir="auto">#685, 2nd floor, Mosque complex, P.H.Road, Aminjikarai, Ch-29.</div><div class="contacts"><span class="ltr">9884225678</span></div></footer></main></body></html>"
+`;

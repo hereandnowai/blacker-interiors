@@ -149,4 +149,13 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   Contract templates keeps templates and the clause library (permission `contracts.templates.manage`: owner and
   sales manager). The value, the payment schedule and the signature lines are not wording: the document adds them
   from the contract (S3 part 2, the PDF). New question P4-Q14 (the sample wording is not legal advice).
+- 2026-10-10, S3 part 2, the contract PDF (done in code): `ContractDocument` in `packages/pdf-templates` (the
+  workspace's letterhead, the parties, the numbered wording, the value with its taxes and the total in words, the
+  payment schedule, what is held back, and signature lines; "Draft" across it until it goes out; who signed and
+  when once that is recorded; English, Tamil, Arabic right to left). Printed by the worker's new job
+  `document-pdf` from a row in the new table `app.documents` (migration `0029`), which invoices will use too.
+  `POST /contracts/:id/pdf` and the download endpoints work like the quote's: the same contract, letterhead and
+  language is the same file; a damaged file is made again; a cancelled contract is not printed; a removed draft
+  takes its files with it. The contract page has a "Download PDF" panel. The printed page was looked at in English
+  and Arabic. S3 is complete.
 

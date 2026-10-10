@@ -1766,6 +1766,32 @@
         "title_taken": "Another clause already has this title.",
         "generic": "That did not work. Please try again."
       }
+    },
+    "pdf": {
+      "draftNote": "This contract has not gone out yet: the PDF says \"Draft\" across it."
     }
+  },
+  "contractPdf": {
+    "docTitle": "Contract {number}",
+    "heading": "AGREEMENT",
+    "client": "Client",
+    "contractNo": "Contract no.",
+    "date": "Date",
+    "quoteNo": "Quote no.",
+    "value": "Value of the agreement",
+    "taxable": "Taxable amount",
+    "rounding": "Rounding",
+    "total": "Total",
+    "amountInWords": "Amount in words",
+    "schedule": "Payment schedule",
+    "milestone": "Milestone",
+    "percent": "Percent",
+    "amount": "Amount",
+    "retention": "Retention: {percent}% of each invoice is held back until handover.",
+    "forCompany": "For {name}",
+    "forClient": "For the client, {name}",
+    "signHere": "Signature and date",
+    "signedBy": "Signed by {name} on {date}.",
+    "draft": "Draft"
   }
 }

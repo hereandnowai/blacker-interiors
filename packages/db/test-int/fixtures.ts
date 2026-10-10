@@ -249,6 +249,12 @@ export const FIXTURES: Record<string, Builder> = {
       t,
       `Clause ${tag}`,
     ]),
+  documents: (ctx, t) =>
+    one(
+      ctx,
+      "INSERT INTO app.documents(tenant_id,kind,entity_id,locale,input,input_hash) VALUES ($1,'contract',gen_random_uuid(),'en','{}'::jsonb,repeat('b',64))",
+      [t],
+    ),
   quote_templates: (ctx, t, tag) =>
     one(ctx, "INSERT INTO app.quote_templates(tenant_id,name,content) VALUES ($1,$2,'{}'::jsonb)", [
       t,

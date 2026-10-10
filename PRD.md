@@ -125,7 +125,7 @@ Cloudflare Universal SSL covers the apex and one subdomain level only. Every hos
 ### M4. Design studio
 - Style library (Modern, Contemporary, Minimal, Scandinavian, Industrial, Indian Contemporary, Traditional, Luxury, Arabic/Majlis), palettes, material boards.
 - Room-by-room configuration: modules, finishes, lighting, ceiling, flooring, walls.
-- Visuals per room: designer uploads, moodboards, AI concept visuals.
+- Visuals per room: designer uploads, moodboards, AI concept visuals; a furnished 3D view of the plan, pictures taken from it, and photo-like renders of it made with Blender on our own server (added 2026-10-10, ADR-0013).
 - Design versions with internal review before client release.
 
 ### M5. Design deck generator (section 8)
@@ -356,4 +356,6 @@ Each phase: plan, build, tests, docs, zero-cost audit (dependencies, licences, q
 - Tenant at 100% of image allowance > request refused with manual path; 80% notification sent once per period.
 - Grep check: no provider client or base URL other than Groq and Google AI Studio exists in the repo (no local providers, Q32); no import of `groq`, `google.genai`, `google.generativeai`, `openai`, `anthropic`, `llama_index` or other AI SDKs outside LangChain integration packages; no LangSmith tracing variable set.
 ## 13. Out of scope for v1
-Native mobile apps (PWA instead), in-house photoreal rendering, full CAD editing, vendor marketplace, paid adapters (card gateways, WhatsApp Business API, SMS), any paid or non-approved AI provider (permanently, not just v1).
+Native mobile apps (PWA instead), full CAD editing, vendor marketplace, paid adapters (card gateways, WhatsApp Business API, SMS), any paid or non-approved AI provider (permanently, not just v1).
+
+Changed on 2026-10-10 (owner's decision after the first demo): in-house photoreal rendering was on this list and is now in scope, as renders made with Blender on our own server (ADR-0013). Pictures made by AI stay out (section 7, Q32).

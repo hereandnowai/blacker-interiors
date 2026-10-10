@@ -58,8 +58,9 @@ quicker way to fill in the same data.
 
 ## 2. What is not in Phase 3
 
-- AI pictures of rooms, photoreal renders, full CAD editing (PRD 13, and Q32). If renders are wanted later, Blender
-  in its own container is the route; it would need its own decision.
+- AI pictures of rooms and full CAD editing (PRD 13, and Q32). Photo-like renders were on this list until
+  2026-10-10: the owner then asked for them, made with Blender on our own server (ADR-0013, slices V5 to V7 of
+  `docs/plans/phase-3-visuals.md`).
 - An in-app assistant and search by meaning (PRD 7.2 marks both "later"). Catalogue search stays keyword search.
 - LangGraph, LangChain agents, LangSmith (forbidden or not approved; CLAUDE.md).
 - In the portal: the schedule and site photos appear when Phase 5 has them; paying by card (no gateway in v1);
@@ -93,8 +94,8 @@ designers' own renders in a deck laid out like the firm's own, a furnished 3D vi
 by the app with Blender on our own server. They are planned in `docs/plans/phase-3-visuals.md` as slices V1 to
 V7, and they come before S9 to S14. V1 is the open part of S6 and S8 (pictures on a design, the deck's layout);
 V2 to V4 take in the open part of S5 (sizes and shapes, furnishing in 3D, "take a picture"); V5 to V7 are new (the
-render service). V5 changes the PRD's scope (PRD 13 lists in-house photoreal rendering as out of scope for v1) and
-adds Blender as a separate program: that change is made at the start of V5, once the owner has confirmed it.
+render service). V5 changed the PRD's scope (PRD 13 listed in-house photoreal rendering as out of scope for v1) and
+adds Blender as a separate program: the owner confirmed it on 2026-10-10 and it is recorded in ADR-0013.
 
 ## 4. New dependencies (licences recorded in `docs/dependencies.md` before they are added)
 

@@ -13,3 +13,4 @@ Format: `NNNN-title.md`, sections Context / Decision / Consequences / Alternativ
 - 0009-custom-hostnames-cloudflare-for-saas.md
 - 0011-ai-providers-free-tier-only.md (Accepted; supersedes the withdrawn AI monetisation draft)
 - 0012-ai-framework-langchain-only.md (Accepted; project rule 4)
+- 0013-renders-with-blender.md (Accepted; owner's decision of 2026-10-10)

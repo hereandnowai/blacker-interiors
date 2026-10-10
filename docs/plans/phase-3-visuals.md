@@ -26,9 +26,9 @@ He was offered four ways forward and chose three of them:
 
 **This changes the PRD.** PRD 13 lists "in-house photoreal rendering" as out of scope for v1. By the owner's word
 above it is now in scope, as the Blender render service of section 3 (V5 and V6). The PRD, a new ADR and
-`docs/dependencies.md` are changed to say so at the start of V5. The owner's choice reached the building session
-through the second session and not from the owner directly, so he is asked to confirm it in his own words before
-the PRD is changed; V1 to V4 need no change of scope and are built meanwhile.
+`docs/dependencies.md` say so since the start of V5 (2026-10-10). The owner's choice first reached the building
+session through the second session; asked there to confirm it before the PRD was changed, he answered "what are
+you waiting for?", which was taken as his yes. If that was not what he meant, the change is one commit to undo.
 
 **What the reference deck is** (25 pages, landscape, 4:3): a cover with the firm's logo, the project's title and
 the firm's address; the builder's floor plan; one furnished top view; then 22 full-page pictures, each with the

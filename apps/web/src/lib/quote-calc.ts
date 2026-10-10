@@ -13,7 +13,7 @@ import {
   type QuoteWarning,
   type TaxContext,
 } from "@designos/calc";
-import type { QuoteWarningView } from "@/lib/quotes";
+import type { QuoteTemplateContent, QuoteWarningView } from "@/lib/quotes";
 
 /**
  * The quote editor's preview: the same engine the server uses, run in the browser on what is being typed, so the
@@ -164,6 +164,8 @@ export function draftToInput(draft: Draft, frame: QuoteFrame): QuoteInput {
     formulaLengthUnit: unit,
     areaUnit: (frame.areaUnit === "sqft" ? "sqft" : "sqm") satisfies AreaUnit,
     quantityPrecision: frame.quantityPrecision,
+    // As the server does for a draft: a line that is not complete yet counts for nothing and is listed.
+    incomplete: "blank",
     rounding: { to: draft.rounding },
     ...(documentDiscount ? { discount: documentDiscount } : {}),
     ...(tax.regime !== "none" ? { tax } : {}),
@@ -416,5 +418,51 @@ export function draftFromVersion(
         lineage: line.lineage,
       })),
     })),
+  };
+}
+
+/**
+ * The draft with a template added: its rooms and items after the rooms already there, and its payment schedule,
+ * terms and materials where the draft has none yet (what was typed is never replaced). `newKey` names the new rows.
+ */
+export function mergeTemplate(draft: Draft, template: QuoteTemplateContent, newKey: () => string): Draft {
+  const sections: DraftSection[] = template.sections.map((section) => ({
+    key: newKey(),
+    lineage: "",
+    title: section.title,
+    serial: section.serial == null ? "" : String(section.serial),
+    discount: noDiscount(),
+    lines: section.lines.map((line) => ({
+      ...emptyLine(newKey(), line.description),
+      kind: line.kind,
+      serial: line.serial == null ? "" : String(line.serial),
+      width: line.width ?? "",
+      height: line.height ?? "",
+      depth: line.depth ?? "",
+      measure: line.measure ?? "",
+      quantity: line.quantity ?? "",
+      unit: line.unit ?? "",
+      rate: line.kind === "lump_sum" ? "" : (line.rate ?? ""),
+      amount: line.kind === "lump_sum" ? (line.amount ?? "") : "",
+      formula: line.formula ?? "",
+      taxCode: line.taxCode ?? "",
+      catalogItemId: line.catalogItemId ?? "",
+    })),
+  }));
+  return {
+    ...draft,
+    sections: [...draft.sections, ...sections],
+    schedule:
+      draft.schedule.length > 0
+        ? draft.schedule
+        : template.schedule.map((m) => ({ key: newKey(), label: m.label, percent: m.percent })),
+    terms:
+      draft.terms.length > 0
+        ? draft.terms
+        : template.terms.map((g) => ({ key: newKey(), heading: g.heading, items: g.items.join("\n") })),
+    materials:
+      draft.materials.length > 0
+        ? draft.materials
+        : template.materials.map((m) => ({ key: newKey(), label: m.label, value: m.value })),
   };
 }

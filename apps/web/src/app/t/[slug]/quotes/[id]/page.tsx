@@ -1,5 +1,5 @@
 import { formatMoney, INTL_TAG, type Locale } from "@designos/i18n";
-import { Badge, buttonClass, Card, focusRing, PageHeader } from "@designos/ui";
+import { Badge, buttonClass, Card, Field, focusRing, inputClass, PageHeader } from "@designos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -7,8 +7,9 @@ import { QuoteDocument } from "@/components/quote-document";
 import { QuoteEditor } from "@/components/quote-editor";
 import { QuoteSteps } from "@/components/quote-steps";
 import { apiFetch, getMe } from "@/lib/api";
-import { deleteQuote } from "@/lib/quote-actions";
-import { STATUS_TONE, type Quote } from "@/lib/quotes";
+import { ActionForm } from "@/components/action-form";
+import { deleteQuote, saveQuoteAsTemplate } from "@/lib/quote-actions";
+import { STATUS_TONE, type Quote, type QuoteTemplateSummary } from "@/lib/quotes";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("quotes"))("title") };
@@ -36,6 +37,7 @@ export default async function QuotePage({
   const base = `/t/${slug}/quotes/${id}`;
   const returnTo = wanted ? `${base}?version=${wanted}` : base;
   const t = await getTranslations("quotes");
+  const tt = await getTranslations("quoteTemplates");
   const locale = (await getLocale()) as Locale;
   const me = await getMe(slug, returnTo);
   const quote = await apiFetch<Quote>(
@@ -50,6 +52,14 @@ export default async function QuotePage({
   const newest = quote.versions[0]?.versionNo ?? v.versionNo;
   const previous = quote.versions.find((x) => x.versionNo < v.versionNo);
   const building = quote.editable && !asDocument;
+  // The builder offers the workspace's templates; anyone who keeps templates can save this quote's shape as one.
+  const templates = building
+    ? (await apiFetch<{ items: QuoteTemplateSummary[] }>("/quote-templates", { tenant: slug, returnTo }))
+        .items
+    : [];
+  const keepsTemplates = me.permissions.includes("quotes.templates.manage");
+  const templateMessages: Record<string, string> = {};
+  for (const key of ["name", "name_taken", "generic"] as const) templateMessages[key] = tt(`errors.${key}`);
   const when = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium", timeZone: quote.timezone });
   const on = (iso: string | null): string => (iso ? when.format(new Date(iso)) : "");
   const by = (name: string | null): string => name ?? t("history.someone");
@@ -192,6 +202,7 @@ export default async function QuotePage({
           slug={slug}
           quote={quote}
           catalogue={me.permissions.includes("catalog.read")}
+          templates={templates.map((x) => ({ id: x.id, name: x.name }))}
         />
       ) : (
         <div className="flex flex-col gap-6">
@@ -199,6 +210,49 @@ export default async function QuotePage({
           <QuoteSteps slug={slug} quoteId={quote.id} versionNo={v.versionNo} actions={quote.actions} />
         </div>
       )}
+      {query.templateSaved ? (
+        <p role="status" className="mt-6 max-w-3xl rounded-lg bg-good-tint p-3 font-semibold text-good">
+          {tt("savedAs")}{" "}
+          <Link
+            href={`/t/${slug}/catalog/quote-templates`}
+            className={`rounded underline underline-offset-4 ${focusRing}`}
+          >
+            {tt("open")}
+          </Link>
+        </p>
+      ) : null}
+      {keepsTemplates ? (
+        <details className="mt-7 max-w-3xl rounded-xl border border-line bg-surface p-5">
+          <summary className={`cursor-pointer rounded font-semibold text-ink ${focusRing}`}>
+            {tt("saveAs")}
+          </summary>
+          <p className="mt-3 text-ink-soft">{tt("saveAsIntro")}</p>
+          <ActionForm
+            action={saveQuoteAsTemplate}
+            messages={templateMessages}
+            className="mt-4 flex flex-col gap-3"
+          >
+            <input type="hidden" name="slug" value={slug} />
+            <input type="hidden" name="quoteId" value={quote.id} />
+            <Field label={tt("saveAsName")} htmlFor="template-name">
+              <input
+                id="template-name"
+                name="name"
+                required
+                maxLength={120}
+                defaultValue={quote.title ?? ""}
+                autoComplete="off"
+                className={inputClass}
+              />
+            </Field>
+            <div>
+              <button type="submit" className={buttonClass("secondary")}>
+                {tt("saveAsDo")}
+              </button>
+            </div>
+          </ActionForm>
+        </details>
+      ) : null}
       {me.permissions.includes("quotes.delete") ? (
         <details className="mt-7 max-w-3xl rounded-xl border border-line bg-surface p-5">
           <summary className={`cursor-pointer rounded font-semibold text-bad ${focusRing}`}>

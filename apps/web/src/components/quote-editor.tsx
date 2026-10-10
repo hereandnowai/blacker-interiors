@@ -16,12 +16,13 @@ import {
   type ReactNode,
 } from "react";
 import { QuoteSteps } from "@/components/quote-steps";
-import { saveQuote, searchCatalogue } from "@/lib/quote-actions";
+import { loadQuoteTemplate, saveQuote, searchCatalogue } from "@/lib/quote-actions";
 import {
   draftFromVersion,
   draftToContent,
   emptyLine,
   lineFromItem,
+  mergeTemplate,
   previewDraft,
   withKind,
   type CatalogueChoice,
@@ -547,13 +548,17 @@ export function QuoteEditor({
   slug,
   quote,
   catalogue,
+  templates,
 }: {
   slug: string;
   quote: Quote;
   /** True for someone who may read the catalogue: lines can then be picked from it. */
   catalogue: boolean;
+  /** The workspace's quote templates, whose rooms and items can be added. */
+  templates: { id: string; name: string }[];
 }) {
   const t = useTranslations("quotes");
+  const tt = useTranslations("quoteTemplates");
   const locale = useLocale() as Locale;
   const router = useRouter();
   const v = quote.version;
@@ -562,6 +567,8 @@ export function QuoteEditor({
   const [note, setNote] = useState<Note | null>(null);
   const [picker, setPicker] = useState<string | null>(null);
   const [pending, startSaving] = useTransition();
+  const [template, setTemplate] = useState(templates[0]?.id ?? "");
+  const [adding, setAdding] = useState<"idle" | "loading" | "added" | "failed">("idle");
   const made = useRef(0);
   const newKey = (): string => {
     made.current += 1;
@@ -639,7 +646,32 @@ export function QuoteEditor({
     });
   };
 
+  const addTemplate = (): void => {
+    if (template === "") return;
+    setAdding("loading");
+    loadQuoteTemplate({ slug, id: template, on: draft.issueDate })
+      .then((loaded) => {
+        if (loaded.signIn) {
+          window.location.assign(
+            `/auth/login?returnTo=${encodeURIComponent(`/t/${slug}/quotes/${quote.id}`)}`,
+          );
+          return;
+        }
+        const content = loaded.content;
+        if (!loaded.ok || !content) {
+          setAdding("failed");
+          return;
+        }
+        change((d) => mergeTemplate(d, content, newKey));
+        setAdding("added");
+      })
+      .catch(() => {
+        setAdding("failed");
+      });
+  };
+
   const warnings: QuoteWarningView[] = preview.ok ? preview.warnings : [];
+  const unfinished = warnings.some((w) => w.code === "incomplete_line");
   const result = preview.ok ? preview.result : null;
   const taxOnTop = result?.tax ? !result.tax.pricesIncludeTax : false;
   const hasDiscount = result ? result.discount.minor > 0n : false;
@@ -854,8 +886,9 @@ export function QuoteEditor({
                         place={l + 1}
                         first={l === 0}
                         last={l === section.lines.length - 1}
+                        // An unfinished line has no amount yet; its warning says what it lacks.
                         worked={
-                          lineResult
+                          lineResult && !lineResult.missing
                             ? { measured: lineResult.measuredQuantity, amount: money(lineResult.amount) }
                             : null
                         }
@@ -984,6 +1017,40 @@ export function QuoteEditor({
             {t("sections.add")}
           </button>
         </div>
+
+        {templates.length > 0 ? (
+          <Card aria-labelledby="quote-add-template">
+            {heading("quote-add-template", tt("addFrom"))}
+            <div className="flex flex-wrap items-end gap-3">
+              <Choice
+                id="quote-template"
+                label={tt("choose")}
+                value={template}
+                onChange={(id) => {
+                  setTemplate(id);
+                  setAdding("idle");
+                }}
+                options={templates.map((x): [string, string] => [x.id, x.name])}
+              />
+              <button
+                type="button"
+                className={buttonClass("secondary")}
+                disabled={adding === "loading"}
+                aria-describedby="quote-template-hint"
+                onClick={addTemplate}
+              >
+                {tt("add")}
+              </button>
+            </div>
+            <p id="quote-template-hint" className="mt-2 text-sm text-muted">
+              {tt("addHint")}
+            </p>
+            <p role="status" className="mt-1 text-sm font-semibold text-ink">
+              {adding === "loading" ? tt("loading") : adding === "added" ? tt("added") : ""}
+              {adding === "failed" ? tt("failed") : ""}
+            </p>
+          </Card>
+        ) : null}
 
         <Card aria-labelledby="quote-totals" className="max-w-xl">
           {heading("quote-totals", t("totals.title"))}
@@ -1229,6 +1296,7 @@ export function QuoteEditor({
             </p>
           )}
         </div>
+        {unfinished ? <p className="text-sm text-ink-soft">{t("incompleteNote")}</p> : null}
       </form>
       <QuoteSteps
         slug={slug}

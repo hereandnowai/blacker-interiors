@@ -247,6 +247,51 @@ describe("what cannot be worked out is refused, naming the line", () => {
     fails({ kind: "count", quantity: "-1", rate: "5" }, "negative_number");
   });
 
+  it("a draft carries a line that is not complete yet at nothing, and says what it lacks", () => {
+    const draft = (lines: LineInput[], over: Partial<QuoteInput> = {}) =>
+      computeQuote(quote(lines, { incomplete: "blank", ...over }));
+    const lacks = (over: Partial<LineInput>) => draft([line(over)]).sections[0]?.lines[0]?.missing;
+    expect(lacks({ rate: "100" })).toBe("measurements");
+    expect(lacks({ kind: "running_length", rate: "100" })).toBe("measurements");
+    expect(lacks({ width: "10", height: "2" })).toBe("rate");
+    expect(lacks({ kind: "count", rate: "100" })).toBe("quantity");
+    expect(lacks({ kind: "count", quantity: "2" })).toBe("rate");
+    expect(lacks({ kind: "lump_sum" })).toBe("amount");
+    expect(lacks({ kind: "formula" })).toBe("formula");
+    expect(lacks({ width: "10", height: "2", rate: "100" })).toBeNull();
+
+    // The rest of the quote is worked out as usual; the unfinished line counts for nothing, its discount too.
+    const result = draft(
+      [
+        line({ id: "done", width: "10", height: "2", rate: "100" }),
+        line({ id: "open", description: "Wardrobe", discount: { kind: "amount", value: "500" } }),
+      ],
+      { tax: { regime: "ae-vat", pricesIncludeTax: false, defaultRate: "5" } },
+    );
+    const [done, open] = result.sections[0]?.lines ?? [];
+    expect(done).toMatchObject({ missing: null, quantity: "20" });
+    expect(open).toMatchObject({
+      missing: "measurements",
+      quantity: null,
+      measuredQuantity: null,
+      rate: null,
+    });
+    expect([open?.gross, open?.discount, open?.amount, open?.taxable].map((m) => m?.minor)).toEqual([
+      0n,
+      0n,
+      0n,
+      0n,
+    ]);
+    expect(moneyToFixed(result.total)).toBe("2000.00");
+    expect(moneyToFixed(result.payable)).toBe("2100.00");
+
+    // What is typed wrongly is refused in a draft too, and a finished quote refuses what is missing.
+    expect(() => draft([line({ width: "ten", height: "2" })])).toThrow(CalcError);
+    expect(() => draft([line({ width: "-1", height: "2", rate: "5" })])).toThrow(CalcError);
+    expect(() => draft([line({ kind: "formula", formula: "W +" })])).toThrow(CalcError);
+    expect(() => computeQuote(quote([line({ rate: "100" })], { incomplete: "refuse" }))).toThrow(CalcError);
+  });
+
   it("refuses two lines with one id, a bad currency and a bad precision", () => {
     expect(() =>
       computeQuote(quote([line({ kind: "lump_sum", amount: "1" }), line({ kind: "lump_sum", amount: "2" })])),

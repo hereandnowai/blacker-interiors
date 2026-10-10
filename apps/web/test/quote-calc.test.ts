@@ -5,6 +5,7 @@ import {
   draftToInput,
   emptyLine,
   lineFromItem,
+  mergeTemplate,
   previewDraft,
   withKind,
   type CatalogueChoice,
@@ -109,7 +110,7 @@ describe("the quote editor's preview", () => {
     expect(preview.result.schedule.map((m) => minor(m.amount))).toEqual([76_464_00, 38_232_00, 12_744_00]);
   });
 
-  it("says which line cannot be worked out, counted from zero", () => {
+  it("carries an unfinished line at nothing and says what it lacks, as the server does for a draft", () => {
     const sections = [
       ...draft().sections,
       {
@@ -121,12 +122,17 @@ describe("the quote editor's preview", () => {
         lines: [line({ width: "10", height: "8" }), line({ kind: "count", quantity: "", rate: "500" })],
       },
     ];
-    expect(previewDraft(draft({ sections }), FRAME)).toEqual({
-      ok: false,
-      problem: "missing_rate",
-      section: 1,
-      line: 0,
-    });
+    const preview = previewDraft(draft({ sections }), FRAME);
+    if (!preview.ok) throw new Error(preview.problem);
+    expect(preview.result.sections[1]?.lines.map((l) => l.missing)).toEqual(["rate", "quantity"]);
+    expect(minor(preview.result.total)).toBe(108_000_00); // the bedroom alone
+    expect(preview.warnings).toEqual([
+      { code: "incomplete_line", at: { section: 1, line: 0 }, missing: "rate" },
+      { code: "incomplete_line", at: { section: 1, line: 1 }, missing: "quantity" },
+    ]);
+  });
+
+  it("says which line is typed wrongly, counted from zero", () => {
     const typed = [{ ...bedroom(), lines: [line({ width: "ten", height: "8", rate: "1350" })] }];
     expect(previewDraft(draft({ sections: typed }), FRAME)).toMatchObject({
       ok: false,
@@ -383,5 +389,91 @@ describe("a draft and what is saved", () => {
       measure: "",
       formula: "W * H",
     });
+  });
+});
+
+describe("adding a template to a draft", () => {
+  const template = {
+    sections: [
+      {
+        title: "Kitchen",
+        serial: 1,
+        lines: [
+          { description: "Loft", kind: "measured" as const, unit: "sqft", rate: "950" },
+          { description: "Civil works", kind: "lump_sum" as const, amount: "150000", rate: "1" },
+          {
+            description: "Curtain rods",
+            kind: "count" as const,
+            quantity: "7",
+            unit: "no",
+            rate: "1100",
+            serial: 8,
+          },
+        ],
+      },
+    ],
+    schedule: [
+      { label: "Main advance", percent: "60" },
+      { label: "Balance", percent: "40" },
+    ],
+    terms: [{ heading: "Taxes", items: ["GST extra", "As applicable"] }],
+    materials: [{ label: "Hinge", value: "EBCO" }],
+  };
+  const keys = () => {
+    let n = 0;
+    return () => `t${String(++n)}`;
+  };
+
+  it("puts its rooms after the ones already there, as lines that wait for their measurements", () => {
+    const merged = mergeTemplate(draft(), template, keys());
+    expect(merged.sections.map((s) => s.title)).toEqual(["Bedroom", "Kitchen"]);
+    const kitchen = merged.sections[1];
+    expect(kitchen).toMatchObject({ lineage: "", serial: "1", discount: { kind: "", value: "" } });
+    expect(kitchen?.lines).toMatchObject([
+      {
+        description: "Loft",
+        kind: "measured",
+        width: "",
+        unit: "sqft",
+        rate: "950",
+        amount: "",
+        lineage: "",
+      },
+      { description: "Civil works", kind: "lump_sum", rate: "", amount: "150000" },
+      { description: "Curtain rods", kind: "count", quantity: "7", rate: "1100", serial: "8" },
+    ]);
+    // Every new row has a key of its own.
+    const all = [kitchen?.key, ...(kitchen?.lines.map((l) => l.key) ?? [])];
+    expect(new Set(all).size).toBe(4);
+    // The preview carries the unfinished line and works the rest out.
+    const preview = previewDraft(merged, FRAME);
+    if (!preview.ok) throw new Error(preview.problem);
+    expect(preview.warnings).toContainEqual({
+      code: "incomplete_line",
+      at: { section: 1, line: 0 },
+      missing: "measurements",
+    });
+    expect(minor(preview.result.total)).toBe(108_000_00 + 150_000_00 + 7_700_00);
+  });
+
+  it("takes its schedule, terms and materials only where the draft has none", () => {
+    const empty = mergeTemplate(draft(), template, keys());
+    expect(empty.schedule.map((m) => [m.label, m.percent])).toEqual([
+      ["Main advance", "60"],
+      ["Balance", "40"],
+    ]);
+    expect(empty.terms).toMatchObject([{ heading: "Taxes", items: "GST extra\nAs applicable" }]);
+    expect(empty.materials).toMatchObject([{ label: "Hinge", value: "EBCO" }]);
+
+    const own = draft({
+      schedule: [{ key: "a", label: "All at once", percent: "100" }],
+      terms: [{ key: "b", heading: "Mine", items: "As agreed" }],
+      materials: [{ key: "c", label: "Ply", value: "BWP" }],
+    });
+    const kept = mergeTemplate(own, template, keys());
+    expect(kept.schedule).toEqual(own.schedule);
+    expect(kept.terms).toEqual(own.terms);
+    expect(kept.materials).toEqual(own.materials);
+    expect(kept.sections).toHaveLength(2);
   });
 });

@@ -54,6 +54,8 @@ export interface QuoteLineView {
   discountMinor: number;
   amountMinor: number;
   taxRate: string | null;
+  /** What the line still lacks before it can be worked out (a draft only). */
+  missing: "measurements" | "quantity" | "rate" | "amount" | "formula" | null;
 }
 
 export interface QuoteSectionView {
@@ -73,7 +75,8 @@ export interface QuoteWarningView {
   at: { section: number; line: number } | null;
   measured?: string;
   stated?: string;
-  missing?: number[];
+  /** Serial numbers that are missing (`serial_gap`), or what an unfinished line lacks (`incomplete_line`). */
+  missing?: number[] | string;
   serial?: number;
   before?: number;
   term?: string;
@@ -259,3 +262,41 @@ export const STATUS_TONE: Record<QuoteStatus, "neutral" | "good" | "warn" | "bad
   expired: "bad",
   superseded: "neutral",
 };
+
+/** A quote template in a list (`GET /quote-templates`). */
+export interface QuoteTemplateSummary {
+  id: string;
+  name: string;
+  sections: number;
+  lines: number;
+  milestones: number;
+  terms: number;
+  materials: number;
+  updatedAt: string;
+}
+
+/** A line of a template: what a line of a quote holds, without a discount and usually without measurements. */
+export interface QuoteTemplateLine {
+  description: string;
+  kind: QuoteLineKind;
+  serial?: number | null;
+  width?: string | null;
+  height?: string | null;
+  depth?: string | null;
+  measure?: string | null;
+  quantity?: string | null;
+  unit?: string | null;
+  rate?: string | null;
+  amount?: string | null;
+  formula?: string | null;
+  taxCode?: string | null;
+  catalogItemId?: string | null;
+}
+
+/** What a template holds (`GET /quote-templates/:id`): rooms with items, a schedule, terms and materials. */
+export interface QuoteTemplateContent {
+  sections: { title: string; serial?: number | null; lines: QuoteTemplateLine[] }[];
+  schedule: { label: string; percent: string }[];
+  terms: { heading: string; items: string[] }[];
+  materials: { label: string; value: string }[];
+}

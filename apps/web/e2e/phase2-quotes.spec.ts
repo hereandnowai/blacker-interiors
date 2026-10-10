@@ -97,10 +97,17 @@ test("sales builds a quote from the catalogue, sees it worked out while typing, 
   await expect(schedule).toContainText("₹48,675");
   await expect(schedule).toContainText("₹16,225");
 
-  // A line that cannot be worked out is named, and the totals wait for it.
+  // A line that is not complete yet counts for nothing and is listed; the rest is still worked out.
   await wardrobe.getByLabel("Rate", { exact: true }).fill("");
+  await expect(check).toContainText("Bedroom, line 1: Not complete yet: it has no rate.");
+  await expect(totals).toContainText("₹2,950"); // the transport alone, with tax
+  await expect(
+    page.getByText('Finish the lines listed under "To check" before this quote can be issued.'),
+  ).toBeVisible();
+  // Something typed wrongly cannot be worked out at all, and is named.
+  await wardrobe.getByLabel("Rate", { exact: true }).fill("abc");
   await expect(check).toContainText(
-    "The totals cannot be worked out yet. Bedroom, line 1: A line has no rate.",
+    "The totals cannot be worked out yet. Bedroom, line 1: A number is not written as a number.",
   );
   await expect(totals).toContainText("The totals cannot be worked out yet.");
   await wardrobe.getByLabel("Rate", { exact: true }).fill("1500");
@@ -285,11 +292,15 @@ test("it is issued, changed in a new version that is compared with the first, an
   await expect(room.getByRole("row").filter({ hasText: "Transport" })).toHaveCount(0); // unchanged lines are left out
   await expect(page.getByRole("region", { name: "Totals" })).toContainText("Payable, rounded");
   await expectNoA11yViolations(page, "quote comparison (en)");
+  // Changing the language keeps the page and its query, although it was reached by a link inside the app.
   await page.getByRole("button", { name: "العربية" }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page).toHaveURL(/\/compare\?from=1&to=2$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("النسخة 1");
   await expectNoA11yViolations(page, "quote comparison (ar)");
   await page.getByRole("button", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page).toHaveURL(/\/compare\?from=1&to=2$/);
 
   // Issuing the second replaces the first; the client then accepts it and the quote is closed.
   await page.getByRole("link", { name: "Back to the quote" }).click();

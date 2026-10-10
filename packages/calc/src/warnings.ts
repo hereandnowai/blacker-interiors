@@ -1,10 +1,11 @@
 import { dec } from "./decimal.js";
 import { moneyFromDecimal, moneyToDecimal, subMoney, sumMoney, type Money } from "./money.js";
-import type { QuoteInput, QuoteResult } from "./quote.js";
+import type { MissingPart, QuoteInput, QuoteResult } from "./quote.js";
 
 /**
  * Warnings on a quote (PRD M8, ADR-0004): things that are probably mistakes, found by plain rules. A warning never
- * changes a figure and never blocks anything; it is shown next to what it is about so that a person can decide.
+ * changes a figure and is shown next to what it is about so that a person can decide. Only an unfinished line of a
+ * draft (`incomplete_line`) is more than advice: whoever issues quotes refuses one that still has such a line.
  * No AI is involved (CLAUDE.md).
  */
 export type QuoteWarning =
@@ -12,6 +13,8 @@ export type QuoteWarning =
   | { code: "area_mismatch"; lineId: string; measured: string; stated: string }
   /** A line that charges nothing. */
   | { code: "zero_amount"; lineId: string }
+  /** A line of a draft that cannot be worked out yet, and what it lacks; it counts for nothing until then. */
+  | { code: "incomplete_line"; lineId: string; missing: MissingPart }
   /** Serial numbers that are missing between the first and the last. */
   | { code: "serial_gap"; missing: number[] }
   /** A serial number that comes before a smaller one. */
@@ -110,6 +113,9 @@ export function quoteWarnings(
     section.lines.map((line, l) => ({ line, computed: result.sections[s]?.lines[l] })),
   );
 
+  // First what has to be finished before the quote can go out; then what is probably a mistake.
+  for (const { line, computed } of lines)
+    if (computed?.missing) out.push({ code: "incomplete_line", lineId: line.id, missing: computed.missing });
   for (const { line, computed } of lines) {
     if (computed?.measuredQuantity != null && computed.quantity != null) {
       if (!dec(computed.measuredQuantity).eq(dec(computed.quantity)))
@@ -121,8 +127,11 @@ export function quoteWarnings(
         });
     }
   }
+  // A line that is not complete yet is said to be that, not "charges nothing".
   for (const { line, computed } of lines)
-    if (computed?.amount.minor === 0n) out.push({ code: "zero_amount", lineId: line.id });
+    if (computed?.amount.minor === 0n && !computed.missing)
+      out.push({ code: "zero_amount", lineId: line.id });
+
   out.push(...serialWarnings(input));
 
   const keywords = options.conflictKeywords ?? DEFAULT_CONFLICT_KEYWORDS;

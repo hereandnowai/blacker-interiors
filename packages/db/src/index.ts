@@ -55,6 +55,20 @@ export {
   type StoredLine,
   type StoredSection,
 } from "./quotes.js";
+export {
+  createQuoteTemplate,
+  deleteQuoteTemplate,
+  getQuoteTemplate,
+  listQuoteTemplates,
+  renameQuoteTemplate,
+  type QuoteTemplateRow,
+} from "./quote-templates.js";
+export {
+  BLACKER_REFERENCE_QUOTE,
+  BLACKER_TEMPLATE,
+  BLACKER_TEMPLATE_NAME,
+  seedBlackerQuoteTemplate,
+} from "./seed-reference.js";
 export { migrate } from "./migrate.js";
 export { syncSystemRoles } from "./sync-roles.js";
 export { seed, SEED_TENANTS } from "./seed.js";

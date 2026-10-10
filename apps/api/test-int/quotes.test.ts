@@ -279,13 +279,8 @@ describe("quotes", () => {
     const one = (line: Record<string, unknown>) => ({
       sections: [{ title: "S", lines: [{ description: "x", ...line }] }],
     });
-    await bad(one({ kind: "measured", width: "4", height: "2" }), {
-      problem: "missing_rate",
-      section: 0,
-      line: 0,
-    });
-    await bad(one({ kind: "count", rate: "5" }), { problem: "missing_quantity", section: 0, line: 0 });
-    await bad(one({ kind: "formula", formula: "W +" }), { problem: "invalid_formula" });
+    await bad(one({ kind: "measured", width: "four", height: "2", rate: "5" }), {}, "validation_failed");
+    await bad(one({ kind: "formula", formula: "W +" }), { problem: "invalid_formula", section: 0, line: 0 });
     await bad(one({ kind: "count", quantity: "1", rate: "10.125" }), {
       problem: "too_many_decimals",
       field: "rate",
@@ -302,6 +297,63 @@ describe("quotes", () => {
     expect((await call("get", `/quotes/${quoteId}`, EXEC).expect(200)).body.version.totals.totalMinor).toBe(
       39473687,
     );
+
+    // A draft may be saved before it is finished: an unfinished line counts for nothing, is listed first among the
+    // things to check, and keeps the quote from going out.
+    const draft = await call("put", `/quotes/${quoteId}`, EXEC)
+      .send(
+        content({
+          terms: [],
+          planReference: null,
+          sections: [
+            {
+              title: "Bedroom",
+              lines: [
+                { description: "Wardrobe", kind: "measured", unit: "sqft", rate: "1500" },
+                { description: "Loft", kind: "measured", width: "4", height: "2", unit: "sqft" },
+                { description: "Mirror", kind: "count", unit: "no", rate: "500" },
+                { description: "Transport", kind: "lump_sum" },
+                { description: "Shutter", kind: "formula", rate: "100" },
+                {
+                  description: "Side table",
+                  kind: "measured",
+                  width: "2",
+                  height: "2",
+                  unit: "sqft",
+                  rate: "1000",
+                },
+              ],
+            },
+          ],
+        }),
+      )
+      .expect(200);
+    const lines = draft.body.version.sections[0].lines as { missing: string | null; amountMinor: number }[];
+    expect(lines.map((l) => [l.missing, l.amountMinor])).toEqual([
+      ["measurements", 0],
+      ["rate", 0],
+      ["quantity", 0],
+      ["amount", 0],
+      ["formula", 0],
+      [null, 400000],
+    ]);
+    expect(draft.body.version.totals.totalMinor).toBe(400000);
+    expect(
+      (draft.body.version.warnings as { code: string; at: unknown; missing?: string }[]).map((w) => [
+        w.code,
+        w.at,
+        w.missing,
+      ]),
+    ).toEqual([
+      ["incomplete_line", { section: 0, line: 0 }, "measurements"],
+      ["incomplete_line", { section: 0, line: 1 }, "rate"],
+      ["incomplete_line", { section: 0, line: 2 }, "quantity"],
+      ["incomplete_line", { section: 0, line: 3 }, "amount"],
+      ["incomplete_line", { section: 0, line: 4 }, "formula"],
+    ]);
+    expect(draft.body.actions).toEqual([]);
+    const refused = await call("post", `/quotes/${quoteId}/issue`, EXEC).send({ version: 1 }).expect(409);
+    expect(refused.body.error.code).toBe("quote_incomplete");
   });
 
   it("price lines from the catalogue's cost only for those who may see costs", async () => {

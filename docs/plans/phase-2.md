@@ -282,4 +282,30 @@ addendum to ADR-0004); Playwright's Chromium
   - The author can take a waiting quote back to draft; nobody is notified about their own step.
   - A quote that is not issued in time keeps its dates: issuing one whose validity has already passed is refused
     until the dates are changed, instead of silently moving them.
+- 2026-10-10: the S7 push (`f73dcf8`) came back red in two places, neither in S7's own logic:
+  - CI `images`: the smoke script checked the worker's log with `docker logs | grep -q` under `pipefail`; with one
+    more job logging at start, `grep` left while the log was still being written and the check failed although
+    the worker had started. The script now looks inside captured text.
+  - End-to-end: after moving between pages inside the app, the language switcher returned to the page that was
+    first loaded (its return address was worked out in a layout, which is not rendered again). On the comparison
+    page that lost the query and showed "not found". The switcher now uses the browser's own address. This bug
+    predates Phase 2; the comparison page is the first place a test noticed it.
+  - Also seen once and passed on retry: an accessibility scan ran before the page's title had arrived. The scan
+    now waits for the title.
+- 2026-10-10, S6b quote templates (done in code):
+  - A draft can now be saved before it is finished (ADR-0004 addendum): an unfinished line counts for nothing, is
+    listed first under "To check" with what it lacks, and keeps the quote from being sent for approval or issued.
+  - `quote_templates` (migration `0025`): a named document of rooms with items, a payment schedule, terms under
+    headings and a materials table. Made from a quote ("Save as a template": rates and counts are kept, the
+    measurements and areas of that home are not), used when starting a quote on a project ("Start from") or inside
+    the builder ("Add from a template": rooms are added; schedule, terms and materials only where the quote has
+    none). A line picked from the catalogue takes the rate of the day the template is used.
+  - Permission `quotes.templates.manage` (owner, sales manager, estimator); everyone who reads quotes sees and
+    uses templates. Page: Catalogue, "Quote templates" (rename, remove).
+  - Blacker starts with one template, "Apartment interiors (3 BHK)", made from the reference estimate: 7 rooms,
+    48 lines, 60 / 30 / 10, the terms under their nine printed headings, the eight rows of materials
+    (`packages/db/src/seed-reference.ts`). This covers P2-Q10 (payment schedule templates) and "terms templates
+    by section" for now: schedule and terms travel inside a template; there is no separate library of them.
+  - An API test types the reference estimate's measurements into a quote started from the template and gets the
+    printed totals (18,03,362.50, rounded 18,03,363) and exactly the warnings of PRD 12.1.
 

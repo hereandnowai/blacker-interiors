@@ -21,7 +21,7 @@ import {
   type TaxContext,
   type TaxRegime,
 } from "@designos/calc";
-import type { QuoteContent, QuoteLineContent } from "@designos/config";
+import type { QuoteContent, QuoteLineContent, QuoteTemplateContent } from "@designos/config";
 import type { QuoteHeader, QuoteVersionRow, StoredLine, StoredSection } from "@designos/db";
 
 /**
@@ -186,6 +186,9 @@ export function toCalcInput(
     formulaLengthUnit: asLengthUnit(version.lengthUnit),
     areaUnit: asAreaUnit(version.areaUnit),
     quantityPrecision: version.quantityPrecision,
+    // A draft may hold lines that are not complete yet: they count for nothing and are listed as such. A quote is
+    // only issued once none is left, so for every other version this changes nothing.
+    incomplete: "blank",
     rounding: { to: version.rounding },
     ...(version.discount ? { discount: version.discount } : {}),
     ...(tax.regime !== "none" ? { tax } : {}),
@@ -363,6 +366,8 @@ export function toView(version: QuoteVersionRow, computed: Computed) {
             discountMinor: c ? minor(c.discount) : 0,
             amountMinor: c ? minor(c.amount) : 0,
             taxRate: c?.taxRate ?? null,
+            /** What the line still lacks before it can be worked out; its amounts are zero until then. */
+            missing: c?.missing ?? null,
           };
         }),
       };
@@ -405,3 +410,78 @@ export function toView(version: QuoteVersionRow, computed: Computed) {
 }
 
 export type QuoteVersionView = ReturnType<typeof toView>;
+
+/** True when every line of the version can be worked out: only then can it be sent for approval or issued. */
+export const isComplete = (computed: Computed): boolean =>
+  computed.result.sections.every((section) => section.lines.every((line) => line.missing === null));
+
+/** "950.00" as a person would type it: "950". Decimals that say something stay. */
+const plainAmount = (minor: number | null, currency: string): string | null =>
+  minor === null ? null : moneyToFixed({ minor: BigInt(minor), currency }).replace(/\.0+$/, "");
+
+/**
+ * The shape of a version as a template (Phase 2 S6b): its rooms and items with their rates, without the measurements
+ * and areas of that one home; the payment schedule, the terms and the materials. A count stays, and so does the
+ * number printed next to a lump sum; discounts, dates and references belong to the quote and are left behind.
+ */
+export function templateFromVersion(
+  version: Pick<QuoteVersionRow, "currency" | "schedule" | "terms" | "materials" | "sections">,
+): QuoteTemplateContent {
+  return {
+    sections: version.sections.map((section) => ({
+      title: section.title,
+      ...(section.serial === null ? {} : { serial: section.serial }),
+      lines: section.lines.map((line) => {
+        const rate = plainAmount(line.rateMinor, version.currency);
+        const amount = plainAmount(line.amountMinor, version.currency);
+        return {
+          description: line.description,
+          kind: line.kind,
+          ...(line.serial === null ? {} : { serial: line.serial }),
+          ...(line.measure ? { measure: line.measure } : {}),
+          ...(line.kind !== "measured" && line.kind !== "running_length" && line.quantity !== null
+            ? { quantity: line.quantity }
+            : {}),
+          ...(line.unit ? { unit: line.unit as NonNullable<QuoteLineContent["unit"]> } : {}),
+          ...(rate !== null ? { rate } : {}),
+          ...(amount !== null ? { amount } : {}),
+          ...(line.formula ? { formula: line.formula } : {}),
+          ...(line.taxCode ? { taxCode: line.taxCode } : {}),
+          ...(line.catalogItemId ? { catalogItemId: line.catalogItemId } : {}),
+        };
+      }),
+    })),
+    schedule: version.schedule,
+    terms: version.terms,
+    materials: version.materials,
+  };
+}
+
+/**
+ * A template as the parts of a quote's content, on a given day. A line that was picked from the catalogue takes what
+ * the item sells for that day (`rates`, minor units by item); without a rate that day it keeps the template's own.
+ * A line whose catalogue item is gone (`known`) stays as words and figures and forgets where it came from.
+ */
+export function contentFromTemplate(
+  template: QuoteTemplateContent,
+  o: { currency: string; rates: ReadonlyMap<string, number>; known: ReadonlySet<string> },
+): Pick<QuoteContent, "sections" | "schedule" | "terms" | "materials"> {
+  return {
+    sections: template.sections.map((section) => ({
+      title: section.title,
+      ...(section.serial == null ? {} : { serial: section.serial }),
+      lines: section.lines.map((line) => {
+        const itemId = line.catalogItemId && o.known.has(line.catalogItemId) ? line.catalogItemId : null;
+        const todays = itemId ? plainAmount(o.rates.get(itemId) ?? null, o.currency) : null;
+        return {
+          ...line,
+          catalogItemId: itemId,
+          ...(todays === null ? {} : line.kind === "lump_sum" ? { amount: todays } : { rate: todays }),
+        };
+      }),
+    })),
+    schedule: template.schedule,
+    terms: template.terms,
+    materials: template.materials,
+  };
+}

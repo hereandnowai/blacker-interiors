@@ -152,6 +152,23 @@ describe("each rule", () => {
     ).toEqual([{ code: "zero_amount", lineId: "d" }]);
   });
 
+  it("incomplete: an unfinished line of a draft is said to be that, first, and not a line at zero", () => {
+    const input = quote(
+      [
+        { id: "a", description: "Wardrobe", kind: "measured", unit: "sqft", rate: "1500" },
+        { id: "b", description: "Transport", kind: "lump_sum" },
+        { id: "c", description: "Hydraulic cot", kind: "count", quantity: "1", rate: "0" },
+        { id: "d", description: "Loft", kind: "measured", width: "10", height: "2", rate: "950" },
+      ],
+      { incomplete: "blank" },
+    );
+    expect(warn(input)).toEqual([
+      { code: "incomplete_line", lineId: "a", missing: "measurements" },
+      { code: "incomplete_line", lineId: "b", missing: "amount" },
+      { code: "zero_amount", lineId: "c" },
+    ]);
+  });
+
   it("serials: gaps, order and duplicates over sections and numbered lines", () => {
     const numbered = (serials: (number | null)[]): QuoteInput => ({
       currency: "INR",

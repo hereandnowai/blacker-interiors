@@ -24,6 +24,7 @@ export default async function CatalogPage({
   const q = await searchParams;
   const base = `/t/${slug}/catalog`;
   const t = await getTranslations("catalog");
+  const tqt = await getTranslations("quoteTemplates");
   const me = await getMe(slug, base);
   const canManage = me.permissions.includes("catalog.manage");
   const category = CATALOG_CATEGORIES.find((c) => c === q.category);
@@ -54,6 +55,11 @@ export default async function CatalogPage({
             <Link href={`${base}/price-lists`} className={buttonClass("secondary")}>
               {t("priceLists")}
             </Link>
+            {me.permissions.includes("quotes.read") ? (
+              <Link href={`${base}/quote-templates`} className={buttonClass("secondary")}>
+                {tqt("open")}
+              </Link>
+            ) : null}
             {canManage ? (
               <Link href={`${base}/new`} className={buttonClass("primary")}>
                 {t("add")}

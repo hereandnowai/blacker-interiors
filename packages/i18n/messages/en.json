@@ -1319,7 +1319,14 @@
       "reference_mismatch": "The quote says {quote}, the floor plan says {plan}.",
       "low_margin": "The margin, {margin}%, is below {limit}%.",
       "low_margin_quote": "The margin of the whole quote, {margin}%, is below {limit}%.",
-      "where": "{section}, line {line}"
+      "where": "{section}, line {line}",
+      "incomplete": {
+        "measurements": "Not complete yet: it needs its measurements or a stated quantity.",
+        "quantity": "Not complete yet: it needs a quantity.",
+        "rate": "Not complete yet: it has no rate.",
+        "amount": "Not complete yet: it needs its amount.",
+        "formula": "Not complete yet: it needs its formula."
+      }
     },
     "save": "Save the quote",
     "saved": "Saved.",
@@ -1383,7 +1390,8 @@
         "quote_empty": "The quote has no lines yet.",
         "validity_passed": "The validity of the quote has already ended. Change its dates first.",
         "forbidden": "You may not take this step.",
-        "generic": "That did not work. Try again."
+        "generic": "That did not work. Try again.",
+        "quote_incomplete": "Some lines are not complete yet. Finish them first."
       }
     },
     "approval": {
@@ -1437,7 +1445,8 @@
       "materialsChanged": "The materials table changed.",
       "roomAdded": "New room",
       "roomRemoved": "Room removed"
-    }
+    },
+    "incompleteNote": "Finish the lines listed under \"To check\" before this quote can be issued."
   },
   "quoteSettings": {
     "open": "Quotes",
@@ -1464,6 +1473,41 @@
       "percent": "A percentage is a number from 0 to 100, with up to two decimals.",
       "limits": "The limit for approvers cannot be below the limit for writers.",
       "generic": "Could not save. Try again."
+    }
+  },
+  "quoteTemplates": {
+    "title": "Quote templates",
+    "subtitle": "Rooms with their usual items, payment schedules, terms and materials that you reuse on quotes.",
+    "open": "Quote templates",
+    "empty": "No templates yet. Open a quote and choose \"Save as a template\".",
+    "holds": "Rooms: {sections}. Lines: {lines}. Milestones: {milestones}. Groups of terms: {terms}. Rows of materials: {materials}.",
+    "name": "Name",
+    "rename": "Rename",
+    "renameLabel": "Rename {name}",
+    "saveName": "Save the name",
+    "remove": "Remove",
+    "removeLabel": "Remove {name}",
+    "removeConfirm": "Remove this template? Quotes made from it keep their own copy.",
+    "removeYes": "Yes, remove",
+    "startFrom": "Start from",
+    "emptyQuote": "An empty quote",
+    "saveAs": "Save as a template",
+    "saveAsIntro": "Keeps the rooms and items with their rates, the payment schedule, the terms and the materials. Measurements stay with this quote.",
+    "saveAsName": "Name of the template",
+    "saveAsDo": "Save the template",
+    "savedAs": "Saved as a template.",
+    "addFrom": "Add from a template",
+    "choose": "Template",
+    "add": "Add its rooms and items",
+    "addHint": "Its payment schedule, terms and materials are taken too, where this quote has none yet.",
+    "loading": "Reading the template…",
+    "failed": "Could not read the template. Try again.",
+    "added": "Added. Type the measurements, then save.",
+    "back": "Back to the catalogue",
+    "errors": {
+      "name": "Give the template a name.",
+      "name_taken": "Another template already has this name.",
+      "generic": "That did not work. Try again."
     }
   }
 }

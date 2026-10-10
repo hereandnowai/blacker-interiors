@@ -45,6 +45,8 @@ export const PERMISSIONS = [
   "quotes.write",
   "quotes.approve",
   "quotes.delete",
+  /** Keep the workspace's quote templates: save a quote's shape as one, rename and remove them. */
+  "quotes.templates.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -94,6 +96,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "quotes.write",
     "quotes.approve",
     "quotes.delete",
+    "quotes.templates.manage",
   ],
   // A sales executive turns their own won lead into a project, and stays on it.
   sales_executive: [
@@ -112,7 +115,15 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
   // The roles below reach a project when they are put on its team (P1-Q6).
   designer: [...read, "ai.use", "projects.read", "catalog.read", "quotes.read"],
   // The estimator keeps the catalogue and its prices, and writes quotes for the projects they are on.
-  estimator: [...read, "projects.read", "catalog.read", "catalog.manage", "quotes.read", "quotes.write"],
+  estimator: [
+    ...read,
+    "projects.read",
+    "catalog.read",
+    "catalog.manage",
+    "quotes.read",
+    "quotes.write",
+    "quotes.templates.manage",
+  ],
   // A project manager runs every project and needs to know who the client is, but does not edit client records.
   project_manager: [
     ...read,

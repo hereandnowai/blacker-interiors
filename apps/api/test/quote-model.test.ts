@@ -3,6 +3,7 @@ import type { QuoteVersionRow } from "@designos/db";
 import { describe, expect, it } from "vitest";
 import {
   compute,
+  isComplete,
   QuoteContentError,
   shownLength,
   taxContextFromProfile,
@@ -309,7 +310,7 @@ describe("working a stored version out", () => {
     const typed = content({
       sections: [
         { title: "A", lines: [{ description: "ok", kind: "lump_sum", amount: "1" }] },
-        { title: "B", lines: [{ description: "no rate", kind: "measured", width: "1", height: "1" }] },
+        { title: "B", lines: [{ description: "bad formula", kind: "formula", formula: "W +" }] },
       ],
     });
     let caught: unknown;
@@ -319,7 +320,22 @@ describe("working a stored version out", () => {
       caught = err;
     }
     expect(caught).toBeInstanceOf(QuoteContentError);
-    expect(caught).toMatchObject({ code: "missing_rate", at: { section: 1, line: 0 } });
+    expect(caught).toMatchObject({ code: "invalid_formula", at: { section: 1, line: 0 } });
+    // A line that is only unfinished is not refused: it counts for nothing and is listed (see below).
+    const unfinished = compute(
+      version(
+        content({
+          terms: [],
+          planReference: null,
+          sections: [
+            { title: "B", lines: [{ description: "no rate", kind: "measured", width: "1", height: "1" }] },
+          ],
+        }),
+      ),
+    );
+    expect(isComplete(unfinished)).toBe(false);
+    expect(unfinished.warnings).toEqual([{ code: "incomplete_line", lineId: "0:0", missing: "rate" }]);
+    expect(isComplete(compute(version()))).toBe(true);
     const discount = content({ discount: { kind: "amount", value: "999999999" } });
     expect(() => compute(version(discount))).toThrow(/more than its amount/);
     const section = content({

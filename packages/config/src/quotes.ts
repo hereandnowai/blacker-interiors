@@ -91,6 +91,22 @@ export const quoteSectionSchema = z
 
 const isoDate = z.iso.date();
 
+/** Payment milestones; their percentages add up to 100, or there are none. */
+const schedule = z
+  .array(z.object({ label: text(200), percent: decimal(4, 3) }).strict())
+  .max(QUOTE_LIMITS.milestones)
+  .default([]);
+/** Terms and conditions, grouped under headings. */
+const terms = z
+  .array(z.object({ heading: text(120), items: z.array(text(1000)).max(QUOTE_LIMITS.termItems) }).strict())
+  .max(QUOTE_LIMITS.terms)
+  .default([]);
+/** The materials and specifications table. */
+const materials = z
+  .array(z.object({ label: text(200), value: text(300) }).strict())
+  .max(QUOTE_LIMITS.materials)
+  .default([]);
+
 /** Everything a person can change on a draft quote. Saving replaces the whole content of the version. */
 export const quoteContentSchema = z
   .object({
@@ -106,23 +122,9 @@ export const quoteContentSchema = z
     discount: nullable(quoteDiscountSchema),
     /** India: the state the work is supplied in, when it is not the firm's own. Decides CGST and SGST or IGST. */
     placeOfSupply: nullable(text(40)),
-    /** Payment milestones; their percentages add up to 100, or there are none. */
-    schedule: z
-      .array(z.object({ label: text(200), percent: decimal(4, 3) }).strict())
-      .max(QUOTE_LIMITS.milestones)
-      .default([]),
-    /** Terms and conditions, grouped under headings. */
-    terms: z
-      .array(
-        z.object({ heading: text(120), items: z.array(text(1000)).max(QUOTE_LIMITS.termItems) }).strict(),
-      )
-      .max(QUOTE_LIMITS.terms)
-      .default([]),
-    /** The materials and specifications table. */
-    materials: z
-      .array(z.object({ label: text(200), value: text(300) }).strict())
-      .max(QUOTE_LIMITS.materials)
-      .default([]),
+    schedule,
+    terms,
+    materials,
     sections: z.array(quoteSectionSchema).max(QUOTE_LIMITS.sections).default([]),
   })
   .strict()
@@ -131,7 +133,43 @@ export const quoteContentSchema = z
     path: ["validUntil"],
   });
 
-export const createQuoteSchema = z.object({ title: nullable(text(200)) }).strict();
+/** Starting a quote: an empty one, or one filled in from a template of the workspace. */
+export const createQuoteSchema = z
+  .object({ title: nullable(text(200)), templateId: nullable(z.uuid()) })
+  .strict();
+
+/**
+ * A quote template (Phase 2 S6b): the parts of a quote a workspace reuses. Rooms with their usual items, without
+ * the measurements of any one home; a payment schedule; terms under headings; a materials table. Any part may be
+ * empty. A line keeps its rate as a starting point; one picked from the catalogue takes the rate of the day the
+ * template is used instead.
+ */
+export const quoteTemplateContentSchema = z
+  .object({
+    sections: z
+      .array(
+        z
+          .object({
+            title: text(200),
+            serial: nullable(serial),
+            lines: z
+              .array(quoteLineSchema.omit({ lineage: true, discount: true }))
+              .max(QUOTE_LIMITS.linesPerSection),
+          })
+          .strict(),
+      )
+      .max(QUOTE_LIMITS.sections)
+      .default([]),
+    schedule,
+    terms,
+    materials,
+  })
+  .strict();
+export type QuoteTemplateContent = z.infer<typeof quoteTemplateContentSchema>;
+
+/** A template is made from a quote that exists: build the quote, then keep its shape under a name. */
+export const createQuoteTemplateSchema = z.object({ name: text(120), quoteId: z.uuid() }).strict();
+export const renameQuoteTemplateSchema = z.object({ name: text(120) }).strict();
 
 /**
  * The life of a version (Phase 2 S7): what can be done to it, from which states, and where that leaves it. A

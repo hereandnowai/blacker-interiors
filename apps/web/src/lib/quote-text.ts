@@ -10,8 +10,12 @@ export function warningText(t: Translate, w: QuoteWarningView): string {
       return t("warnings.area_mismatch", { stated: w.stated ?? "", measured: w.measured ?? "" });
     case "zero_amount":
       return t("warnings.zero_amount");
+    case "incomplete_line": {
+      const part = typeof w.missing === "string" ? w.missing : "measurements";
+      return t(`warnings.incomplete.${part}`);
+    }
     case "serial_gap":
-      return t("warnings.serial_gap", { missing: (w.missing ?? []).join(", ") });
+      return t("warnings.serial_gap", { missing: (Array.isArray(w.missing) ? w.missing : []).join(", ") });
     case "serial_order":
       return t("warnings.serial_order", { serial: w.serial ?? 0, before: w.before ?? 0 });
     case "serial_duplicate":

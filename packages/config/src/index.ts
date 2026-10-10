@@ -108,6 +108,10 @@ export {
 } from "./catalogue.js";
 export {
   createQuoteSchema,
+  createQuoteTemplateSchema,
+  quoteTemplateContentSchema,
+  renameQuoteTemplateSchema,
+  type QuoteTemplateContent,
   DEFAULT_DISCOUNT_LIMITS,
   DEFAULT_MARGIN_LIMITS,
   DEFAULT_QUOTE_PREFIX,

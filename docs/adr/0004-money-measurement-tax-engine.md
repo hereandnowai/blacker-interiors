@@ -32,3 +32,12 @@ are exact; division and rounding name their precision and rule), and formula lin
 fractions. So `decimal.js` is not added, and `packages/calc` has no runtime dependency at all. One more rule settled
 while building it: a rate is money, so it is rounded to the currency's minor unit before it is multiplied, which
 keeps the rate shown and the rate used the same.
+
+**Addendum (2026-10-10, Phase 2 S6b).** A draft may hold lines that are not complete yet. With
+`incomplete: "blank"` the engine carries a line that lacks its measurements, quantity, rate, amount or formula at
+nothing and says what it lacks (`LineResult.missing`, warning `incomplete_line`), instead of refusing the whole
+quote; anything typed wrongly (not a number, a negative, a formula that does not parse) is refused as before. The
+API works every stored version out this way and refuses to send for approval or issue a version while a line is
+unfinished, so an issued quote never contains one. The reason is practical: a quote started from a template has
+rooms and items before it has measurements, and a person must be able to save half-way.
+

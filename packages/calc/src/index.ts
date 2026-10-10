@@ -34,6 +34,7 @@ export {
   type CalcErrorCode,
   type Discount,
   type LineInput,
+  type MissingPart,
   type LineKind,
   type LineResult,
   type Measure,

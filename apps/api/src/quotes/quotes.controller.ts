@@ -9,6 +9,7 @@ import {
   Inject,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Put,
   Query,
@@ -16,6 +17,10 @@ import {
 import { ApiTags } from "@nestjs/swagger";
 import {
   createQuoteSchema,
+  createQuoteTemplateSchema,
+  quoteTemplateContentSchema,
+  renameQuoteTemplateSchema,
+  type QuoteTemplateContent,
   DEFAULT_DISCOUNT_LIMITS,
   DEFAULT_MARGIN_LIMITS,
   DEFAULT_QUOTE_PREFIX,
@@ -43,6 +48,12 @@ import {
 import {
   copyQuoteVersion,
   createQuote,
+  createQuoteTemplate,
+  deleteQuoteTemplate,
+  getQuoteTemplate,
+  listQuoteTemplates,
+  renameQuoteTemplate,
+  type QuoteTemplateRow,
   deleteQuote,
   deleteQuoteVersion,
   findProjects,
@@ -74,6 +85,9 @@ import { diffVersions } from "./quote-diff.js";
 import {
   asLengthUnit,
   compute,
+  contentFromTemplate,
+  isComplete,
+  templateFromVersion,
   QuoteContentError,
   taxContextFromProfile,
   toHeader,
@@ -125,6 +139,8 @@ const lineView = z.object({
   discountMinor: minor,
   amountMinor: minor,
   taxRate: z.string().nullable(),
+  /** What the line still lacks before it can be worked out (a draft only); its amounts are zero until then. */
+  missing: z.enum(["measurements", "quantity", "rate", "amount", "formula"]).nullable(),
 });
 
 const versionView = z.object({
@@ -262,6 +278,26 @@ const quoteSummary = z.object({
 });
 const quoteList = z.object({ items: z.array(quoteSummary) });
 const versionQuery = z.object({ version: z.coerce.number().int().min(1).max(9999).optional() });
+
+const templateSummary = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  /** How much it holds: rooms, lines, milestones, groups of terms, rows of materials. */
+  sections: z.number().int(),
+  lines: z.number().int(),
+  milestones: z.number().int(),
+  terms: z.number().int(),
+  materials: z.number().int(),
+  updatedAt: z.iso.datetime(),
+});
+const templateList = z.object({ items: z.array(templateSummary) });
+const templateView = z.object({ id: z.uuid(), name: z.string(), content: quoteTemplateContentSchema });
+/** The day whose catalogue rates the template's lines should carry; the workspace's today unless given. */
+const templateQuery = z.object({ on: z.iso.date().optional() });
+const toTemplateSummary = (t: QuoteTemplateRow): z.infer<typeof templateSummary> => ({
+  ...t,
+  updatedAt: t.updatedAt.toISOString(),
+});
 const versionNumber = z.coerce.number().int().min(1).max(9999);
 const compareQuery = z.object({ from: versionNumber, to: versionNumber });
 const pairOf = <T extends z.ZodType>(value: T) =>
@@ -454,7 +490,7 @@ export class QuotesController {
         payableMinor: x.payableMinor,
         updatedAt: x.updatedAt.toISOString(),
       })),
-      actions: this.steps(version, versions, discountPercent, limit),
+      actions: this.steps(version, versions, discountPercent, limit, isComplete(computed)),
       approval: {
         discountPercent,
         limitPercent: limit,
@@ -493,10 +529,12 @@ export class QuotesController {
     discountPercent: string,
     /** The caller's own discount limit; null is no limit. */
     limit: string | null,
+    /** False while a line cannot be worked out yet: such a quote does not go out. */
+    complete: boolean,
   ): Step[] {
     const v = this.viewer();
     const newest = versions[0]?.versionNo === version.versionNo;
-    const hasLines = version.sections.some((s) => s.lines.length > 0);
+    const hasLines = complete && version.sections.some((s) => s.lines.length > 0);
     const within = withinDiscountLimit(discountPercent, limit);
     const steps = new Set<Step>();
     if (v.canWrite) {
@@ -630,10 +668,22 @@ export class QuotesController {
           notes: null,
         },
       });
-      const quote = await this.quote(tx, made.quoteId);
-      const version = await getQuoteVersion(tx, { quoteId: made.quoteId });
+      let version = await getQuoteVersion(tx, { quoteId: made.quoteId });
       if (!version) throw new Error("Created quote is not readable");
-      return this.view(tx, quote, version);
+      if (body.templateId) {
+        // The template is copied in: its rooms and items, schedule, terms and materials, at today's rates.
+        const template = await this.template(tx, body.templateId, today, version.currency);
+        await this.store(tx, version, {
+          title: body.title ?? null,
+          issueDate: version.issueDate,
+          validUntil: version.validUntil,
+          rounding: version.rounding,
+          ...template.content,
+        });
+        version = await getQuoteVersion(tx, { quoteId: made.quoteId });
+        if (!version) throw new Error("Created quote is not readable");
+      }
+      return this.view(tx, await this.quote(tx, made.quoteId), version);
     });
   }
 
@@ -657,7 +707,8 @@ export class QuotesController {
 
   /**
    * Saves the content of the newest version as a whole, which must still be a draft. The figures are worked out
-   * from what was sent; a line that cannot be worked out refuses the save and says which line.
+   * from what was sent; something typed wrongly refuses the save and says which line. A line that is not complete
+   * yet is kept: it counts for nothing, is listed, and keeps the quote from going out.
    */
   @RequirePermissions("quotes.write")
   @AuditEntity({ type: "quote" })
@@ -668,7 +719,6 @@ export class QuotesController {
     @Param("id", idParam) id: string,
     @ZodBody(quoteContentSchema) body: QuoteContent,
   ): Promise<QuoteView> {
-    const v = this.viewer();
     return this.tdb.run(async (tx) => {
       const quote = await this.quote(tx, id);
       const current = await getQuoteVersion(tx, { quoteId: id });
@@ -679,77 +729,118 @@ export class QuotesController {
           message: "This version can no longer be changed; start a new version",
         });
       }
-      // The catalogue items the lines name must be this workspace's; what each costs is kept for margin checks.
-      const itemIds = [
-        ...new Set(
-          body.sections.flatMap((s) => s.lines.map((l) => l.catalogItemId)).filter((x) => x != null),
-        ),
-      ];
-      const known = new Set(
-        (await tx.catalog_items.findMany({ where: { id: { in: itemIds } }, select: { id: true } })).map(
-          (i) => i.id,
-        ),
-      );
-      body.sections.forEach((section, s) => {
-        section.lines.forEach((line, l) => {
-          if (line.catalogItemId && !known.has(line.catalogItemId)) {
-            this.refuse(
-              new QuoteContentError(
-                "unknown_item",
-                { section: s, line: l, field: "catalogItemId" },
-                "This catalogue item does not exist",
-              ),
-            );
-          }
-        });
-      });
-      const tenant = await tx.tenants.findUnique({ where: { id: v.tenantId }, select: { timezone: true } });
-      const today = new Intl.DateTimeFormat("en-CA", { timeZone: tenant?.timezone ?? "UTC" }).format(
-        new Date(),
-      );
-      const rates =
-        itemIds.length > 0
-          ? await ratesOn(tx, { currency: current.currency, on: body.issueDate ?? today, withCost: true })
-          : [];
-      const costs = new Map(
-        rates.filter((r) => r.costMinor !== null).map((r) => [r.itemId, r.costMinor ?? 0]),
-      );
-
-      // The tax context stays the one the quote was started with; only the place of supply follows what is typed.
-      const tax = { ...(current.tax as unknown as TaxContext) };
-      if (tax.supplierState) tax.placeOfSupply = body.placeOfSupply ?? tax.supplierState;
-      let sections;
-      let computed;
-      const header = toHeader(body, tax);
-      try {
-        sections = toStored(body, {
-          currency: current.currency,
-          lengthUnit: asLengthUnit(current.lengthUnit),
-          costs,
-        });
-        // Worked out once without margins: the count kept for lists must not depend on who is looking.
-        computed = compute({ ...current, ...header, sections }, await this.warningSettings(tx, false));
-      } catch (err) {
-        if (err instanceof QuoteContentError) this.refuse(err);
-        throw err;
-      }
-      await saveQuoteVersion(tx, {
-        tenantId: v.tenantId,
-        userId: v.userId || null,
-        versionId: current.id,
-        ...(body.title !== undefined ? { title: body.title } : {}),
-        header,
-        sections,
-        totals: {
-          totalMinor: Number(computed.result.total.minor),
-          payableMinor: Number(computed.result.payableRounded.minor),
-          warningCount: computed.warnings.length,
-        },
-      });
+      await this.store(tx, current, body);
       const saved = await getQuoteVersion(tx, { quoteId: id });
       if (!saved) throw new Error("Saved quote is not readable");
       return this.view(tx, await this.quote(tx, quote.id), saved);
     });
+  }
+
+  /**
+   * Works a draft's content out and keeps it: checks the catalogue items it names, takes what each costs on the
+   * quote's date for the margin checks, and stores the document with its totals. A document the engine cannot work
+   * out is refused with the line it is about; a line that is only unfinished is kept and counts for nothing.
+   */
+  private async store(tx: TenantTx, current: QuoteVersionRow, body: QuoteContent): Promise<void> {
+    const v = this.viewer();
+    // The catalogue items the lines name must be this workspace's; what each costs is kept for margin checks.
+    const itemIds = [
+      ...new Set(body.sections.flatMap((s) => s.lines.map((l) => l.catalogItemId)).filter((x) => x != null)),
+    ];
+    const known = new Set(
+      (await tx.catalog_items.findMany({ where: { id: { in: itemIds } }, select: { id: true } })).map(
+        (i) => i.id,
+      ),
+    );
+    body.sections.forEach((section, s) => {
+      section.lines.forEach((line, l) => {
+        if (line.catalogItemId && !known.has(line.catalogItemId)) {
+          this.refuse(
+            new QuoteContentError(
+              "unknown_item",
+              { section: s, line: l, field: "catalogItemId" },
+              "This catalogue item does not exist",
+            ),
+          );
+        }
+      });
+    });
+    const today = await this.today(tx);
+    const rates =
+      itemIds.length > 0
+        ? await ratesOn(tx, { currency: current.currency, on: body.issueDate ?? today, withCost: true })
+        : [];
+    const costs = new Map(rates.filter((r) => r.costMinor !== null).map((r) => [r.itemId, r.costMinor ?? 0]));
+
+    // The tax context stays the one the quote was started with; only the place of supply follows what is typed.
+    const tax = { ...(current.tax as unknown as TaxContext) };
+    if (tax.supplierState) tax.placeOfSupply = body.placeOfSupply ?? tax.supplierState;
+    let sections;
+    let computed;
+    const header = toHeader(body, tax);
+    try {
+      sections = toStored(body, {
+        currency: current.currency,
+        lengthUnit: asLengthUnit(current.lengthUnit),
+        costs,
+      });
+      // Worked out once without margins: the count kept for lists must not depend on who is looking.
+      computed = compute({ ...current, ...header, sections }, await this.warningSettings(tx, false));
+    } catch (err) {
+      if (err instanceof QuoteContentError) this.refuse(err);
+      throw err;
+    }
+    await saveQuoteVersion(tx, {
+      tenantId: v.tenantId,
+      userId: v.userId || null,
+      versionId: current.id,
+      ...(body.title !== undefined ? { title: body.title } : {}),
+      header,
+      sections,
+      totals: {
+        totalMinor: Number(computed.result.total.minor),
+        payableMinor: Number(computed.result.payableRounded.minor),
+        warningCount: computed.warnings.length,
+      },
+    });
+  }
+
+  /**
+   * A template as content for a quote on a given day: lines picked from the catalogue carry that day's rate, and a
+   * line whose catalogue item is gone forgets where it came from.
+   */
+  private async template(
+    tx: TenantTx,
+    id: string,
+    on: string,
+    currency: string,
+  ): Promise<{ id: string; name: string; content: QuoteTemplateContent }> {
+    const template = await getQuoteTemplate(tx, id);
+    if (!template) throw new NotFoundException({ code: "not_found", message: "Template not found" });
+    const itemIds = [
+      ...new Set(
+        template.content.sections
+          .flatMap((s) => s.lines.map((l) => l.catalogItemId))
+          .filter((x) => x != null),
+      ),
+    ];
+    const known = new Set(
+      (await tx.catalog_items.findMany({ where: { id: { in: itemIds } }, select: { id: true } })).map(
+        (i) => i.id,
+      ),
+    );
+    const rates = itemIds.length > 0 ? await ratesOn(tx, { currency, on, withCost: false }) : [];
+    return {
+      id: template.id,
+      name: template.name,
+      content: quoteTemplateContentSchema.parse(
+        contentFromTemplate(template.content, {
+          currency,
+          rates: new Map(rates.map((rate) => [rate.itemId, rate.sellMinor])),
+          known,
+        }),
+      ),
+    };
   }
 
   /** "Today" on the workspace's calendar, not the server's. */
@@ -778,10 +869,13 @@ export class QuotesController {
       if (!version) throw new NotFoundException({ code: "not_found", message: "Version not found" });
       const move = QUOTE_TRANSITIONS[action];
       const versions = await listQuoteVersions(tx, id);
-      const { result } = compute(version, await this.warningSettings(tx, false));
+      const computed = compute(version, await this.warningSettings(tx, false));
+      const { result } = computed;
       const settings = await this.settings(tx);
       const limit = discountLimitFor(v, settings.discountLimits);
-      if (!this.steps(version, versions, result.discountPercent, limit).includes(action)) {
+      if (
+        !this.steps(version, versions, result.discountPercent, limit, isComplete(computed)).includes(action)
+      ) {
         const within = withinDiscountLimit(result.discountPercent, limit);
         if (!move.from.includes(version.status)) {
           throw new ConflictException({
@@ -791,6 +885,12 @@ export class QuotesController {
         }
         if ((action === "issue" || action === "submit") && !version.sections.some((s) => s.lines.length > 0))
           throw new ConflictException({ code: "quote_empty", message: "The quote has no lines yet" });
+        if ((action === "issue" || action === "submit") && !isComplete(computed)) {
+          throw new ConflictException({
+            code: "quote_incomplete",
+            message: "Some lines are not complete yet: finish them first",
+          });
+        }
         if (action === "issue" && !within) {
           throw new ConflictException({
             code: "approval_needed",
@@ -1040,6 +1140,100 @@ export class QuotesController {
         to: { versionNo: to.versionNo, status: to.status },
         ...diffVersions(from, to),
       };
+    });
+  }
+
+  /** The workspace's quote templates, by name. */
+  @RequirePermissions("quotes.read")
+  @Get("quote-templates")
+  @ApiZodResponse(200, templateList)
+  async templates(): Promise<z.infer<typeof templateList>> {
+    return { items: (await this.tdb.run((tx) => listQuoteTemplates(tx))).map(toTemplateSummary) };
+  }
+
+  /** One template with what it holds, its catalogue lines at the rates of the day asked for. */
+  @RequirePermissions("quotes.read")
+  @Get("quote-templates/:id")
+  @ApiZodResponse(200, templateView)
+  async templateContent(
+    @Param("id", idParam) id: string,
+    @Query(new ZodValidationPipe(templateQuery)) q: z.infer<typeof templateQuery>,
+  ): Promise<z.infer<typeof templateView>> {
+    const tenantId = this.viewer().tenantId;
+    return this.tdb.run(async (tx) => {
+      const tenant = await tx.tenants.findUnique({
+        where: { id: tenantId },
+        select: { base_currency: true },
+      });
+      return this.template(tx, id, q.on ?? (await this.today(tx)), tenant?.base_currency.trim() ?? "");
+    });
+  }
+
+  /**
+   * Keeps the shape of a quote as a template: its rooms and items with their rates, its schedule, terms and
+   * materials, without the measurements of that one home. The newest version of the quote is taken.
+   */
+  @RequirePermissions("quotes.templates.manage")
+  @AuditEntity({ type: "quote_template" })
+  @Post("quote-templates")
+  @ApiZodBody(createQuoteTemplateSchema)
+  @ApiZodResponse(201, templateSummary, "Created")
+  async createTemplate(
+    @ZodBody(createQuoteTemplateSchema) body: z.infer<typeof createQuoteTemplateSchema>,
+  ): Promise<z.infer<typeof templateSummary>> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      await this.quote(tx, body.quoteId);
+      const version = await getQuoteVersion(tx, { quoteId: body.quoteId });
+      if (!version) throw new Error("A quote without a version");
+      const made = await createQuoteTemplate(tx, {
+        tenantId: v.tenantId,
+        userId: v.userId || null,
+        name: body.name,
+        content: quoteTemplateContentSchema.parse(templateFromVersion(version)),
+      });
+      if (!made) {
+        throw new ConflictException({ code: "name_taken", message: "A template already has this name" });
+      }
+      const row = (await listQuoteTemplates(tx)).find((t) => t.id === made.id);
+      if (!row) throw new Error("Created template is not readable");
+      return toTemplateSummary(row);
+    });
+  }
+
+  @RequirePermissions("quotes.templates.manage")
+  @AuditEntity({ type: "quote_template" })
+  @Patch("quote-templates/:id")
+  @ApiZodBody(renameQuoteTemplateSchema)
+  @ApiZodResponse(200, templateSummary)
+  async renameTemplate(
+    @Param("id", idParam) id: string,
+    @ZodBody(renameQuoteTemplateSchema) body: z.infer<typeof renameQuoteTemplateSchema>,
+  ): Promise<z.infer<typeof templateSummary>> {
+    return this.tdb.run(async (tx) => {
+      const outcome = await renameQuoteTemplate(tx, { id, name: body.name });
+      if (outcome === "missing")
+        throw new NotFoundException({ code: "not_found", message: "Template not found" });
+      if (outcome === "taken") {
+        throw new ConflictException({ code: "name_taken", message: "A template already has this name" });
+      }
+      const row = (await listQuoteTemplates(tx)).find((t) => t.id === id);
+      if (!row) throw new Error("Renamed template is not readable");
+      return toTemplateSummary(row);
+    });
+  }
+
+  /** Removes a template. Quotes that were started from it are not touched: they hold their own copy. */
+  @RequirePermissions("quotes.templates.manage")
+  @AuditEntity({ type: "quote_template" })
+  @Delete("quote-templates/:id")
+  @HttpCode(200)
+  @ApiZodResponse(200, z.object({ id: z.uuid() }))
+  async removeTemplate(@Param("id", idParam) id: string): Promise<{ id: string }> {
+    return this.tdb.run(async (tx) => {
+      if (!(await deleteQuoteTemplate(tx, id)))
+        throw new NotFoundException({ code: "not_found", message: "Template not found" });
+      return { id };
     });
   }
 

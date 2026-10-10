@@ -22,7 +22,7 @@ import { memberLabel, type Member, type StageEvent } from "@/lib/leads";
 import { deleteProject, makeProjectLead, removeProjectMember, setProjectMember } from "@/lib/project-actions";
 import { PROJECT_STATUS_TONE, projectBudget, propertyAddress, type ProjectDetail } from "@/lib/projects";
 import { startQuote } from "@/lib/quote-actions";
-import { STATUS_TONE, type QuoteSummary } from "@/lib/quotes";
+import { STATUS_TONE, type QuoteSummary, type QuoteTemplateSummary } from "@/lib/quotes";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("projects"))("title") };
@@ -62,6 +62,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
         })
       ).items
     : [];
+  const quoteTemplates = me.permissions.includes("quotes.write")
+    ? (await apiFetch<{ items: QuoteTemplateSummary[] }>("/quote-templates", { tenant: slug, returnTo }))
+        .items
+    : [];
+  const tqt = await getTranslations("quoteTemplates");
   const [timeline, mapConfig, members] = await Promise.all([
     apiFetch<Timeline>(`/projects/${project.id}/activities`, { tenant: slug, returnTo }),
     apiFetch<MapConfig>("/map/config", { tenant: slug, returnTo }),
@@ -249,9 +254,21 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
                 </ul>
               )}
               {me.permissions.includes("quotes.write") ? (
-                <form action={startQuote} className="mt-3">
+                <form action={startQuote} className="mt-3 flex flex-wrap items-end gap-3">
                   <input type="hidden" name="slug" value={slug} />
                   <input type="hidden" name="projectId" value={project.id} />
+                  {quoteTemplates.length > 0 ? (
+                    <Field label={tqt("startFrom")} htmlFor="quote-start-from">
+                      <select id="quote-start-from" name="templateId" defaultValue="" className={inputClass}>
+                        <option value="">{tqt("emptyQuote")}</option>
+                        {quoteTemplates.map((template) => (
+                          <option key={template.id} value={template.id}>
+                            {template.name}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  ) : null}
                   <button type="submit" className={buttonClass("secondary")}>
                     {tq("start")}
                   </button>

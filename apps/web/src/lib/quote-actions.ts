@@ -5,7 +5,7 @@ import { forbidden, notFound, redirect } from "next/navigation";
 import { minorToInput } from "@designos/i18n";
 import { rawApi } from "@/lib/api";
 import type { CatalogueChoice } from "@/lib/quote-calc";
-import { QUOTE_STEPS } from "@/lib/quotes";
+import { QUOTE_STEPS, type QuoteTemplateContent } from "@/lib/quotes";
 
 const SLUG = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -23,9 +23,11 @@ export async function startQuote(formData: FormData): Promise<void> {
   const projectId = read(formData, "projectId");
   if (!SLUG.test(slug) || !UUID.test(projectId)) notFound();
   const page = `/t/${slug}/projects/${projectId}`;
+  // An empty quote, or one filled in from a template of the workspace.
+  const templateId = read(formData, "templateId");
   const result = await rawApi<{ id: string }>(`/projects/${projectId}/quotes`, slug, {
     method: "POST",
-    body: {},
+    body: UUID.test(templateId) ? { templateId } : {},
   });
   if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
   if (result.status === 403) forbidden();
@@ -211,4 +213,91 @@ export async function takeQuoteStep(input: {
   }
   const code = (result.body as { error?: { code?: string } }).error?.code;
   return { ok: false, problem: result.status === 403 && !code ? "forbidden" : (code ?? "generic") };
+}
+
+/**
+ * What a template holds, for adding it to a quote that is being written. Lines picked from the catalogue come with
+ * what they sell for on the quote's date.
+ */
+export async function loadQuoteTemplate(input: {
+  slug: unknown;
+  id: unknown;
+  on: unknown;
+}): Promise<{ ok: boolean; content?: QuoteTemplateContent; signIn?: boolean }> {
+  const slug = text(input.slug);
+  const id = text(input.id);
+  if (!SLUG.test(slug) || !UUID.test(id)) return { ok: false };
+  const on = /^\d{4}-\d{2}-\d{2}$/.test(text(input.on)) ? `?on=${text(input.on)}` : "";
+  const result = await rawApi<{ content: QuoteTemplateContent }>(`/quote-templates/${id}${on}`, slug);
+  if (!result || result.status === 401) return { ok: false, signIn: true };
+  if (result.status !== 200) return { ok: false };
+  return { ok: true, content: (result.body as { content: QuoteTemplateContent }).content };
+}
+
+/** What a template form answers with when it is refused: a key under `quoteTemplates.errors`. */
+export interface QuoteTemplateState {
+  error?: string;
+}
+
+const templateProblem = (status: number, body: unknown): string =>
+  status === 409 && (body as { error?: { code?: string } }).error?.code === "name_taken"
+    ? "name_taken"
+    : status === 400
+      ? "name"
+      : "generic";
+
+/** Keeps the shape of a quote as a template under a name. */
+export async function saveQuoteAsTemplate(
+  _previous: QuoteTemplateState,
+  formData: FormData,
+): Promise<QuoteTemplateState> {
+  const slug = read(formData, "slug");
+  const quoteId = read(formData, "quoteId");
+  if (!SLUG.test(slug) || !UUID.test(quoteId)) notFound();
+  const name = read(formData, "name");
+  if (name === "") return { error: "name" };
+  const page = `/t/${slug}/quotes/${quoteId}`;
+  const result = await rawApi<{ id: string }>("/quote-templates", slug, {
+    method: "POST",
+    body: { name, quoteId },
+  });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
+  if (result.status === 403) forbidden();
+  if (result.status !== 201) return { error: templateProblem(result.status, result.body) };
+  revalidatePath(`/t/${slug}/catalog/quote-templates`);
+  redirect(`${page}?templateSaved=1`);
+}
+
+export async function renameQuoteTemplate(
+  _previous: QuoteTemplateState,
+  formData: FormData,
+): Promise<QuoteTemplateState> {
+  const slug = read(formData, "slug");
+  const id = read(formData, "id");
+  if (!SLUG.test(slug) || !UUID.test(id)) notFound();
+  const name = read(formData, "name");
+  if (name === "") return { error: "name" };
+  const page = `/t/${slug}/catalog/quote-templates`;
+  const result = await rawApi<{ id: string }>(`/quote-templates/${id}`, slug, {
+    method: "PATCH",
+    body: { name },
+  });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
+  if (result.status === 403) forbidden();
+  if (result.status === 404) notFound();
+  if (result.status !== 200) return { error: templateProblem(result.status, result.body) };
+  revalidatePath(page);
+  redirect(page);
+}
+
+export async function removeQuoteTemplate(formData: FormData): Promise<void> {
+  const slug = read(formData, "slug");
+  const id = read(formData, "id");
+  if (!SLUG.test(slug) || !UUID.test(id)) notFound();
+  const page = `/t/${slug}/catalog/quote-templates`;
+  const result = await rawApi<{ id: string }>(`/quote-templates/${id}`, slug, { method: "DELETE" });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
+  if (result.status === 403) forbidden();
+  revalidatePath(page);
+  redirect(page);
 }

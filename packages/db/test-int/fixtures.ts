@@ -222,6 +222,11 @@ export const FIXTURES: Record<string, Builder> = {
       [t, section, `Line ${tag}`],
     );
   },
+  quote_templates: (ctx, t, tag) =>
+    one(ctx, "INSERT INTO app.quote_templates(tenant_id,name,content) VALUES ($1,$2,'{}'::jsonb)", [
+      t,
+      `Template ${tag}`,
+    ]),
   audit_events: (ctx, t, tag) =>
     one(
       ctx,

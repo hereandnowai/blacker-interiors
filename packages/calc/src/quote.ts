@@ -92,7 +92,16 @@ export interface QuoteInput {
   tax?: TaxContext;
   /** Payment milestones as percentages of what is payable; they must add up to 100. */
   schedule?: MilestoneInput[];
+  /**
+   * What to do with a line that is not complete yet (no measurements, quantity, rate, amount or formula): refuse the
+   * quote, which is the default, or carry the line at nothing and say what it lacks (`LineResult.missing`), as a
+   * draft that is still being written does. Anything that is typed wrongly is refused either way.
+   */
+  incomplete?: "refuse" | "blank";
 }
+
+/** What a line still lacks before it can be worked out. */
+export type MissingPart = "measurements" | "quantity" | "rate" | "amount" | "formula";
 
 export interface LineResult {
   id: string;
@@ -112,6 +121,8 @@ export interface LineResult {
   taxable: Money;
   /** The line's tax rate in percent, when the quote has tax. */
   taxRate: string | null;
+  /** What the line lacks, when the quote was worked out with `incomplete: "blank"`; its amounts are then zero. */
+  missing: MissingPart | null;
 }
 
 export interface SectionResult {
@@ -173,6 +184,14 @@ export class CalcError extends Error {
     super(message);
   }
 }
+
+const MISSING: Readonly<Partial<Record<CalcErrorCode, MissingPart>>> = {
+  missing_measurements: "measurements",
+  missing_quantity: "quantity",
+  missing_rate: "rate",
+  missing_amount: "amount",
+  missing_formula: "formula",
+};
 
 /** The unit a run of length is counted in next to an area unit: feet with square feet, metres with square metres. */
 const RUN_UNIT: Readonly<Record<AreaUnit, LengthUnit>> = { sqft: "ft", sqm: "m" };
@@ -407,11 +426,31 @@ export function computeQuote(input: QuoteInput): QuoteResult {
       if (seen.has(line.id))
         throw new CalcError("duplicate_id", line.id, `Two lines have the id "${line.id}"`);
       seen.add(line.id);
-      const priced = priceLine(line, c);
-      const discount = discountOn(line.discount, priced.amount, line.id, `"${line.description}"`);
+      let priced: Priced;
+      let missing: MissingPart | null = null;
+      try {
+        priced = priceLine(line, c);
+      } catch (err) {
+        const part = err instanceof CalcError ? MISSING[err.code] : undefined;
+        if (input.incomplete !== "blank" || !part) throw err;
+        // A draft: the line counts for nothing until it is complete, and its own discount waits with it.
+        missing = part;
+        priced = {
+          id: line.id,
+          kind: line.kind,
+          measuredQuantity: null,
+          quantity: null,
+          rate: null,
+          amount: money(0n, currency),
+        };
+      }
+      const discount = missing
+        ? money(0n, currency)
+        : discountOn(line.discount, priced.amount, line.id, `"${line.description}"`);
       return {
         input: line,
         priced,
+        missing,
         gross: priced.amount,
         discount,
         amount: subMoney(priced.amount, discount),
@@ -454,6 +493,7 @@ export function computeQuote(input: QuoteInput): QuoteResult {
         amount: line.amount,
         taxable,
         taxRate: input.tax && input.tax.regime !== "none" ? taxRateFor(input.tax, line.input.taxCode) : null,
+        missing: line.missing,
       };
     }),
   }));

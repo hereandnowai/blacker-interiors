@@ -328,3 +328,18 @@ export const recordPaymentSchema = z
   .strict();
 
 export const voidPaymentSchema = z.object({ reason: z.string().trim().min(1).max(1000) }).strict();
+
+/**
+ * A credit note for an invoice: how much it takes back, in major units as typed (everything still open when left
+ * out), and why.
+ */
+export const createCreditNoteSchema = z
+  .object({
+    amount: z
+      .string()
+      .trim()
+      .regex(/^\d{1,13}(\.\d{1,3})?$/)
+      .optional(),
+    reason: z.string().trim().min(1).max(1000),
+  })
+  .strict();

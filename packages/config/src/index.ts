@@ -181,6 +181,7 @@ export {
   contractScheduleSchema,
   contractValueSchema,
   createContractSchema,
+  createCreditNoteSchema,
   createInvoiceSchema,
   DEFAULT_BILLING_SETTINGS,
   DEFAULT_CONTRACT_PREFIX,

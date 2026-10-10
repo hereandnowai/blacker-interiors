@@ -2055,7 +2055,20 @@
       "too_large": "The file is larger than 10 MB.",
       "too_many_files": "This payment already carries as many files as it may. Remove one first.",
       "storage_unavailable": "The file cannot be kept right now. Please try again in a moment.",
-      "generic": "That did not work. Please try again."
+      "generic": "That did not work. Please try again.",
+      "credit_too_large": "A credit note is for more than nothing and at most what is still open on the invoice.",
+      "invoice_paid": "This invoice is paid. Take the payment back before crediting it.",
+      "creditReason": "Say why the invoice is credited."
+    },
+    "credited": "Taken back by credit notes",
+    "credit": {
+      "title": "Credit notes",
+      "by": "issued by {name}",
+      "open": "Issue a credit note",
+      "intro": "A credit note takes back all or part of what is still open on this invoice, with the invoice's own tax split. It gets a number of its own and cannot be changed afterwards. What has been paid is not credited: take the payment back first.",
+      "amount": "Amount to take back ({currency})",
+      "reason": "Reason",
+      "do": "Issue the credit note"
     }
   }
 }

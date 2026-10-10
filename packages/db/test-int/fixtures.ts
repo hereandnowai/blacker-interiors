@@ -239,6 +239,27 @@ export const FIXTURES: Record<string, Builder> = {
       [t, project, quote, version, `C-${tag}`],
     );
   },
+  credit_notes: async (ctx, t, tag) => {
+    const { project, quote, version } = await quoteChain(ctx, t, tag);
+    const contract = await one(
+      ctx,
+      `INSERT INTO app.contracts(tenant_id,project_id,quote_id,quote_version_id,number,currency,value,total_minor)
+       VALUES ($1,$2,$3,$4,$5,'INR','{}'::jsonb,0)`,
+      [t, project, quote, version, `CC-${tag}`],
+    );
+    const invoice = await one(
+      ctx,
+      `INSERT INTO app.invoices(tenant_id,project_id,contract_id,kind,milestone_index,label,currency,amounts,total_minor)
+       VALUES ($1,$2,$3,'tax_invoice',0,'Advance','INR','{}'::jsonb,100)`,
+      [t, project, contract],
+    );
+    return one(
+      ctx,
+      `INSERT INTO app.credit_notes(tenant_id,project_id,invoice_id,number,currency,amounts,total_minor,reason,issue_date)
+       VALUES ($1,$2,$3,$4,'INR','{}'::jsonb,-100,'Raised by mistake',current_date)`,
+      [t, project, invoice, `N-${tag}`.slice(0, 16)],
+    );
+  },
   payments: async (ctx, t, tag) => {
     const { project, quote, version } = await quoteChain(ctx, t, tag);
     const contract = await one(

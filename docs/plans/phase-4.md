@@ -94,6 +94,7 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
 | P4-Q16 | **E-signature through DocuSeal: the free edition cannot be handed a PDF through its API.** Checked on 2026-10-10 on DocuSeal's own pages: sending a PDF (or HTML, or DOCX) for signature through the API is a Pro feature (about 240 USD per user per year, plus 0.20 USD per signed document). The free self-hosted edition has an API and webhooks, but only for templates that were built by hand in DocuSeal's own screen. Your zero-cost rule forbids the paid edition. Which way do you want? (a) Staff open DocuSeal themselves, upload the contract PDF there, send it, and attach the signed copy here: free, works today, two screens. (b) A hand-built "signature page" template in DocuSeal that this app fills in (contract number, value, the PDF's checksum) and sends by itself: free and one click, but the client signs that page, not the contract's own pages. (c) Another free self-hosted tool that takes a PDF through its API (Documenso and OpenSign are candidates; each would need checking and an ADR). (d) Pay for DocuSeal Pro, as an adapter that is off unless you switch it on. | **(a)**: nothing more is built for now. Contracts are signed on paper or in a tool of your choice, and the signed copy is attached (S4 part 1). The adapter package is written once you choose, because (b), (c) and (d) are three different programs. |
 | P4-Q17 | When does an invoice fall due, and what about the client's own tax number? | An invoice falls due 7 days after it is issued; the number of days is a billing setting, and the due date can be typed when an invoice is issued. A client's tax number (GSTIN, TRN) is typed when their invoice is issued and printed on it; clients have no field for it yet. |
 | P4-Q18 | Where is money recorded when it arrives for a proforma? | On the tax invoice. A proforma only asks; when the money arrives, the tax invoice of that milestone is raised and issued and the payment is recorded on it (this is the order P4-Q3 describes). **For the accountant, with P4-Q3.** |
+| P4-Q19 | Can an invoice that is already paid be credited (a refund)? | Not directly. A credit note takes back what is still open on an invoice. For money that came in and goes back, the payment is taken back first (with the reason, for example "refunded") and the invoice is then credited. Refunds as records of their own are not built. **For the accountant.** |
 
 ## 6. What I need from you during the phase
 
@@ -220,4 +221,13 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   never removed; its receipt number stays used and the invoice is open again. Migration `0033_payments.sql`,
   `packages/db/src/payments.ts`, `apps/api/src/billing/payments.controller.ts`, the Payments card on the invoice
   page. Still to come in S6: the receipt as a PDF, credit notes, retention. New question P4-Q18.
+- 2026-10-10, S6 part 2, credit notes (done in code): an issued tax invoice is taken back with a credit note, for
+  everything still open or for a part, with the invoice's own split between taxable amount and each tax
+  (`creditFor`; P4-Q9). It gets the next number of its series (`CN/26-27/0001`) and is never changed. What an
+  invoice is still for, what was paid and what is outstanding are worked out in one place
+  (`apps/api/src/billing/invoice-balance.ts`, with `packages/calc`). Credited in full, the invoice is "credited"
+  and its milestone can be invoiced again; this meets the last part of exit criterion 1 ("a credit note brings an
+  invoice to zero"). What is paid is not credited (P4-Q19, new). Migration `0034_credit_notes.sql`,
+  `packages/db/src/credit-notes.ts`, `POST /invoices/:id/credit-notes`, and the credit notes on the invoice's
+  Payments card. Still to come in S6: the receipt and the credit note as PDFs, and retention.
 

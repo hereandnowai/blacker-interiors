@@ -90,10 +90,13 @@ describe("payments for an invoice", () => {
       status: "issued",
       currency: "INR",
       totalMinor: 70800,
+      creditedMinor: 0,
       paidMinor: 0,
       outstandingMinor: 70800,
       canRecord: true,
+      canCredit: true,
       items: [],
+      credits: [],
     });
     expect((await call("get", `/invoices/${invoiceId}/payments`, EXEC).expect(200)).body.canRecord).toBe(
       false,
@@ -269,5 +272,120 @@ describe("payments for an invoice", () => {
       "payments",
     ]);
     expect(audit.rows.at(-1)?.after).toMatchObject({ status: "paid", paidMinor: 70800 });
+  });
+});
+
+describe("credit notes", () => {
+  interface Amounts {
+    groups: { taxableMinor: number; components: { name: string; amountMinor: number }[] }[];
+    taxableMinor: number;
+    taxMinor: number;
+    roundingMinor: number;
+    totalMinor: number;
+  }
+  const credit = (email: string, body: Record<string, unknown>, id: string) =>
+    call("post", `/invoices/${id}/credit-notes`, email).send(body);
+  let second = "";
+
+  it("take back a part of an issued invoice with the invoice's own tax split, and never what is paid", async () => {
+    // The second milestone's invoice: 472.00 (400.00 and 36.00 + 36.00 of tax). The draft from before is issued.
+    const drafts = (await call("get", `/contracts/${contractId}/invoices`, ACCOUNTS).expect(200)).body
+      .items as {
+      id: string;
+      milestone: number;
+      kind: string;
+    }[];
+    second = drafts.find((i) => i.milestone === 1 && i.kind === "tax_invoice")?.id ?? "";
+    await credit(ACCOUNTS, { reason: "Too early" }, second).expect(409); // still a draft
+    await call("post", `/invoices/${second}/issue`, ACCOUNTS).send({}).expect(200);
+    await credit(EXEC, { reason: "Mine" }, second).expect(403);
+    await credit(ACCOUNTS, {}, second).expect(400);
+    expect(
+      (await credit(ACCOUNTS, { amount: "472.01", reason: "x" }, second).expect(409)).body.error.code,
+    ).toBe("credit_too_large");
+    expect((await credit(ACCOUNTS, { amount: "0", reason: "x" }, second).expect(409)).body.error.code).toBe(
+      "credit_too_large",
+    );
+    const part = await credit(ACCOUNTS, { amount: "118", reason: "The loft was left out" }, second).expect(
+      201,
+    );
+    expect(part.body).toMatchObject({
+      status: "issued",
+      creditedMinor: 11800,
+      paidMinor: 0,
+      outstandingMinor: 35400,
+    });
+    const note = part.body.credits[0] as { number: string; amounts: Amounts; totalMinor: number };
+    expect(note.number).toMatch(/^CN\/\d\d-\d\d\/\d{4}$/);
+    expect(note).toMatchObject({
+      totalMinor: -11800,
+      reason: "The loft was left out",
+      issuedBy: "Anil Accounts",
+    });
+    // 118.00 in the invoice's proportions: 100.00 of taxable amount and 9.00 of each tax, all taken back.
+    expect(note.amounts.taxableMinor).toBe(-10000);
+    expect(note.amounts.groups[0]?.components.map((c) => [c.name, c.amountMinor])).toEqual([
+      ["CGST", -900],
+      ["SGST", -900],
+    ]);
+
+    // Money for what is left; what is paid cannot be credited.
+    const paid = await pay(ACCOUNTS, { amount: "354" }, second).expect(201);
+    expect(paid.body).toMatchObject({ status: "paid", outstandingMinor: 0, canCredit: false });
+    expect((await pay(ACCOUNTS, { amount: "1" }, second).expect(409)).body.error.code).toBe(
+      "invoice_wrong_state",
+    );
+    const late = await credit(ACCOUNTS, { reason: "All of it" }, second).expect(409);
+    expect(late.body.error.code).toBe("invoice_paid");
+  });
+
+  it("in full leave the invoice credited, and its milestone free for another invoice", async () => {
+    // Take the payment back, then credit everything that is still open: 354.00.
+    const payments = (await call("get", `/invoices/${second}/payments`, ACCOUNTS).expect(200)).body.items as {
+      id: string;
+    }[];
+    await call("post", `/payments/${payments[0]?.id ?? ""}/void`, ACCOUNTS)
+      .send({ reason: "Refunded" })
+      .expect(200);
+    const whole = await credit(ACCOUNTS, { reason: "The handover was cancelled" }, second).expect(201);
+    expect(whole.body).toMatchObject({
+      status: "credited",
+      creditedMinor: 47200,
+      outstandingMinor: 0,
+      canRecord: false,
+      canCredit: false,
+    });
+    const notes = whole.body.credits as { number: string; amounts: Amounts; totalMinor: number }[];
+    expect(notes.map((n) => n.totalMinor)).toEqual([-11800, -35400]);
+    expect(Number(notes[1]?.number.slice(-4))).toBe(Number(notes[0]?.number.slice(-4)) + 1);
+    // Together the credit notes are the invoice, column by column.
+    const sum = (pick: (a: Amounts) => number): number => notes.reduce((n, c) => n + pick(c.amounts), 0);
+    expect(sum((a) => a.taxableMinor)).toBe(-40000);
+    expect(sum((a) => a.taxMinor)).toBe(-7200);
+    expect((await call("get", `/invoices/${second}`, EXEC).expect(200)).body.status).toBe("credited");
+    expect((await credit(ACCOUNTS, { reason: "Again" }, second).expect(409)).body.error.code).toBe(
+      "invoice_wrong_state",
+    );
+    // The milestone can be invoiced afresh.
+    await call("post", `/contracts/${contractId}/invoices`, ACCOUNTS)
+      .send({ milestone: 1, kind: "tax_invoice" })
+      .expect(201);
+    // Not for a proforma, and not from another workspace.
+    const proformas = (await call("get", `/contracts/${contractId}/invoices`, ACCOUNTS).expect(200)).body
+      .items as {
+      id: string;
+      kind: string;
+      status: string;
+    }[];
+    const proforma = proformas.find((i) => i.kind === "proforma" && i.status === "issued")?.id ?? "";
+    expect((await credit(ACCOUNTS, { reason: "x" }, proforma).expect(409)).body.error.code).toBe(
+      "not_a_tax_invoice",
+    );
+    await credit(UAE_ADMIN, { reason: "x" }, second).expect(403);
+    const audit = await h.pool.query(
+      "SELECT after FROM app.audit_events WHERE entity_type='credit_note' AND after->>'invoiceId'=$1 ORDER BY created_at",
+      [second],
+    );
+    expect(audit.rows.map((r) => (r.after as { status: string }).status)).toEqual(["issued", "credited"]);
   });
 });

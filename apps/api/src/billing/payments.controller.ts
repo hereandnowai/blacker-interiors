@@ -17,9 +17,11 @@ import {
   StreamableFile,
 } from "@nestjs/common";
 import { ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
-import { currencyExponent, InvoiceError, money, moneyFromDecimal, paymentState } from "@designos/calc";
+import { creditFor, currencyExponent, InvoiceError, moneyFromDecimal } from "@designos/calc";
 import {
   ATTACHMENTS_MAX,
+  contractValueSchema,
+  createCreditNoteSchema,
   financialYearOf,
   formatDocumentNumber,
   INVOICE_STATUSES,
@@ -33,8 +35,10 @@ import {
 import {
   addAttachment,
   attachmentKey,
+  createCreditNote,
   deleteAttachment,
   findAttachments,
+  findCreditNotes,
   findInvoices,
   findPayments,
   findProjects,
@@ -57,7 +61,9 @@ import { ZodValidationPipe } from "../common/zod.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 import { STORAGE } from "../tokens.js";
+import { storedAmounts } from "./amounts.js";
 import { financialYearStart, readBillingSettings } from "./billing-settings.controller.js";
+import { balanceOf } from "./invoice-balance.js";
 
 const idParam = new ZodValidationPipe(z.uuid());
 
@@ -92,12 +98,26 @@ const paymentsView = z.object({
   status: z.enum(INVOICE_STATUSES),
   currency: z.string().length(3),
   totalMinor: z.number().int(),
-  /** What has arrived (voided payments left out), and what is still to come. */
+  /** What credit notes took back; what has arrived (voided payments left out); and what is still to come. */
+  creditedMinor: z.number().int(),
   paidMinor: z.number().int(),
   outstandingMinor: z.number().int(),
-  /** True when the caller may record money for this invoice now. */
+  /** True when the caller may record money for this invoice now, and when they may issue a credit note for it. */
   canRecord: z.boolean(),
+  canCredit: z.boolean(),
   items: z.array(paymentView),
+  /** The credit notes issued for the invoice, oldest first. Their amounts are negative. */
+  credits: z.array(
+    z.object({
+      id: z.uuid(),
+      number: z.string(),
+      amounts: contractValueSchema,
+      totalMinor: z.number().int(),
+      reason: z.string(),
+      issueDate: z.iso.date(),
+      issuedBy: z.string().nullable(),
+    }),
+  ),
 });
 type PaymentsView = z.infer<typeof paymentsView>;
 
@@ -108,9 +128,9 @@ const matches = z.object({
 });
 
 /**
- * Payments (PRD M10: manual "mark as paid" with proof, reconciliation by reference number; Phase 4 S6). Money is
- * recorded against an issued tax invoice, in part or in full, never more than the invoice; each payment gets a
- * receipt number. How the invoice stands is worked out by `packages/calc` while the invoice is held locked. A
+ * Payments and credit notes (PRD M10: manual "mark as paid" with proof, reconciliation by reference number, credit
+ * notes; Phase 4 S6). Money is recorded against an issued tax invoice, in part or in full, never more than the
+ * invoice is still for; each payment gets a receipt number. A credit note takes an invoice back, whole or in part. How the invoice stands is worked out by `packages/calc` while the invoice is held locked. A
  * payment recorded by mistake is voided with a reason. `invoices.write` records and voids; `invoices.read` reads.
  * Every mutation is audited by the interceptor.
  */
@@ -200,14 +220,16 @@ export class PaymentsController {
 
   private async view(tx: TenantTx, invoice: InvoiceRow): Promise<PaymentsView> {
     const payments = await findPayments(tx, { invoiceId: invoice.id });
-    const name = await this.names(
-      tx,
-      payments.flatMap((p) => [p.createdBy, p.voidedBy]),
-    );
-    const state = paymentState(
-      money(BigInt(invoice.totalMinor), invoice.currency),
-      payments.filter((p) => !p.voidedAt).map((p) => money(BigInt(p.amountMinor), p.currency)),
-    );
+    const credits = await findCreditNotes(tx, invoice.id);
+    const name = await this.names(tx, [
+      ...payments.flatMap((p) => [p.createdBy, p.voidedBy]),
+      ...credits.map((c) => c.createdBy),
+    ]);
+    const state = balanceOf(invoice, credits, payments);
+    const open =
+      this.viewer().canWrite &&
+      invoice.kind === "tax_invoice" &&
+      (invoice.status === "issued" || invoice.status === "part_paid");
     const items = [];
     for (const p of payments)
       items.push(this.one(p, name, await findAttachments(tx, { kind: "payment_proof", entityId: p.id })));
@@ -216,13 +238,21 @@ export class PaymentsController {
       status: invoice.status,
       currency: invoice.currency,
       totalMinor: invoice.totalMinor,
+      creditedMinor: Number(state.credited.minor),
       paidMinor: Number(state.paid.minor),
       outstandingMinor: Number(state.outstanding.minor),
-      canRecord:
-        this.viewer().canWrite &&
-        invoice.kind === "tax_invoice" &&
-        (invoice.status === "issued" || invoice.status === "part_paid"),
+      canRecord: open,
+      canCredit: open,
       items,
+      credits: credits.map((c) => ({
+        id: c.id,
+        number: c.number,
+        amounts: c.amounts,
+        totalMinor: c.totalMinor,
+        reason: c.reason,
+        issueDate: c.issueDate,
+        issuedBy: name(c.createdBy),
+      })),
     };
   }
 
@@ -311,12 +341,11 @@ export class PaymentsController {
           message: "Money cannot have arrived on a day to come",
         });
       }
-      const counted = (await findPayments(tx, { invoiceId: id })).filter((p) => !p.voidedAt);
       let state;
       try {
-        state = paymentState(money(BigInt(invoice.totalMinor), invoice.currency), [
-          ...counted.map((p) => money(BigInt(p.amountMinor), p.currency)),
-          amount,
+        state = balanceOf(invoice, await findCreditNotes(tx, id), [
+          ...(await findPayments(tx, { invoiceId: id })),
+          { amountMinor: Number(amount.minor), currency: amount.currency, voidedAt: null },
         ]);
       } catch (err) {
         if (!(err instanceof InvoiceError)) throw err;
@@ -354,7 +383,7 @@ export class PaymentsController {
         notes: body.notes === undefined || body.notes === "" ? null : body.notes,
         period,
         receiptNumber: (sequence) => formatDocumentNumber(settings.prefixes.receipt, period, sequence),
-        invoiceStatus: state.state === "paid" ? "paid" : "part_paid",
+        invoiceStatus: state.status === "paid" ? "paid" : "part_paid",
       });
       return this.view(tx, await this.invoice(tx, id));
     });
@@ -375,18 +404,13 @@ export class PaymentsController {
     return this.tdb.run(async (tx) => {
       const { payment, invoice } = await this.payment(tx, id);
       await lockInvoice(tx, invoice.id);
-      const rest = (await findPayments(tx, { invoiceId: invoice.id })).filter(
-        (p) => !p.voidedAt && p.id !== payment.id,
-      );
-      const state = paymentState(
-        money(BigInt(invoice.totalMinor), invoice.currency),
-        rest.map((p) => money(BigInt(p.amountMinor), p.currency)),
-      );
+      const rest = (await findPayments(tx, { invoiceId: invoice.id })).filter((p) => p.id !== payment.id);
+      const state = balanceOf(invoice, await findCreditNotes(tx, invoice.id), rest);
       const voided = await voidPayment(tx, {
         id,
         userId: v.userId || null,
         reason: body.reason,
-        invoiceStatus: state.state === "unpaid" ? "issued" : "part_paid",
+        invoiceStatus: state.status === "issued" ? "issued" : "part_paid",
       });
       if (!voided) {
         throw new ConflictException({
@@ -395,6 +419,96 @@ export class PaymentsController {
         });
       }
       return this.view(tx, await this.invoice(tx, invoice.id));
+    });
+  }
+
+  /**
+   * Issues a credit note for an issued tax invoice: for everything that is still open, or for a part of it, with
+   * the same split between taxable amount and taxes as the invoice has. It gets the next number of its series and
+   * is never changed afterwards. An invoice that is credited in full makes room for another for its milestone.
+   * What has been paid is not credited: such a payment is taken back first (P4-Q19).
+   */
+  @RequirePermissions("invoices.write")
+  @AuditEntity({ type: "credit_note", captureResult: true })
+  @Post("invoices/:id/credit-notes")
+  @ApiZodBody(createCreditNoteSchema)
+  @ApiZodResponse(201, paymentsView, "Created")
+  async credit(
+    @Param("id", idParam) id: string,
+    @ZodBody(createCreditNoteSchema) body: z.infer<typeof createCreditNoteSchema>,
+  ): Promise<PaymentsView> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      const invoice = await this.invoice(tx, id);
+      if (invoice.kind !== "tax_invoice") {
+        throw new ConflictException({
+          code: "not_a_tax_invoice",
+          message: "A credit note is for a tax invoice; a proforma is cancelled",
+        });
+      }
+      const locked = await lockInvoice(tx, id);
+      if (locked?.status !== "issued" && locked?.status !== "part_paid") {
+        throw new ConflictException({
+          code: locked?.status === "paid" ? "invoice_paid" : "invoice_wrong_state",
+          message:
+            locked?.status === "paid"
+              ? "This invoice is paid: take the payment back before crediting it"
+              : "A credit note is for an invoice that is issued",
+        });
+      }
+      const credits = await findCreditNotes(tx, id);
+      const payments = await findPayments(tx, { invoiceId: id });
+      const before = balanceOf(invoice, credits, payments);
+      let amount = before.outstanding;
+      if (body.amount !== undefined) {
+        const decimals = body.amount.includes(".") ? (body.amount.split(".")[1]?.length ?? 0) : 0;
+        if (decimals > currencyExponent(invoice.currency)) {
+          throw new BadRequestException({
+            code: "too_many_decimals",
+            message: `${invoice.currency} has ${String(currencyExponent(invoice.currency))} decimals`,
+          });
+        }
+        amount = moneyFromDecimal(body.amount, invoice.currency);
+      }
+      const tooLarge = (): ConflictException =>
+        new ConflictException({
+          code: "credit_too_large",
+          message: "A credit note is for more than nothing and at most what is still open on the invoice",
+        });
+      if (amount.minor <= 0n || amount.minor > before.outstanding.minor) throw tooLarge();
+      let credit;
+      try {
+        // Everything the invoice is still for is taken back as it stands, its rounding with it.
+        credit = creditFor(before.net, amount.minor === before.net.total.minor ? undefined : amount);
+      } catch (err) {
+        if (!(err instanceof InvoiceError)) throw err;
+        throw tooLarge();
+      }
+      const kept = storedAmounts(credit);
+      const after = balanceOf(invoice, [...credits, { amounts: kept }], payments);
+      const tenant = await tx.tenants.findUnique({
+        where: { id: v.tenantId },
+        select: { region: true, timezone: true },
+      });
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: tenant?.timezone ?? "UTC" }).format(
+        new Date(),
+      );
+      const settings = await readBillingSettings(tx);
+      const period = financialYearOf(today, financialYearStart(settings, tenant?.region ?? ""));
+      await createCreditNote(tx, {
+        tenantId: v.tenantId,
+        userId: v.userId || null,
+        projectId: invoice.projectId,
+        invoiceId: id,
+        currency: invoice.currency,
+        amounts: kept,
+        reason: body.reason,
+        issueDate: today,
+        period,
+        number: (sequence) => formatDocumentNumber(settings.prefixes.credit_note, period, sequence),
+        invoiceStatus: after.status,
+      });
+      return this.view(tx, await this.invoice(tx, id));
     });
   }
 

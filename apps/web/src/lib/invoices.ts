@@ -88,10 +88,22 @@ export interface InvoicePayments {
   status: InvoiceStatus;
   currency: string;
   totalMinor: number;
+  /** What credit notes took back, what has arrived, and what is still to come. */
+  creditedMinor: number;
   paidMinor: number;
   outstandingMinor: number;
-  /** True when the person may record money for this invoice now. */
+  /** True when the person may record money for this invoice now, and when they may issue a credit note for it. */
   canRecord: boolean;
+  canCredit: boolean;
+  /** The credit notes issued for the invoice; their totals are negative. */
+  credits: {
+    id: string;
+    number: string;
+    totalMinor: number;
+    reason: string;
+    issueDate: string;
+    issuedBy: string | null;
+  }[];
   items: {
     id: string;
     receiptNumber: string;

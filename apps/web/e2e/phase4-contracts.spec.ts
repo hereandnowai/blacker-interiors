@@ -432,6 +432,29 @@ test("the signed contract is invoiced by milestone, and the invoice is issued wi
   await expect(listed).toContainText(number);
   await expect(listed).toContainText("₹70,800");
   await expect(listed).toContainText("Tax invoice · Main advance");
+
+  // An invoice raised by mistake is taken back with a credit note; its milestone is then free again.
+  await page.goto(contractUrl);
+  const DISPATCH = "After dispatch of materials from the factory";
+  const dispatch = invoices.getByRole("row").filter({ hasText: `${DISPATCH} (30%)` });
+  await dispatch.getByRole("button", { name: `Raise a tax invoice for ${DISPATCH}` }).click();
+  await page.waitForURL(/\/t\/blacker\/invoices\/[0-9a-f-]{36}$/);
+  await page
+    .getByRole("region", { name: "Issue the invoice" })
+    .getByRole("button", { name: "Issue the invoice" })
+    .click();
+  await expect(page.getByText("Issued", { exact: true })).toBeVisible();
+  const settle = page.getByRole("region", { name: "Payments" });
+  await settle.getByText("Issue a credit note", { exact: true }).click();
+  await expect(settle.getByLabel("Amount to take back (INR)")).toHaveValue("35400");
+  await settle.getByLabel("Reason").fill("Raised too early");
+  await settle.getByRole("button", { name: "Issue the credit note" }).click();
+  await expect(page.getByText("Credited", { exact: true })).toBeVisible();
+  await expect(settle).toContainText(/CN\/\d\d-\d\d\/\d{4}/);
+  await expect(settle).toContainText("Raised too early");
+  await expect(settle).toContainText("Taken back by credit notes");
+  await page.getByRole("link", { name: /^Contract C-/ }).click();
+  await expect(dispatch.getByRole("button", { name: `Raise a tax invoice for ${DISPATCH}` })).toBeVisible();
 });
 
 /**

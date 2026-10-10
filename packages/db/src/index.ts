@@ -64,6 +64,12 @@ export {
 } from "./attachments.js";
 export { nextCounter } from "./counters.js";
 export {
+  createCreditNote,
+  CREDIT_NOTE_COUNTER_KEY,
+  findCreditNotes,
+  type CreditNoteRow,
+} from "./credit-notes.js";
+export {
   findPayments,
   lockInvoice,
   RECEIPT_COUNTER_KEY,

@@ -277,3 +277,25 @@ export async function removePaymentProof(formData: FormData): Promise<void> {
   revalidatePath(page);
   redirect(page);
 }
+
+/** Issues a credit note for an invoice: for an amount, or for everything still open when none is typed. */
+export async function issueCreditNote(_previous: InvoiceState, formData: FormData): Promise<InvoiceState> {
+  const slug = read(formData, "slug");
+  const id = read(formData, "id");
+  if (!SLUG.test(slug) || !UUID.test(id)) notFound();
+  const page = `/t/${slug}/invoices/${id}`;
+  const amount = read(formData, "amount").replace(/[\s,]/g, "");
+  if (amount !== "" && !/^\d{1,13}(\.\d{1,3})?$/.test(amount)) return { error: "amount" };
+  const reason = read(formData, "reason").slice(0, 1000);
+  if (reason === "") return { error: "creditReason" };
+  const result = await rawApi<unknown>(`/invoices/${id}/credit-notes`, slug, {
+    method: "POST",
+    body: { reason, ...(amount ? { amount } : {}) },
+  });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
+  if (result.status === 403) forbidden();
+  if (result.status === 404) notFound();
+  if (result.status !== 201) return { error: codeOf(result.body) ?? "generic" };
+  revalidatePath(page);
+  redirect(page);
+}

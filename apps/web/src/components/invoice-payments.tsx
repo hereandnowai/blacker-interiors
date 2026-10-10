@@ -2,7 +2,13 @@ import { formatMoney, INTL_TAG, minorToInput, type Locale } from "@designos/i18n
 import { Badge, buttonClass, Card, Field, focusRing, inputClass } from "@designos/ui";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/action-form";
-import { recordPayment, removePaymentProof, uploadPaymentProof, voidPayment } from "@/lib/invoice-actions";
+import {
+  issueCreditNote,
+  recordPayment,
+  removePaymentProof,
+  uploadPaymentProof,
+  voidPayment,
+} from "@/lib/invoice-actions";
 import { PAYMENT_METHODS, type InvoicePayments as Payments } from "@/lib/invoices";
 
 /**
@@ -45,6 +51,9 @@ export async function InvoicePayments({
     "invoice_wrong_state",
     "not_a_tax_invoice",
     "payment_voided",
+    "credit_too_large",
+    "invoice_paid",
+    "creditReason",
     "voidReason",
     "file_missing",
     "file_kind",
@@ -69,6 +78,12 @@ export async function InvoicePayments({
         {t("title")}
       </h2>
       <dl className="flex max-w-xl flex-col gap-1">
+        {payments.creditedMinor > 0 ? (
+          <div className="flex justify-between gap-4 text-ink">
+            <dt>{t("credited")}</dt>
+            <dd>{money(payments.creditedMinor)}</dd>
+          </div>
+        ) : null}
         <div className="flex justify-between gap-4 text-ink">
           <dt>{t("paid")}</dt>
           <dd>{money(payments.paidMinor)}</dd>
@@ -295,6 +310,69 @@ export async function InvoicePayments({
             </div>
           </ActionForm>
         </>
+      ) : null}
+      {payments.credits.length > 0 ? (
+        <>
+          <h3 className="mt-5 font-semibold text-ink">{t("credit.title")}</h3>
+          <ul className="mt-1 flex flex-col">
+            {payments.credits.map((c) => (
+              <li key={c.id} className="border-t border-line py-2 first:border-t-0">
+                <p className="flex flex-wrap items-center gap-x-3 text-ink">
+                  <span dir="ltr" className="font-semibold">
+                    {c.number}
+                  </span>
+                  <span className="ms-auto font-semibold">{money(c.totalMinor)}</span>
+                </p>
+                <p className="text-sm text-muted">
+                  {date(c.issueDate)}
+                  {" · "}
+                  {t("credit.by", { name: c.issuedBy ?? t("someone") })}
+                </p>
+                <p dir="auto" className="text-sm text-ink-soft">
+                  {c.reason}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {payments.canCredit ? (
+        <details className="mt-5 text-sm">
+          <summary className={`cursor-pointer rounded font-semibold text-bad ${focusRing}`}>
+            {t("credit.open")}
+          </summary>
+          <p className="mt-2 text-ink-soft">{t("credit.intro")}</p>
+          <ActionForm action={issueCreditNote} messages={messages} className="mt-2 flex flex-col gap-3">
+            {hidden()}
+            <Field label={t("credit.amount", { currency: payments.currency })} htmlFor="credit-amount">
+              <input
+                id="credit-amount"
+                name="amount"
+                inputMode="decimal"
+                dir="ltr"
+                maxLength={18}
+                defaultValue={minorToInput(payments.outstandingMinor, payments.currency)}
+                autoComplete="off"
+                className={inputClass}
+              />
+            </Field>
+            <Field label={t("credit.reason")} htmlFor="credit-reason">
+              <input
+                id="credit-reason"
+                name="reason"
+                required
+                maxLength={1000}
+                autoComplete="off"
+                className={inputClass}
+              />
+            </Field>
+            <div>
+              <button type="submit" className={buttonClass("secondary", "border-bad text-bad")}>
+                {t("credit.do")}
+              </button>
+            </div>
+          </ActionForm>
+        </details>
       ) : null}
     </Card>
   );

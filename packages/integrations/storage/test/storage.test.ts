@@ -178,6 +178,8 @@ describe("the S3 store", () => {
           : noBucket.fetchLike(request);
       },
     });
-    await expect(stubborn.put("a.txt", bytes("x"), "text/plain")).rejects.toThrow(/make the bucket \(403\)/);
+    await expect(stubborn.put("a.txt", bytes("x"), "text/plain")).rejects.toThrow(
+      /make the bucket \(403\): denied/,
+    );
   });
 });

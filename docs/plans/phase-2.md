@@ -375,4 +375,37 @@ addendum to ADR-0004); Playwright's Chromium
 - For the owner, before real client files are stored: SeaweedFS's S3 endpoint has no access keys set up, so
   anything on the private Docker network can read and write the bucket. It is not reachable from outside. Setting
   identities on it is a change to the data stack on Node A (a restart of SeaweedFS), which is yours to run.
+- 2026-10-10, S9 exit (done in code; see the next entry for the runs):
+  - The seed gives Blacker its reference estimate as a draft quote on a sample project (a made-up client; the
+    estimate's real recipient is not copied into seed data). The three totals kept with it are checked against the
+    engine by an API test.
+  - End-to-end `phase2-exit.spec.ts`: the reference quote shows its seven room totals, 18,03,362.50, 21,27,968
+    with tax, the 60 / 30 / 10 amounts and exactly the nine warnings of PRD 12.1; the UAE workspace quotes in
+    dirhams and square metres with 5% VAT, reads right to left and downloads its PDF in Arabic.
+  - `docs/audits/phase-2-zero-cost-audit.md`, `docs/demo/phase-2-demo.md`, `docs/runbooks/quote-pdf.md`, ADR-0003
+    and ADR-0004 addenda.
+- Exit criteria (section 1), as they stand:
+  1. Engine reproduces the reference quote exactly: yes (`packages/calc/test/fixtures/blacker-216-4.ts`; also
+     through the API and on screen).
+  2. The seeded Blacker quote raises every warning of PRD 12.1: yes, and no other.
+  3. The UAE re-pricing computes correctly: yes at engine level with independently computed figures (P2-Q1, to
+     confirm); a UAE quote is built and printed end to end.
+  4. PDF has the structure and quality of the reference, carries the workspace's branding, and renders correctly
+     in Arabic: structure and Arabic yes (compared by eye, samples printed); branding yes except that Blacker's
+     logo file is not in the repository, so the name is set in type until it is uploaded.
+  5. Pricing only from `packages/calc`, pure, no floats, no AI, coverage above 90%: yes (99% lines).
+  6. Two workspaces, row-level security with an isolation test for every new table, audits, three languages,
+     accessibility checks, zero-cost audit, demo: yes. Tamil and Arabic are machine-drafted (Q42).
+- Not built in Phase 2, and where it went: "build from floor plan and design selections" needs Phase 3; "convert to
+  contract" is M9; the exchange rate stored at issue waits until a quote can be in a currency other than the
+  workspace's; separate libraries of terms and of payment schedules (they travel inside quote templates for now).
+- 2026-10-10: the S8 push (`4733602`): CI green except `integration`; end-to-end 41 passed, 2 failed, 1 did not
+  run. One cause, found by the real-store test added for exactly this: SeaweedFS answered 403 to the app's signed
+  requests, so no PDF was stored. The store ran without keys, and the app signed with keys the store did not know.
+  The data stack now starts SeaweedFS with the app's keys (which also closes the gap noted above: requests without
+  them are refused), storage errors carry the store's own words, and a test checks that unknown keys are refused.
+  The second end-to-end failure followed from the first: after a failed test the runner starts afresh and had
+  forgotten the administrator's one-time-code secret; the helper now keeps it in a temporary file for the run.
+  Everything else in that push passed in CI, including the worker's own PDF tests with a real browser and the
+  image check that prints a PDF inside the worker image on a read-only file system.
 

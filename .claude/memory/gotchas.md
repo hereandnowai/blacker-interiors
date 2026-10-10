@@ -116,3 +116,9 @@ Row-level security gives `designos_app` only SELECT on its own tenant row. Works
 ## 2026-10-10: do not grep `packages/db/src/generated`
 The Prisma client there holds every model name on one enormous line; a broad `grep -rn` across `packages/db/src` prints megabytes. Exclude `generated`.
 
+## 2026-10-10: SeaweedFS refuses signed requests whose key it does not know
+The S3 gateway without any identity accepts unsigned requests, but a SigV4-signed request with an unknown access key gets 403. `data.yml` therefore starts it with `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (dev and CI: `dev` / `dev`, as in `dev-env.sh`). Docker is not available on the Mac, so the real store is only exercised in CI: `apps/worker/test-int/storage-s3.test.ts`.
+
+## 2026-10-10: one failed E2E test used to break every later admin sign-in
+Playwright starts a new worker process after a failure, and the TOTP secret of an enrolled admin lived only in memory. `apps/web/e2e/helpers.ts` now also keeps it in a file in the temp directory. When an admin test fails with "No OTP secret recorded", look for the first failure before it.
+

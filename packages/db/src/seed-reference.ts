@@ -8,6 +8,7 @@ import {
 } from "@designos/config";
 import type { TenantTx } from "./client.js";
 import { createQuoteTemplate } from "./quote-templates.js";
+import { createQuote, nextQuoteSequence, saveQuoteVersion, type StoredLine } from "./quotes.js";
 
 /**
  * Blacker's reference estimate (PRD 12.1; `reference/`, "Revised Estimate as per design", 216/4, 1.10.2026) as a
@@ -315,6 +316,136 @@ export async function seedBlackerLetterhead(tx: TenantTx, tenantId: string): Pro
   await tx.tenant_settings.create({
     data: { tenant_id: tenantId, key: LETTERHEAD_KEY, value: BLACKER_LETTERHEAD },
     select: { id: true },
+  });
+  return true;
+}
+
+/** Feet as typed on the estimate ("2.75") to millimetres as the database keeps them ("838.200"); exact. */
+export function feetToMillimetres(feet: string): string {
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(feet);
+  if (!match) throw new Error(`Not a measurement in feet: "${feet}"`);
+  // Hundredths of a foot times 3.048 mm, counted in micrometres so that nothing is rounded.
+  const micrometres = BigInt(`${match[1] ?? "0"}${(match[2] ?? "").padEnd(2, "0")}`) * 3048n;
+  const text = micrometres.toString().padStart(4, "0");
+  return `${text.slice(0, -3)}.${text.slice(-3)}`;
+}
+
+/** Rupees as typed ("1450", "57712.5") to paise. */
+const paise = (rupees: string): number => {
+  const [whole = "0", fraction = ""] = rupees.split(".");
+  return Number(whole) * 100 + Number(fraction.padEnd(2, "0").slice(0, 2));
+};
+
+export const BLACKER_REFERENCE_PROJECT = "Sample apartment (reference estimate 216/4)";
+
+/**
+ * What the engine makes of the reference estimate with Blacker's tax profile (GST 18% on top, rounding to the
+ * rupee), kept on the seeded version for lists. An API test reads the seeded quote back through the engine and
+ * fails if these three ever stop being what it works out.
+ */
+export const BLACKER_REFERENCE_TOTALS = {
+  /** 18,03,362.50: the total before tax, as printed. */
+  totalMinor: 180336250,
+  /** 21,27,968: with CGST and SGST at 9% each, rounded to the rupee. */
+  payableMinor: 212796800,
+  /** Every warning PRD 12.1 lists. */
+  warningCount: 9,
+} as const;
+
+/**
+ * Gives a workspace that has no quote at all the reference estimate as a draft quote on a sample project, so that
+ * its figures and its warnings can be seen on screen (PRD 12.1). The client is a made-up one: the estimate's real
+ * recipient is not copied into seed data. A workspace that has quotes of its own is never touched.
+ */
+export async function seedBlackerReferenceQuote(tx: TenantTx, tenantId: string): Promise<boolean> {
+  if ((await tx.quotes.count({ where: { tenant_id: tenantId } })) > 0) return false;
+  const client = await tx.clients.create({
+    data: { tenant_id: tenantId, name: "Sample client", kind: "individual" },
+    select: { id: true },
+  });
+  const project = await tx.projects.create({
+    data: { tenant_id: tenantId, client_id: client.id, name: BLACKER_REFERENCE_PROJECT },
+    select: { id: true },
+  });
+  const sequence = await nextQuoteSequence(tx, tenantId, 2026);
+  const made = await createQuote(tx, {
+    tenantId,
+    userId: null,
+    projectId: project.id,
+    number: `Q-2026-${String(sequence).padStart(4, "0")}`,
+    title: BLACKER_REFERENCE_QUOTE.title,
+    currency: "INR",
+    lengthUnit: "ft",
+    areaUnit: "sqft",
+    header: {
+      issueDate: "2026-10-01",
+      validUntil: "2026-10-16",
+      rounding: "unit",
+      tax: {
+        regime: "in-gst",
+        pricesIncludeTax: false,
+        defaultRate: "18",
+        supplierState: "TN",
+        placeOfSupply: "TN",
+      },
+      discount: null,
+      schedule: BLACKER_REFERENCE_SCHEDULE,
+      terms: BLACKER_REFERENCE_TERMS,
+      materials: BLACKER_REFERENCE_MATERIALS,
+      reference: BLACKER_REFERENCE_QUOTE.reference,
+      planReference: BLACKER_REFERENCE_QUOTE.planReference,
+      notes: null,
+    },
+  });
+  const mm = (feet: string | null | undefined): string | null =>
+    feet == null ? null : feetToMillimetres(feet);
+  await saveQuoteVersion(tx, {
+    tenantId,
+    userId: null,
+    versionId: made.versionId,
+    header: {
+      issueDate: "2026-10-01",
+      validUntil: "2026-10-16",
+      rounding: "unit",
+      tax: {
+        regime: "in-gst",
+        pricesIncludeTax: false,
+        defaultRate: "18",
+        supplierState: "TN",
+        placeOfSupply: "TN",
+      },
+      discount: null,
+      schedule: BLACKER_REFERENCE_SCHEDULE,
+      terms: BLACKER_REFERENCE_TERMS,
+      materials: BLACKER_REFERENCE_MATERIALS,
+      reference: BLACKER_REFERENCE_QUOTE.reference,
+      planReference: BLACKER_REFERENCE_QUOTE.planReference,
+      notes: null,
+    },
+    sections: BLACKER_REFERENCE_SECTIONS.map((section) => ({
+      serial: section.serial ?? null,
+      title: section.title,
+      discount: null,
+      lines: section.lines.map((line): StoredLine => ({
+        serial: line.serial ?? null,
+        description: line.description,
+        kind: line.kind,
+        widthMm: mm(line.width),
+        heightMm: mm(line.height),
+        depthMm: mm(line.depth),
+        measure: null,
+        quantity: line.quantity ?? null,
+        unit: line.unit ?? null,
+        rateMinor: line.rate == null ? null : paise(line.rate),
+        amountMinor: line.amount == null ? null : paise(line.amount),
+        formula: null,
+        discount: null,
+        taxCode: null,
+        catalogItemId: null,
+        costMinor: null,
+      })),
+    })),
+    totals: BLACKER_REFERENCE_TOTALS,
   });
   return true;
 }

@@ -10,12 +10,17 @@ import {
   listQuoteTemplates,
   renameQuoteTemplate,
 } from "../src/quote-templates.js";
+import { findQuotes, getQuoteVersion } from "../src/quotes.js";
 import {
   BLACKER_LETTERHEAD,
+  BLACKER_REFERENCE_PROJECT,
+  BLACKER_REFERENCE_TOTALS,
   BLACKER_TEMPLATE,
   BLACKER_TEMPLATE_NAME,
+  feetToMillimetres,
   seedBlackerLetterhead,
   seedBlackerQuoteTemplate,
+  seedBlackerReferenceQuote,
 } from "../src/seed-reference.js";
 import { urls } from "./env.js";
 
@@ -93,6 +98,81 @@ describe("the starter template", () => {
       { name: BLACKER_TEMPLATE_NAME, sections: 7, lines: 48, milestones: 3, terms: 9, materials: 8 },
     ]);
     expect(await db.withTenant(T2, (tx) => listQuoteTemplates(tx))).toEqual([]);
+  });
+});
+
+describe("the reference estimate as a seeded quote", () => {
+  it("turns feet into millimetres exactly", () => {
+    expect(feetToMillimetres("26")).toBe("7924.800");
+    expect(feetToMillimetres("2.75")).toBe("838.200");
+    expect(feetToMillimetres("0.75")).toBe("228.600");
+    expect(feetToMillimetres("0")).toBe("0.000");
+    expect(feetToMillimetres("4.5")).toBe("1371.600");
+    expect(() => feetToMillimetres("2.755")).toThrow(/feet/);
+    expect(() => feetToMillimetres("two")).toThrow(/feet/);
+  });
+
+  it("is given once, as a draft on a sample project, to a workspace that has no quotes", async () => {
+    expect(await db.withTenant(T1, (tx) => seedBlackerReferenceQuote(tx, T1))).toBe(true);
+    expect(await db.withTenant(T1, (tx) => seedBlackerReferenceQuote(tx, T1))).toBe(false);
+    const quotes = await db.withTenant(T1, (tx) => findQuotes(tx));
+    expect(quotes).toHaveLength(1);
+    expect(quotes[0]).toMatchObject({
+      number: "Q-2026-0001",
+      title: "Revised Estimate as per design",
+      latest: { versionNo: 1, status: "draft", currency: "INR", ...BLACKER_REFERENCE_TOTALS },
+    });
+    const project = await pool.query("SELECT name FROM app.projects WHERE id=$1", [quotes[0]?.projectId]);
+    expect(project.rows).toEqual([{ name: BLACKER_REFERENCE_PROJECT }]);
+    const version = await db.withTenant(T1, (tx) => getQuoteVersion(tx, { quoteId: quotes[0]?.id ?? "" }));
+    expect(version).toMatchObject({
+      issueDate: "2026-10-01",
+      validUntil: "2026-10-16",
+      rounding: "unit",
+      reference: "216/4",
+      planReference: "213/4",
+      lengthUnit: "ft",
+      areaUnit: "sqft",
+      tax: { regime: "in-gst", defaultRate: "18", supplierState: "TN" },
+    });
+    expect(version?.sections.map((s) => [s.serial, s.title, s.lines.length])).toEqual([
+      [1, "Kitchen", 9],
+      [2, "Living", 9],
+      [3, "Master Bedroom (10*15)", 8],
+      [4, "Bedroom-2 (10*14)", 8],
+      [5, "Bedroom-3 (10*12)", 8],
+      [null, "Miscellaneous", 4],
+      [null, "Design and Logistics", 2],
+    ]);
+    // Stored the way the API stores what is typed: feet as millimetres, rupees as paise, a stated area as typed.
+    expect(version?.sections[0]?.lines[0]).toMatchObject({
+      description: "Loft",
+      kind: "measured",
+      widthMm: "7924.800",
+      heightMm: "838.200",
+      depthMm: "609.600",
+      quantity: null,
+      unit: "sqft",
+      rateMinor: 95000,
+      amountMinor: null,
+    });
+    expect(version?.sections[1]?.lines[0]).toMatchObject({
+      description: "Balcony-Seating area",
+      quantity: "15",
+    });
+    expect(version?.sections[1]?.lines[7]).toMatchObject({ description: "Foyer", widthMm: "1371.600" });
+    expect(version?.sections[5]?.lines[1]).toMatchObject({
+      serial: 8,
+      description: "Curtain Rods-SS Rods",
+      kind: "lump_sum",
+      quantity: "7",
+      amountMinor: 795000,
+    });
+    expect(version?.terms).toHaveLength(9);
+    expect(version?.materials).toHaveLength(8);
+    expect(version?.schedule.map((m) => m.percent)).toEqual(["60", "30", "10"]);
+    // The other workspace was not given anything.
+    expect(await db.withTenant(T2, (tx) => findQuotes(tx))).toEqual([]);
   });
 });
 

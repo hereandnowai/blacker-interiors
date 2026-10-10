@@ -1,3 +1,6 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import { totp } from "./totp";
@@ -13,8 +16,28 @@ export const USERS = {
   super: "super@designos.example",
 } as const;
 
-const secrets = new Map<string, string>();
-const lastStep = new Map<string, number>();
+/**
+ * The authenticator secrets of the users who enrolled during this run, and the last code window each one used.
+ * Kept in a file as well as in memory: after a failed test Playwright starts a new worker process, and a user who
+ * enrolled before that would otherwise have no way to sign in again for the rest of the run.
+ */
+const MEMORY = join(tmpdir(), "designos-e2e-otp.json");
+const remembered = (): { secrets: Record<string, string>; lastStep: Record<string, number> } => {
+  try {
+    return JSON.parse(readFileSync(MEMORY, "utf8")) as ReturnType<typeof remembered>;
+  } catch {
+    return { secrets: {}, lastStep: {} };
+  }
+};
+const secrets = new Map<string, string>(Object.entries(remembered().secrets));
+const lastStep = new Map<string, number>(Object.entries(remembered().lastStep));
+const remember = (): void => {
+  writeFileSync(
+    MEMORY,
+    JSON.stringify({ secrets: Object.fromEntries(secrets), lastStep: Object.fromEntries(lastStep) }),
+    { mode: 0o600 },
+  );
+};
 
 /** A code can be used once per 30 second window; wait for the next window if this user already used the current one. */
 async function freshCode(email: string): Promise<string> {
@@ -26,6 +49,7 @@ async function freshCode(email: string): Promise<string> {
     t = totp(secret);
   }
   lastStep.set(email, t.step);
+  remember();
   return t.code;
 }
 
@@ -50,6 +74,7 @@ export async function signInThroughKeycloak(
     await page.locator("#mode-manual").click();
     const secret = (await page.locator("#kc-totp-secret-key").innerText()).replace(/\s/g, "");
     secrets.set(email, secret);
+    remember();
     const code = await freshCode(email);
     await page.locator("#totp").fill(code);
     await page

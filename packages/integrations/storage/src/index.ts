@@ -122,8 +122,14 @@ export function createS3Store(o: S3Options): ObjectStore {
       );
     }
   };
-  const refused = (what: string, response: Response): StorageError =>
-    new StorageError(`The object store refused to ${what} (${String(response.status)})`, "unavailable");
+  /** A refusal with the store's own words, which say why (a wrong key, no such bucket, ...). */
+  const refused = async (what: string, response: Response): Promise<StorageError> => {
+    const said = (await response.text().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 300);
+    return new StorageError(
+      `The object store refused to ${what} (${String(response.status)})${said ? `: ${said}` : ""}`,
+      "unavailable",
+    );
+  };
 
   return {
     kind: "s3",
@@ -133,15 +139,15 @@ export function createS3Store(o: S3Options): ObjectStore {
       if (response.status === 404) {
         // No bucket yet: make it and try once more. "Already there" is as good as made.
         const made = await call("PUT", base);
-        if (!made.ok && made.status !== 409) throw refused("make the bucket", made);
+        if (!made.ok && made.status !== 409) throw await refused("make the bucket", made);
         response = await call("PUT", url, body, contentType);
       }
-      if (!response.ok) throw refused("store the object", response);
+      if (!response.ok) throw await refused("store the object", response);
     },
     async get(key) {
       const response = await call("GET", `${base}/${checked(key)}`);
       if (response.status === 404) return null;
-      if (!response.ok) throw refused("read the object", response);
+      if (!response.ok) throw await refused("read the object", response);
       return {
         body: new Uint8Array(await response.arrayBuffer()),
         contentType: response.headers.get("content-type") ?? "application/octet-stream",
@@ -149,7 +155,7 @@ export function createS3Store(o: S3Options): ObjectStore {
     },
     async delete(key) {
       const response = await call("DELETE", `${base}/${checked(key)}`);
-      if (!response.ok && response.status !== 404) throw refused("remove the object", response);
+      if (!response.ok && response.status !== 404) throw await refused("remove the object", response);
     },
   };
 }

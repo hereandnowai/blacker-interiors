@@ -169,7 +169,15 @@ test("a quote is downloaded as a PDF, in English and in Arabic", async ({ page }
   const fetchPdf = async (): Promise<{ name: string; bytes: Buffer }> => {
     const waiting = page.waitForEvent("download", { timeout: 120_000 });
     await pdf.getByRole("button", { name: "Download PDF" }).click();
-    const download = await waiting;
+    // If the page says the PDF could not be made, say so at once instead of waiting for a download that never comes.
+    const refused = pdf
+      .getByRole("alert")
+      .waitFor({ timeout: 120_000 })
+      .then(async () => {
+        throw new Error(`The page says: ${await pdf.getByRole("alert").innerText()}`);
+      });
+    refused.catch(() => undefined);
+    const download = await Promise.race([waiting, refused]);
     const stream = await download.createReadStream();
     const chunks: Buffer[] = [];
     for await (const chunk of stream) chunks.push(chunk as Buffer);

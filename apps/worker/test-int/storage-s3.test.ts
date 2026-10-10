@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // Needs the data stack's SeaweedFS (`bash infra/scripts/dev-up.sh`); CI has it. This is the real store behind the
 // adapter that the unit tests exercise against a stand-in: the same calls the API and the worker make for PDFs.
+// The store is started with the keys `dev` / `dev` (infra/compose/node-a/data.yml).
 const endpoint = `http://127.0.0.1:${process.env.S3_PORT ?? "58333"}`;
 
 describe("the object store (SeaweedFS over S3)", () => {
@@ -29,5 +30,19 @@ describe("the object store (SeaweedFS over S3)", () => {
     await store.delete(key);
     await store.delete(key);
     expect(await store.get(key)).toBeNull();
+  }, 30_000);
+});
+
+describe("the object store's keys", () => {
+  it("refuses a request signed with keys it does not know", async () => {
+    const stranger = createS3Store({
+      endpoint,
+      bucket: "designos-test-stranger",
+      accessKeyId: "not-the-key",
+      secretAccessKey: "not-the-secret",
+    });
+    await expect(stranger.put("a/b.txt", new TextEncoder().encode("x"), "text/plain")).rejects.toMatchObject({
+      reason: "unavailable",
+    });
   }, 30_000);
 });

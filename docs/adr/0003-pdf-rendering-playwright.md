@@ -20,3 +20,23 @@ Source: PRD.md, CLAUDE.md, reference/
 **Alternatives.** wkhtmltopdf (unmaintained, no modern CSS); Gotenberg (same Chromium, extra service to run); `@react-pdf/renderer` (its own layout engine, weak RTL/complex-script shaping); LibreOffice headless (poor fidelity for branded layouts); Typst (good, but a second template language).
 
 **Verification.** Phase 2 exit: quote PDF matches the reference structure; Phase 3: deck comparable to the reference; timing test for a 30-page fixture deck.
+
+**Addendum (2026-10-10, Phase 2 S8).** Built as decided, with these differences, each for a stated reason:
+- The document's input is put together by the API (which has the engine) and kept with the document row; the worker
+  only lays it out and prints it. So the worker needs no pricing code, a retry prints exactly the same thing, and
+  the input's hash says whether a PDF asked for again is still the same PDF.
+- Fonts come from the `@fontsource` packages and are embedded in each page as data, instead of font files kept in
+  the package. Nothing binary is committed, and a render needs no network and no system fonts.
+- The printer is `playwright-core` with Chromium's headless shell only, started with the first PDF. The browser
+  context is offline and every request that is not `data:` is aborted.
+- Page numbers use `footerTemplate`; the letterhead is part of the page itself (first page top, last page bottom),
+  as on the reference estimate.
+- `sharp` is not used yet: quotes carry one logo, which is checked by its first bytes and embedded as it is. It
+  will be needed for decks (Phase 3).
+- Testing: snapshot tests of the HTML in English and Arabic, and text read back out of real printed PDFs (totals,
+  words, page numbers, Arabic letters). The pixel comparison against a committed baseline was not added: text is
+  drawn differently on macOS and Linux, so the baseline would only hold on one of them. The reference estimate was
+  printed and compared with `reference/` by eye instead, in English and Arabic.
+- The template file pins its JSX mode in its first lines, because the worker runs under `tsx`, which takes its
+  compiler settings from the directory it starts in rather than from the package the file is in.
+

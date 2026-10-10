@@ -36,7 +36,7 @@ DesignOS is LIVE at `https://designos.ruthranraghavan.com` on Node A, still on t
 5. Before real data goes in: backups (onboarding Section 6), then Node B and monitoring.
 
 ## Open items
-- SeaweedFS's S3 endpoint on Node A has no access keys configured (any container on `designos-net` can read and write). Set identities before real client files are stored; it means restarting SeaweedFS, which the owner runs.
+- SeaweedFS on Node A must be recreated once with its keys before a version with PDFs is deployed (`data.yml` now sets `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` from the env file; the running container predates that, and the app's signed requests get 403 from a gateway without matching keys). Owner step: `docs/runbooks/quote-pdf.md`, "The object store's keys".
 - The worker image now includes Chromium (about 300 MB more) and `app.yml` gives the worker 1 GB; the compose change reaches production only after `main` is updated on Node A.
 - Phase 2 questions with defaults in force: P2-Q1 (UAE test definition) to P2-Q10 (payment schedule templates), in `docs/plans/phase-2.md` section 5.
 - Questions for the owner: Q46 working hours, Q47 holidays, Q48 reminder lead time, Q49 score weights, Q50 e-mail sender and limits, Q51 who is told about an unanswered lead, Q52 WhatsApp templates, Q53 web push contact address. All in `docs/open-questions.md`.

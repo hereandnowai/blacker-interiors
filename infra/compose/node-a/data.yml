@@ -82,6 +82,12 @@ services:
         "-master.volumeSizeLimitMB=1024",
         "-ip.bind=0.0.0.0",
       ]
+    environment:
+      # The S3 gateway's one administrator: the keys the API and the worker sign their requests with. With keys set,
+      # a request without them is refused; without keys the gateway would accept anything on the network. The
+      # defaults are for development and CI only: production sets both in its env file (app.yml insists on them).
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-dev}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-dev}
     ports:
       - "127.0.0.1:${S3_PORT:-8333}:8333"
       # filer.sync on Node B reads this filer over WireGuard (HTTP and gRPC; the gRPC port is HTTP port + 10000).

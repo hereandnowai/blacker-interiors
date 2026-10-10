@@ -1,4 +1,4 @@
-import { BLACKER_REFERENCE_QUOTE, BLACKER_TEMPLATE_NAME } from "@designos/db";
+import { BLACKER_REFERENCE_QUOTE, BLACKER_REFERENCE_TOTALS, BLACKER_TEMPLATE_NAME } from "@designos/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PLATFORM, startApp, type Harness } from "./harness.js";
 
@@ -153,6 +153,19 @@ describe("quote templates", () => {
       },
       { code: "reference_mismatch", at: null, quote: "216/4", plan: "213/4" },
     ]);
+    // The seed keeps these three on the quote it gives Blacker: they must be what the engine works out.
+    expect({
+      totalMinor: v.totals.totalMinor,
+      payableMinor: v.totals.payableRoundedMinor,
+      warningCount: (v.warnings as unknown[]).length,
+    }).toEqual(BLACKER_REFERENCE_TOTALS);
+    const [listed] = (
+      (await call("get", `/projects/${projectId}/quotes`, EXEC).expect(200)).body.items as {
+        id: string;
+        latest: Record<string, number>;
+      }[]
+    ).filter((q) => q.id === quoteId);
+    expect(listed?.latest).toMatchObject(BLACKER_REFERENCE_TOTALS);
     // GST on top (CGST and SGST at 9% each), and the whole in words the Indian way.
     expect(v.tax.groups[0].components.map((c: { name: string }) => c.name)).toEqual(["CGST", "SGST"]);
     expect(saved.body.amountInWords).toMatch(/^Twenty-one lakh /);

@@ -65,7 +65,11 @@ export {
 } from "./quote-templates.js";
 export {
   BLACKER_LETTERHEAD,
+  BLACKER_REFERENCE_PROJECT,
   BLACKER_REFERENCE_QUOTE,
+  BLACKER_REFERENCE_TOTALS,
+  feetToMillimetres,
+  seedBlackerReferenceQuote,
   seedBlackerLetterhead,
   BLACKER_TEMPLATE,
   BLACKER_TEMPLATE_NAME,

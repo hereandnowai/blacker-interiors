@@ -18,6 +18,7 @@
     "@designos/auth": "workspace:*",
     "@designos/calc": "workspace:*",
     "@designos/config": "workspace:*",
+    "@designos/floorplan": "workspace:*",
     "@designos/i18n": "workspace:*",
     "@designos/ui": "workspace:*",
     "@fontsource/noto-sans": "5.3.0",

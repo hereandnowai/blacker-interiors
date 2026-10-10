@@ -449,6 +449,59 @@ model documents {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model floor_plan_rooms {
+  id               String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String      @db.Uuid
+  floor_plan_id    String      @db.Uuid
+  room_key         String
+  position         Int
+  name             String
+  room_type        String
+  area_mm2         Decimal     @db.Decimal(24, 6)
+  stated_text      String?
+  stated_width_mm  Decimal?    @db.Decimal(14, 3)
+  stated_length_mm Decimal?    @db.Decimal(14, 3)
+  created_at       DateTime    @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime    @default(now()) @db.Timestamptz(6)
+  created_by       String?     @db.Uuid
+  tenants          tenants     @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  floor_plans      floor_plans @relation(fields: [tenant_id, floor_plan_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, floor_plan_id, room_key])
+  @@unique([tenant_id, id])
+  @@index([tenant_id, floor_plan_id, position], map: "floor_plan_rooms_plan")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model floor_plans {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id        String             @db.Uuid
+  project_id       String             @db.Uuid
+  name             String
+  source_kind      String
+  status           String             @default("draft")
+  verified_by      String?            @db.Uuid
+  verified_at      DateTime?          @db.Timestamptz(6)
+  schema_version   Int
+  data             Json
+  area_mm2         Decimal            @default(0) @db.Decimal(24, 6)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  created_by       String?            @db.Uuid
+  updated_by       String?            @db.Uuid
+  floor_plan_rooms floor_plan_rooms[]
+  tenants          tenants            @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects         projects           @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, project_id, created_at], map: "floor_plans_project")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model goods_receipt_lines {
   id                     String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id              String               @db.Uuid
@@ -1117,6 +1170,7 @@ model projects {
   change_requests   change_requests[]
   contracts         contracts[]
   credit_notes      credit_notes[]
+  floor_plans       floor_plans[]
   inspections       inspections[]
   invoices          invoices[]
   notifications     notifications[]
@@ -2061,6 +2115,8 @@ model tenants {
   credit_notes                     credit_notes[]
   cut_list_parts                   cut_list_parts[]
   documents                        documents[]
+  floor_plan_rooms                 floor_plan_rooms[]
+  floor_plans                      floor_plans[]
   goods_receipt_lines              goods_receipt_lines[]
   goods_receipts                   goods_receipts[]
   inspection_points                inspection_points[]

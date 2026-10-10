@@ -3718,5 +3718,132 @@
       "startFor": "{name}: started today",
       "finishFor": "{name}: finished today"
     }
+  },
+  "plans": {
+    "title": "Floor plans",
+    "aboutProject": "The flat as rooms with their sizes: typed as a list, or drawn.",
+    "none": "No floor plan yet.",
+    "add": "Add a floor plan",
+    "summary": "{count, plural, =0 {no rooms yet} one {# room} other {# rooms}}, {area} {unit}",
+    "area": "{area} {unit}",
+    "areaUnits": {
+      "sqft": "sq.ft",
+      "sqm": "sq.m"
+    },
+    "ofProject": "Floor plan of {project}",
+    "back": "Back to the project",
+    "saved": "The plan is saved.",
+    "statuses": {
+      "draft": "Draft",
+      "ai_unverified": "Read by AI, not checked",
+      "verified": "Checked"
+    },
+    "sources": {
+      "form": "Typed as a room list",
+      "manual": "Drawn",
+      "image": "From a picture",
+      "pdf": "From a PDF",
+      "dxf": "From a DXF file"
+    },
+    "new": {
+      "title": "New floor plan",
+      "intro": "For {project}. Type the rooms with their sizes as the drawing states them. Leave the list empty to start a blank plan."
+    },
+    "form": {
+      "name": "Name of the plan",
+      "rooms": "Rooms",
+      "hint": "Write a size as on the drawing (10'6\"), with its unit (3.2 m, 2900 mm), or as a bare number, which is read in {unit}. Lines left empty are passed over.",
+      "lengthUnits": {
+        "mm": "millimetres",
+        "cm": "centimetres",
+        "m": "metres",
+        "in": "inches",
+        "ft": "feet"
+      },
+      "cols": {
+        "name": "Name",
+        "width": "Width",
+        "length": "Length"
+      },
+      "fields": {
+        "name": "Room {n}: name",
+        "type": "Room {n}: kind of room",
+        "width": "Room {n}: width",
+        "length": "Room {n}: length"
+      },
+      "more": "Add four more lines",
+      "save": "Save the plan",
+      "saveRooms": "Save the room list"
+    },
+    "roomTypes": {
+      "living": "Living room",
+      "dining": "Dining",
+      "kitchen": "Kitchen",
+      "bedroom": "Bedroom",
+      "master_bedroom": "Master bedroom",
+      "toilet": "Toilet",
+      "balcony": "Balcony",
+      "utility": "Utility or wash",
+      "pooja": "Pooja room",
+      "study": "Study",
+      "foyer": "Foyer or entrance",
+      "passage": "Passage",
+      "ots": "Open to sky",
+      "other": "Other"
+    },
+    "errors": {
+      "generic": "That did not work. Please try again.",
+      "name": "Give the plan a name.",
+      "room_list_invalid": "Some lines cannot be read:",
+      "room_list_empty": "A room list has at least one room.",
+      "plan_not_from_list": "This plan was drawn, not typed as a list.",
+      "plan_empty": "A plan without rooms has nothing to check.",
+      "line": "Room {n}, {field}: {why}",
+      "fields": {
+        "name": "name",
+        "type": "kind of room",
+        "width": "width",
+        "length": "length"
+      },
+      "whys": {
+        "missing": "is missing",
+        "too_long": "is too long",
+        "unknown_type": "is not a kind of room",
+        "not_a_length": "is not a length (write 10'6\" or 3.2 m)",
+        "too_small": "is less than 10 cm",
+        "too_large": "is more than 100 m",
+        "other": "cannot be read"
+      }
+    },
+    "rooms": {
+      "title": "Rooms",
+      "none": "This plan has no rooms yet.",
+      "table": "The rooms of the plan with their areas",
+      "name": "Room",
+      "type": "Kind of room",
+      "stated": "Size as stated",
+      "notStated": "Not stated",
+      "area": "Area ({unit})",
+      "total": "{count, plural, one {# room} other {All # rooms}}"
+    },
+    "drawing": {
+      "title": "Drawing",
+      "label": "The plan drawn to scale: {count, plural, one {# room} other {# rooms}}, each with its name and area.",
+      "listNote": "A plan typed as a list does not know how the rooms lie in the flat, so they are set side by side. Each room has its true size."
+    },
+    "steps": {
+      "title": "What next",
+      "verify": "A person has checked this plan",
+      "verifyNote": "Compare the rooms and sizes with the drawing. Only a plan that was checked can feed an estimate or a design deck.",
+      "unverify": "Take the check back",
+      "unverifyNote": "This plan was checked. Take the check back if it is not right after all.",
+      "verifiedBy": "Checked by {name} on {date}.",
+      "verifiedOn": "Checked on {date}.",
+      "editRooms": "Change the room list",
+      "editNote": "Changing a plan that was checked makes it a draft again.",
+      "remove": "Remove the plan",
+      "removeNote": "The plan and its rooms are removed. This cannot be undone.",
+      "removeYes": "Yes, remove the plan"
+    }
   }
 }

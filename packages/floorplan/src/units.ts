@@ -20,13 +20,27 @@ const FEET = /^(\d{1,4})\s*(?:'|’|′|ft|feet)\s*(?:(\d{1,2}(?:\.\d{1,3})?)\s*
 const INCHES = /^(\d{1,4}(?:\.\d{1,3})?)\s*(?:"|”|″|''|in|inch|inches)$/i;
 const METRIC = /^(\d{1,7}(?:\.\d{1,3})?)\s*(mm|cm|m)$/i;
 
+/** The units a bare number can be read in: the workspace's own unit of length. */
+export const LENGTH_UNITS = ["mm", "cm", "m", "in", "ft"] as const;
+export type LengthUnit = (typeof LENGTH_UNITS)[number];
+const UM_PER: Record<LengthUnit, number> = {
+  mm: UM_PER_MM,
+  cm: UM_PER_CM,
+  m: UM_PER_M,
+  in: UM_PER_INCH,
+  ft: UM_PER_FOOT,
+};
+const BARE = /^\d{1,7}(?:\.\d{1,3})?$/;
+
 /**
  * A length as it is written on a plan or typed by a person: feet and inches (10'0", 9'4.5", 4', 6"), or a
- * number with mm, cm or m. Gives whole micrometres, or null when the text is not a length. A bare number is not
- * a length: it does not say its unit.
+ * number with mm, cm or m. Gives whole micrometres, or null when the text is not a length. A bare number does
+ * not say its unit: it is read in `bareUnit` when one is given (10.5 with "ft" is ten and a half feet), and is
+ * not a length otherwise.
  */
-export function parseLength(text: string): number | null {
+export function parseLength(text: string, bareUnit?: LengthUnit): number | null {
   const t = text.trim();
+  if (bareUnit && BARE.test(t)) return Math.round((thousandths(t) * UM_PER[bareUnit]) / 1000);
   const feet = FEET.exec(t);
   if (feet) {
     const inches = feet[2] === undefined ? 0 : thousandths(feet[2]);
@@ -37,9 +51,7 @@ export function parseLength(text: string): number | null {
   if (inches) return Math.round((thousandths(inches[1] ?? "0") * UM_PER_INCH) / 1000);
   const metric = METRIC.exec(t);
   if (metric) {
-    const per = { mm: UM_PER_MM, cm: UM_PER_CM, m: UM_PER_M }[
-      (metric[2] ?? "").toLowerCase() as "mm" | "cm" | "m"
-    ];
+    const per = UM_PER[(metric[2] ?? "").toLowerCase() as "mm" | "cm" | "m"];
     return Math.round((thousandths(metric[1] ?? "0") * per) / 1000);
   }
   return null;
@@ -71,4 +83,23 @@ export function areaIn(areaUm2: bigint, unit: "sqft" | "sqm", decimals = 2): str
   const whole = scaled / scale;
   if (decimals === 0) return whole.toString();
   return `${whole.toString()}.${(scaled % scale).toString().padStart(decimals, "0")}`;
+}
+
+/** Whole micrometres as millimetres with three decimals, as text: how a length is kept in the database. */
+export function mmText(um: number): string {
+  if (!Number.isInteger(um) || um < 0) throw new RangeError("a length is a whole number of micrometres");
+  return `${String(Math.floor(um / 1000))}.${String(um % 1000).padStart(3, "0")}`;
+}
+
+/** Square micrometres as square millimetres with six decimals, as text: how an area is kept in the database. */
+export function mm2Text(um2: bigint): string {
+  if (um2 < 0n) throw new RangeError("an area is not negative");
+  return `${(um2 / 1_000_000n).toString()}.${(um2 % 1_000_000n).toString().padStart(6, "0")}`;
+}
+
+/** The other way: square millimetres with up to six decimals, as text, into square micrometres. */
+export function um2OfMm2Text(text: string): bigint {
+  const found = /^(\d{1,18})(?:\.(\d{1,6}))?$/.exec(text.trim());
+  if (!found) throw new RangeError("not an area in square millimetres");
+  return BigInt(found[1] ?? "0") * 1_000_000n + BigInt((found[2] ?? "").padEnd(6, "0"));
 }

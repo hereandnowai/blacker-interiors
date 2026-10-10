@@ -515,6 +515,27 @@ export const FIXTURES: Record<string, Builder> = {
        VALUES ($1,$2,current_date,'Mrs. Sangeetha','To see the kitchen')`,
       [t, await siteProject(ctx, t, tag)],
     ),
+  floor_plans: async (ctx, t, tag) =>
+    one(
+      ctx,
+      `INSERT INTO app.floor_plans(tenant_id,project_id,name,source_kind,schema_version,data)
+       VALUES ($1,$2,'Flat','form',1,'{}'::jsonb)`,
+      [t, await siteProject(ctx, t, tag)],
+    ),
+  floor_plan_rooms: async (ctx, t, tag) => {
+    const plan = await one(
+      ctx,
+      `INSERT INTO app.floor_plans(tenant_id,project_id,name,source_kind,schema_version,data)
+       VALUES ($1,$2,'Flat','form',1,'{}'::jsonb)`,
+      [t, await siteProject(ctx, t, tag)],
+    );
+    return one(
+      ctx,
+      `INSERT INTO app.floor_plan_rooms(tenant_id,floor_plan_id,room_key,position,name,room_type,area_mm2)
+       VALUES ($1,$2,'r1',0,'Bedroom','bedroom',11148364.8)`,
+      [t, plan],
+    );
+  },
   project_handovers: async (ctx, t, tag) =>
     one(ctx, "INSERT INTO app.project_handovers(tenant_id,project_id) VALUES ($1,$2)", [
       t,

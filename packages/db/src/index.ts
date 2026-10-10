@@ -455,3 +455,17 @@ export {
   type SiteVisitWrite,
 } from "./site-requests.js";
 export { findHandover, projectFiles, saveHandover, type HandoverRow, type ProjectFile } from "./handover.js";
+export {
+  createFloorPlan,
+  deleteFloorPlan,
+  findFloorPlans,
+  FLOOR_PLAN_SOURCES,
+  FLOOR_PLAN_STATUSES,
+  saveFloorPlan,
+  setFloorPlanVerified,
+  type FloorPlanRoomRow,
+  type FloorPlanRow,
+  type FloorPlanSource,
+  type FloorPlanStatus,
+  type FloorPlanWrite,
+} from "./floor-plans.js";

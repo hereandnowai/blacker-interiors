@@ -226,6 +226,9 @@ importers:
       '@designos/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@designos/floorplan':
+        specifier: workspace:*
+        version: link:../../packages/floorplan
       '@designos/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -338,6 +341,9 @@ importers:
       '@designos/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@designos/floorplan':
+        specifier: workspace:*
+        version: link:../../packages/floorplan
       '@designos/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n

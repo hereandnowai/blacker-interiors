@@ -19,6 +19,7 @@ import { MapDisclosure } from "@/components/map-disclosure";
 import { ACTIVITY_KINDS, type Activity, type MapConfig } from "@/lib/activities";
 import { MoneyGlance } from "@/components/money-glance";
 import { apiFetch, getMe, rawApi } from "@/lib/api";
+import { PLAN_STATUS_TONE, type PlanList } from "@/lib/floor-plans";
 import { CONTRACT_STATUS_TONE, type ContractSummary } from "@/lib/contracts";
 import {
   INVOICE_STATUS_TONE,
@@ -82,6 +83,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   const tr = await getTranslations("requirement");
   const tpr = await getTranslations("production");
   const ts = await getTranslations("schedule");
+  const tp = await getTranslations("plans");
+  const plans = me.permissions.includes("plans.read")
+    ? await apiFetch<PlanList>(`/projects/${project.id}/floor-plans`, { tenant: slug, returnTo })
+    : null;
   const tsite = await getTranslations("site");
   // Per currency (there is normally one); empty while no contract of the project is signed.
   const figures = me.permissions.includes("invoices.read")
@@ -396,6 +401,45 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
                   {tr("open")}
                 </Link>
               </p>
+            </Card>
+          ) : null}
+          {plans ? (
+            <Card aria-labelledby="project-plans">
+              <h2 id="project-plans" className="mb-2 text-lg font-bold text-ink">
+                {tp("title")}
+              </h2>
+              <p className="text-ink-soft">{tp("aboutProject")}</p>
+              {plans.items.length === 0 ? (
+                <p className="mt-2 text-muted">{tp("none")}</p>
+              ) : (
+                <ul className="mt-2 flex flex-col gap-2">
+                  {plans.items.map((plan) => (
+                    <li key={plan.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <Link
+                        href={`${base}/${project.id}/plans/${plan.id}`}
+                        className={`rounded font-semibold text-ink underline underline-offset-4 ${focusRing}`}
+                      >
+                        {plan.name}
+                      </Link>
+                      <Badge tone={PLAN_STATUS_TONE[plan.status]}>{tp(`statuses.${plan.status}`)}</Badge>
+                      <span className="text-ink-soft">
+                        {tp("summary", {
+                          count: plan.roomCount,
+                          area: plan.area,
+                          unit: tp(`areaUnits.${plans.areaUnit}`),
+                        })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {plans.canWrite ? (
+                <p className="mt-3">
+                  <Link href={`${base}/${project.id}/plans/new`} className={buttonClass("secondary")}>
+                    {tp("add")}
+                  </Link>
+                </p>
+              ) : null}
             </Card>
           ) : null}
           {me.permissions.includes("schedule.read") ? (

@@ -21,6 +21,7 @@
     "@designos/calc": "workspace:*",
     "@designos/config": "workspace:*",
     "@designos/db": "workspace:*",
+    "@designos/floorplan": "workspace:*",
     "@designos/i18n": "workspace:*",
     "@designos/integrations-maps": "workspace:*",
     "@designos/integrations-push": "workspace:*",

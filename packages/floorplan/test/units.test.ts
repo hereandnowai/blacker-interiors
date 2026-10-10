@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { areaIn, parseLength, parseStatedDimensions, UM2_PER_SQFT } from "../src/index.js";
+import {
+  areaIn,
+  mm2Text,
+  mmText,
+  parseLength,
+  parseStatedDimensions,
+  readRoomList,
+  ROOM_TYPES,
+  um2OfMm2Text,
+  UM2_PER_SQFT,
+} from "../src/index.js";
 
 describe("a length as it is written", () => {
   it("reads feet and inches the way plans write them", () => {
@@ -60,5 +70,100 @@ describe("an area as it is shown", () => {
     expect(() => areaIn(-1n, "sqft")).toThrow(RangeError);
     expect(() => areaIn(1n, "sqft", 7)).toThrow(RangeError);
     expect(() => areaIn(1n, "sqft", 1.5)).toThrow(RangeError);
+  });
+});
+
+describe("a bare number", () => {
+  it("is read in the workspace's own unit when there is one", () => {
+    expect(parseLength("10", "ft")).toBe(3_048_000);
+    expect(parseLength("10.5", "ft")).toBe(3_200_400);
+    expect(parseLength("120", "in")).toBe(3_048_000);
+    expect(parseLength("3000", "mm")).toBe(3_000_000);
+    expect(parseLength("300", "cm")).toBe(3_000_000);
+    expect(parseLength("3.2", "m")).toBe(3_200_000);
+    // What says its unit keeps it, whatever the workspace's unit is.
+    expect(parseLength(`10'6"`, "mm")).toBe(3_200_400);
+    expect(parseLength("3 m", "ft")).toBe(3_000_000);
+    expect(parseLength("ten", "ft")).toBeNull();
+  });
+});
+
+describe("lengths and areas as the database keeps them", () => {
+  it("are millimetres with three decimals and square millimetres with six, exactly", () => {
+    expect(mmText(3_048_000)).toBe("3048.000");
+    expect(mmText(2_857_500)).toBe("2857.500");
+    expect(mmText(25)).toBe("0.025");
+    expect(mmText(0)).toBe("0.000");
+    expect(() => mmText(-1)).toThrow(RangeError);
+    expect(() => mmText(1.5)).toThrow(RangeError);
+    const area = 3_048_000n * 3_657_600n;
+    expect(mm2Text(area)).toBe("11148364.800000");
+    expect(mm2Text(1n)).toBe("0.000001");
+    expect(() => mm2Text(-1n)).toThrow(RangeError);
+    expect(um2OfMm2Text("11148364.800000")).toBe(area);
+    expect(um2OfMm2Text("11148364.8")).toBe(area);
+    expect(um2OfMm2Text(" 12 ")).toBe(12_000_000n);
+    for (const text of ["", "1.2345678", "-1", "abc"])
+      expect(() => um2OfMm2Text(text), text).toThrow(RangeError);
+  });
+});
+
+describe("a typed room list", () => {
+  const row = (name: string, type: string, width: string, length: string) => ({ name, type, width, length });
+
+  it("is read line by line, in feet and inches, in metric, or in the workspace's own unit", () => {
+    const { entries, problems } = readRoomList(
+      [
+        row(" Bed room ", "bedroom", `10'0"`, ` 12'0" `),
+        row("", "other", "", " "), // an empty line is passed over
+        row("Kitchen", "kitchen", "2.7 m", "2900mm"),
+        row("Living", "living", "11.5", "14"),
+      ],
+      "ft",
+    );
+    expect(problems).toEqual([]);
+    expect(entries).toEqual([
+      {
+        name: "Bed room",
+        type: "bedroom",
+        widthUm: 3_048_000,
+        lengthUm: 3_657_600,
+        statedText: `10'0" x 12'0"`,
+      },
+      {
+        name: "Kitchen",
+        type: "kitchen",
+        widthUm: 2_700_000,
+        lengthUm: 2_900_000,
+        statedText: "2.7 m x 2900mm",
+      },
+      { name: "Living", type: "living", widthUm: 3_505_200, lengthUm: 4_267_200, statedText: "11.5 x 14" },
+    ]);
+    expect(readRoomList([])).toEqual({ entries: [], problems: [] });
+    expect(ROOM_TYPES).toContain("master_bedroom");
+    expect(ROOM_TYPES).toHaveLength(14);
+  });
+
+  it("names what cannot be read, and then takes none of the list", () => {
+    const { entries, problems } = readRoomList([
+      row("Bed room", "bedroom", `10'`, `12'`),
+      row("", "bedroom", `10'`, `12'`),
+      row("n".repeat(121), "garage", "ten feet", ""),
+      row("Tiny", "other", "5 cm", "200 m"),
+      row("Bare", "other", "10", `12'`), // no unit, and the workspace's is not given
+      row("Long", "other", `1${"0".repeat(40)}'`, `12'`),
+    ]);
+    expect(entries).toEqual([]);
+    expect(problems).toEqual([
+      { index: 1, field: "name", code: "missing" },
+      { index: 2, field: "name", code: "too_long" },
+      { index: 2, field: "type", code: "unknown_type" },
+      { index: 2, field: "width", code: "not_a_length" },
+      { index: 2, field: "length", code: "missing" },
+      { index: 3, field: "width", code: "too_small" },
+      { index: 3, field: "length", code: "too_large" },
+      { index: 4, field: "width", code: "not_a_length" },
+      { index: 5, field: "width", code: "not_a_length" },
+    ]);
   });
 });

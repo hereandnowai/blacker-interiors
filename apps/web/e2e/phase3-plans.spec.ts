@@ -1,0 +1,156 @@
+import { expect, test } from "@playwright/test";
+import { expectNoA11yViolations, signIn, USERS } from "./helpers";
+
+const RUN = String(Date.now()).slice(-6);
+
+/**
+ * Floor plans (Phase 3 S3). A plan is typed as a list of rooms with the sizes the drawing states; what cannot be
+ * read is named line by line; the areas are worked out and the plan is drawn to scale. Someone checks it; a
+ * change makes it a draft again. A plan without rooms starts blank.
+ */
+test("the owner types a floor plan as a room list, has it checked, changes it and removes it", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(150_000);
+  const NAME = `Planned flat ${RUN}-${String(testInfo.retry)}`;
+  await signIn(page, USERS.admin);
+  await page.waitForURL(/\/t\/blacker$/);
+  await page.goto("/t/blacker/clients/new");
+  await page.getByLabel("Name", { exact: true }).fill(`${NAME} client`);
+  await page.getByLabel("Phone").fill(`88${RUN}2${String(testInfo.retry)}`);
+  await page.getByRole("button", { name: "Save client" }).click();
+  await page.getByRole("region", { name: "Projects" }).getByRole("link", { name: "Add a project" }).click();
+  await page.getByLabel("Project name").fill(`${NAME} project`);
+  await page.getByRole("button", { name: "Save project" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `${NAME} project` })).toBeVisible();
+  const projectPage = page.url();
+  const card = page.getByRole("region", { name: "Floor plans" });
+  await expect(card).toContainText("No floor plan yet.");
+  await card.getByRole("link", { name: "Add a floor plan" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "New floor plan" })).toBeVisible();
+
+  // Three rooms of the reference plan. The third is typed wrongly: its width is a word.
+  await page.getByLabel("Name of the plan").fill("Flat 213/4");
+  await page.getByLabel("Room 1: name", { exact: true }).fill("Bed room");
+  await page.getByLabel("Room 1: width", { exact: true }).fill(`10'0"`);
+  await page.getByLabel("Room 1: length", { exact: true }).fill(`12'0"`);
+  await page.getByLabel("Room 2: name", { exact: true }).fill("Living");
+  await page.getByLabel("Room 2: kind of room", { exact: true }).selectOption({ label: "Living room" });
+  await page.getByLabel("Room 2: width", { exact: true }).fill(`11'6"`);
+  await page.getByLabel("Room 2: length", { exact: true }).fill(`14'4.5"`);
+  await page.getByLabel("Room 3: name", { exact: true }).fill("Kitchen");
+  await page.getByLabel("Room 3: kind of room", { exact: true }).selectOption({ label: "Kitchen" });
+  await page.getByLabel("Room 3: width", { exact: true }).fill("ten");
+  // A bare number is read in the workspace's own unit: nine and a half feet.
+  await page.getByLabel("Room 3: length", { exact: true }).fill("9.5");
+  await expectNoA11yViolations(page, "new floor plan (en)");
+  await page.getByRole("button", { name: "Save the plan" }).click();
+  const refused = page.getByRole("alert").filter({ hasText: "Some lines cannot be read:" });
+  await expect(refused).toContainText("Room 3, width: is not a length");
+  // What was typed is still there, and the field at fault is marked.
+  await expect(page.getByLabel("Room 2: kind of room", { exact: true })).toHaveValue("living");
+  await expect(page.getByLabel("Room 3: width", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await page.getByLabel("Room 3: width", { exact: true }).fill(`9'0"`);
+  await page.getByRole("button", { name: "Save the plan" }).click();
+  await page.waitForURL(/\/plans\/[0-9a-f-]{36}\?saved=1$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Flat 213/4" })).toBeVisible();
+  await expect(page.getByText("The plan is saved.")).toBeVisible();
+  await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+  await expect(page.getByText("Typed as a room list")).toBeVisible();
+
+  // Ten feet by twelve is 120 sq.ft; the areas come from the sizes, exactly.
+  const rooms = page.getByRole("table", { name: "The rooms of the plan with their areas" });
+  await expect(rooms.getByRole("row").filter({ hasText: "Bed room" })).toContainText("120.00");
+  await expect(rooms.getByRole("row").filter({ hasText: "Living" })).toContainText("165.31");
+  await expect(rooms.getByRole("row").filter({ hasText: "Kitchen" })).toContainText("85.50");
+  await expect(rooms.getByRole("row").filter({ hasText: "All 3 rooms" })).toContainText("370.81");
+  await expect(page.getByRole("img", { name: /^The plan drawn to scale: 3 rooms/ })).toBeVisible();
+  await expectNoA11yViolations(page, "floor plan (en)");
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("heading", { level: 2, name: "الغرف", exact: true })).toBeVisible();
+  await expectNoA11yViolations(page, "floor plan (ar)");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+  // A person has checked it.
+  const steps = page.getByRole("region", { name: "What next" });
+  await steps.getByRole("button", { name: "A person has checked this plan" }).click();
+  await expect(page.getByText("Checked", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Checked by .+ on .+\.$/)).toBeVisible();
+  await expect(steps.getByRole("button", { name: "Take the check back" })).toBeVisible();
+
+  // The kitchen is a foot wider: the list is typed again, and the plan is a draft again.
+  await steps.getByText("Change the room list", { exact: true }).click();
+  await expect(steps.getByText("Changing a plan that was checked makes it a draft again.")).toBeVisible();
+  await expect(steps.getByLabel("Room 3: length", { exact: true })).toHaveValue("9.5");
+  await steps.getByLabel("Room 3: width", { exact: true }).fill(`10'0"`);
+  await steps.getByRole("button", { name: "Save the room list" }).click();
+  await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+  await expect(rooms.getByRole("row").filter({ hasText: "Kitchen" })).toContainText("95.00");
+  await expect(rooms.getByRole("row").filter({ hasText: "All 3 rooms" })).toContainText("380.31");
+
+  // The project's page lists it.
+  await page.getByRole("link", { name: "Back to the project" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `${NAME} project` })).toBeVisible();
+  await expect(card).toContainText("3 rooms, 380.31 sq.ft");
+  await expect(card.getByText("Draft", { exact: true })).toBeVisible();
+  await card.getByRole("link", { name: "Flat 213/4" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Flat 213/4" })).toBeVisible();
+
+  // Removed: the project has no plan again.
+  await steps.getByText("Remove the plan", { exact: true }).click();
+  await steps.getByRole("button", { name: "Yes, remove the plan" }).click();
+  await page.waitForURL(/\/projects\/[0-9a-f-]{36}\?plan=removed$/);
+  await expect(card).toContainText("No floor plan yet.");
+
+  // A plan without rooms starts blank, and has nothing to check yet.
+  await page.goto(projectPage);
+  await card.getByRole("link", { name: "Add a floor plan" }).click();
+  await page.getByLabel("Name of the plan").fill("To trace");
+  await page.getByRole("button", { name: "Save the plan" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "To trace" })).toBeVisible();
+  await expect(page.getByText("This plan has no rooms yet.")).toBeVisible();
+  await expect(page.getByText("Drawn", { exact: true })).toBeVisible();
+  await steps.getByRole("button", { name: "A person has checked this plan" }).click();
+  await expect(steps.getByRole("alert")).toContainText("A plan without rooms has nothing to check.");
+});
+
+/** The same in the second workspace: bare numbers are metres there, and areas are square metres. */
+test("the UAE workspace types a plan in metres and reads it in square metres", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  const NAME = `Planned villa ${RUN}-${String(testInfo.retry)}`;
+  await signIn(page, USERS.uaeAdmin);
+  await page.waitForURL(/\/t\/test-interiors$/);
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await page.goto("/t/test-interiors/clients/new");
+  await page.getByLabel("Name", { exact: true }).fill(`${NAME} client`);
+  await page.getByLabel("Phone").fill(`050${RUN}7`);
+  await page.getByRole("button", { name: "Save client" }).click();
+  await page.getByRole("region", { name: "Projects" }).getByRole("link", { name: "Add a project" }).click();
+  await page.getByLabel("Project name").fill(`${NAME} project`);
+  await page.getByRole("button", { name: "Save project" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `${NAME} project` })).toBeVisible();
+  await page
+    .getByRole("region", { name: "Floor plans" })
+    .getByRole("link", { name: "Add a floor plan" })
+    .click();
+  await expect(page.getByText(/which is read in metres/)).toBeVisible();
+  await page.getByLabel("Name of the plan").fill("Villa");
+  await page.getByLabel("Room 1: name", { exact: true }).fill("Majlis");
+  await page.getByLabel("Room 1: kind of room", { exact: true }).selectOption({ label: "Living room" });
+  await page.getByLabel("Room 1: width", { exact: true }).fill("6");
+  await page.getByLabel("Room 1: length", { exact: true }).fill("4.5");
+  await page.getByRole("button", { name: "Save the plan" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Villa" })).toBeVisible();
+  const rooms = page.getByRole("table", { name: "The rooms of the plan with their areas" });
+  await expect(rooms.getByRole("columnheader", { name: "Area (sq.m)" })).toBeVisible();
+  await expect(rooms.getByRole("row").filter({ hasText: "Majlis" })).toContainText("27.00");
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("img", { name: /^المخطط مرسومًا بمقياس/ })).toBeVisible();
+  await expectNoA11yViolations(page, "UAE floor plan (ar)");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});

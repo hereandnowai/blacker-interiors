@@ -4,6 +4,7 @@ export * from "./geometry.js";
 export * from "./scale.js";
 export * from "./walls.js";
 export * from "./from-rooms.js";
+export * from "./room-list.js";
 export * from "./extrude.js";
 export * from "./placement.js";
 export * from "./plan.js";

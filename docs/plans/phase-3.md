@@ -125,6 +125,7 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
 | P3-Q13 | What is recorded when a client opens a deck? | The link used, when, which pages and for how long, and downloads. No name unless they are signed in to the portal. The deck's page says so in one line. |
 | P3-Q14 | The allow-list file still has a note that mentions Stable Diffusion "if Q32 keeps local models". | Left as it is: the file is the single source of truth under Rule 3 and I do not touch it without your word, even for a note. Say "reword the note" and it is done with an entry in `docs/model-changes.md`. |
 | P3-Q15 | The reference plan (213/4) is a small picture. Are these the room sizes on your drawing? Balcony 10'9" x 4'; Wash 9'9" x 3'6"; Bed room 10'0" x 12'0"; Dining 10' x 9'4.5"; Kitchen 9'0" x 9'6"; Toilet 6'0" x 9'0"; Bed room 10'0" x 15'0"; Bal 9'9" x 3'3"; passage 13'4.5" x 4'0"; OTS 5'0" x 7'3"; Toilet 5'1.5" x 8'; Living 11'6" x 14'4.5"; entrance 11'3" x 4'7.5"; Toilet 9'0" x 5'0"; Bed room 14'0" x 10'0". | These are used as the test plan. The first toilet's width may be 5'0" instead of 6'0" (hard to read), and the passage and the entrance have a size but no name on the drawing. A sharper copy of the drawing settles it; nothing a client sees depends on these figures. |
+| P3-Q16 | Who may add and change a floor plan, and who says it was checked? | Everyone who sees a project sees its plans. Sales, the designer, the estimator, the project manager and the owner add and change them. The designer, the estimator, the project manager and the owner say "a person has checked this plan"; only a checked plan will feed an estimate or a deck. Changing a checked plan makes it a draft again. A bare number in the room list is read in the workspace's own unit (feet for Blacker, metres for the UAE workspace). |
 
 ## 6. What I need from you during the phase
 
@@ -180,3 +181,17 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   (too wide, outside the room, over another module, in front of a door or against a window, no free floor in
   front). 52 tests, coverage above 96%. The reference plan is a fixture as a room list (P3-Q15): its rooms add up
   to 1,145.16 sq.ft. No new dependency (the generator is our own; ADR-0005 addendum). Nothing on screen yet.
+- 2026-10-10, S3 part 1, a floor plan on a project (done in code): a project's page has a **Floor plans** card.
+  **Add a floor plan**: a name and the rooms, line by line, each with what kind of room it is and its two sizes
+  written as the drawing states them (10'0", 9'4.5", 3.2 m, 2900 mm, or a bare number in the workspace's own
+  unit). What cannot be read is named line by line and nothing is kept until it is put right. The plan's page
+  lists the rooms with the size as stated and the area that comes to (exact, in sq.ft or sq.m as the workspace
+  has it), adds them up, and draws the plan to scale from its own measurements. A plan typed as a list does not
+  know how the rooms lie, so they are set side by side. **A person has checked this plan** marks it as checked
+  (P3-Q16); typing the list again makes it a draft again. A list left empty starts a blank plan, for the editor
+  (S4). The plan is kept as one document in the schema's shape, checked on every write, with its rooms also as
+  rows (migration `0054_floor_plans.sql`, tables `floor_plans` and `floor_plan_rooms`); the API also takes a
+  whole plan back (`PUT /floor-plans/:id`), which is what the editor will save. New permissions `plans.read`,
+  `plans.write`, `plans.verify`. No new dependency, no AI. Not in this part: uploading a PDF, a picture or a
+  DXF (part 2, with the worker and two libraries); openings as rows (they stay in the document: nothing asks for
+  them as rows) and a separate `assets` table (uploads will use the attachments that exist).

@@ -82,6 +82,25 @@ describe("permission catalogue", () => {
     expect(ROLE_KEYS.filter((r) => has(r, "projects.delete"))).toEqual(["owner_admin", "project_manager"]);
   });
 
+  it("shows floor plans to everyone who sees projects; fewer change them, and fewer still verify them (P3-Q16)", () => {
+    for (const role of ROLE_KEYS) {
+      const has = (permission: string): boolean =>
+        (DEFAULT_ROLE_PERMISSIONS[role] as readonly string[]).includes(permission);
+      expect(has("plans.read"), role).toBe(has("projects.read"));
+    }
+    const holders = (permission: string): string[] =>
+      ROLE_KEYS.filter((role) => (DEFAULT_ROLE_PERMISSIONS[role] as readonly string[]).includes(permission));
+    expect(holders("plans.write")).toEqual([
+      "owner_admin",
+      "sales_manager",
+      "sales_executive",
+      "designer",
+      "estimator",
+      "project_manager",
+    ]);
+    expect(holders("plans.verify")).toEqual(["owner_admin", "designer", "estimator", "project_manager"]);
+  });
+
   it("applies the record-level rule for leads (P1-Q6)", () => {
     const has = (role: (typeof ROLE_KEYS)[number], p: string): boolean =>
       (DEFAULT_ROLE_PERMISSIONS[role] as readonly string[]).includes(p);

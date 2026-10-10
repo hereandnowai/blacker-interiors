@@ -2,6 +2,11 @@ import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations, signIn, USERS } from "./helpers";
 
 const RUN = String(Date.now()).slice(-6);
+/** A real picture, one pixel across: enough for the browser to read it and for the server to know it. */
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 /**
  * Floor plans (Phase 3 S3). A plan is typed as a list of rooms with the sizes the drawing states; what cannot be
@@ -181,6 +186,21 @@ test("the owner draws a blank plan in the editor, from the keyboard and with the
   await page.getByLabel("Name of the plan").fill("Traced flat");
   await page.getByRole("button", { name: "Save the plan" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Traced flat" })).toBeVisible();
+
+  // The drawing as it was received goes under the plan, to trace over.
+  const picture = page.getByRole("region", { name: "The drawing to trace over" });
+  await picture.getByLabel("Picture of the drawing").setInputFiles({
+    name: "Plan.png",
+    mimeType: "image/png",
+    buffer: PNG,
+  });
+  await picture.getByRole("button", { name: "Add the picture" }).click();
+  await expect(page.getByText("The plan is saved.")).toBeVisible();
+  await expect(page.getByText("From a picture", { exact: true })).toBeVisible();
+  const shown = picture.getByRole("img", { name: "The drawing: Plan.png" });
+  await expect(shown).toBeVisible();
+  // The picture really comes back from the store.
+  await expect.poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
   await page
     .getByRole("region", { name: "What next" })
     .getByRole("link", { name: "Open the editor" })
@@ -190,6 +210,7 @@ test("the owner draws a blank plan in the editor, from the keyboard and with the
   const canvas = page.getByTestId("plan-canvas");
   await expect(canvas.locator("canvas").first()).toBeVisible();
   await expect(canvas).toHaveAttribute("data-rooms", "0");
+  await expect(canvas).toHaveAttribute("data-picture", "shown");
   const total = page.getByRole("region", { name: "Rooms" }).getByRole("status");
   await expect(total).toHaveText("No rooms: 0.00 sq.ft");
 
@@ -232,6 +253,17 @@ test("the owner draws a blank plan in the editor, from the keyboard and with the
   await doorWidth.press("Enter");
   await expect(doorWidth).toHaveValue(`3'0"`);
 
+  // The scale from one known length: the hall's top side is said to be 24 feet, and everything doubles.
+  const scale = page.getByRole("region", { name: "The scale" });
+  await expect(scale.getByRole("status")).toHaveText(/^The scale is not set yet/);
+  await scale.getByLabel("is really this long").fill(`24'`);
+  await scale.getByRole("button", { name: "Set the scale" }).click();
+  await expect(scale.getByRole("status")).toHaveText("The scale is set from a length that is known.");
+  await expect(width).toHaveValue(`24'0"`);
+  await expect(total).toHaveText("1 room: 480.00 sq.ft");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(total).toHaveText("1 room: 120.00 sq.ft");
+
   // With the mouse: a second room is drawn in the empty part of the canvas, to the right of the first.
   await page.getByRole("button", { name: "Show all of it" }).click();
   await page.getByRole("button", { name: "Smaller" }).click();
@@ -254,7 +286,7 @@ test("the owner draws a blank plan in the editor, from the keyboard and with the
   await page.getByRole("button", { name: "Save the drawing" }).click();
   await page.waitForURL(/\/plans\/[0-9a-f-]{36}\?saved=1$/);
   await expect(page.getByText("The plan is saved.")).toBeVisible();
-  await expect(page.getByText("Drawn", { exact: true })).toBeVisible();
+  await expect(page.getByText("From a picture", { exact: true })).toBeVisible();
   const rooms = page.getByRole("table", { name: "The rooms of the plan with their areas" });
   await expect(rooms.getByRole("row").filter({ hasText: "Hall" })).toContainText("120.00");
   await expect(rooms.getByRole("row").filter({ hasText: "Hall" })).toContainText("Not stated");

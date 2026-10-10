@@ -1,5 +1,5 @@
 import { INTL_TAG, type Locale } from "@designos/i18n";
-import { Badge, buttonClass, Card, focusRing, PageHeader, Table, Td, Th } from "@designos/ui";
+import { Badge, buttonClass, Card, focusRing, inputClass, PageHeader, Table, Td, Th } from "@designos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { forbidden } from "next/navigation";
@@ -8,7 +8,7 @@ import { ActionForm } from "@/components/action-form";
 import { PlanDrawing } from "@/components/plan-drawing";
 import { PlanRoomsForm } from "@/components/plan-rooms-form";
 import { apiFetch, getMe } from "@/lib/api";
-import { planStep } from "@/lib/floor-plan-actions";
+import { addPlanPicture, planStep } from "@/lib/floor-plan-actions";
 import { PLAN_STATUS_TONE, PLAN_STEP_ERRORS, rowsOf, type PlanView } from "@/lib/floor-plans";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -128,6 +128,56 @@ export default async function PlanPage({
             {plan.sourceKind === "form" ? (
               <p className="mt-3 max-w-3xl text-ink-soft">{t("drawing.listNote")}</p>
             ) : null}
+          </Card>
+        ) : null}
+
+        {plan.picture || can("picture") ? (
+          <Card aria-labelledby="plan-picture" className="flex flex-col gap-3">
+            <h2 id="plan-picture" className="text-lg font-bold text-ink">
+              {t("picture.title")}
+            </h2>
+            {plan.picture ? (
+              <>
+                <img
+                  src={`${page}/picture?v=${encodeURIComponent(plan.picture.id)}`}
+                  alt={t("picture.alt", { name: plan.picture.fileName })}
+                  className="max-h-96 w-auto max-w-full rounded-lg border border-line"
+                />
+                <p className="max-w-3xl text-ink-soft">{t("picture.traceNote")}</p>
+                {can("picture") ? (
+                  <ActionForm action={planStep} messages={messages}>
+                    {hidden}
+                    <input type="hidden" name="step" value="unpicture" />
+                    <button type="submit" className={buttonClass("ghost")}>
+                      {t("picture.remove")}
+                    </button>
+                  </ActionForm>
+                ) : null}
+              </>
+            ) : (
+              <ActionForm action={addPlanPicture} messages={messages} className="flex flex-col gap-3">
+                {hidden}
+                <p className="max-w-3xl text-ink-soft">{t("picture.intro")}</p>
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="plan-picture-file" className="text-sm font-semibold text-ink">
+                      {t("picture.choose")}
+                    </label>
+                    <input
+                      id="plan-picture-file"
+                      name="picture"
+                      type="file"
+                      required
+                      accept="image/jpeg,image/png"
+                      className={`${inputClass} py-2`}
+                    />
+                  </div>
+                  <button type="submit" className={buttonClass("secondary")}>
+                    {t("picture.add")}
+                  </button>
+                </div>
+              </ActionForm>
+            )}
           </Card>
         ) : null}
 

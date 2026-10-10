@@ -5,6 +5,7 @@ import {
   addRoom,
   areaIn,
   boxOf,
+  calibratePlan,
   changeOpening,
   changeRoom,
   FloorPlanError,
@@ -118,6 +119,7 @@ export function PlanEditor({
   planId,
   name,
   data,
+  pictureUrl,
   lengthUnit,
   areaUnit,
 }: {
@@ -127,6 +129,8 @@ export function PlanEditor({
   name: string;
   /** The plan's document as the API gave it. */
   data: unknown;
+  /** The drawing the plan is traced over, served by this site; null without one. */
+  pictureUrl: string | null;
   lengthUnit: LengthUnitCode;
   areaUnit: "sqft" | "sqm";
 }) {
@@ -146,6 +150,9 @@ export function PlanEditor({
   const [selected, setSelected] = useState<string | null>(null);
   const [tool, setTool] = useState<"select" | "room">("select");
   const [lost, setLost] = useState(0);
+  const [scaleSide, setScaleSide] = useState("");
+  const [scaleText, setScaleText] = useState("");
+  const [scaleBad, setScaleBad] = useState(false);
   const [state, dispatch, pending] = useActionState<PlanFormState, FormData>(savePlanDrawing, {});
   const submit = useFormSubmit(dispatch);
 
@@ -293,6 +300,7 @@ export function PlanEditor({
           selected={selected}
           tool={tool}
           areas={areas}
+          pictureUrl={pictureUrl}
           labels={{ canvas: t("canvas"), zoomIn: t("zoomIn"), zoomOut: t("zoomOut"), fit: t("fit") }}
           onSelect={setSelected}
           onMove={(id, dx, dy) => {
@@ -567,6 +575,79 @@ export function PlanEditor({
           </>
         )}
       </section>
+
+      {level.rooms.length > 0 ? (
+        <section aria-labelledby="editor-scale" className="flex flex-col gap-3">
+          <h2 id="editor-scale" className="text-lg font-bold text-ink">
+            {t("scale.title")}
+          </h2>
+          <p role="status" className="max-w-3xl text-ink">
+            {t(plan.scale.status === "calibrated" ? "scale.set" : "scale.notSet")}
+          </p>
+          <p className="max-w-3xl text-sm text-ink-soft">{t("scale.hint")}</p>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="editor-scale-side" className="text-sm font-semibold text-ink">
+                {t("scale.side")}
+              </label>
+              <select
+                id="editor-scale-side"
+                value={scaleSide === "" ? (sides[0]?.wallId ?? "") : scaleSide}
+                onChange={(event) => {
+                  setScaleSide(event.target.value);
+                }}
+                className={`${inputClass} min-w-48`}
+              >
+                {sides.map((side) => (
+                  <option key={side.wallId} value={side.wallId}>
+                    {side.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="editor-scale-length" className="text-sm font-semibold text-ink">
+                {t("scale.real")}
+              </label>
+              <input
+                id="editor-scale-length"
+                value={scaleText}
+                onChange={(event) => {
+                  setScaleText(event.target.value);
+                  setScaleBad(false);
+                }}
+                maxLength={40}
+                autoComplete="off"
+                dir="ltr"
+                aria-invalid={scaleBad || undefined}
+                className={`${inputClass} w-32`}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                // The side's two corners, as the room's outline has them, and the length it really has.
+                const wallId = scaleSide === "" ? (sides[0]?.wallId ?? "") : scaleSide;
+                const room = level.rooms.find((r) => wallId.startsWith(`${r.id}.`));
+                const outline = room ? normalise(room.polygon) : [];
+                const side = Number(wallId.slice(wallId.lastIndexOf(".") + 1));
+                const a = outline[side];
+                const b = outline[(side + 1) % Math.max(1, outline.length)];
+                const real = parseLength(scaleText, lengthUnit);
+                if (!a || !b || real === null || real < 100_000) {
+                  setScaleBad(true);
+                  return;
+                }
+                apply((p) => calibratePlan(p, a, b, real));
+                setScaleText("");
+              }}
+              className={buttonClass("secondary")}
+            >
+              {t("scale.apply")}
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       <form action={dispatch} onSubmit={submit} aria-busy={pending} className="flex flex-col gap-3">
         <input type="hidden" name="slug" value={slug} />

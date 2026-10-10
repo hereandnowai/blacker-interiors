@@ -1,7 +1,7 @@
 /** Floor plans as the API gives them (PRD M3; Phase 3 S3). Areas are text, exact, in the workspace's own unit. */
 export type PlanStatus = "draft" | "ai_unverified" | "verified";
 export type PlanSource = "image" | "pdf" | "dxf" | "manual" | "form";
-export type PlanAction = "edit" | "edit_rooms" | "verify" | "unverify" | "delete";
+export type PlanAction = "edit" | "edit_rooms" | "picture" | "verify" | "unverify" | "delete";
 export type LengthUnitCode = "mm" | "cm" | "m" | "in" | "ft";
 
 export interface PlanSummary {
@@ -31,6 +31,8 @@ export interface PlanView extends PlanSummary, PlanSetting {
   verifiedBy: string | null;
   verifiedAt: string | null;
   rooms: { key: string; name: string; type: string; area: string; stated: string | null }[];
+  /** The picture the plan is traced over, if one was added. */
+  picture: { id: string; fileName: string } | null;
   /** The plan's document, in the shape of `@designos/floorplan`. */
   data: unknown;
   actions: PlanAction[];
@@ -65,7 +67,16 @@ export const PLAN_ROWS_STEP = 4;
 export const PLAN_ROWS_MAX = 60;
 
 /** The errors a plan's small forms (verify, remove) can come back with. */
-export const PLAN_STEP_ERRORS = ["generic", "plan_empty"] as const;
+export const PLAN_STEP_ERRORS = [
+  "generic",
+  "plan_empty",
+  "file",
+  "file_kind",
+  "too_large",
+  "storage_unavailable",
+] as const;
+/** The largest picture that is taken, as the API has it. */
+export const PLAN_PICTURE_MAX_BYTES = 10_000_000;
 
 /**
  * The room list of a plan that was typed, as it was typed: "10'0\" x 12'0\"" is the two lengths with " x "

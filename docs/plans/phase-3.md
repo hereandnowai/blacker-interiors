@@ -214,3 +214,12 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   so small that an opening no longer fits, it is taken away and the page says so (undo brings it back). The
   canvas and the plan's drawing show openings as gaps in their walls. Still to come in S4: a picture under the
   plan to trace over, and the scale from a known length.
+- 2026-10-10, S4 part 2b, the picture and the scale (done in code): on a plan's page, **The drawing to trace
+  over**: add the drawing as you received it (a JPEG or a PNG, up to 10 MB; one to a plan, a new one takes the
+  place of the old, and removing the plan removes it). It is kept in your own object store like every other
+  attached file, and lies under the plan in the editor, with the rooms see-through over it. **The scale**: pick
+  a side of a room whose real length the drawing states and type that length; the whole plan and the picture
+  under it grow or shrink to fit (`calibratePlan`), and undo takes it back. Until then a traced plan stands at a
+  provisional scale of a centimetre to the pixel. Migration `0055_floor_plan_picture.sql` (the attachment kind).
+  **S4 is complete** except pointing out the two ends of a known length on the canvas itself (today the known
+  length is a side of a room). Not yet: a PDF or a DXF as the source (S3 part 2).

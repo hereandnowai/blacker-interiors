@@ -3813,7 +3813,11 @@
         "too_small": "is less than 10 cm",
         "too_large": "is more than 100 m",
         "other": "cannot be read"
-      }
+      },
+      "file": "Choose a picture first.",
+      "file_kind": "That file is not a picture. Choose a JPEG or a PNG.",
+      "too_large": "The picture is too large. A picture is at most 10 MB.",
+      "storage_unavailable": "The picture cannot be kept right now. Please try again in a moment."
     },
     "rooms": {
       "title": "Rooms",
@@ -3846,6 +3850,15 @@
       "removeYes": "Yes, remove the plan",
       "edit": "Open the editor",
       "editIntro": "Draw rooms, move them and set their sizes on a drawing."
+    },
+    "picture": {
+      "title": "The drawing to trace over",
+      "intro": "Add the drawing as you received it, as a picture (JPEG or PNG, up to 10 MB). It lies under the plan in the editor, to draw the rooms over it.",
+      "choose": "Picture of the drawing",
+      "add": "Add the picture",
+      "remove": "Remove the picture",
+      "alt": "The drawing: {name}",
+      "traceNote": "Open the editor to draw the rooms over it. Then set the scale from one length you know, and every size follows."
     }
   },
   "planEditor": {
@@ -3933,6 +3946,15 @@
       "addWindow": "Add a window",
       "count": "{count, plural, =0 {No doors or windows} one {# door or window} other {# doors and windows}}",
       "lost": "{count, plural, one {One no longer fitted in its wall and was taken away.} other {# no longer fitted in their walls and were taken away.}} Undo brings it back."
+    },
+    "scale": {
+      "title": "The scale",
+      "notSet": "The scale is not set yet: every size is a guess until one length you know is given.",
+      "set": "The scale is set from a length that is known.",
+      "hint": "Pick a side of a room whose real length the drawing states, and type that length. The whole plan, and the picture under it, are made larger or smaller to fit.",
+      "side": "This side",
+      "real": "is really this long",
+      "apply": "Set the scale"
     }
   }
 }

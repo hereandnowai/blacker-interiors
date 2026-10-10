@@ -4,7 +4,7 @@ import { pointAlong, type FloorPlan, type Pt } from "@designos/floorplan";
 import { buttonClass } from "@designos/ui";
 import type Konva from "konva";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Circle, Layer, Line, Rect, Stage, Text } from "react-konva";
+import { Circle, Image as Picture, Layer, Line, Rect, Stage, Text } from "react-konva";
 
 const HEIGHT = 480;
 /** What is drawn or dragged lands on a centimetre. */
@@ -20,9 +20,16 @@ interface View {
   y: number;
 }
 
-function fit(plan: FloorPlan, width: number): View {
+function fit(plan: FloorPlan, width: number, picture: { width: number; height: number } | null): View {
   const level = plan.levels[0];
   const points = [
+    // The picture under the plan is part of what is shown.
+    ...(picture
+      ? [
+          { x: 0, y: 0 },
+          { x: picture.width, y: picture.height },
+        ]
+      : []),
     ...(level?.rooms.flatMap((room) => room.polygon) ?? []),
     ...(level?.walls.flatMap((wall) => [wall.start, wall.end]) ?? []),
   ];
@@ -57,6 +64,7 @@ export default function PlanCanvas({
   selected,
   tool,
   areas,
+  pictureUrl,
   labels,
   onSelect,
   onMove,
@@ -68,6 +76,8 @@ export default function PlanCanvas({
   tool: "select" | "room";
   /** Each room's area as it is shown, by the room's id. */
   areas: Record<string, string>;
+  /** The drawing the plan is traced over, served by this site; none for a plan without a picture. */
+  pictureUrl: string | null;
   labels: { canvas: string; zoomIn: string; zoomOut: string; fit: string };
   onSelect: (id: string | null) => void;
   onMove: (id: string, dx: number, dy: number) => void;
@@ -78,6 +88,7 @@ export default function PlanCanvas({
   const [width, setWidth] = useState(0);
   const [view, setView] = useState<View | null>(null);
   const [drawing, setDrawing] = useState<{ from: Pt; to: Pt } | null>(null);
+  const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [colours, setColours] = useState({
     room: "#efebe3",
     wall: "#3f4641",
@@ -107,10 +118,35 @@ export default function PlanCanvas({
       watcher.disconnect();
     };
   }, []);
+  // The picture is as large in the flat as its pixels are at the plan's scale.
+  const perPixel = plan.scale.umPerPixel ?? 0;
+  const picture =
+    image && perPixel > 0
+      ? { width: image.naturalWidth * perPixel, height: image.naturalHeight * perPixel }
+      : null;
+  const pictureWidth = picture?.width ?? 0;
+  const pictureHeight = picture?.height ?? 0;
+  useEffect(() => {
+    if (!pictureUrl) {
+      setImage(null);
+      return;
+    }
+    const loading = new window.Image();
+    loading.onload = () => {
+      setImage(loading);
+      // With the picture there, everything is put in view again.
+      setView(null);
+    };
+    loading.src = pictureUrl;
+    return () => {
+      loading.onload = null;
+    };
+  }, [pictureUrl]);
   // The first time the canvas has a width, the whole plan is put in view.
   useEffect(() => {
-    if (width > 0 && view === null) setView(fit(plan, width));
-  }, [width, view, plan]);
+    if (width > 0 && view === null)
+      setView(fit(plan, width, pictureWidth > 0 ? { width: pictureWidth, height: pictureHeight } : null));
+  }, [width, view, plan, pictureWidth, pictureHeight]);
 
   const at = useCallback(
     (stage: Konva.Stage | null): Pt | null => {
@@ -182,7 +218,7 @@ export default function PlanCanvas({
         <button
           type="button"
           onClick={() => {
-            setView(fit(plan, width));
+            setView(fit(plan, width, picture));
           }}
           className={buttonClass("ghost")}
         >
@@ -196,6 +232,7 @@ export default function PlanCanvas({
         data-testid="plan-canvas"
         data-rooms={level?.rooms.length ?? 0}
         data-openings={level?.openings.length ?? 0}
+        data-picture={picture ? "shown" : "none"}
         className={`overflow-hidden rounded-xl border border-line bg-surface ${tool === "room" ? "cursor-crosshair" : ""}`}
         style={{ height: HEIGHT, touchAction: "none" }}
       >
@@ -219,12 +256,24 @@ export default function PlanCanvas({
             onTouchEnd={end}
           >
             <Layer scaleX={view.scale} scaleY={view.scale} x={-view.x * view.scale} y={-view.y * view.scale}>
+              {image && picture ? (
+                <Picture
+                  image={image}
+                  x={0}
+                  y={0}
+                  width={picture.width}
+                  height={picture.height}
+                  listening={false}
+                />
+              ) : null}
               {(level?.rooms ?? []).map((room) => (
                 <Line
                   key={room.id}
                   points={room.polygon.flatMap((p) => [p.x, p.y])}
                   closed
                   fill={colours.room}
+                  // Over a picture a room is see-through, so that what is traced stays in sight.
+                  opacity={picture ? 0.55 : 1}
                   stroke={room.id === selected ? colours.accent : colours.wall}
                   strokeWidth={room.id === selected ? 3 : 1}
                   strokeScaleEnabled={false}

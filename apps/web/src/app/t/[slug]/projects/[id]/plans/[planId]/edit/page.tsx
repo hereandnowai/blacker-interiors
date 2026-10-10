@@ -38,6 +38,7 @@ export default async function PlanEditPage({
         planId={plan.id}
         name={plan.name}
         data={plan.data}
+        pictureUrl={plan.picture ? `${back}/picture?v=${encodeURIComponent(plan.picture.id)}` : null}
         lengthUnit={plan.lengthUnit}
         areaUnit={plan.areaUnit}
       />

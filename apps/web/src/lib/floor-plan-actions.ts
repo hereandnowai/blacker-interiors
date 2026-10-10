@@ -1,9 +1,16 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { forbidden, notFound, redirect } from "next/navigation";
-import { rawApi } from "@/lib/api";
-import { PLAN_ROWS_MAX, type PlanFormState, type PlanRoomProblem, type PlanRoomRow } from "@/lib/floor-plans";
+import { rawApi, rawApiUpload } from "@/lib/api";
+import {
+  PLAN_PICTURE_MAX_BYTES,
+  PLAN_ROWS_MAX,
+  type PlanFormState,
+  type PlanRoomProblem,
+  type PlanRoomRow,
+} from "@/lib/floor-plans";
 
 const SLUG = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -71,12 +78,16 @@ export async function planStep(_previous: PlanFormState, formData: FormData): Pr
   const { slug, base } = place(formData);
   const planId = read(formData, "planId");
   const step = read(formData, "step");
-  if (!UUID.test(planId) || !["verify", "unverify", "delete"].includes(step)) notFound();
+  if (!UUID.test(planId) || !["verify", "unverify", "delete", "unpicture"].includes(step)) notFound();
   const page = `${base}/plans/${planId}`;
   const result = await rawApi<unknown>(
-    step === "delete" ? `/floor-plans/${planId}` : `/floor-plans/${planId}/${step}`,
+    step === "delete"
+      ? `/floor-plans/${planId}`
+      : step === "unpicture"
+        ? `/floor-plans/${planId}/picture`
+        : `/floor-plans/${planId}/${step}`,
     slug,
-    step === "delete" ? { method: "DELETE" } : { method: "POST", body: {} },
+    step === "delete" || step === "unpicture" ? { method: "DELETE" } : { method: "POST", body: {} },
   );
   if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
   if (result.status === 403) forbidden();
@@ -112,6 +123,28 @@ export async function savePlanDrawing(_previous: PlanFormState, formData: FormDa
   });
   if (!result || result.status === 401)
     redirect(`/auth/login?returnTo=${encodeURIComponent(`${page}/edit`)}`);
+  if (result.status === 403) forbidden();
+  if (result.status === 404) notFound();
+  if (result.status !== 200) return { error: (result.body as Refusal).error?.code ?? "generic" };
+  revalidatePath(base);
+  redirect(`${page}?saved=1`);
+}
+
+/** Puts the drawing as it was received under the plan: a JPEG or a PNG, under an id made here. */
+export async function addPlanPicture(_previous: PlanFormState, formData: FormData): Promise<PlanFormState> {
+  const { slug, base } = place(formData);
+  const planId = read(formData, "planId");
+  if (!UUID.test(planId)) notFound();
+  const file = formData.get("picture");
+  if (!(file instanceof File) || file.size === 0) return { error: "file" };
+  if (file.size > PLAN_PICTURE_MAX_BYTES) return { error: "too_large" };
+  const page = `${base}/plans/${planId}`;
+  const result = await rawApiUpload<unknown>(`/floor-plans/${planId}/picture/${randomUUID()}`, slug, {
+    bytes: Buffer.from(await file.arrayBuffer()),
+    contentType: file.type === "image/png" ? "image/png" : "image/jpeg",
+    name: file.name,
+  });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
   if (result.status === 403) forbidden();
   if (result.status === 404) notFound();
   if (result.status !== 200) return { error: (result.body as Refusal).error?.code ?? "generic" };

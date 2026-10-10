@@ -24,6 +24,7 @@ import { BillingSettingsController } from "./billing/billing-settings.controller
 import { ExportsController } from "./billing/exports.controller.js";
 import { InvoicesController } from "./billing/invoices.controller.js";
 import { PaymentsController } from "./billing/payments.controller.js";
+import { ChangeOrdersController } from "./contracts/change-orders.controller.js";
 import { ContractTemplatesController } from "./contracts/contract-templates.controller.js";
 import { ContractsController } from "./contracts/contracts.controller.js";
 import { LetterheadController } from "./letterhead/letterhead.controller.js";
@@ -70,6 +71,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     QuotesController,
     LetterheadController,
     ContractsController,
+    ChangeOrdersController,
     ContractTemplatesController,
     BillingSettingsController,
     InvoicesController,

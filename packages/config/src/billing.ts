@@ -94,6 +94,48 @@ export const signContractSchema = z
 
 export const cancelContractSchema = z.object({ reason: z.string().trim().min(1).max(1000) }).strict();
 
+/**
+ * A change order (Phase 4 S8): after signing, a contract's value changes only through one. It is a draft while it
+ * is written, and `signed` once the client has agreed to it, which is when the contract's value changes.
+ */
+export const CHANGE_ORDER_STATUSES = ["draft", "signed"] as const;
+export type ChangeOrderStatus = (typeof CHANGE_ORDER_STATUSES)[number];
+/** What a line of a change order does: work that is added, or work that is taken off. */
+export const CHANGE_EFFECTS = ["add", "remove"] as const;
+export type ChangeEffect = (typeof CHANGE_EFFECTS)[number];
+export const CHANGE_ORDER_LINES_MAX = 30;
+
+/**
+ * A line as it is typed: what the work is, its amount in major units (more than nothing; before tax or with the
+ * tax inside it, as the contract's quote has its prices), and whether it is added or taken off.
+ */
+export const changeOrderLineSchema = z
+  .object({
+    description: z.string().trim().min(1).max(300),
+    amount: z
+      .string()
+      .trim()
+      .regex(/^\d{1,13}(\.\d{1,3})?$/),
+    effect: z.enum(CHANGE_EFFECTS),
+  })
+  .strict();
+export type ChangeOrderLine = z.infer<typeof changeOrderLineSchema>;
+export const changeOrderLinesSchema = z.array(changeOrderLineSchema).min(1).max(CHANGE_ORDER_LINES_MAX);
+
+/** A change order as it is written: what it is about, and its lines. */
+export const changeOrderSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    lines: changeOrderLinesSchema,
+  })
+  .strict();
+
+/** Who agreed to the change order for the client and on which day, as staff record it. */
+export const signChangeOrderSchema = signContractSchema;
+
+/** A change order's number as it is shown: counted per contract. */
+export const formatChangeOrderNumber = (seq: number): string => `CO-${String(seq)}`;
+
 /** The documents that are numbered in a series of their own, with the prefix each starts with (P4-Q2). */
 export const BILLING_DOCUMENTS = ["tax_invoice", "proforma", "receipt", "credit_note"] as const;
 export type BillingDocument = (typeof BILLING_DOCUMENTS)[number];
@@ -274,7 +316,8 @@ export function billingSettingsFrom(value: unknown): BillingSettings {
 
 /** Which milestone of a contract an invoice is raised for (counted from zero), and which kind of invoice. */
 export const createInvoiceSchema = z
-  .object({ milestone: z.number().int().min(0).max(11), kind: z.enum(INVOICE_KINDS) })
+  // Beyond the schedule's lines there may be lines for what change orders left over.
+  .object({ milestone: z.number().int().min(0).max(99), kind: z.enum(INVOICE_KINDS) })
   .strict();
 
 /**

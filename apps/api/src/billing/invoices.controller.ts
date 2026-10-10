@@ -53,6 +53,7 @@ import {
   getDocument,
   getQuoteVersion,
   issueInvoice,
+  lockContract,
   requestDocument,
   type ContractRow,
   type DocumentRow,
@@ -78,6 +79,7 @@ import { JOB_QUEUE, STORAGE } from "../tokens.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 import { storedAmounts, toAmounts } from "./amounts.js";
+import { contractPlan } from "./contract-plan.js";
 import { financialYearStart, readBillingSettings } from "./billing-settings.controller.js";
 
 const idParam = new ZodValidationPipe(z.uuid());
@@ -107,6 +109,23 @@ const invoiceSummary = z.object({
   dueDate: z.iso.date().nullable(),
 });
 const invoiceList = z.object({ items: z.array(invoiceSummary) });
+/**
+ * A contract's invoices with the lines it is invoiced by: each line of the payment schedule with what it is for
+ * now (its invoice with the credit notes taken off, or its share of what is left of the contract's value), and a
+ * line beyond the schedule for what is left over when the schedule has none to take it.
+ */
+const contractInvoiceList = invoiceList.extend({
+  milestones: z.array(
+    z.object({
+      index: z.number().int(),
+      label: z.string(),
+      percent: z.string().nullable(),
+      amountMinor: z.number().int(),
+      /** True while the line has no tax invoice. */
+      open: z.boolean(),
+    }),
+  ),
+});
 
 const invoiceView = invoiceSummary.extend({
   /** The workspace's time zone, for showing when things happened. */
@@ -472,13 +491,23 @@ export class InvoicesController {
 
   @RequirePermissions("invoices.read")
   @Get("contracts/:id/invoices")
-  @ApiZodResponse(200, invoiceList)
-  async ofContract(@Param("id", idParam) contractId: string): Promise<z.infer<typeof invoiceList>> {
+  @ApiZodResponse(200, contractInvoiceList)
+  async ofContract(@Param("id", idParam) contractId: string): Promise<z.infer<typeof contractInvoiceList>> {
     return this.tdb.run(async (tx) => {
-      await this.contract(tx, contractId);
+      const contract = await this.contract(tx, contractId);
       const items = await findInvoices(tx, { contractId });
       const released = await this.released(tx, items);
-      return { items: items.map((i) => toSummary(i, released)) };
+      const plan = await contractPlan(tx, contract);
+      return {
+        items: items.map((i) => toSummary(i, released)),
+        milestones: plan.lines.map((line) => ({
+          index: line.index,
+          label: line.label,
+          percent: line.percent,
+          amountMinor: Number(line.amounts.total.minor),
+          open: line.open,
+        })),
+      };
     });
   }
 
@@ -574,28 +603,41 @@ export class InvoicesController {
           message: "An invoice is raised for a contract that is signed",
         });
       }
-      const milestones =
-        contract.schedule.length > 0
-          ? contract.schedule.map((m) => ({ label: m.label, percent: m.percent }))
-          : [{ label: contract.title ?? contract.number, percent: "100" }];
-      const milestone = milestones[body.milestone];
-      if (!milestone) {
+      // One at a time with a change order being signed: the line's amount is worked out from the contract's value.
+      await lockContract(tx, contractId);
+      const plan = await contractPlan(tx, await this.contract(tx, contractId));
+      const line = plan.lines.find((l) => l.index === body.milestone);
+      if (!line) {
         throw new BadRequestException({
           code: "no_such_milestone",
           message: "The contract's payment schedule has no such line",
         });
       }
-      const shares = splitValue(
-        toAmounts(contract.value, contract.currency),
-        milestones.map((m, i) => ({ id: String(i), weight: m.percent })),
+      if (body.kind === "tax_invoice" && !line.open) {
+        throw new ConflictException({
+          code: "invoice_exists",
+          message: "This milestone already has such an invoice",
+        });
+      }
+      if (line.amounts.total.minor <= 0n) {
+        throw new ConflictException({
+          code: "nothing_to_invoice",
+          message: "Nothing is left to invoice on this line",
+        });
+      }
+      // What the contract holds back until handover, shared so that the shares add up: over the whole schedule
+      // while all is as planned, over the lines that are still to be invoiced once the value has changed.
+      const basis = plan.asPlanned
+        ? splitValue(toAmounts(contract.value, contract.currency), plan.parts).map((part) => ({
+            id: part.id,
+            total: part.total,
+          }))
+        : plan.lines
+            .filter((l) => l.open || l.index === line.index)
+            .map((l) => ({ id: String(l.index), total: l.amounts.total }));
+      const retained = retentionOn(basis, contract.retentionPercent).find(
+        (part) => part.id === String(line.index),
       );
-      const share = shares[body.milestone];
-      if (!share) throw new Error("The milestone's share was not worked out");
-      // What the contract holds back until handover, shared over the milestones so that the shares add up.
-      const retained = retentionOn(
-        shares.map((part) => ({ id: part.id, total: part.total })),
-        contract.retentionPercent,
-      ).find((part) => part.id === String(body.milestone));
       const made = await createInvoice(tx, {
         tenantId: v.tenantId,
         userId: v.userId || null,
@@ -603,9 +645,9 @@ export class InvoicesController {
         contractId,
         kind: body.kind,
         milestoneIndex: body.milestone,
-        label: milestone.label,
+        label: line.label,
         currency: contract.currency,
-        amounts: storedAmounts(share),
+        amounts: storedAmounts(line.amounts),
         retentionMinor: Number(retained?.retained.minor ?? 0n),
       });
       if (!made) {

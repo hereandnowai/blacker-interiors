@@ -95,12 +95,15 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
 | P4-Q17 | When does an invoice fall due, and what about the client's own tax number? | An invoice falls due 7 days after it is issued; the number of days is a billing setting, and the due date can be typed when an invoice is issued. A client's tax number (GSTIN, TRN) is typed when their invoice is issued and printed on it; clients have no field for it yet. |
 | P4-Q18 | Where is money recorded when it arrives for a proforma? | On the tax invoice. A proforma only asks; when the money arrives, the tax invoice of that milestone is raised and issued and the payment is recorded on it (this is the order P4-Q3 describes). **For the accountant, with P4-Q3.** |
 | P4-Q19 | Can an invoice that is already paid be credited (a refund)? | Not directly. A credit note takes back what is still open on an invoice. For money that came in and goes back, the payment is taken back first (with the reason, for example "refunded") and the invoice is then credited. Refunds as records of their own are not built. **For the accountant.** |
+| P4-Q20 | What is a change order made of? | Typed lines, each with what it is and an amount, added or taken off. It is taxed exactly like the contract's quote (same rates and place of supply; amounts before tax or with tax inside, as the quote has them). It is not built from catalogue items with measurements; for a large addition, a new quote and a contract of its own is the other way. Numbered per contract: CO-1, CO-2. |
+| P4-Q21 | What happens to the payment schedule when the contract's value changes? | Invoices that exist stay as they are. What is left of the new value is shared over the lines of the schedule that have no invoice yet, by their percentages. When every line is invoiced already, what is left becomes one more line to invoice, named after the change orders. A change that would leave the contract worth less than has been invoiced is refused until a credit note takes the difference back. The same rule now holds after a credit note in part: what it took back is again to be invoiced on the lines that are left (before, it could not be invoiced at all). **For the accountant.** |
+| P4-Q22 | Who agrees to a change order, and how? | Whoever may write contracts writes it; whoever may approve contracts records that the client agreed (who, and on which day), which is the moment the contract's value changes. There is no separate approval step inside the firm, and no e-signature (see P4-Q16); a signed paper copy is attached to the contract's signed copies. Once agreed it cannot be changed or removed: it is reversed by another change order. |
 
 ## 6. What I need from you during the phase
 
 - Blacker's GSTIN, PAN, registered address, UPI ID and bank details (Q9, Q15, P4-Q5), for real invoices. Until then
   the fields are empty and the screens say what is missing.
-- An accountant's look at P4-Q3, P4-Q7 and P4-Q11 before a real invoice goes out.
+- An accountant's look at P4-Q3, P4-Q7, P4-Q11 and P4-Q21 before a real invoice goes out.
 - DocuSeal on Node A when you want e-signature (P4-Q6).
 - Deploys, as before. Nothing since the first slice of Phase 1 is on the live site yet.
 
@@ -280,4 +283,15 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   it out from each invoice, so the card says the same as the invoices do one by one. API: `GET /contracts/:id/money`
   and `GET /projects/:id/money` (`invoices.read`). Also fixed: an amount just below nothing (less than one whole
   unit) was shown wrongly. **S7 is complete.** Next: S8, change orders and the Phase 4 exit.
+- 2026-10-10, S8 part 1, change orders (done in code): a signed contract has a section **Change orders**. A
+  change order is written as lines that add or take off, with an amount each; the page shows what it would do to
+  the contract's value, with tax, before anything changes. Recording the client's agreement changes the value
+  (migration `0038_change_orders.sql`; `changeOrderValue` and `openShares` in the engine's new `change-order.ts`;
+  `ChangeOrdersController`; `apps/api/src/billing/contract-plan.ts`). From then on the lines of the schedule that
+  are not invoiced share what is left of the new value, and the invoice table, the money card and the next
+  invoice all show the new amounts; while nothing has changed, every line is for exactly its planned amount, as
+  before (P4-Q10 holds). Decisions taken here are P4-Q20 to P4-Q22 (new). Raising an invoice and agreeing a
+  change order take the contract one at a time, so that two of them cannot both read the old value. Still to
+  come in S8: the change order as a PDF to hand to the client, then the Phase 4 exit (end-to-end run in both
+  workspaces, zero-cost audit, demo script, docs).
 

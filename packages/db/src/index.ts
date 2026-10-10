@@ -288,3 +288,12 @@ export {
   type NotificationRow,
   type QuoteDecision,
 } from "./notifications.js";
+export {
+  createChangeOrder,
+  deleteChangeOrder,
+  findChangeOrders,
+  lockContract,
+  signChangeOrder,
+  updateChangeOrder,
+  type ChangeOrderRow,
+} from "./change-orders.js";

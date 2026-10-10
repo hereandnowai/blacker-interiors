@@ -1800,7 +1800,8 @@
       "removeLabel": "Remove the file {name}",
       "removeConfirm": "The file is removed from the contract. The audit log keeps that it was attached.",
       "removeYes": "Yes, remove"
-    }
+    },
+    "scheduleChanged": "These are the amounts first agreed. Change orders have changed the value since: the invoices below show what each line is for now."
   },
   "contractPdf": {
     "docTitle": "Contract {number}",
@@ -1989,6 +1990,7 @@
       "dates": "One of the dates is not a date.",
       "buyerTaxNumber": "A tax number is 5 to 20 letters and digits.",
       "reason": "Say why the proforma is cancelled.",
+      "nothing_to_invoice": "Nothing is left to invoice on this line.",
       "generic": "That did not work. Please try again."
     },
     "list": {
@@ -2169,5 +2171,63 @@
     "ourTaxNumber": "Our tax number",
     "notes": "Note",
     "forCompany": "For {name}"
+  },
+  "changeOrders": {
+    "title": "Change orders",
+    "intro": "After signing, the contract's value changes only through a change order: work that is added and work that is taken off. Nothing changes until the client has agreed to it.",
+    "none": "No change order has been written.",
+    "addTitle": "Write a change order",
+    "add": "Save the change order",
+    "save": "Save",
+    "edit": "Change {number}",
+    "remove": "Remove",
+    "removeNamed": "Remove {number}",
+    "statuses": {
+      "draft": "Draft",
+      "signed": "Agreed"
+    },
+    "effects": {
+      "add": "Added",
+      "remove": "Taken off"
+    },
+    "fields": {
+      "title": "What it is about",
+      "lines": "Lines",
+      "linesNote": "An amount is typed the way the contract's quote has its prices; tax is worked out the same way. Leave a line empty to leave it out. For more lines, save and change it again.",
+      "what": "Line {n}: what",
+      "whatHint": "What is added or taken off",
+      "amount": "Line {n}: amount ({currency})",
+      "effect": "Line {n}: added or taken off"
+    },
+    "taxable": "Change before tax",
+    "change": "Change to the contract's value",
+    "before": "Contract value before",
+    "after": "Contract value after",
+    "beforeNow": "Contract value now",
+    "afterIfAgreed": "Contract value if agreed",
+    "agreedBy": "Agreed by {name} on {date}. Recorded by {user}.",
+    "someone": "someone",
+    "sign": {
+      "title": "Record the client's agreement to {number}",
+      "note": "From then on the contract is worth the new value, and what is still to be invoiced follows it. A signed copy can be attached to the contract's signed copies.",
+      "by": "Who agreed for the client",
+      "on": "Agreed on",
+      "submit": "Record the agreement"
+    },
+    "errors": {
+      "title": "Say what the change order is about.",
+      "line_incomplete": "A line needs both what it is and its amount.",
+      "amount": "An amount is a number, like 12500 or 12500.50.",
+      "lines_none": "A change order needs at least one line.",
+      "too_many_decimals": "An amount has more decimals than the currency has.",
+      "amount_invalid": "A line is for more than nothing.",
+      "signed_by": "Say who agreed for the client.",
+      "signed_on": "That is not a date.",
+      "signed_in_future": "The day of agreement cannot be a day to come.",
+      "over_invoiced": "More has been invoiced than the contract would then be worth. Take it back with a credit note first.",
+      "change_order_wrong_state": "This change order has moved on since the page was loaded. Look at it again.",
+      "contract_not_signed": "A change order is for a contract that is signed.",
+      "generic": "That did not work. Please try again."
+    }
   }
 }

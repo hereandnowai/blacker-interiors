@@ -18,6 +18,7 @@ import { ActionForm } from "@/components/action-form";
 import { ContractPdf } from "@/components/contract-pdf";
 import { ContractWordingEditor } from "@/components/contract-wording-editor";
 import { MoneyGlance } from "@/components/money-glance";
+import { ChangeOrders } from "@/components/change-orders";
 import { apiFetch, getMe } from "@/lib/api";
 import {
   cancelContract,
@@ -38,9 +39,11 @@ import {
   type ContractWording,
 } from "@/lib/contracts";
 import { raiseInvoice } from "@/lib/invoice-actions";
+import type { ChangeOrderList } from "@/lib/change-orders";
 import {
   INVOICE_KINDS,
   INVOICE_STATUS_TONE,
+  type ContractMilestone,
   type InvoiceSummary,
   type MoneyGlance as MoneyGlanceFigures,
 } from "@/lib/invoices";
@@ -80,25 +83,28 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
     return saveContractWording({ slug, id, content: o.content });
   };
   // A signed contract is invoiced milestone by milestone; one without a schedule is invoiced in one.
-  const invoices =
+  const billing =
     contract.status === "signed" && me.permissions.includes("invoices.read")
-      ? (
-          await apiFetch<{ items: InvoiceSummary[] }>(`/contracts/${contract.id}/invoices`, {
-            tenant: slug,
-            returnTo,
-          })
-        ).items
+      ? await apiFetch<{ items: InvoiceSummary[]; milestones: ContractMilestone[] }>(
+          `/contracts/${contract.id}/invoices`,
+          { tenant: slug, returnTo },
+        )
       : null;
+  const invoices = billing?.items ?? null;
+  // What changed the contract's value after it was signed, and what is still being agreed.
+  const changes =
+    contract.status === "signed"
+      ? await apiFetch<ChangeOrderList>(`/contracts/${contract.id}/change-orders`, { tenant: slug, returnTo })
+      : null;
+  const changed = changes?.items.some((order) => order.status === "signed") ?? false;
   const figures = invoices
     ? await apiFetch<MoneyGlanceFigures>(`/contracts/${contract.id}/money`, { tenant: slug, returnTo })
     : null;
   const raises = me.permissions.includes("invoices.write");
-  const milestones =
-    contract.schedule.length > 0
-      ? contract.schedule
-      : [{ label: contract.title ?? contract.number, percent: "100", amountMinor: contract.totalMinor }];
+  // The lines the contract is invoiced by, each with what it is for now: the API has them from the engine.
+  const milestones = billing?.milestones ?? [];
   const invoiceMessages: Record<string, string> = {};
-  for (const key of ["invoice_exists", "contract_not_signed", "generic"] as const)
+  for (const key of ["invoice_exists", "contract_not_signed", "nothing_to_invoice", "generic"] as const)
     invoiceMessages[key] = ti(`errors.${key}`);
   const unfilled = contract.documentIssues.unknown.length + contract.documentIssues.empty.length > 0;
   const money = (minor: number): string => formatMoney(minor, contract.currency, locale);
@@ -262,6 +268,7 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
               </tbody>
             </Table>
           )}
+          {changed ? <p className="mt-2 text-sm text-ink-soft">{t("scheduleChanged")}</p> : null}
         </section>
 
         <Card aria-labelledby="contract-wording" className="max-w-3xl">
@@ -415,16 +422,14 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
                 </tr>
               </thead>
               <tbody>
-                {milestones.map((m, i) => (
-                  <tr key={i}>
-                    <Td>
-                      {m.label} ({m.percent}%)
-                    </Td>
+                {milestones.map((m) => (
+                  <tr key={m.index}>
+                    <Td>{m.percent === null ? m.label : `${m.label} (${m.percent}%)`}</Td>
                     <Td>{money(m.amountMinor)}</Td>
                     {INVOICE_KINDS.map((kind) => {
                       const raised = invoices.find(
                         (x) =>
-                          x.milestone === i &&
+                          x.milestone === m.index &&
                           x.kind === kind &&
                           x.status !== "cancelled" &&
                           x.status !== "credited",
@@ -443,11 +448,11 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
                                 {ti(`statuses.${raised.status}`)}
                               </Badge>
                             </span>
-                          ) : raises ? (
+                          ) : raises && m.amountMinor > 0 ? (
                             <ActionForm action={raiseInvoice} messages={invoiceMessages}>
                               <input type="hidden" name="slug" value={slug} />
                               <input type="hidden" name="contractId" value={contract.id} />
-                              <input type="hidden" name="milestone" value={i} />
+                              <input type="hidden" name="milestone" value={m.index} />
                               <input type="hidden" name="kind" value={kind} />
                               <button
                                 type="submit"
@@ -468,6 +473,19 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
               </tbody>
             </Table>
           </section>
+        ) : null}
+
+        {changes ? (
+          <ChangeOrders
+            slug={slug}
+            contractId={contract.id}
+            currency={contract.currency}
+            timezone={contract.timezone}
+            today={today}
+            clientName={project.client.name}
+            locale={locale}
+            list={changes}
+          />
         ) : null}
 
         {contract.status === "cancelled" ? null : (

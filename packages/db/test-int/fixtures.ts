@@ -239,6 +239,21 @@ export const FIXTURES: Record<string, Builder> = {
       [t, project, quote, version, `C-${tag}`],
     );
   },
+  change_orders: async (ctx, t, tag) => {
+    const { project, quote, version } = await quoteChain(ctx, t, tag);
+    const contract = await one(
+      ctx,
+      `INSERT INTO app.contracts(tenant_id,project_id,quote_id,quote_version_id,number,currency,value,total_minor)
+       VALUES ($1,$2,$3,$4,$5,'INR','{}'::jsonb,0)`,
+      [t, project, quote, version, `CO-${tag}`],
+    );
+    return one(
+      ctx,
+      `INSERT INTO app.change_orders(tenant_id,project_id,contract_id,seq,title,lines,currency,amounts,total_minor)
+       VALUES ($1,$2,$3,1,'A swing','[]'::jsonb,'INR','{}'::jsonb,1180000)`,
+      [t, project, contract],
+    );
+  },
   credit_notes: async (ctx, t, tag) => {
     const { project, quote, version } = await quoteChain(ctx, t, tag);
     const contract = await one(

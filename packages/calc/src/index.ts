@@ -80,3 +80,10 @@ export {
   type PaymentState,
   type ValueGroup,
 } from "./invoice.js";
+export {
+  BALANCE_PART,
+  changeOrderValue,
+  openShares,
+  type ChangeLine,
+  type OpenShares,
+} from "./change-order.js";

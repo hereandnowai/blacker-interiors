@@ -29,6 +29,20 @@ export interface InvoiceSummary {
 }
 
 /**
+ * A line a contract is invoiced by (`GET /contracts/:id/invoices`): a line of its payment schedule, or a line
+ * beyond it for what change orders left over. `amountMinor` is what the line is for now.
+ */
+export interface ContractMilestone {
+  index: number;
+  label: string;
+  /** Null for a line beyond the schedule. */
+  percent: string | null;
+  amountMinor: number;
+  /** True while the line has no tax invoice. */
+  open: boolean;
+}
+
+/**
  * Where the money of a contract, or of a project's signed contracts in one currency, stands
  * (`GET /contracts/:id/money`, `GET /projects/:id/money`).
  */

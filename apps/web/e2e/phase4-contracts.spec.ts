@@ -538,6 +538,86 @@ test("the signed contract is invoiced by milestone, and the invoice is issued wi
 });
 
 /**
+ * Change orders (Phase 4 S8). After signing, the contract's value changes only through a change order. It is
+ * written as lines that add or take off, shows what it would do to the value, and counts once the client's
+ * agreement is recorded; the lines that are still to be invoiced then share what is left of the new value.
+ */
+test("a change order changes the signed contract's value, and what is still to be invoiced follows", async ({
+  page,
+}) => {
+  await signIn(page, USERS.sales);
+  await page.waitForURL(/\/t\/blacker$/);
+  await page.goto(contractUrl);
+  const changes = page.getByRole("region", { name: "Change orders" });
+  await expect(changes).toContainText("No change order has been written.");
+  await changes.getByText("Write a change order", { exact: true }).click();
+  await changes.getByLabel("What it is about").fill(`Swing ${RUN}`);
+  // A line that is half filled in is said, and what was typed is kept.
+  await changes.getByLabel("Line 1: what").fill("A swing in the balcony");
+  await changes.getByRole("button", { name: "Save the change order" }).click();
+  await expect(changes.getByRole("alert")).toContainText("A line needs both what it is and its amount.");
+  await expect(changes.getByLabel("Line 1: what")).toHaveValue("A swing in the balcony");
+  await changes.getByLabel("Line 1: amount (INR)").fill("10000");
+  await changes.getByLabel("Line 2: what").fill("The loft is left out");
+  await changes.getByLabel("Line 2: amount (INR)").fill("5000");
+  await changes.getByLabel("Line 2: added or taken off").selectOption({ label: "Taken off" });
+  await changes.getByRole("button", { name: "Save the change order" }).click();
+
+  // A draft: 10,000 added and 5,000 taken off, with the contract's tax on the difference. Nothing has changed yet.
+  const order = changes.getByRole("region", { name: `CO-1: Swing ${RUN}` });
+  await expect(order.getByText("Draft", { exact: true })).toBeVisible();
+  await expect(order).toContainText("Added: A swing in the balcony");
+  await expect(order).toContainText("Taken off: The loft is left out");
+  await expect(order).toContainText("+₹5,900");
+  const figures = order.getByRole("definition");
+  await expect(order.getByRole("term").last()).toHaveText("Contract value if agreed");
+  await expect(figures.last()).toHaveText("₹1,23,900");
+  const invoices = page.getByRole("region", { name: "Invoices" });
+  await expect(invoices).toContainText("₹35,400");
+  await expectNoA11yViolations(page, "contract with a draft change order (en)");
+
+  // The client agrees: the contract is worth more, and the two lines that are left share the rest at 30 to 10.
+  await order.getByText("Record the client's agreement to CO-1", { exact: true }).click();
+  await expect(order.getByLabel("Who agreed for the client")).toHaveValue(CLIENT);
+  await order.getByRole("button", { name: "Record the agreement" }).click();
+  await expect(order.getByText("Agreed", { exact: true })).toBeVisible();
+  await expect(order).toContainText(`Agreed by ${CLIENT} on`);
+  await expect(order.getByRole("term").last()).toHaveText("Contract value after");
+  await expect(order.getByRole("button")).toHaveCount(0);
+  await expect(invoices.getByRole("row").filter({ hasText: "Main advance (60%)" })).toContainText("₹70,800");
+  await expect(invoices).toContainText("₹39,825");
+  await expect(invoices).toContainText("₹13,275");
+  await expect(invoices).not.toContainText("₹35,400");
+  await expect(page.getByRole("region", { name: "Payment schedule" })).toContainText(
+    "These are the amounts first agreed.",
+  );
+  await expect(page.getByRole("region", { name: "Money at a glance" }).getByRole("definition")).toHaveText([
+    "₹1,23,900",
+    "₹70,800",
+    "₹53,100",
+    "₹70,800",
+    "₹0",
+  ]);
+
+  // The next invoice is for the line's new amount.
+  await invoices
+    .getByRole("row")
+    .filter({ hasText: "(10%)" })
+    .getByRole("button", { name: /^Raise a tax invoice for / })
+    .click();
+  await page.waitForURL(/\/t\/blacker\/invoices\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("region", { name: "Amounts" })).toContainText("₹13,275");
+
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await page.goto(contractUrl);
+  await expect(page.getByRole("heading", { level: 2, name: "أوامر التغيير" })).toBeVisible();
+  await expectNoA11yViolations(page, "contract with change orders (ar)");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+/**
  * Billing settings (Phase 4 S5). The owner says how the firm is paid and what its tax number is; the page lists
  * what an invoice would still lack. The settings are put back as they were at the end.
  */

@@ -211,6 +211,17 @@ export const FIXTURES: Record<string, Builder> = {
       [t, list, item],
     );
   },
+  quotes: async (ctx, t, tag) => (await quoteChain(ctx, t, tag)).quote,
+  quote_versions: async (ctx, t, tag) => (await quoteChain(ctx, t, tag)).version,
+  quote_sections: async (ctx, t, tag) => (await quoteChain(ctx, t, tag)).section,
+  quote_lines: async (ctx, t, tag) => {
+    const { section } = await quoteChain(ctx, t, tag);
+    return one(
+      ctx,
+      "INSERT INTO app.quote_lines(tenant_id,section_id,position,description,kind,amount_minor) VALUES ($1,$2,0,$3,'lump_sum',100)",
+      [t, section, `Line ${tag}`],
+    );
+  },
   audit_events: (ctx, t, tag) =>
     one(
       ctx,
@@ -218,5 +229,35 @@ export const FIXTURES: Record<string, Builder> = {
       [t, tag],
     ),
 };
+
+/** A client, a project, a quote, its first version and a section: what any row of a quote hangs from. */
+async function quoteChain(
+  ctx: Ctx,
+  t: string,
+  tag: string,
+): Promise<{ quote: string; version: string; section: string }> {
+  const client = await one(ctx, "INSERT INTO app.clients(tenant_id,name) VALUES ($1,$2)", [t, `QC ${tag}`]);
+  const project = await one(ctx, "INSERT INTO app.projects(tenant_id,name,client_id) VALUES ($1,$2,$3)", [
+    t,
+    `Quoted ${tag}`,
+    client,
+  ]);
+  const quote = await one(ctx, "INSERT INTO app.quotes(tenant_id,project_id,number) VALUES ($1,$2,$3)", [
+    t,
+    project,
+    `Q-${tag}`,
+  ]);
+  const version = await one(
+    ctx,
+    "INSERT INTO app.quote_versions(tenant_id,quote_id,version_no,currency,length_unit,area_unit) VALUES ($1,$2,1,'INR','ft','sqft')",
+    [t, quote],
+  );
+  const section = await one(
+    ctx,
+    "INSERT INTO app.quote_sections(tenant_id,version_id,position,title) VALUES ($1,$2,0,$3)",
+    [t, version, `Section ${tag}`],
+  );
+  return { quote, version, section };
+}
 
 export const newTag = (): string => randomUUID().slice(0, 8);

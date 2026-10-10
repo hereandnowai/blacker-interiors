@@ -106,6 +106,26 @@ export {
   type UpdateCatalogItem,
   type UpdatePriceList,
 } from "./catalogue.js";
+export {
+  createQuoteSchema,
+  EDITABLE_QUOTE_STATUSES,
+  formatQuoteNumber,
+  QUOTE_LIMITS,
+  QUOTE_LINE_KINDS,
+  QUOTE_ROUNDINGS,
+  QUOTE_STATUSES,
+  quoteContentSchema,
+  quoteDiscountSchema,
+  quoteLineSchema,
+  quoteSectionSchema,
+  type QuoteContent,
+  type QuoteDiscount,
+  type QuoteLineContent,
+  type QuoteLineKind,
+  type QuoteRounding,
+  type QuoteSectionContent,
+  type QuoteStatus,
+} from "./quotes.js";
 export { isTimeZone, utcToZonedInput, wallClockAsUtc, zonedToUtc } from "./zoned-time.js";
 export {
   addWorkingMinutes,

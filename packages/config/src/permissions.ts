@@ -39,6 +39,12 @@ export const PERMISSIONS = [
   // and is the only way to see what an item costs the firm.
   "catalog.read",
   "catalog.manage",
+  // Quotes (Phase 2). A quote is reached through its project, so these apply to the projects a user can see.
+  // `quotes.approve` lets a person approve a quote and give a discount above the ordinary limit.
+  "quotes.read",
+  "quotes.write",
+  "quotes.approve",
+  "quotes.delete",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -84,6 +90,10 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "projects.read_all",
     "projects.write",
     "catalog.read",
+    "quotes.read",
+    "quotes.write",
+    "quotes.approve",
+    "quotes.delete",
   ],
   // A sales executive turns their own won lead into a project, and stays on it.
   sales_executive: [
@@ -96,11 +106,13 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "projects.read",
     "projects.write",
     "catalog.read",
+    "quotes.read",
+    "quotes.write",
   ],
   // The roles below reach a project when they are put on its team (P1-Q6).
-  designer: [...read, "ai.use", "projects.read", "catalog.read"],
-  // The estimator keeps the catalogue and its prices.
-  estimator: [...read, "projects.read", "catalog.read", "catalog.manage"],
+  designer: [...read, "ai.use", "projects.read", "catalog.read", "quotes.read"],
+  // The estimator keeps the catalogue and its prices, and writes quotes for the projects they are on.
+  estimator: [...read, "projects.read", "catalog.read", "catalog.manage", "quotes.read", "quotes.write"],
   // A project manager runs every project and needs to know who the client is, but does not edit client records.
   project_manager: [
     ...read,
@@ -112,6 +124,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "projects.write",
     "projects.delete",
     "catalog.read",
+    "quotes.read",
   ],
   site_supervisor: [...read, "projects.read"],
   procurement: [...read, "projects.read", "catalog.read"],
@@ -124,6 +137,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "projects.read",
     "projects.read_all",
     "catalog.read",
+    "quotes.read",
   ],
 };
 

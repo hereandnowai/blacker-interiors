@@ -182,6 +182,32 @@ describe("line kinds", () => {
     expect(one({ kind: "formula", formula: "100 / 3" }, { currency: "KWD" }).amount).toBe("33.333");
   });
 
+  it("measurements stored in millimetres give the same areas, and formulas still read in feet", () => {
+    // 26 ft and 2.75 ft as the database holds them.
+    const stored = { lengthUnit: "mm", areaUnit: "sqft" } as const;
+    expect(one({ width: "7924.800", height: "838.200", rate: "950" }, stored)).toMatchObject({
+      quantity: "71.5",
+      amount: "67925.00",
+    });
+    expect(one({ kind: "running_length", width: "3810.000", rate: "320" }, stored).quantity).toBe("12.5");
+    const formula = {
+      kind: "formula",
+      width: "3048.000",
+      height: "2133.600",
+      depth: "609.600",
+      rate: "1500",
+    } as const;
+    // W = 10 ft, H = 7 ft, D = 2 ft
+    expect(
+      one({ ...formula, formula: "(W*H + 2*H*D) * rate" }, { ...stored, formulaLengthUnit: "ft" }).amount,
+    ).toBe("147000.00");
+    // Without it, W, H and D are what is stored: millimetres.
+    expect(one({ ...formula, formula: "W + H + D" }, stored).amount).toBe("5791.20");
+    expect(one({ ...formula, formula: "W + H + D" }, { ...stored, formulaLengthUnit: "m" }).amount).toBe(
+      "5.79",
+    );
+  });
+
   it("rounds each amount to the currency's own minor unit", () => {
     expect(one({ width: "1", height: "1", rate: "0.005" }).amount).toBe("0.01");
     expect(one({ kind: "count", quantity: "3", rate: "33.335" }).amount).toBe("100.02"); // the rate is 33.34
@@ -410,6 +436,7 @@ describe("discounts", () => {
     fails({ discount: { kind: "percent", value: "-1" } }, "invalid_discount", "quote");
     fails({ discount: { kind: "amount", value: "five" } }, "invalid_discount", "quote");
     fails({ discount: { kind: "amount", value: "950.01" } }, "discount_too_large", "quote");
+    fails({ schedule: [{ id: "a", percent: "90" }] }, "invalid_schedule", "quote");
     const section = (
       discount: QuoteInput["discount"],
       lineDiscount?: QuoteInput["discount"],

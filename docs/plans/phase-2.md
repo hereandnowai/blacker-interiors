@@ -167,3 +167,28 @@ addendum to ADR-0004); Playwright's Chromium
     currency.
 - Known and left for later: on a phone the bottom bar now has up to seven entries for an owner; it will get a "More"
   entry when the next section is added.
+- 2026-10-10: S4 is green: CI and the end-to-end run pass at `118ee4a`.
+- 2026-10-10, S5 quotes data and API (done in code): migration `0022_quotes.sql` (`quotes`, `quote_versions`,
+  `quote_sections`, `quote_lines`), `packages/config/src/quotes.ts` (the shape of a quote's content),
+  `packages/db/src/quotes.ts`, `apps/api/src/quotes/quote-model.ts` (pure mapping between what is typed, what is
+  stored and the engine) and `QuotesController` (`GET` and `POST /projects/:id/quotes`, `GET`, `PUT` and `DELETE
+  /quotes/:id`); permissions `quotes.read`, `quotes.write`, `quotes.approve`, `quotes.delete`.
+- Decisions taken in S5:
+  - A quote is saved as a whole document, and every response carries every figure worked out by the engine from
+    what is stored. The API never adds, multiplies or rounds money itself.
+  - Measurements are typed in the workspace's unit with up to three decimals and stored in millimetres; the engine
+    computes from exactly what is stored. Rates and amounts are typed in major units and stored in minor units;
+    more decimals than the currency has are refused rather than rounded.
+  - A quote is reached through its project: whoever may see the project and has `quotes.read` sees its quotes.
+    Sales and the estimator write; the owner and the sales manager approve and delete.
+  - A new quote takes the workspace's currency, units and tax profile, today's date on the workspace's clock,
+    15 days of validity (P2-Q7) and, in India, rounding to the rupee (P2-Q2). Its number is `Q-<year>-<number>`
+    (P2-Q6) from a counter that is locked while it is read, so two quotes never share a number.
+  - The tax context is fixed when the quote starts; only the place of supply follows what is typed (the firm's own
+    state unless another is given: CGST and SGST, or IGST).
+  - Warnings use the default words plus the tags of the workspace's catalogue. Low-margin warnings need costs, so
+    they are given only to those who may see costs (`catalog.manage` or `quotes.approve`); the warning count kept
+    for lists leaves them out so that it is the same for everyone.
+  - A line picked from the catalogue remembers the item and what one unit cost on the quote's date; deleting the
+    item later leaves the line as it is.
+  - Live totals while typing (S6) will use the same engine in the browser; there is no "preview" endpoint.

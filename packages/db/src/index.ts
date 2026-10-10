@@ -34,6 +34,20 @@ export {
   type PriceListRow,
   type RateRow,
 } from "./catalogue.js";
+export {
+  createQuote,
+  deleteQuote,
+  findQuotes,
+  getQuoteVersion,
+  nextQuoteSequence,
+  QUOTE_COUNTER_KEY,
+  saveQuoteVersion,
+  type QuoteHeader,
+  type QuoteRow,
+  type QuoteVersionRow,
+  type StoredLine,
+  type StoredSection,
+} from "./quotes.js";
 export { migrate } from "./migrate.js";
 export { syncSystemRoles } from "./sync-roles.js";
 export { seed, SEED_TENANTS } from "./seed.js";

@@ -76,6 +76,11 @@ export interface QuoteInput {
   lengthUnit: LengthUnit;
   /** The unit areas are shown and priced in. */
   areaUnit: AreaUnit;
+  /**
+   * The unit W, H and D stand for in a formula; `lengthUnit` unless given. A quote whose measurements are stored in
+   * millimetres but written in feet sets this to feet, so that a formula means what its author wrote.
+   */
+  formulaLengthUnit?: LengthUnit;
   /** Decimals of a worked-out quantity; 2 unless the workspace says otherwise. */
   quantityPrecision?: number;
   sections: SectionInput[];
@@ -152,6 +157,7 @@ export type CalcErrorCode =
   | "invalid_formula"
   | "invalid_discount"
   | "discount_too_large"
+  | "invalid_schedule"
   | "duplicate_id";
 
 /**
@@ -180,6 +186,7 @@ const MEASURES: Readonly<Record<Measure, readonly ("width" | "height" | "depth")
 interface Context {
   currency: string;
   lengthUnit: LengthUnit;
+  formulaLengthUnit: LengthUnit;
   areaUnit: AreaUnit;
   places: number;
 }
@@ -310,8 +317,13 @@ function priceLine(line: LineInput, c: Context): Priced {
     case "formula": {
       if (!given(line.formula))
         throw new CalcError("missing_formula", line.id, `"${line.description}" needs a formula`);
-      const value = (field: "width" | "height" | "depth"): Dec =>
-        given(line[field]) ? number(line, field, line[field] ?? "") : dec("0");
+      // A measurement in a formula is a plain number in the formula's unit, exact to six decimals.
+      const value = (field: "width" | "height" | "depth"): Dec => {
+        if (!given(line[field])) return dec("0");
+        const typed = number(line, field, line[field] ?? "");
+        if (c.formulaLengthUnit === c.lengthUnit) return typed;
+        return product([toMicrometres(typed, c.lengthUnit)], c.formulaLengthUnit, 6);
+      };
       let amount: Dec;
       try {
         amount = evaluateFormula(
@@ -351,6 +363,15 @@ function priceLine(line: LineInput, c: Context): Priced {
   }
 }
 
+/** The payment schedule, or a CalcError on the quote when its percentages cannot be shared by. */
+function schedule(total: Money, milestones: readonly MilestoneInput[]): MilestoneResult[] {
+  try {
+    return computeSchedule(total, milestones);
+  } catch (err) {
+    throw new CalcError("invalid_schedule", "quote", (err as Error).message);
+  }
+}
+
 /** Shares a discount over amounts in proportion to them; with nothing to share over, everyone gets zero. */
 function share(discount: Money, over: readonly Money[]): Money[] {
   if (discount.minor === 0n || over.every((m) => m.minor === 0n))
@@ -370,7 +391,13 @@ export function computeQuote(input: QuoteInput): QuoteResult {
   if (!Number.isInteger(places) || places < 0 || places > 6)
     throw new Error("The quantity precision must be a whole number from 0 to 6");
   const currency = money(0n, input.currency).currency;
-  const c: Context = { currency, lengthUnit: input.lengthUnit, areaUnit: input.areaUnit, places };
+  const c: Context = {
+    currency,
+    lengthUnit: input.lengthUnit,
+    formulaLengthUnit: input.formulaLengthUnit ?? input.lengthUnit,
+    areaUnit: input.areaUnit,
+    places,
+  };
   const rounding = input.rounding ?? { to: "none" };
   const seen = new Set<string>();
 
@@ -466,6 +493,6 @@ export function computeQuote(input: QuoteInput): QuoteResult {
     payable,
     payableRounded,
     payableRoundingDifference,
-    schedule: computeSchedule(payableRounded, input.schedule ?? []),
+    schedule: schedule(payableRounded, input.schedule ?? []),
   };
 }

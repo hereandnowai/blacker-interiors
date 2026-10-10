@@ -153,6 +153,8 @@ describe("notification preferences", () => {
     { kind: "first_response_overdue", email: true, push: true },
     { kind: "lead_assigned", email: true, push: true },
     { kind: "quota_warning", email: true, push: true },
+    { kind: "quote_approval_requested", email: true, push: true },
+    { kind: "quote_decided", email: true, push: true },
   ];
 
   const PUSH_OFF = { available: false, publicKey: null, devices: 0 };

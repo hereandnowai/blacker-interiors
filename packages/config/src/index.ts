@@ -109,6 +109,11 @@ export {
 export {
   createQuoteSchema,
   DEFAULT_DISCOUNT_LIMITS,
+  DEFAULT_MARGIN_LIMITS,
+  DEFAULT_QUOTE_PREFIX,
+  DEFAULT_VALIDITY_DAYS,
+  quoteSettingsSchema,
+  type QuoteSettings,
   discountLimitFor,
   discountLimitsSchema,
   EDITABLE_QUOTE_STATUSES,

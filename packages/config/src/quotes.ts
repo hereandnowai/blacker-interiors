@@ -168,6 +168,32 @@ export const discountLimitsSchema = z.object({ writer: percentLimit, approver: p
 export type DiscountLimits = z.infer<typeof discountLimitsSchema>;
 export const DEFAULT_DISCOUNT_LIMITS: DiscountLimits = { writer: "5", approver: "15" };
 
+/** P2-Q5: a line under 15% or a quote under 20% is worth a second look, where costs are known. */
+export const DEFAULT_MARGIN_LIMITS = { line: "15", quote: "20" };
+/** P2-Q7: a quote is valid for 15 days unless it says otherwise. */
+export const DEFAULT_VALIDITY_DAYS = 15;
+/** P2-Q6: quote numbers read `Q-<year>-<number>` unless the workspace chooses another prefix. */
+export const DEFAULT_QUOTE_PREFIX = "Q";
+
+/** What a workspace can set about its quotes. Each has a default until someone changes it. */
+export const quoteSettingsSchema = z
+  .object({
+    numberPrefix: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9]{1,8}$/),
+    validityDays: z.number().int().min(1).max(365),
+    discountLimits: discountLimitsSchema,
+    marginLimits: z.object({ line: percentLimit, quote: percentLimit }).strict(),
+  })
+  .strict()
+  // Someone who approves discounts can give at least what the people they approve for can.
+  .refine((s) => withinDiscountLimit(s.discountLimits.writer, s.discountLimits.approver), {
+    message: "The approvers' limit cannot be below the writers' limit",
+    path: ["discountLimits", "approver"],
+  });
+export type QuoteSettings = z.infer<typeof quoteSettingsSchema>;
+
 /** The limit of a person: none for the owner (null), the approvers' for whoever may approve, else the writers'. */
 export function discountLimitFor(
   who: { roleKey?: string | undefined; canApprove: boolean },

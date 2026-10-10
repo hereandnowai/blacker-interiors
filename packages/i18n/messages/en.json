@@ -889,7 +889,9 @@
       "follow_up_due": "Follow-up due",
       "first_response_overdue": "A lead is waiting for a first answer",
       "lead_assigned": "A lead was given to you",
-      "quota_warning": "An allowance is nearly used up"
+      "quota_warning": "An allowance is nearly used up",
+      "quote_approval_requested": "A quote is waiting for your approval",
+      "quote_decided": "A decision on a quote you sent for approval"
     },
     "quota": {
       "maps_tiles": "Map views today: {used} of {cap} used. When they run out, addresses still show as text.",
@@ -901,13 +903,16 @@
         "follow_up_due": "Follow-up due: {what}",
         "first_response_overdue": "{name} is waiting for a first answer",
         "lead_assigned": "A lead was given to you: {name}",
-        "quota_warning": "{workspace}: an allowance is nearly used up"
+        "quota_warning": "{workspace}: an allowance is nearly used up",
+        "quote_approval_requested": "Quote waiting for your approval: {name}",
+        "quote_decided": "A decision on your quote: {name}"
       },
       "hello": "Hello {name},",
       "body": {
         "follow_up_due": "{what} is due on {when}.",
         "first_response_overdue": "{name} has not had a first answer yet. It was due by {when}.",
-        "lead_assigned": "{name} is now your lead."
+        "lead_assigned": "{name} is now your lead.",
+        "quote_approval_requested": "{name} is waiting for your approval."
       },
       "open": "Open it in {workspace}:",
       "footer": "You are getting this e-mail because of your notification settings in {workspace}. You can change them on the Notifications page."
@@ -935,6 +940,11 @@
       "devices": "Browsers switched on: {count}",
       "label": "Push",
       "working": "One moment…"
+    },
+    "quoteDecision": {
+      "approved": "{name} was approved. It can be issued now.",
+      "returned": "{name} was sent back to draft.",
+      "note": "Note: {note}"
     }
   },
   "templates": {
@@ -1427,6 +1437,33 @@
       "materialsChanged": "The materials table changed.",
       "roomAdded": "New room",
       "roomRemoved": "Room removed"
+    }
+  },
+  "quoteSettings": {
+    "open": "Quotes",
+    "title": "Quote settings",
+    "subtitle": "Numbers, validity and the limits that decide when a quote needs approval.",
+    "saved": "Saved.",
+    "numbering": "Numbering",
+    "prefix": "Prefix of quote numbers",
+    "prefixHint": "Up to 8 letters or digits. A quote number reads prefix, year, number. Quotes already started keep theirs.",
+    "validity": "Validity",
+    "validityDays": "Days a new quote is valid",
+    "discounts": "Discounts",
+    "discountsIntro": "The most a person may give without asking, in percent of the quote before discounts. Above it, the quote waits for approval. The owner has no limit.",
+    "writer": "Limit for people who write quotes (%)",
+    "approver": "Limit for people who approve quotes (%)",
+    "margins": "Margins",
+    "marginsIntro": "A margin below these is flagged on a quote, for those who may see costs.",
+    "marginLine": "Lowest margin on a line (%)",
+    "marginQuote": "Lowest margin on a whole quote (%)",
+    "save": "Save settings",
+    "errors": {
+      "prefix": "The prefix is up to 8 letters or digits.",
+      "days": "Validity is a whole number of days from 1 to 365.",
+      "percent": "A percentage is a number from 0 to 100, with up to two decimals.",
+      "limits": "The limit for approvers cannot be below the limit for writers.",
+      "generic": "Could not save. Try again."
     }
   }
 }

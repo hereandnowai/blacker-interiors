@@ -39,6 +39,20 @@ const content = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 const percent = (value: string) => ({ discount: { kind: "percent", value } });
+/** What a person was told about quotes, newest first. */
+const told = async (email: string) =>
+  (
+    (await call("get", "/notifications", email).expect(200)).body.items as {
+      kind: string;
+      subject: string;
+      quoteId: string | null;
+      projectId: string | null;
+      decision: string | null;
+      note: string | null;
+    }[]
+  )
+    .filter((n) => n.kind.startsWith("quote_"))
+    .map((n) => ({ ...n, mine: n.quoteId === quoteId }));
 
 beforeAll(async () => {
   h = await startApp();
@@ -103,6 +117,20 @@ describe("the life of a quote", () => {
     expect(waiting.body.history.submittedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(waiting.body.editable).toBe(false);
     expect(waiting.body.actions).toEqual(["return"]); // the author can take it back
+    // Everyone who may approve is told, with a way to the quote; the author is not.
+    for (const approver of [MANAGER, OWNER]) {
+      expect(await told(approver)).toMatchObject([
+        {
+          kind: "quote_approval_requested",
+          subject: expect.stringMatching(/^Q-\d{4}-\d{4}: Bedroom works$/),
+          quoteId,
+          projectId,
+          decision: null,
+        },
+      ]);
+    }
+    expect(await told(EXEC)).toEqual([]);
+    expect(await told(DESIGNER)).toEqual([]);
     expect(
       (
         await call("put", `/quotes/${quoteId}`, EXEC)
@@ -123,6 +151,9 @@ describe("the life of a quote", () => {
       decisionNote: "Too generous for this client",
     });
     expect((await call("get", `/quotes/${quoteId}`, EXEC).expect(200)).body.editable).toBe(true);
+    expect(await told(EXEC)).toMatchObject([
+      { kind: "quote_decided", quoteId, decision: "returned", note: "Too generous for this client" },
+    ]);
 
     // Twenty percent is above the manager's own limit: only the owner can approve it.
     await call("put", `/quotes/${quoteId}`, EXEC)
@@ -140,6 +171,16 @@ describe("the life of a quote", () => {
       decidedBy: "Olga Owner",
       decisionNote: "Agreed with the client",
     });
+    expect((await told(EXEC))[0]).toMatchObject({
+      kind: "quote_decided",
+      decision: "approved",
+      note: "Agreed with the client",
+    });
+    // The owner approved it: the owner is not told about their own decision, and was asked twice.
+    expect((await told(OWNER)).map((n) => n.kind)).toEqual([
+      "quote_approval_requested",
+      "quote_approval_requested",
+    ]);
     // Approved is not a draft: it goes out as approved, or back to draft and loses the approval.
     const asExec = await call("get", `/quotes/${quoteId}`, EXEC).expect(200);
     expect(asExec.body.editable).toBe(false);
@@ -326,5 +367,74 @@ describe("the life of a quote", () => {
       "POST /issue",
       "POST /accept",
     ]);
+
+    // Removing the quote removes what people were told about it.
+    expect((await told(EXEC)).filter((n) => n.mine)).toHaveLength(2);
+    await call("delete", `/quotes/${quoteId}`, MANAGER).expect(200);
+    expect((await told(EXEC)).filter((n) => n.mine)).toEqual([]);
+    expect((await told(MANAGER)).filter((n) => n.mine)).toEqual([]);
+  });
+});
+
+describe("quote settings", () => {
+  const DEFAULTS = {
+    numberPrefix: "Q",
+    validityDays: 15,
+    discountLimits: { writer: "5", approver: "15" },
+    marginLimits: { line: "15", quote: "20" },
+  };
+  const settings = (email: string, tenant = "blacker") => call("get", "/quote-settings", email, tenant);
+  const save = (email: string, body: unknown) => call("put", "/quote-settings", email).send(body as object);
+
+  it("start from the defaults and are changed only by someone who looks after the workspace", async () => {
+    expect((await settings(EXEC).expect(200)).body).toEqual(DEFAULTS);
+    await save(EXEC, DEFAULTS).expect(403);
+    await save(MANAGER, DEFAULTS).expect(403);
+    for (const bad of [
+      { ...DEFAULTS, numberPrefix: "Q-1" },
+      { ...DEFAULTS, validityDays: 0 },
+      { ...DEFAULTS, discountLimits: { writer: "20", approver: "15" } }, // approvers below writers
+      { ...DEFAULTS, discountLimits: { writer: "5", approver: "150" } },
+      { ...DEFAULTS, marginLimits: { line: "15" } },
+      { ...DEFAULTS, extra: true },
+    ])
+      await save(OWNER, bad).expect(400);
+    expect((await settings(OWNER).expect(200)).body).toEqual(DEFAULTS);
+  });
+
+  it("decide the number, the validity and the limits of quotes from then on, in this workspace only", async () => {
+    const mine = {
+      numberPrefix: "BI",
+      validityDays: 30,
+      discountLimits: { writer: "7.5", approver: "20" },
+      marginLimits: { line: "10", quote: "12.5" },
+    };
+    try {
+      expect((await save(OWNER, mine).expect(200)).body).toEqual(mine);
+      expect((await settings(EXEC).expect(200)).body).toEqual(mine);
+      expect((await settings(UAE_ADMIN, "test-interiors").expect(200)).body).toEqual(DEFAULTS);
+
+      const made = await call("post", `/projects/${projectId}/quotes`, EXEC).send({}).expect(201);
+      expect(made.body.number).toMatch(/^BI-\d{4}-\d{4}$/);
+      expect(made.body.version).toMatchObject({ issueDate: day(0), validUntil: day(30) });
+      expect(made.body.approval.limitPercent).toBe("7.5");
+      const id = made.body.id as string;
+      // Seven and a half percent is now within what a writer may give; the manager's limit is twenty.
+      const saved = await call("put", `/quotes/${id}`, EXEC)
+        .send(content(percent("7.5")))
+        .expect(200);
+      expect(saved.body.actions).toEqual(["issue"]);
+      expect((await call("get", `/quotes/${id}`, MANAGER).expect(200)).body.approval.limitPercent).toBe("20");
+
+      const audit = await h.pool.query(
+        "SELECT action, after FROM app.audit_events WHERE entity_type='quote_settings' ORDER BY created_at DESC LIMIT 1",
+      );
+      expect(audit.rows[0].action).toContain("PUT");
+      expect(audit.rows[0].after).toMatchObject({ numberPrefix: "BI", validityDays: 30 });
+    } finally {
+      // Other suites count on the defaults.
+      await save(OWNER, DEFAULTS).expect(200);
+    }
+    expect((await settings(OWNER).expect(200)).body).toEqual(DEFAULTS);
   });
 });

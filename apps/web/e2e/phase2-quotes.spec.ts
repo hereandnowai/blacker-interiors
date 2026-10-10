@@ -155,15 +155,22 @@ test("sales builds a quote from the catalogue, sees it worked out while typing, 
   await expect(listed).toHaveCount(1);
   await expect(listed).toContainText("Interior works");
   await expect(listed).toContainText("Draft");
+
+  // The estimator joins the project's team, and so reaches its quotes.
+  const team = page.getByRole("region", { name: "Team" });
+  await team.getByText("Add someone to the team").click();
+  await team.getByLabel("Person").selectOption({ label: "Blacker Estimator" });
+  await team.getByRole("button", { name: "Add to the team" }).click();
+  await expect(team.getByRole("listitem").filter({ hasText: "Blacker Estimator" })).toBeVisible();
 });
 
 /**
- * Versions and approval (Phase 2 S7). A discount above what a sales executive may give makes the quote wait for
- * approval; the owner approves it; it is issued; a change afterwards is a new version that can be compared with the
- * one before, and replaces it when issued.
+ * Versions and approval (Phase 2 S7). A discount above what the estimator may give alone (5%) makes the quote wait
+ * for approval; the sales manager, whose limit (15%) covers it, approves it; it is issued; a change afterwards is a
+ * new version that can be compared with the one before, and replaces it when issued.
  */
 test("a discount above the limit sends the quote for approval instead of out", async ({ page }) => {
-  await signIn(page, USERS.sales);
+  await signIn(page, USERS.estimator);
   await page.waitForURL(/\/t\/blacker$/);
   await page.goto(quoteUrl);
   const steps = page.getByRole("region", { name: "Next steps" });
@@ -199,10 +206,20 @@ test("a discount above the limit sends the quote for approval instead of out", a
   await expect(steps.getByRole("button")).toHaveText(["Send back to draft"]);
 });
 
-test("the owner approves it with a note", async ({ page }) => {
-  await signIn(page, USERS.admin);
+test("the sales manager was told that it is waiting, and approves it with a note", async ({ page }) => {
+  await signIn(page, USERS.sales);
   await page.waitForURL(/\/t\/blacker$/);
-  await page.goto(quoteUrl);
+  // The notification leads straight to the quote.
+  await page.goto("/t/blacker/notifications?show=unread");
+  const waiting = page
+    .getByRole("listitem")
+    .filter({ hasText: "A quote is waiting for your approval" })
+    .filter({ hasText: "Interior works" });
+  await waiting
+    .first()
+    .getByRole("button", { name: /^Open: / })
+    .click();
+  await expect(page).toHaveURL(quoteUrl);
   const steps = page.getByRole("region", { name: "Next steps" });
   await expect(steps.getByRole("button")).toHaveText(["Approve", "Send back to draft"]);
   await steps.getByRole("button", { name: "Approve" }).click();
@@ -218,8 +235,16 @@ test("the owner approves it with a note", async ({ page }) => {
 test("it is issued, changed in a new version that is compared with the first, and accepted", async ({
   page,
 }) => {
-  await signIn(page, USERS.sales);
+  await signIn(page, USERS.estimator);
   await page.waitForURL(/\/t\/blacker$/);
+  // The author was told what was decided.
+  await page.goto("/t/blacker/notifications?show=unread");
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ hasText: "was approved. It can be issued now. Note: Fine for this client" })
+      .first(),
+  ).toBeVisible();
   await page.goto(quoteUrl);
   const steps = page.getByRole("region", { name: "Next steps" });
   await expect(steps.getByRole("button")).toHaveText(["Send back to draft", "Issue the quote"]);
@@ -293,4 +318,46 @@ test("it is issued, changed in a new version that is compared with the first, an
   await expect(page.getByRole("region", { name: "History" })).toContainText(
     /Replaced by a newer version on .+\./,
   );
+});
+
+/** The limits and defaults behind all of this are the workspace's own to set (P2-Q4 to P2-Q7). */
+test("the owner sets the quote number prefix, the validity and the discount limits", async ({ page }) => {
+  await signIn(page, USERS.admin);
+  await page.waitForURL(/\/t\/blacker$/);
+  await page.goto("/t/blacker/settings");
+  await page.getByRole("link", { name: "Quotes", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Quote settings" })).toBeVisible();
+  await expect(page.getByLabel("Prefix of quote numbers")).toHaveValue("Q");
+  await expect(page.getByLabel("Days a new quote is valid")).toHaveValue("15");
+  await expect(page.getByLabel("Limit for people who write quotes (%)")).toHaveValue("5");
+  const approver = page.getByLabel("Limit for people who approve quotes (%)");
+  await expect(approver).toHaveValue("15");
+  await expectNoA11yViolations(page, "quote settings (en)");
+
+  // An approver cannot be allowed less than the people they approve for; what was typed stays.
+  await approver.fill("3");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "The limit for approvers cannot be below the limit for writers." }),
+  ).toBeVisible();
+  await expect(approver).toHaveValue("3");
+
+  await approver.fill("15");
+  await page.getByLabel("Days a new quote is valid").fill("20");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Days a new quote is valid")).toHaveValue("20");
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expectNoA11yViolations(page, "quote settings (ar)");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+  // Back to the default, which the other tests count on.
+  await page.getByLabel("Days a new quote is valid").fill("15");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Days a new quote is valid")).toHaveValue("15");
 });

@@ -64,6 +64,12 @@ export default async function NotificationsPage({
       const key = QUOTA_TEXT[n.subject as keyof typeof QUOTA_TEXT] as string | undefined;
       return t(`quota.${key ?? "other"}`, { used: n.used ?? 0, cap: n.cap ?? 0 });
     }
+    if (n.kind === "quote_decided") {
+      const said = t(`quoteDecision.${n.decision === "returned" ? "returned" : "approved"}`, {
+        name: n.subject,
+      });
+      return n.note ? `${said} ${t("quoteDecision.note", { note: n.note })}` : said;
+    }
     return n.kind === "follow_up_due" && n.activityKind
       ? `${ta(`kinds.${n.activityKind}`)}: ${n.subject}`
       : n.subject;

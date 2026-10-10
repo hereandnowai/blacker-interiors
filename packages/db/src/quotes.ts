@@ -477,11 +477,15 @@ export async function saveQuoteVersion(
   return true;
 }
 
-/** Removes a quote with all its versions. */
+/** Removes a quote with all its versions, and what people were told about it. */
 export async function deleteQuote(tx: TenantTx, id: string): Promise<boolean> {
   assertUuid(id, "quote id");
   const gone = await tx.quotes.deleteMany({ where: { id } });
-  return gone.count > 0;
+  if (gone.count === 0) return false;
+  await tx.$executeRaw`
+    DELETE FROM app.notifications
+     WHERE kind IN ('quote_approval_requested','quote_decided') AND detail ->> 'quoteId' = ${id}`;
+  return true;
 }
 
 export interface QuoteVersionSummary {

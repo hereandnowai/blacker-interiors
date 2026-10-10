@@ -130,17 +130,16 @@ describe("CRM vocabulary", () => {
 
 describe("notification vocabulary", () => {
   it("matches the CHECK constraints of the notification tables and names real permissions", () => {
-    for (const file of ["0017_notifications.sql", "0018_notification_email.sql"]) {
-      const sql = readFileSync(
-        fileURLToPath(new URL(`../../db/migrations/${file}`, import.meta.url)),
-        "utf8",
-      );
-      const kinds = /kind IN \(([^)]*)\)/.exec(sql)?.[1] ?? "";
-      expect(
-        kinds.split(",").map((v) => v.trim().replace(/^'|'$/g, "")),
-        file,
-      ).toEqual([...NOTIFICATION_KINDS]);
-    }
+    // The newest migration that touches the kinds states them for both tables (notifications and preferences).
+    const sql = readFileSync(
+      fileURLToPath(new URL("../../db/migrations/0024_quote_notifications.sql", import.meta.url)),
+      "utf8",
+    );
+    const lists = [...sql.matchAll(/CHECK \(kind IN \(([^)]*)\)/g)].map((m) =>
+      (m[1] ?? "").split(",").map((v) => v.trim().replace(/^'|'$/g, "")),
+    );
+    expect(lists).toHaveLength(2);
+    for (const kinds of lists) expect(kinds).toEqual([...NOTIFICATION_KINDS]);
     for (const p of Object.values(NOTIFICATION_FALLBACK_PERMISSION)) expect(isPermission(p), p).toBe(true);
   });
 });

@@ -265,6 +265,21 @@ addendum to ADR-0004); Playwright's Chromium
   - Worker job `quote-expiry` (every 15 minutes) with an audit event per expired quote.
   - Screens: "Next steps" with a question before each step, the approval notice, the history, the list of
     versions, and the comparison page. In the builder the steps wait until changes are saved.
-- Still to do in S7: telling approvers and authors (notifications), and a settings screen for the discount and
-  margin limits, the number prefix and the validity (they have defaults and are read from settings already).
+- 2026-10-10, S7 parts 2 and 3 (done in code):
+  - Who is told: everyone who may approve quotes hears when one waits for approval (except the person asking), and
+    the person who asked hears what was decided, with the note. In the app, and by e-mail and push by each
+    person's own choices, like the other notifications; a notification opens the quote. Migration
+    `0024_quote_notifications.sql` (two new kinds). Removing a quote removes what was said about it.
+  - Settings, "Quotes" (for whoever looks after the workspace's settings): the prefix of quote numbers, the days
+    a new quote is valid, the two discount limits and the two margin limits. `GET` and `PUT /quote-settings`;
+    the approvers' limit cannot be set below the writers'. Changes are audited and apply from then on.
+- Found while testing S7: the seeded `sales@blacker.example` is a sales manager (limit 15%, may approve). The
+  end-to-end approval story therefore uses the estimator as author (5%) and the sales manager as approver.
+- Decisions taken in S7 beyond the plan above:
+  - A step asked for names its version and is refused with a reason the screen can show: wrong state, approval
+    needed, approval not needed, discount above the approver's limit, no lines, validity already passed.
+  - An approver whose own limit does not cover the discount can still send the quote back, but not approve it.
+  - The author can take a waiting quote back to draft; nobody is notified about their own step.
+  - A quote that is not issued in time keeps its dates: issuing one whose validity has already passed is refused
+    until the dates are changed, instead of silently moving them.
 

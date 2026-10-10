@@ -67,6 +67,9 @@ const toResponse = (n: NotificationRow): NotificationResponse => ({
   dueAt: n.dueAt?.toISOString() ?? null,
   used: n.used,
   cap: n.cap,
+  quoteId: n.quoteId,
+  decision: n.decision,
+  note: n.note,
   readAt: n.readAt?.toISOString() ?? null,
   createdAt: n.createdAt.toISOString(),
 });

@@ -26,10 +26,30 @@ export interface NotificationRow {
   /** For an allowance: how much of it is used. */
   used: number | null;
   cap: number | null;
+  /** For a quote: which one, and for a decision what it was and the note that came with it. */
+  quoteId: string | null;
+  decision: QuoteDecision | null;
+  note: string | null;
   readAt: Date | null;
   createdAt: Date;
   /** `createdAt` to the microsecond, as the database holds it: pass it back as `before.at` for the next page. */
   createdAtExact: string;
+}
+
+/** What a quote sent for approval came back as. */
+export type QuoteDecision = "approved" | "returned";
+
+/** What a notification keeps next to its subject, by kind. */
+export interface NotificationDetail {
+  activityKind?: string;
+  dueAt?: string;
+  used?: number;
+  cap?: number;
+  quoteId?: string;
+  versionNo?: number;
+  discountPercent?: string;
+  decision?: string;
+  note?: string | null;
 }
 
 interface Raw {
@@ -39,7 +59,7 @@ interface Raw {
   lead_id: string | null;
   project_id: string | null;
   activity_id: string | null;
-  detail: { activityKind?: string; dueAt?: string; used?: number; cap?: number };
+  detail: NotificationDetail;
   read_at: Date | null;
   created_at: Date;
   created_at_exact: string;
@@ -61,6 +81,9 @@ const toRow = (r: Raw): NotificationRow => ({
   dueAt: r.detail.dueAt ? new Date(r.detail.dueAt) : null,
   used: r.detail.used ?? null,
   cap: r.detail.cap ?? null,
+  quoteId: r.detail.quoteId ?? null,
+  decision: r.detail.decision === "approved" || r.detail.decision === "returned" ? r.detail.decision : null,
+  note: r.detail.note ?? null,
   readAt: r.read_at,
   createdAt: r.created_at,
   createdAtExact: r.created_at_exact,
@@ -157,6 +180,60 @@ export function notifyQuotaWarning(
     SELECT r.tenant_id, r.user_id, 'quota_warning', ${`${o.scope}:${o.key}`},
            jsonb_build_object('used', ${o.used}::int, 'cap', ${o.cap}::int)
       FROM (${membersWith(NOTIFICATION_FALLBACK_PERMISSION.quota_warning)}) r`;
+}
+
+/**
+ * Tells everyone who may approve quotes, except the person asking, that a quote waits for approval. Returns how many
+ * people were told. The subject is the quote's number and title as they are now.
+ */
+export function notifyQuoteApprovalRequested(
+  tx: TenantTx,
+  o: { quoteId: string; versionNo: number; byUserId: string | null; discountPercent: string },
+): Promise<number> {
+  assertUuid(o.quoteId, "quote id");
+  if (o.byUserId) assertUuid(o.byUserId, "user id");
+  return tx.$executeRaw`
+    INSERT INTO app.notifications(tenant_id, user_id, kind, project_id, subject, detail, created_by)
+    SELECT q.tenant_id, r.user_id, 'quote_approval_requested', q.project_id,
+           left(concat_ws(': ', q.number, q.title), 300),
+           jsonb_build_object('quoteId', q.id, 'versionNo', ${o.versionNo}::int,
+                              'discountPercent', ${o.discountPercent}::text),
+           ${o.byUserId}::uuid
+      FROM app.quotes q
+      JOIN (${membersWith("quotes.approve")}) r ON r.tenant_id = q.tenant_id
+     WHERE q.id = ${o.quoteId}::uuid AND r.user_id IS DISTINCT FROM ${o.byUserId}::uuid`;
+}
+
+/**
+ * Tells the person who sent a quote for approval what was decided. Nothing is written when they decided it
+ * themselves (took it back), or when they are no longer a member.
+ */
+export async function notifyQuoteDecided(
+  tx: TenantTx,
+  o: {
+    quoteId: string;
+    versionNo: number;
+    toUserId: string;
+    byUserId: string | null;
+    decision: QuoteDecision;
+    note: string | null;
+  },
+): Promise<boolean> {
+  assertUuid(o.quoteId, "quote id");
+  assertUuid(o.toUserId, "user id");
+  if (o.byUserId === o.toUserId) return false;
+  if (o.byUserId) assertUuid(o.byUserId, "user id");
+  const written = await tx.$executeRaw`
+    INSERT INTO app.notifications(tenant_id, user_id, kind, project_id, subject, detail, created_by)
+    SELECT q.tenant_id, m.user_id, 'quote_decided', q.project_id,
+           left(concat_ws(': ', q.number, q.title), 300),
+           jsonb_build_object('quoteId', q.id, 'versionNo', ${o.versionNo}::int, 'decision', ${o.decision}::text,
+                              'note', ${o.note}::text),
+           ${o.byUserId}::uuid
+      FROM app.quotes q
+      JOIN app.memberships m ON m.tenant_id = q.tenant_id AND m.user_id = ${o.toUserId}::uuid
+     WHERE q.id = ${o.quoteId}::uuid AND m.status = 'active'`;
+  return written > 0;
 }
 
 /**

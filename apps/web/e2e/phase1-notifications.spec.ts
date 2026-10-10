@@ -80,8 +80,9 @@ test("a due follow-up arrives as a notification, which opens the lead and can be
   const how = page.getByRole("region", { name: "How you are told" });
   const byEmail = how.getByRole("group", { name: "E-mail" });
   const byPush = how.getByRole("group", { name: "Push" });
-  await expect(byEmail.getByRole("checkbox")).toHaveCount(3); // a sales manager is not told about allowances
-  await expect(byPush.getByRole("checkbox")).toHaveCount(3);
+  // A sales manager is told about follow-ups, leads and quotes (waiting for approval, and decided), not allowances.
+  await expect(byEmail.getByRole("checkbox")).toHaveCount(5);
+  await expect(byPush.getByRole("checkbox")).toHaveCount(5);
   await expect(byEmail.getByLabel("A lead was given to you")).toBeChecked();
   await byEmail.getByLabel("A lead was given to you").uncheck();
   await byPush.getByLabel("Follow-up due").uncheck();

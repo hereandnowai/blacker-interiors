@@ -1,5 +1,6 @@
 import { NOTIFICATION_KINDS, type ActivityKind, type NotificationKind } from "@designos/config";
 import { assertUuid, type TenantTx } from "./client.js";
+import type { NotificationDetail, QuoteDecision } from "./notifications.js";
 
 /**
  * Notifications by e-mail and each person's preferences (PRD M15, Phase 1 S9 part 2). The notifications table is the
@@ -66,6 +67,10 @@ export interface NotificationDelivery {
   dueAt: Date | null;
   used: number | null;
   cap: number | null;
+  /** For a quote: which one, and for a decision what it was and the note that came with it. */
+  quoteId: string | null;
+  decision: QuoteDecision | null;
+  note: string | null;
   to: { address: string; name: string | null; locale: string | null };
   workspace: { name: string; slug: string; timezone: string; locale: string };
 }
@@ -83,7 +88,7 @@ export interface DeliveryRow {
   subject: string;
   lead_id: string | null;
   project_id: string | null;
-  detail: { activityKind?: string; dueAt?: string; used?: number; cap?: number };
+  detail: NotificationDetail;
   email: string;
   display_name: string | null;
   preferred_locale: string | null;
@@ -103,6 +108,9 @@ export const toDelivery = (r: DeliveryRow): NotificationDelivery => ({
   dueAt: r.detail.dueAt ? new Date(r.detail.dueAt) : null,
   used: r.detail.used ?? null,
   cap: r.detail.cap ?? null,
+  quoteId: r.detail.quoteId ?? null,
+  decision: r.detail.decision === "approved" || r.detail.decision === "returned" ? r.detail.decision : null,
+  note: r.detail.note ?? null,
   to: { address: r.email, name: r.display_name, locale: r.preferred_locale },
   workspace: { name: r.tenant_name, slug: r.tenant_slug, timezone: r.timezone, locale: r.default_locale },
 });

@@ -23,6 +23,10 @@ export const notificationResponse = z.object({
   /** For an allowance: how much of it is used. */
   used: z.number().int().nullable(),
   cap: z.number().int().nullable(),
+  /** For a quote: which one; for a decision on it, what was decided and the note that came with it. */
+  quoteId: z.uuid().nullable(),
+  decision: z.enum(["approved", "returned"]).nullable(),
+  note: z.string().nullable(),
   readAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
 });

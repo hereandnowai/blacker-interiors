@@ -25,7 +25,7 @@ export async function openNotification(formData: FormData): Promise<void> {
   const id = read(formData, "id");
   if (!SLUG.test(slug) || !UUID.test(id)) notFound();
   const back = inbox(slug, formData);
-  const result = await rawApi<{ leadId: string | null; projectId: string | null }>(
+  const result = await rawApi<{ leadId: string | null; projectId: string | null; quoteId: string | null }>(
     `/notifications/${id}/read`,
     slug,
     { method: "POST" },
@@ -33,7 +33,8 @@ export async function openNotification(formData: FormData): Promise<void> {
   if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(back)}`);
   revalidatePath(`/t/${slug}`, "layout");
   if (result.status !== 200 || read(formData, "stay") === "1") redirect(back);
-  const about = result.body as { leadId: string | null; projectId: string | null };
+  const about = result.body as { leadId: string | null; projectId: string | null; quoteId: string | null };
+  if (about.quoteId) redirect(`/t/${slug}/quotes/${about.quoteId}`);
   if (about.projectId) redirect(`/t/${slug}/projects/${about.projectId}`);
   if (about.leadId) redirect(`/t/${slug}/leads/${about.leadId}`);
   redirect(back);
@@ -49,7 +50,14 @@ export async function markAllNotificationsRead(formData: FormData): Promise<void
   redirect(back);
 }
 
-const KINDS = ["follow_up_due", "first_response_overdue", "lead_assigned", "quota_warning"];
+const KINDS = [
+  "follow_up_due",
+  "first_response_overdue",
+  "lead_assigned",
+  "quota_warning",
+  "quote_approval_requested",
+  "quote_decided",
+];
 
 /**
  * Saves which kinds the person also wants by e-mail. The form lists the kinds it showed in `kinds`; a kind whose box

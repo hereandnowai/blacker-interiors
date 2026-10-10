@@ -61,6 +61,11 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
                 {t("pipeline.open")}
               </Link>
             ) : null}
+            {me.permissions.includes("tenant.settings.update") ? (
+              <Link href={`/t/${slug}/settings/quotes`} className={buttonClass("secondary")}>
+                {t("quoteSettings.open")}
+              </Link>
+            ) : null}
           </>
         }
       />

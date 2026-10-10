@@ -168,6 +168,10 @@ export {
   markNotificationRead,
   notifyLeadAssigned,
   notifyQuotaWarning,
+  notifyQuoteApprovalRequested,
+  notifyQuoteDecided,
   unreadNotifications,
+  type NotificationDetail,
   type NotificationRow,
+  type QuoteDecision,
 } from "./notifications.js";

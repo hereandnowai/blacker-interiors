@@ -13654,7 +13654,9 @@
                               "follow_up_due",
                               "first_response_overdue",
                               "lead_assigned",
-                              "quota_warning"
+                              "quota_warning",
+                              "quote_approval_requested",
+                              "quote_decided"
                             ]
                           },
                           "subject": {
@@ -13750,6 +13752,38 @@
                               }
                             ]
                           },
+                          "quoteId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "decision": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "approved",
+                                  "returned"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "readAt": {
                             "anyOf": [
                               {
@@ -13779,6 +13813,9 @@
                           "dueAt",
                           "used",
                           "cap",
+                          "quoteId",
+                          "decision",
+                          "note",
                           "readAt",
                           "createdAt"
                         ],
@@ -13841,7 +13878,9 @@
                               "follow_up_due",
                               "first_response_overdue",
                               "lead_assigned",
-                              "quota_warning"
+                              "quota_warning",
+                              "quote_approval_requested",
+                              "quote_decided"
                             ]
                           },
                           "email": {
@@ -13916,7 +13955,7 @@
                 "properties": {
                   "items": {
                     "minItems": 1,
-                    "maxItems": 4,
+                    "maxItems": 6,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -13927,7 +13966,9 @@
                             "follow_up_due",
                             "first_response_overdue",
                             "lead_assigned",
-                            "quota_warning"
+                            "quota_warning",
+                            "quote_approval_requested",
+                            "quote_decided"
                           ]
                         },
                         "email": {
@@ -13972,7 +14013,9 @@
                               "follow_up_due",
                               "first_response_overdue",
                               "lead_assigned",
-                              "quota_warning"
+                              "quota_warning",
+                              "quote_approval_requested",
+                              "quote_decided"
                             ]
                           },
                           "email": {
@@ -14255,7 +14298,9 @@
                         "follow_up_due",
                         "first_response_overdue",
                         "lead_assigned",
-                        "quota_warning"
+                        "quota_warning",
+                        "quote_approval_requested",
+                        "quote_decided"
                       ]
                     },
                     "subject": {
@@ -14351,6 +14396,38 @@
                         }
                       ]
                     },
+                    "quoteId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decision": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "approved",
+                            "returned"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "readAt": {
                       "anyOf": [
                         {
@@ -14380,6 +14457,9 @@
                     "dueAt",
                     "used",
                     "cap",
+                    "quoteId",
+                    "decision",
+                    "note",
                     "readAt",
                     "createdAt"
                   ],
@@ -16550,6 +16630,221 @@
         },
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/quote-settings": {
+      "get": {
+        "operationId": "QuotesController_quoteSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "numberPrefix": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9]{1,8}$"
+                    },
+                    "validityDays": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 365
+                    },
+                    "discountLimits": {
+                      "type": "object",
+                      "properties": {
+                        "writer": {
+                          "type": "string",
+                          "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$"
+                        },
+                        "approver": {
+                          "type": "string",
+                          "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$"
+                        }
+                      },
+                      "required": [
+                        "writer",
+                        "approver"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "marginLimits": {
+                      "type": "object",
+                      "properties": {
+                        "line": {
+                          "type": "string",
+                          "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$"
+                        },
+                        "quote": {
+                          "type": "string",
+                          "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$"
+                        }
+                      },
+                      "required": [
+                        "line",
+                        "quote"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "numberPrefix",
+                    "validityDays",
+                    "discountLimits",
+                    "marginLimits"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "quotes"
+        ]
+      },
+      "put": {
+        "operationId": "QuotesController_saveQuoteSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "numberPrefix": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9]{1,8}$"
+                  },
+                  "validityDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365
+                  },
+                  "discountLimits": {
+                    "type": "object",
+                    "properties": {
+                      "writer": {
+                        "type": "string",
+                        "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$"
+                      },
+                      "approver": {
+                        "type": "string",
+                        "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$"
+                      }
+                    },
+                    "required": [
+                      "writer",
+                      "approver"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "marginLimits": {
+                    "type": "object",
+                    "properties": {
+                      "line": {
+                        "type": "string",
+                        "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$"
+                      },
+                      "quote": {
+                        "type": "string",
+                        "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$"
+                      }
+                    },
+                    "required": [
+                      "line",
+                      "quote"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "numberPrefix",
+                  "validityDays",
+                  "discountLimits",
+                  "marginLimits"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "numberPrefix": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9]{1,8}$"
+                    },
+                    "validityDays": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 365
+                    },
+                    "discountLimits": {
+                      "type": "object",
+                      "properties": {
+                        "writer": {
+                          "type": "string",
+                          "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$"
+                        },
+                        "approver": {
+                          "type": "string",
+                          "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$"
+                        }
+                      },
+                      "required": [
+                        "writer",
+                        "approver"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "marginLimits": {
+                      "type": "object",
+                      "properties": {
+                        "line": {
+                          "type": "string",
+                          "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$"
+                        },
+                        "quote": {
+                          "type": "string",
+                          "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$"
+                        }
+                      },
+                      "required": [
+                        "line",
+                        "quote"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "numberPrefix",
+                    "validityDays",
+                    "discountLimits",
+                    "marginLimits"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "quotes"
         ]
       }
     },

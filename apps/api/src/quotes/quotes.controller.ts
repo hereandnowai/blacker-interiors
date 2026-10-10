@@ -17,6 +17,9 @@ import { ApiTags } from "@nestjs/swagger";
 import {
   createQuoteSchema,
   DEFAULT_DISCOUNT_LIMITS,
+  DEFAULT_MARGIN_LIMITS,
+  DEFAULT_QUOTE_PREFIX,
+  DEFAULT_VALIDITY_DAYS,
   discountLimitFor,
   discountLimitsSchema,
   EDITABLE_QUOTE_STATUSES,
@@ -29,12 +32,13 @@ import {
   QUOTE_TRANSITIONS,
   quoteContentSchema,
   quoteDiscountSchema,
+  quoteSettingsSchema,
   quoteStepSchema,
   REVISABLE_QUOTE_STATUSES,
   withinDiscountLimit,
-  type DiscountLimits,
   type QuoteAction,
   type QuoteContent,
+  type QuoteSettings,
 } from "@designos/config";
 import {
   copyQuoteVersion,
@@ -47,6 +51,8 @@ import {
   listQuoteVersions,
   moveQuoteVersion,
   nextQuoteSequence,
+  notifyQuoteApprovalRequested,
+  notifyQuoteDecided,
   ratesOn,
   saveQuoteVersion,
   supersedeIssuedVersions,
@@ -81,10 +87,7 @@ const idParam = new ZodValidationPipe(z.uuid());
 export const NUMBER_PREFIX_KEY = "quotes.number_prefix";
 export const MARGIN_LIMITS_KEY = "quotes.margin_limits";
 export const DISCOUNT_LIMITS_KEY = "quotes.discount_limits";
-/** P2-Q5: a line under 15% or a quote under 20% is worth a second look, where costs are known. */
-const DEFAULT_MARGIN_LIMITS = { line: "15", quote: "20" };
-/** P2-Q7: a quote is valid for 15 days unless it says otherwise. */
-const DEFAULT_VALIDITY_DAYS = 15;
+export const VALIDITY_DAYS_KEY = "quotes.validity_days";
 
 const minor = z.number().int();
 /** The steps of a version's life, plus starting the next version and discarding a draft one. */
@@ -380,29 +383,23 @@ export class QuotesController {
     return quote;
   }
 
-  private async settings(
-    tx: TenantTx,
-  ): Promise<{ prefix: string; margins: { line: string; quote: string }; discounts: DiscountLimits }> {
+  /** The workspace's quote settings, each falling back to its default while nobody has set it. */
+  private async settings(tx: TenantTx): Promise<QuoteSettings> {
     const rows = await tx.tenant_settings.findMany({
-      where: { key: { in: [NUMBER_PREFIX_KEY, MARGIN_LIMITS_KEY, DISCOUNT_LIMITS_KEY] } },
+      where: { key: { in: [NUMBER_PREFIX_KEY, MARGIN_LIMITS_KEY, DISCOUNT_LIMITS_KEY, VALIDITY_DAYS_KEY] } },
       select: { key: true, value: true },
     });
-    const value = (key: string): unknown => rows.find((r) => r.key === key)?.value;
-    const prefix = z
-      .string()
-      .regex(/^[A-Za-z0-9]{1,8}$/)
-      .safeParse(value(NUMBER_PREFIX_KEY));
-    const margins = z
-      .object({
-        line: z.string().regex(/^\d{1,2}(\.\d{1,2})?$/),
-        quote: z.string().regex(/^\d{1,2}(\.\d{1,2})?$/),
-      })
-      .safeParse(value(MARGIN_LIMITS_KEY));
+    const value = (key: string): unknown => rows.find((row) => row.key === key)?.value;
+    const shape = quoteSettingsSchema.shape;
+    const prefix = shape.numberPrefix.safeParse(value(NUMBER_PREFIX_KEY));
+    const validity = shape.validityDays.safeParse(value(VALIDITY_DAYS_KEY));
+    const margins = shape.marginLimits.safeParse(value(MARGIN_LIMITS_KEY));
     const discounts = discountLimitsSchema.safeParse(value(DISCOUNT_LIMITS_KEY));
     return {
-      prefix: prefix.success ? prefix.data : "Q",
-      margins: margins.success ? margins.data : DEFAULT_MARGIN_LIMITS,
-      discounts: discounts.success ? discounts.data : DEFAULT_DISCOUNT_LIMITS,
+      numberPrefix: prefix.success ? prefix.data : DEFAULT_QUOTE_PREFIX,
+      validityDays: validity.success ? validity.data : DEFAULT_VALIDITY_DAYS,
+      discountLimits: discounts.success ? discounts.data : DEFAULT_DISCOUNT_LIMITS,
+      marginLimits: margins.success ? margins.data : DEFAULT_MARGIN_LIMITS,
     };
   }
 
@@ -410,7 +407,7 @@ export class QuotesController {
   private async warningSettings(tx: TenantTx, withMargins: boolean): Promise<WarningSettings> {
     const tags = await tx.$queryRaw<{ tag: string }[]>`
       SELECT DISTINCT unnest(tags) AS tag FROM app.catalog_items WHERE active LIMIT 200`;
-    const margins = withMargins ? (await this.settings(tx)).margins : null;
+    const margins = withMargins ? (await this.settings(tx)).marginLimits : null;
     return {
       keywords: tags.map((t) => t.tag),
       ...(margins ? { lineMarginPercent: margins.line, quoteMarginPercent: margins.quote } : {}),
@@ -426,7 +423,7 @@ export class QuotesController {
       select: { default_locale: true, region: true, timezone: true },
     });
     const versions = await listQuoteVersions(tx, quote.id);
-    const limit = discountLimitFor(v, (await this.settings(tx)).discounts);
+    const limit = discountLimitFor(v, (await this.settings(tx)).discountLimits);
     const discountPercent = computed.result.discountPercent;
     const people = [version.submittedBy, version.decidedBy, version.issuedBy, version.closedBy].filter(
       (id): id is string => id !== null,
@@ -533,6 +530,41 @@ export class QuotesController {
     });
   }
 
+  /** What the workspace has set about its quotes: number prefix, validity, discount limits and margin limits. */
+  @RequirePermissions("tenant.settings.read")
+  @Get("quote-settings")
+  @ApiZodResponse(200, quoteSettingsSchema)
+  quoteSettings(): Promise<QuoteSettings> {
+    return this.tdb.run((tx) => this.settings(tx));
+  }
+
+  /** Replaces the quote settings as a whole. Quotes already started keep their number and their dates. */
+  @RequirePermissions("tenant.settings.update")
+  @AuditEntity({ type: "quote_settings", captureResult: true })
+  @Put("quote-settings")
+  @ApiZodBody(quoteSettingsSchema)
+  @ApiZodResponse(200, quoteSettingsSchema)
+  async saveQuoteSettings(@ZodBody(quoteSettingsSchema) body: QuoteSettings): Promise<QuoteSettings> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      const values: [string, string | number | Record<string, string>][] = [
+        [NUMBER_PREFIX_KEY, body.numberPrefix],
+        [VALIDITY_DAYS_KEY, body.validityDays],
+        [DISCOUNT_LIMITS_KEY, body.discountLimits],
+        [MARGIN_LIMITS_KEY, body.marginLimits],
+      ];
+      for (const [key, value] of values) {
+        await tx.tenant_settings.upsert({
+          where: { tenant_id_key: { tenant_id: v.tenantId, key } },
+          update: { value },
+          create: { tenant_id: v.tenantId, key, value, created_by: v.userId || null },
+          select: { id: true },
+        });
+      }
+      return this.settings(tx);
+    });
+  }
+
   @RequirePermissions("quotes.read")
   @Get("projects/:id/quotes")
   @ApiZodResponse(200, quoteList)
@@ -570,7 +602,7 @@ export class QuotesController {
       if (!tenant) throw new NotFoundException({ code: "not_found", message: "Tenant not found" });
       // "Today" is the workspace's day, not the server's.
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: tenant.timezone }).format(new Date());
-      const { prefix } = await this.settings(tx);
+      const { numberPrefix: prefix, validityDays } = await this.settings(tx);
       const year = Number(today.slice(0, 4));
       const number = formatQuoteNumber(prefix, year, await nextQuoteSequence(tx, v.tenantId, year));
       const tax = taxContextFromProfile((tenant.tax_profile ?? {}) as Record<string, unknown>, null);
@@ -585,7 +617,7 @@ export class QuotesController {
         areaUnit: tenant.area_unit,
         header: {
           issueDate: today,
-          validUntil: addDays(today, DEFAULT_VALIDITY_DAYS),
+          validUntil: addDays(today, validityDays),
           // India rounds a bill to the rupee; elsewhere the minor unit is kept.
           rounding: tenant.region.trim().toUpperCase() === "IN" ? "unit" : "none",
           tax: { ...tax },
@@ -747,7 +779,8 @@ export class QuotesController {
       const move = QUOTE_TRANSITIONS[action];
       const versions = await listQuoteVersions(tx, id);
       const { result } = compute(version, await this.warningSettings(tx, false));
-      const limit = discountLimitFor(v, (await this.settings(tx)).discounts);
+      const settings = await this.settings(tx);
+      const limit = discountLimitFor(v, settings.discountLimits);
       if (!this.steps(version, versions, result.discountPercent, limit).includes(action)) {
         const within = withinDiscountLimit(result.discountPercent, limit);
         if (!move.from.includes(version.status)) {
@@ -783,7 +816,7 @@ export class QuotesController {
       if (action === "issue") {
         const today = await this.today(tx);
         const issueDate = version.issueDate ?? today;
-        const validUntil = version.validUntil ?? addDays(issueDate, DEFAULT_VALIDITY_DAYS);
+        const validUntil = version.validUntil ?? addDays(issueDate, settings.validityDays);
         if (validUntil < today) {
           throw new ConflictException({
             code: "validity_passed",
@@ -808,6 +841,25 @@ export class QuotesController {
       }
       // One quote in force at a time: issuing a version replaces the one issued before it.
       if (action === "issue") await supersedeIssuedVersions(tx, { quoteId: id, exceptVersionId: version.id });
+      // Those who may approve hear that a quote waits; its author hears what was decided.
+      if (action === "submit") {
+        await notifyQuoteApprovalRequested(tx, {
+          quoteId: id,
+          versionNo: version.versionNo,
+          byUserId: v.userId || null,
+          discountPercent: result.discountPercent,
+        });
+      }
+      if ((action === "approve" || action === "return") && version.submittedBy) {
+        await notifyQuoteDecided(tx, {
+          quoteId: id,
+          versionNo: version.versionNo,
+          toUserId: version.submittedBy,
+          byUserId: v.userId || null,
+          decision: action === "approve" ? "approved" : "returned",
+          note: body.note ?? null,
+        });
+      }
       const after = await getQuoteVersion(tx, { quoteId: id, versionNo: body.version });
       if (!after) throw new Error("Moved quote is not readable");
       return this.view(tx, await this.quote(tx, id), after);
@@ -924,7 +976,7 @@ export class QuotesController {
         userId: v.userId || null,
         fromVersionId: newest.id,
         issueDate: today,
-        validUntil: addDays(today, DEFAULT_VALIDITY_DAYS),
+        validUntil: addDays(today, (await this.settings(tx)).validityDays),
       });
       const draft = made ? await getQuoteVersion(tx, { quoteId: id, versionNo: made.versionNo }) : null;
       if (!draft) throw new Error("New version is not readable");

@@ -8,6 +8,7 @@ import {
 
 const LEAD = "6f1f0a52-6c1e-4d0a-9a43-1d3b4f5a6b7c";
 const PROJECT = "0b9f7c11-2a3d-4e5f-8a9b-0c1d2e3f4a5b";
+const QUOTE = "3d2c1b0a-9f8e-4d7c-8b6a-5f4e3d2c1b0a";
 
 const job = (over: Partial<NotificationDelivery> = {}): NotificationDelivery => ({
   id: "c2b0f6de-58c5-4b0e-bb53-3f6f1f0a52aa",
@@ -19,6 +20,9 @@ const job = (over: Partial<NotificationDelivery> = {}): NotificationDelivery => 
   dueAt: new Date("2026-10-12T05:00:00Z"),
   used: null,
   cap: null,
+  quoteId: null,
+  decision: null,
+  note: null,
   to: { address: "asha@blacker.example", name: "Asha", locale: null },
   workspace: { name: "Blacker Interiors", slug: "blacker", timezone: "Asia/Kolkata", locale: "en" },
   ...over,
@@ -26,8 +30,11 @@ const job = (over: Partial<NotificationDelivery> = {}): NotificationDelivery => 
 const at = { publicUrl: "https://designos.example.test/" };
 
 describe("links", () => {
-  it("leads to the project when there is one, else the lead, else the inbox", () => {
+  it("leads to the quote, else the project when there is one, else the lead, else the inbox", () => {
     const base = "https://designos.example.test/t/blacker";
+    expect(notificationUrl(at.publicUrl, job({ projectId: PROJECT, quoteId: QUOTE }))).toBe(
+      `${base}/quotes/${QUOTE}`,
+    );
     expect(notificationUrl(at.publicUrl, job())).toBe(`${base}/leads/${LEAD}`);
     expect(notificationUrl(at.publicUrl, job({ projectId: PROJECT }))).toBe(`${base}/projects/${PROJECT}`);
     expect(notificationUrl("http://localhost:3400", job({ leadId: null }))).toBe(
@@ -87,6 +94,39 @@ describe("the message", () => {
       at,
     );
     expect(bare.text).toContain("0 of 0 used.");
+
+    const quote = (over: Partial<NotificationDelivery>) =>
+      renderNotificationEmail(
+        job({
+          subject: "Q-2026-0007: Bedroom works",
+          leadId: null,
+          projectId: PROJECT,
+          quoteId: QUOTE,
+          activityKind: null,
+          dueAt: null,
+          ...over,
+        }),
+        at,
+      );
+    const waiting = quote({ kind: "quote_approval_requested" });
+    expect(waiting.subject).toBe("Quote waiting for your approval: Q-2026-0007: Bedroom works");
+    expect(waiting.text).toContain("Q-2026-0007: Bedroom works is waiting for your approval.");
+    expect(waiting.text).toContain(`https://designos.example.test/t/blacker/quotes/${QUOTE}`);
+    const approved = quote({ kind: "quote_decided", decision: "approved", note: "Agreed with\nthe client" });
+    expect(approved.subject).toBe("A decision on your quote: Q-2026-0007: Bedroom works");
+    expect(approved.body).toBe(
+      "Q-2026-0007: Bedroom works was approved. It can be issued now. Note: Agreed with the client",
+    );
+    const returned = quote({ kind: "quote_decided", decision: "returned" });
+    expect(returned.body).toBe("Q-2026-0007: Bedroom works was sent back to draft.");
+    // In Arabic, right to left.
+    const arabic = quote({
+      kind: "quote_decided",
+      decision: "returned",
+      to: { address: "a@b.example", name: null, locale: "ar" },
+    });
+    expect(arabic.html).toContain('dir="rtl"');
+    expect(arabic.body).toContain("إلى المسودة");
   });
 
   it("is written in the reader's language, else the workspace's, else English", () => {

@@ -92,3 +92,9 @@ It switches the mock map, e-mail and push providers on, and the suites that test
 ## 2026-10-10: client components must not import `@designos/i18n` itself
 The package index imports every message catalogue. In the browser use `@designos/i18n/money` and `@designos/i18n/locales`; `apps/web/src/lib/catalog.ts` is `server-only`, so lists a client component needs live in `apps/web/src/lib/quotes.ts`.
 
+## 2026-10-10: the dev user "sales" is a sales manager
+`sales@blacker.example` has the role `sales_manager` (may approve quotes, discount limit 15%). For a person with the ordinary limit use `estimator@blacker.example` (reaches a project only once on its team). There is no seeded sales executive in Blacker.
+
+## 2026-10-10: a new notification kind is listed by hand in several tests
+Adding a kind to `NOTIFICATION_KINDS` needs: a migration that re-states both CHECK constraints (the config test reads the newest one, `0024_quote_notifications.sql`), the lists in `apps/api/test-int/notifications.test.ts` and `packages/db/test-int/notification-email.test.ts`, `kindsFor` and `KINDS` in the web, messages in three languages, and the checkbox counts in `apps/web/e2e/phase1-notifications.spec.ts`.
+

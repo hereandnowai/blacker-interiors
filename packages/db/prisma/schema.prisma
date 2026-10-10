@@ -376,6 +376,7 @@ model notification_preferences {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model notifications {
   id               String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id        String      @db.Uuid

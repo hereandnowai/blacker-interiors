@@ -41,9 +41,10 @@ const escapeHtml = (text: string): string =>
 /** Line breaks would end a header early; a subject is one line. */
 const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
 
-/** Where the notification leads: the project when it has one, else the lead, else the inbox. */
+/** Where the notification leads: the quote, else the project when it has one, else the lead, else the inbox. */
 export function notificationUrl(publicUrl: string, job: NotificationDelivery): string {
   const base = `${publicUrl.replace(/\/+$/, "")}/t/${encodeURIComponent(job.workspace.slug)}`;
+  if (job.quoteId) return `${base}/quotes/${job.quoteId}`;
   if (job.projectId) return `${base}/projects/${job.projectId}`;
   if (job.leadId) return `${base}/leads/${job.leadId}`;
   return `${base}/notifications`;
@@ -72,6 +73,9 @@ export function renderNotificationEmail(job: NotificationDelivery, o: { publicUr
   if (job.kind === "quota_warning") {
     const key = (QUOTA_TEXT as Record<string, keyof typeof m.quota | undefined>)[job.subject] ?? "other";
     body = fill(m.quota[key], { used: String(job.used ?? 0), cap: String(job.cap ?? 0) });
+  } else if (job.kind === "quote_decided") {
+    const note = job.note ? ` ${fill(m.quoteDecision.note, { note: oneLine(job.note) })}` : "";
+    body = `${fill(m.quoteDecision[job.decision === "returned" ? "returned" : "approved"], values)}${note}`;
   } else {
     body = fill(m.email.body[job.kind], values);
   }

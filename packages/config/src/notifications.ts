@@ -11,6 +11,10 @@ export const NOTIFICATION_KINDS = [
   "lead_assigned",
   /** A free-tier allowance of the workspace has reached 80% for its period. */
   "quota_warning",
+  /** A quote with a discount above its author's limit waits for this person's approval. */
+  "quote_approval_requested",
+  /** A quote this person sent for approval was approved, or sent back to draft. */
+  "quote_decided",
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

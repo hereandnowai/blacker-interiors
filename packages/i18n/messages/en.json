@@ -1611,7 +1611,8 @@
     "make": {
       "title": "Contract",
       "intro": "The client has accepted this quote. A contract keeps what was agreed: the value, the tax and the payment schedule.",
-      "do": "Make the contract"
+      "do": "Make the contract",
+      "wording": "Wording"
     },
     "value": {
       "title": "What was agreed",
@@ -1658,7 +1659,113 @@
       "signed_on": "The day of signing is not a date.",
       "reason": "Say why the contract is cancelled.",
       "retention": "The retention is a percentage from 0 to 100, with up to two decimals.",
-      "generic": "That did not work. Please try again."
+      "generic": "That did not work. Please try again.",
+      "document_fields_unfilled": "The wording has merge fields that cannot be filled in. Put them right under \"Change the wording\" first."
+    },
+    "wording": {
+      "title": "Wording",
+      "empty": "This contract has no wording of its own yet. The value, the payment schedule and the signatures are part of every contract.",
+      "unfilled": "These merge fields cannot be filled in yet. The contract cannot go out until they are put right:",
+      "fixed": "The wording was fixed when the contract went out.",
+      "change": "Change the wording",
+      "check": {
+        "title": "To check",
+        "unknown": "{field} is not a merge field.",
+        "empty": "{field} has nothing to give yet for this contract."
+      },
+      "template": "Template",
+      "name": "Name",
+      "isDefault": "New contracts start with this wording",
+      "fields": {
+        "title": "Merge fields",
+        "intro": "Write a field exactly as shown, in double braces. It is filled in from the contract, and for good when the contract goes out.",
+        "gives": "Now: {value}",
+        "givesNothing": "Nothing to give yet.",
+        "names": {
+          "workspace_name": "Your firm's name.",
+          "client_name": "The client's name.",
+          "project_name": "The project's name.",
+          "property_address": "The address of the property, as it is on the project.",
+          "contract_number": "The contract's number.",
+          "contract_date": "The day the contract was prepared.",
+          "contract_total": "The contract value, in figures.",
+          "contract_total_words": "The contract value, in words.",
+          "quote_number": "The number of the quote the contract comes from."
+        }
+      },
+      "none": "No wording yet. Add a section to start.",
+      "sectionNumber": "Section {n}",
+      "heading": "Heading",
+      "moveSectionUp": "Move the section {name} up",
+      "moveSectionDown": "Move the section {name} down",
+      "removeSection": "Remove the section {name}",
+      "remove": "Remove",
+      "clause": "Clause {number}",
+      "moveClauseUp": "Move clause {number} up",
+      "moveClauseDown": "Move clause {number} down",
+      "removeClause": "Remove clause {number}",
+      "addClause": "Add a clause",
+      "addClauseTo": "Add a clause to {name}",
+      "fromLibrary": "From the library",
+      "choose": "Choose a clause",
+      "addFromLibrary": "Add this clause",
+      "addFromLibraryTo": "Add this clause to {name}",
+      "addSection": "Add a section",
+      "save": "Save the wording",
+      "saving": "Saving…",
+      "saved": "Saved.",
+      "unsaved": "There are changes that are not saved yet.",
+      "errors": {
+        "name": "Give the template a name of at most 120 characters.",
+        "empty": "Every section needs a heading, and no clause may be empty. Fill them in or remove them.",
+        "name_taken": "Another template already has this name.",
+        "contract_wrong_state": "This contract has gone out since the page was loaded. Its wording can no longer be changed.",
+        "forbidden": "You may not change this wording.",
+        "generic": "That did not work. Please try again."
+      }
+    },
+    "templates": {
+      "open": "Contract templates",
+      "title": "Contract templates",
+      "subtitle": "The wording new contracts start with, and the clauses you reuse. Changing them here changes no contract that already exists.",
+      "list": "Templates",
+      "empty": "No templates yet. Contracts are made without wording of their own until you add one.",
+      "default": "Default",
+      "holds": "Sections: {sections}. Clauses: {clauses}.",
+      "newName": "Name of a new template",
+      "add": "Add a template",
+      "back": "Back to contract templates",
+      "editIntro": "Contracts made from this template earlier keep the wording they were given.",
+      "remove": "Remove the template",
+      "removeConfirm": "The template is removed. Contracts made from it keep their wording.",
+      "removeYes": "Yes, remove",
+      "errors": {
+        "name": "Give the template a name of at most 120 characters.",
+        "name_taken": "Another template already has this name.",
+        "generic": "That did not work. Please try again."
+      }
+    },
+    "clauses": {
+      "title": "Clause library",
+      "intro": "Clauses you use again and again. They can be added to a template or to a contract while it is written.",
+      "empty": "No clauses yet.",
+      "clauseTitle": "Title",
+      "body": "Clause",
+      "change": "Change",
+      "changeLabel": "Change the clause {name}",
+      "save": "Save the clause",
+      "remove": "Remove",
+      "removeLabel": "Remove the clause {name}",
+      "removeConfirm": "The clause is removed from the library. Templates and contracts that use it keep it.",
+      "removeYes": "Yes, remove",
+      "addTitle": "Add a clause",
+      "add": "Add to the library",
+      "errors": {
+        "title": "Give the clause a title of at most 200 characters.",
+        "body": "Write the clause, in at most 5,000 characters.",
+        "title_taken": "Another clause already has this title.",
+        "generic": "That did not work. Please try again."
+      }
     }
   }
 }

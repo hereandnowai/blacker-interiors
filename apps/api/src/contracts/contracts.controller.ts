@@ -10,6 +10,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
 } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import {
@@ -17,18 +18,26 @@ import {
   CONTRACT_ACTIONS,
   CONTRACT_STATUSES,
   CONTRACT_TRANSITIONS,
+  contractDocumentSchema,
   contractScheduleSchema,
   contractValueSchema,
+  createContractSchema,
   DEFAULT_CONTRACT_PREFIX,
   formatContractNumber,
+  MERGE_FIELDS,
+  mergeDocument,
   signContractSchema,
   updateContractSchema,
   type ContractAction,
+  type ContractDocumentContent,
+  type Merged,
+  type MergeValues,
 } from "@designos/config";
 import {
   createContract,
   deleteContract,
   findContracts,
+  findContractTemplates,
   findProjects,
   findQuotes,
   getQuoteVersion,
@@ -39,6 +48,8 @@ import {
   type ContractRow,
   type TenantTx,
 } from "@designos/db";
+import { INTL_TAG, LOCALES } from "@designos/i18n/locales";
+import { formatMoney } from "@designos/i18n/money";
 import { amountInWords, wordsSystemFor } from "@designos/i18n/words";
 import { z } from "zod";
 import { RequirePermissions } from "../auth/access.js";
@@ -82,6 +93,17 @@ const contractView = contractSummary.extend({
   retentionPercent: z.string(),
   /** The total in words, the way the workspace writes amounts. */
   amountInWords: z.string(),
+  /**
+   * The contract's wording as it is kept (`document`), and as it reads with its merge fields filled in
+   * (`documentMerged`). Once the contract has gone out the two are the same, and `mergedAt` says since when.
+   */
+  document: contractDocumentSchema,
+  documentMerged: contractDocumentSchema,
+  mergedAt: z.iso.datetime().nullable(),
+  /** Every merge field with what it gives for this contract now; null when there is nothing to give yet. */
+  mergeFields: z.array(z.object({ name: z.enum(MERGE_FIELDS), value: z.string().nullable() })),
+  /** What keeps the wording from going out: things written like a merge field that are none, and fields with nothing to give. */
+  documentIssues: z.object({ unknown: z.array(z.string()), empty: z.array(z.enum(MERGE_FIELDS)) }),
   /** What the caller may do to the contract, now. */
   actions: z.array(z.enum(STEPS)),
   /** Who moved the contract along and when; names as the workspace knows them. */
@@ -166,11 +188,64 @@ export class ContractsController {
     return steps;
   }
 
+  /**
+   * What each merge field gives for a contract: names, the address of the property, and the contract's number,
+   * day and value written the way the workspace writes them. Nothing is worked out: the total is the one kept.
+   */
+  private async mergeValues(tx: TenantTx, contract: ContractRow): Promise<MergeValues> {
+    const tenant = await tx.tenants.findUnique({
+      where: { id: this.viewer().tenantId },
+      select: { name: true, default_locale: true, region: true, timezone: true },
+    });
+    const [project] = await findProjects(tx, { id: contract.projectId });
+    const locale = LOCALES.find((l) => l === tenant?.default_locale) ?? "en";
+    const p = project?.property;
+    const address = [
+      p?.addressLine1,
+      p?.addressLine2,
+      p?.locality,
+      p?.city,
+      [p?.region, p?.postalCode].filter((part): part is string => !!part).join(" "),
+    ]
+      .filter((part): part is string => !!part)
+      .join(", ");
+    return {
+      "workspace.name": tenant?.name ?? "",
+      "client.name": project?.client.name ?? "",
+      "project.name": project?.name ?? "",
+      "property.address": address,
+      "contract.number": contract.number,
+      "contract.date": new Intl.DateTimeFormat(INTL_TAG[locale], {
+        dateStyle: "long",
+        timeZone: tenant?.timezone ?? "UTC",
+      }).format(contract.createdAt),
+      "contract.total": formatMoney(contract.totalMinor, contract.currency, locale),
+      "contract.total_words": amountInWords(
+        BigInt(contract.totalMinor),
+        contract.currency,
+        wordsSystemFor(locale, tenant?.region ?? ""),
+      ),
+      "quote.number": contract.quoteNumber,
+    };
+  }
+
+  /** The wording as it reads now: filled in from the contract until it has gone out, as it went out after that. */
+  private async merged(
+    tx: TenantTx,
+    contract: ContractRow,
+  ): Promise<Merged<ContractDocumentContent> & { values: MergeValues }> {
+    const values = await this.mergeValues(tx, contract);
+    return contract.mergedAt
+      ? { merged: contract.document, unknown: [], empty: [], values }
+      : { ...mergeDocument(contract.document, values), values };
+  }
+
   private async view(tx: TenantTx, contract: ContractRow): Promise<ContractView> {
     const tenant = await tx.tenants.findUnique({
       where: { id: this.viewer().tenantId },
       select: { default_locale: true, region: true, timezone: true },
     });
+    const wording = await this.merged(tx, contract);
     const people = [
       contract.createdBy,
       contract.sentBy,
@@ -199,6 +274,14 @@ export class ContractsController {
         contract.currency,
         wordsSystemFor(tenant?.default_locale ?? "en", tenant?.region ?? ""),
       ),
+      document: contract.document,
+      documentMerged: wording.merged,
+      mergedAt: contract.mergedAt?.toISOString() ?? null,
+      mergeFields: MERGE_FIELDS.map((name) => {
+        const value = wording.values[name]?.trim() ?? "";
+        return { name, value: value === "" ? null : value };
+      }),
+      documentIssues: { unknown: wording.unknown, empty: wording.empty },
       actions: this.steps(contract),
       history: {
         createdBy: name(contract.createdBy),
@@ -239,8 +322,12 @@ export class ContractsController {
   @RequirePermissions("contracts.write")
   @AuditEntity({ type: "contract" })
   @Post("quotes/:id/contract")
+  @ApiZodBody(createContractSchema)
   @ApiZodResponse(201, contractView, "Created")
-  async create(@Param("id", idParam) quoteId: string): Promise<ContractView> {
+  async create(
+    @Param("id", idParam) quoteId: string,
+    @ZodBody(createContractSchema) body: z.infer<typeof createContractSchema>,
+  ): Promise<ContractView> {
     const v = this.viewer();
     return this.tdb.run(async (tx) => {
       const [quote] = await findQuotes(tx, { id: quoteId });
@@ -256,6 +343,13 @@ export class ContractsController {
       const version = await getQuoteVersion(tx, { quoteId, versionNo: accepted.versionNo });
       if (!version) throw new Error("The accepted version is not readable");
       const { result } = compute(version);
+      // The wording is a copy of the template that was chosen, or of the workspace's default; none if it has none.
+      const [template] = await findContractTemplates(
+        tx,
+        body.templateId ? { id: body.templateId } : { onlyDefault: true },
+      );
+      if (body.templateId && !template)
+        throw new NotFoundException({ code: "template_not_found", message: "Template not found" });
       const year = Number((await this.today(tx)).slice(0, 4));
       const number = formatContractNumber(
         DEFAULT_CONTRACT_PREFIX,
@@ -273,6 +367,7 @@ export class ContractsController {
         currency: version.currency,
         value: valueFromQuote(result),
         schedule: scheduleFromQuote(version.schedule, result),
+        ...(template ? { document: template.content } : {}),
       });
       if (!made) {
         throw new ConflictException({
@@ -317,6 +412,28 @@ export class ContractsController {
     });
   }
 
+  /** Saves the wording of a contract that has not gone out, as a whole. Merge fields stay as they are written. */
+  @RequirePermissions("contracts.write")
+  @AuditEntity({ type: "contract" })
+  @Put("contracts/:id/document")
+  @ApiZodBody(contractDocumentSchema)
+  @ApiZodResponse(200, contractView)
+  async saveDocument(
+    @Param("id", idParam) id: string,
+    @ZodBody(contractDocumentSchema) body: ContractDocumentContent,
+  ): Promise<ContractView> {
+    return this.tdb.run(async (tx) => {
+      await this.contract(tx, id);
+      if (!(await updateContract(tx, id, { document: body }))) {
+        throw new ConflictException({
+          code: "contract_wrong_state",
+          message: "Only a contract that has not gone out can be changed",
+        });
+      }
+      return this.view(tx, await this.contract(tx, id));
+    });
+  }
+
   /**
    * Takes one step in a contract's life. A step that does not exist from the contract's state is refused with the
    * reason, also when someone else took it a moment before.
@@ -338,12 +455,21 @@ export class ContractsController {
       if (!move.from.includes(contract.status)) throw wrongState();
       if (!this.steps(contract).includes(action))
         throw new ForbiddenException({ code: "forbidden", message: "You may not take this step" });
+      // A contract goes out with its merge fields filled in, for good; one that cannot be filled in does not go out.
+      const wording = action === "cancel" ? null : await this.merged(tx, contract);
+      if (wording && (wording.unknown.length > 0 || wording.empty.length > 0)) {
+        throw new ConflictException({
+          code: "document_fields_unfilled",
+          message: `The wording has merge fields that cannot be filled in: ${[...wording.unknown, ...wording.empty].join(", ")}`,
+        });
+      }
       const moved = await moveContract(tx, {
         id,
         from: move.from,
         to: move.to as "sent" | "signed" | "cancelled",
         userId: v.userId || null,
         ...detail,
+        ...(wording ? { merged: wording.merged } : {}),
       });
       if (!moved) throw wrongState();
       return this.view(tx, await this.contract(tx, id));

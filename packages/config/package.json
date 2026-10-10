@@ -5,7 +5,8 @@
   "description": "Typed environment schema, feature flags and the AI model allow-list loader (Rule 3)",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./contract-document": "./src/contract-document.ts"
   },
   "scripts": {
     "lint": "eslint .",

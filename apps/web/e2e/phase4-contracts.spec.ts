@@ -1,9 +1,91 @@
 import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations, signIn, USERS } from "./helpers";
 
+// The second test starts a contract with the template the first one made.
+test.describe.configure({ mode: "serial" });
+
 const RUN = String(Date.now()).slice(-6);
 const CLIENT = `Contract client ${RUN}`;
 const PROJECT = `Contract project ${RUN}`;
+const TEMPLATE = `Villa agreement ${RUN}`;
+const CLAUSE = `Warranty ${RUN}`;
+const SAMPLE = "Interior works agreement (sample wording)";
+
+/**
+ * Contract wording (Phase 4 S3). The sales manager keeps a clause in the library and writes a template with it:
+ * sections, clauses typed and taken from the library, merge fields. What is written like a merge field but is none
+ * is pointed out while typing.
+ */
+test("the manager keeps a clause library and writes a contract template", async ({ page }) => {
+  await signIn(page, USERS.sales);
+  await page.waitForURL(/\/t\/blacker$/);
+  await page.goto("/t/blacker/settings");
+  await page.getByRole("link", { name: "Contract templates" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Contract templates" })).toBeVisible();
+  const templates = page.getByRole("region", { name: "Templates" });
+  // Blacker starts with the sample wording as its default.
+  await expect(templates.getByRole("listitem").filter({ hasText: SAMPLE })).toContainText("Default");
+
+  // A clause for the library.
+  const library = page.getByRole("region", { name: "Clause library" });
+  await library.getByLabel("Title").last().fill(CLAUSE);
+  await library
+    .getByLabel("Clause", { exact: true })
+    .last()
+    .fill("The works carry a warranty of one year from handover.");
+  await library.getByRole("button", { name: "Add to the library" }).click();
+  await expect(library.getByRole("heading", { level: 3, name: CLAUSE })).toBeVisible();
+  // The same title twice is refused.
+  await library.getByLabel("Title").last().fill(CLAUSE);
+  await library.getByLabel("Clause", { exact: true }).last().fill("Again.");
+  await library.getByRole("button", { name: "Add to the library" }).click();
+  await expect(library.getByRole("alert")).toContainText("Another clause already has this title.");
+  await expectNoA11yViolations(page, "contract templates (en)");
+
+  // A template: a typed clause with merge fields, and the clause from the library.
+  await templates.getByLabel("Name of a new template").fill(TEMPLATE);
+  await templates.getByRole("button", { name: "Add a template" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: TEMPLATE })).toBeVisible();
+  await expect(page.getByText("No wording yet. Add a section to start.")).toBeVisible();
+  await page.getByRole("button", { name: "Add a section" }).click();
+  await page.getByLabel("Heading").fill("Parties");
+  const parties = page.getByRole("region", { name: "Parties", exact: true });
+  await parties.getByLabel("Clause 1.1").fill("Between {{workspace.name}} and {{clinet.name}}.");
+  const check = page.getByRole("region", { name: "To check" });
+  await expect(check).toContainText("{{clinet.name}} is not a merge field.");
+  await parties.getByLabel("Clause 1.1").fill("Between {{workspace.name}} and {{client.name}}.");
+  await expect(check).toHaveCount(0);
+  await parties.getByLabel("From the library").selectOption({ label: CLAUSE });
+  await parties.getByRole("button", { name: "Add this clause to Parties" }).click();
+  await expect(parties.getByLabel("Clause 1.2")).toHaveValue(
+    "The works carry a warranty of one year from handover.",
+  );
+  // The library clause first, then back again.
+  await parties.getByRole("button", { name: "Move clause 1.2 up" }).click();
+  await expect(parties.getByLabel("Clause 1.1")).toHaveValue(
+    "The works carry a warranty of one year from handover.",
+  );
+  await parties.getByRole("button", { name: "Move clause 1.1 down" }).click();
+  await expect(parties.getByLabel("Clause 1.1")).toHaveValue(
+    "Between {{workspace.name}} and {{client.name}}.",
+  );
+  // A section without a heading is not saved.
+  await page.getByRole("button", { name: "Add a section" }).click();
+  await expect(page.getByText("There are changes that are not saved yet.")).toBeVisible();
+  await page.getByRole("button", { name: "Save the wording" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Every section needs a heading" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove the section Section 2" }).click();
+  await page.getByText("Merge fields", { exact: true }).click();
+  await expect(page.getByText("{{contract.total_words}}")).toBeVisible();
+  await expectNoA11yViolations(page, "contract template (en)");
+  await page.getByRole("button", { name: "Save the wording" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "Back to contract templates" }).click();
+  const made = templates.getByRole("listitem").filter({ hasText: TEMPLATE });
+  await expect(made).toContainText("Sections: 1. Clauses: 2.");
+  await expect(made).not.toContainText("Default");
+});
 
 /**
  * Contracts (Phase 4 S2). A quote the client has accepted becomes a contract with one click: it keeps the value as
@@ -56,6 +138,9 @@ test("an accepted quote becomes a contract, which is sent and signed", async ({ 
   await steps.getByRole("button", { name: "Yes, go ahead" }).click();
   await expect(page.getByText("Accepted", { exact: true })).toBeVisible();
   await expect(onQuote).toContainText("The client has accepted this quote.");
+  // With more than one template, the wording is chosen; the default is offered first.
+  await expect(onQuote.getByLabel("Wording").locator("option:checked")).toHaveText(SAMPLE);
+  await expect(onQuote.getByLabel("Wording").getByRole("option", { name: TEMPLATE })).toHaveCount(1);
   await onQuote.getByRole("button", { name: "Make the contract" }).click();
 
   // The contract: the quote's figures, taken apart, and its schedule.
@@ -79,11 +164,44 @@ test("an accepted quote becomes a contract, which is sent and signed", async ({ 
     await expect(schedule).toContainText(part);
   const history = page.getByRole("region", { name: "History" });
   await expect(history).toContainText(/Prepared by .+ on .+\./);
+  // The sample wording, with its merge fields filled in from this contract.
+  const wording = page.getByRole("region", { name: "Wording", exact: true });
+  await expect(wording).toContainText("1. Parties");
+  await expect(wording).toContainText(
+    `between Blacker Interiors ("the Company") and ${CLIENT} ("the Client") for the project ${PROJECT}.`,
+  );
+  await expect(wording).toContainText(
+    "The price for the works is ₹1,18,000 (One lakh eighteen thousand rupees only)",
+  );
+  await expect(wording).not.toContainText("{{");
   await expectNoA11yViolations(page, "contract in draft (en)");
+
+  // A field that has nothing to give (the project has no address) keeps the contract from going out.
+  const rewrite = page.locator("details").filter({ hasText: "Change the wording" });
+  await rewrite.locator(":scope > summary").click();
+  const scope = rewrite.getByRole("region", { name: "Scope of work", exact: true });
+  await scope.getByRole("button", { name: "Add a clause to Scope of work" }).click();
+  await scope.getByLabel("Clause 2.3").fill("The works are carried out at {{property.address}}.");
+  await expect(rewrite.getByRole("region", { name: "To check" })).toContainText(
+    "{{property.address}} has nothing to give yet for this contract.",
+  );
+  await expectNoA11yViolations(page, "contract wording being changed (en)");
+  await rewrite.getByRole("button", { name: "Save the wording" }).click();
+  await expect(wording).toContainText("These merge fields cannot be filled in yet.");
+  await expect(wording).toContainText("The works are carried out at {{property.address}}.");
+  const blocked = page.getByRole("region", { name: "Next steps" });
+  await blocked.getByRole("button", { name: "Mark as sent for signature" }).click();
+  await expect(blocked.getByRole("alert")).toContainText(
+    "The wording has merge fields that cannot be filled in.",
+  );
+  await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+  await scope.getByRole("button", { name: "Remove clause 2.3" }).click();
+  await rewrite.getByRole("button", { name: "Save the wording" }).click();
+  await expect(wording).not.toContainText("{{");
 
   // While it is a draft, the retention can be set; a percentage that is none is refused.
   const change = page.locator("details").filter({ hasText: "Change the title or the retention" });
-  await change.locator("summary").click();
+  await change.locator(":scope > summary").click();
   await change.getByLabel("Retention (percent of each invoice held back until handover)").fill("500");
   await change.getByRole("button", { name: "Save", exact: true }).click();
   await expect(change.getByRole("alert")).toContainText("The retention is a percentage from 0 to 100");
@@ -96,6 +214,8 @@ test("an accepted quote becomes a contract, which is sent and signed", async ({ 
   await next.getByRole("button", { name: "Mark as sent for signature" }).click();
   await expect(page.getByText("Sent for signature", { exact: true })).toBeVisible();
   await expect(history).toContainText(/Sent for signature by .+ on .+\./);
+  await expect(wording).toContainText("The wording was fixed when the contract went out.");
+  await expect(rewrite).toHaveCount(0);
   await expect(change).toHaveCount(0);
   const summaries = page.locator("details > summary");
   await expect(summaries).toHaveText(["Cancel the contract"]);

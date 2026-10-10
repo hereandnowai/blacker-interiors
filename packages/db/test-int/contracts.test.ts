@@ -218,6 +218,72 @@ describe("contracts", () => {
     expect(await make("C-2026-0004")).toBeNull();
   });
 
+  it("carry their wording, which is filled in for good the first time they go out", async () => {
+    const wordedQuote = await one(
+      "INSERT INTO app.quotes(tenant_id,project_id,number) VALUES ($1,$2,'Q-CON-3')",
+      [T1, project],
+    );
+    const wordedVersion = await one(
+      "INSERT INTO app.quote_versions(tenant_id,quote_id,version_no,currency,length_unit,area_unit,status) VALUES ($1,$2,1,'INR','ft','sqft','accepted')",
+      [T1, wordedQuote],
+    );
+    const written = { sections: [{ heading: "Parties", clauses: ["With {{client.name}}."] }] };
+    const made = await db.withTenant(T1, (tx) =>
+      createContract(tx, {
+        tenantId: T1,
+        userId: null,
+        projectId: project,
+        quoteId: wordedQuote,
+        quoteVersionId: wordedVersion,
+        number: "C-2026-0010",
+        title: null,
+        currency: "INR",
+        value: VALUE,
+        schedule: [],
+        document: written,
+      }),
+    );
+    const worded = made?.id ?? "";
+    expect(await read(worded)).toMatchObject({ document: written, mergedAt: null });
+    // Without a wording a contract has an empty one.
+    expect((await read(id))?.document).toEqual({ sections: [] });
+
+    const rewritten = { sections: [{ heading: "Parties", clauses: ["With {{client.name}}, the Client."] }] };
+    expect(await db.withTenant(T1, (tx) => updateContract(tx, worded, { document: rewritten }))).toBe(true);
+    expect((await read(worded))?.document).toEqual(rewritten);
+    await expect(
+      db.withTenant(T1, (tx) =>
+        updateContract(tx, worded, { document: { sections: [{ heading: "", clauses: [] }] } }),
+      ),
+    ).rejects.toThrow();
+
+    const sentWith = { sections: [{ heading: "Parties", clauses: ["With Sangeetha, the Client."] }] };
+    expect(
+      await db.withTenant(T1, (tx) =>
+        moveContract(tx, { id: worded, from: ["draft"], to: "sent", userId: null, merged: sentWith }),
+      ),
+    ).toBe(true);
+    const sent = await read(worded);
+    expect(sent?.document).toEqual(sentWith);
+    expect(sent?.mergedAt).toBeInstanceOf(Date);
+    // Signing later keeps the wording the contract was sent with, and the moment it was filled in.
+    expect(
+      await db.withTenant(T1, (tx) =>
+        moveContract(tx, {
+          id: worded,
+          from: ["draft", "sent"],
+          to: "signed",
+          userId: null,
+          signedByName: "Sangeetha R",
+          merged: { sections: [{ heading: "Parties", clauses: ["With someone else."] }] },
+        }),
+      ),
+    ).toBe(true);
+    const signed = await read(worded);
+    expect(signed?.document).toEqual(sentWith);
+    expect(signed?.mergedAt?.toISOString()).toBe(sent?.mergedAt?.toISOString());
+  });
+
   it("make room for another when cancelled, and a draft can be removed", async () => {
     const otherQuote = await one(
       "INSERT INTO app.quotes(tenant_id,project_id,number) VALUES ($1,$2,'Q-CON-2')",

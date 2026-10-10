@@ -15,15 +15,23 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/action-form";
+import { ContractWordingEditor } from "@/components/contract-wording-editor";
 import { apiFetch } from "@/lib/api";
 import {
   cancelContract,
   deleteContract,
   saveContract,
+  saveContractWording,
   sendContract,
   signContract,
+  type WordingResult,
 } from "@/lib/contract-actions";
-import { CONTRACT_STATUS_TONE, type Contract } from "@/lib/contracts";
+import {
+  CONTRACT_STATUS_TONE,
+  type Contract,
+  type ContractClause,
+  type ContractWording,
+} from "@/lib/contracts";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("contracts"))("title") };
@@ -49,6 +57,15 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
     `/projects/${contract.projectId}`,
     { tenant: slug, returnTo },
   );
+  // Whoever may change the wording can take clauses from the workspace's library.
+  const library = contract.actions.includes("edit")
+    ? (await apiFetch<{ items: ContractClause[] }>("/contract-clauses", { tenant: slug, returnTo })).items
+    : [];
+  const saveWording = async (o: { content: ContractWording }): Promise<WordingResult> => {
+    "use server";
+    return saveContractWording({ slug, id, content: o.content });
+  };
+  const unfilled = contract.documentIssues.unknown.length + contract.documentIssues.empty.length > 0;
   const money = (minor: number): string => formatMoney(minor, contract.currency, locale);
   const when = new Intl.DateTimeFormat(INTL_TAG[locale], {
     dateStyle: "medium",
@@ -62,6 +79,7 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
   const messages: Record<string, string> = {};
   for (const key of [
     "contract_wrong_state",
+    "document_fields_unfilled",
     "signed_in_future",
     "signed_by",
     "signed_on",
@@ -185,6 +203,51 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
           )}
         </section>
 
+        <Card aria-labelledby="contract-wording" className="max-w-3xl">
+          <h2 id="contract-wording" className="mb-2 text-lg font-bold text-ink">
+            {t("wording.title")}
+          </h2>
+          {contract.documentMerged.sections.length === 0 ? (
+            <p className="text-muted">{t("wording.empty")}</p>
+          ) : (
+            <ol className="flex flex-col gap-4">
+              {contract.documentMerged.sections.map((section, s) => (
+                <li key={s}>
+                  <h3 className="font-semibold text-ink">
+                    {s + 1}. <bdi>{section.heading}</bdi>
+                  </h3>
+                  <ol className="mt-1 flex flex-col gap-1">
+                    {section.clauses.map((clause, c) => (
+                      <li key={c} className="flex gap-2 text-ink">
+                        <span className="shrink-0 text-muted">
+                          {s + 1}.{c + 1}
+                        </span>
+                        <span dir="auto" className="whitespace-pre-line">
+                          {clause}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </li>
+              ))}
+            </ol>
+          )}
+          {unfilled ? (
+            <div role="note" className="mt-4 rounded-lg border border-warn bg-warn-tint p-3 text-ink">
+              <p className="font-semibold">{t("wording.unfilled")}</p>
+              <ul className="mt-1 flex list-disc flex-col gap-1 ps-5">
+                {contract.documentIssues.unknown.map((name) => (
+                  <li key={`u-${name}`}>{t("wording.check.unknown", { field: `{{${name}}}` })}</li>
+                ))}
+                {contract.documentIssues.empty.map((name) => (
+                  <li key={`e-${name}`}>{t("wording.check.empty", { field: `{{${name}}}` })}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {contract.mergedAt ? <p className="mt-3 text-sm text-muted">{t("wording.fixed")}</p> : null}
+        </Card>
+
         <Card aria-labelledby="contract-history" className="max-w-3xl">
           <h2 id="contract-history" className="mb-2 text-lg font-bold text-ink">
             {t("history.title")}
@@ -255,6 +318,22 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
         ) : null}
       </div>
 
+      {can("edit") ? (
+        <details className="mt-7 max-w-4xl rounded-xl border border-line bg-surface p-5">
+          <summary className={`cursor-pointer rounded font-semibold text-ink ${focusRing}`}>
+            {t("wording.change")}
+          </summary>
+          <div className="mt-4">
+            <ContractWordingEditor
+              content={contract.document}
+              clauses={library.map((clause) => ({ id: clause.id, title: clause.title, body: clause.body }))}
+              fields={contract.mergeFields}
+              save={saveWording}
+              signInTo={returnTo}
+            />
+          </div>
+        </details>
+      ) : null}
       {can("edit") ? (
         <details className="mt-7 max-w-3xl rounded-xl border border-line bg-surface p-5">
           <summary className={`cursor-pointer rounded font-semibold text-ink ${focusRing}`}>

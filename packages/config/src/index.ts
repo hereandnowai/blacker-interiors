@@ -176,6 +176,7 @@ export {
   CONTRACT_TRANSITIONS,
   contractScheduleSchema,
   contractValueSchema,
+  createContractSchema,
   DEFAULT_CONTRACT_PREFIX,
   DEFAULT_DOCUMENT_PREFIX,
   DOCUMENT_NUMBER_MAX,
@@ -195,3 +196,17 @@ export {
   type InvoiceStatus,
   type PaymentMethod,
 } from "./billing.js";
+export {
+  CONTRACT_DOCUMENT_LIMITS,
+  contractClauseSchema,
+  contractDocumentSchema,
+  contractTemplateSchema,
+  EMPTY_CONTRACT_DOCUMENT,
+  MERGE_FIELDS,
+  mergeDocument,
+  mergeText,
+  type ContractDocumentContent,
+  type Merged,
+  type MergeField,
+  type MergeValues,
+} from "./contract-document.js";

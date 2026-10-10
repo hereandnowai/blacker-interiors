@@ -1,12 +1,15 @@
 import {
+  contractDocumentSchema,
   LETTERHEAD_KEY,
   letterheadSchema,
+  type ContractDocumentContent,
   type LetterheadSettings,
   type QuoteContent,
   type QuoteLineContent,
   type QuoteTemplateContent,
 } from "@designos/config";
 import type { TenantTx } from "./client.js";
+import { createContractTemplate } from "./contract-templates.js";
 import { createQuoteTemplate } from "./quote-templates.js";
 import { createQuote, nextQuoteSequence, saveQuoteVersion, type StoredLine } from "./quotes.js";
 
@@ -287,6 +290,58 @@ export async function seedBlackerQuoteTemplate(tx: TenantTx, tenantId: string): 
     userId: null,
     name: BLACKER_TEMPLATE_NAME,
     content: BLACKER_TEMPLATE,
+  });
+  return true;
+}
+
+/**
+ * A short, plain wording for a contract of interior works, as a place to start from. It is sample text, not legal
+ * advice and not Blacker's own terms (plan question P4-Q14): the workspace replaces it with what its lawyer agrees.
+ * It names only merge fields that every contract can fill in.
+ */
+export const STARTER_CONTRACT_TEMPLATE_NAME = "Interior works agreement (sample wording)";
+export const STARTER_CONTRACT_TEMPLATE: ContractDocumentContent = contractDocumentSchema.parse({
+  sections: [
+    {
+      heading: "Parties",
+      clauses: [
+        'This agreement, number {{contract.number}}, is made on {{contract.date}} between {{workspace.name}} ("the Company") and {{client.name}} ("the Client") for the project {{project.name}}.',
+      ],
+    },
+    {
+      heading: "Scope of work",
+      clauses: [
+        "The Company will carry out the works described in quote {{quote.number}}, which forms part of this agreement.",
+        "Work that is not described in the quote is not part of this agreement.",
+      ],
+    },
+    {
+      heading: "Price",
+      clauses: [
+        "The price for the works is {{contract.total}} ({{contract.total_words}}), made up as shown under the value of this agreement.",
+      ],
+    },
+    {
+      heading: "Payment",
+      clauses: ["The Client pays the price in the parts and at the times set out in the payment schedule."],
+    },
+    {
+      heading: "Changes",
+      clauses: [
+        "A change to the works or to the price is agreed in writing, as a change order, before the changed work is done.",
+      ],
+    },
+  ],
+});
+
+/** Gives a workspace that has no contract template at all the sample wording. One that has its own is never touched. */
+export async function seedStarterContractTemplate(tx: TenantTx, tenantId: string): Promise<boolean> {
+  if ((await tx.contract_templates.count({ where: { tenant_id: tenantId } })) > 0) return false;
+  await createContractTemplate(tx, {
+    tenantId,
+    userId: null,
+    name: STARTER_CONTRACT_TEMPLATE_NAME,
+    content: STARTER_CONTRACT_TEMPLATE,
   });
   return true;
 }

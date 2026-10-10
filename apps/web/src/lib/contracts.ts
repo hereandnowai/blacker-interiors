@@ -25,6 +25,28 @@ export interface ContractSummary {
   signedAt: string | null;
 }
 
+/** A contract's wording: sections of clauses in plain text, which may name merge fields (`{{client.name}}`). */
+export interface ContractWording {
+  sections: { heading: string; clauses: string[] }[];
+}
+
+/** A wording that new contracts start from (`GET /contract-templates`). */
+export interface ContractTemplate {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  content: ContractWording;
+  updatedAt: string;
+}
+
+/** A clause of the workspace's library (`GET /contract-clauses`). */
+export interface ContractClause {
+  id: string;
+  title: string;
+  body: string;
+  updatedAt: string;
+}
+
 export interface Contract extends ContractSummary {
   /** The workspace's time zone, for showing when things happened. */
   timezone: string;
@@ -42,6 +64,13 @@ export interface Contract extends ContractSummary {
   schedule: { label: string; percent: string; amountMinor: number }[];
   retentionPercent: string;
   amountInWords: string;
+  /** The wording as it is kept, and as it reads with its merge fields filled in. The same once it has gone out. */
+  document: ContractWording;
+  documentMerged: ContractWording;
+  mergedAt: string | null;
+  /** Every merge field with what it gives for this contract; null when it has nothing to give yet. */
+  mergeFields: { name: string; value: string | null }[];
+  documentIssues: { unknown: string[]; empty: string[] };
   /** What the person may do to the contract now. */
   actions: ContractStep[];
   history: {

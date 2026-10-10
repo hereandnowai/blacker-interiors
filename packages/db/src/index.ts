@@ -57,6 +57,18 @@ export {
 } from "./quotes.js";
 export { nextCounter } from "./counters.js";
 export {
+  createContractClause,
+  createContractTemplate,
+  deleteContractClause,
+  deleteContractTemplate,
+  findContractClauses,
+  findContractTemplates,
+  updateContractClause,
+  updateContractTemplate,
+  type ContractClauseRow,
+  type ContractTemplateRow,
+} from "./contract-templates.js";
+export {
   CONTRACT_COUNTER_KEY,
   createContract,
   deleteContract,
@@ -85,6 +97,9 @@ export {
   BLACKER_TEMPLATE,
   BLACKER_TEMPLATE_NAME,
   seedBlackerQuoteTemplate,
+  seedStarterContractTemplate,
+  STARTER_CONTRACT_TEMPLATE,
+  STARTER_CONTRACT_TEMPLATE_NAME,
 } from "./seed-reference.js";
 export {
   failQuoteDocument,

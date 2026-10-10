@@ -1,6 +1,9 @@
 import {
+  contractDocumentSchema,
   contractScheduleSchema,
   contractValueSchema,
+  EMPTY_CONTRACT_DOCUMENT,
+  type ContractDocumentContent,
   type ContractSchedule,
   type ContractStatus,
   type ContractValue,
@@ -32,6 +35,9 @@ export interface ContractRow {
   schedule: ContractSchedule;
   /** Percent held back from each invoice until handover, with two decimals ("5.00"). */
   retentionPercent: string;
+  /** The contract's wording. Its merge fields are still to be filled in until `mergedAt` is set. */
+  document: ContractDocumentContent;
+  mergedAt: Date | null;
   sentAt: Date | null;
   sentBy: string | null;
   signedAt: Date | null;
@@ -60,6 +66,8 @@ interface Raw {
   total_minor: bigint;
   schedule: unknown;
   retention_percent: string;
+  document: unknown;
+  merged_at: Date | null;
   sent_at: Date | null;
   sent_by: string | null;
   signed_at: Date | null;
@@ -89,6 +97,8 @@ const toRow = (r: Raw): ContractRow => ({
   totalMinor: Number(r.total_minor),
   schedule: contractScheduleSchema.parse(r.schedule),
   retentionPercent: r.retention_percent,
+  document: contractDocumentSchema.parse(r.document),
+  mergedAt: r.merged_at,
   sentAt: r.sent_at,
   sentBy: r.sent_by,
   signedAt: r.signed_at,
@@ -130,7 +140,7 @@ export async function findContracts(
   const rows = await tx.$queryRaw<Raw[]>`
     SELECT c.id, c.number, c.title, c.status, c.project_id, c.quote_id, q.number AS quote_number,
            c.quote_version_id, v.version_no AS quote_version_no, c.currency, c.value, c.total_minor, c.schedule,
-           c.retention_percent::text AS retention_percent, c.sent_at, c.sent_by, c.signed_at, c.signed_by_name,
+           c.retention_percent::text AS retention_percent, c.document, c.merged_at, c.sent_at, c.sent_by, c.signed_at, c.signed_by_name,
            c.signed_recorded_by, c.cancelled_at, c.cancelled_by, c.cancel_reason, c.created_at, c.created_by,
            c.updated_at
       FROM app.contracts c
@@ -159,6 +169,8 @@ export async function createContract(
     currency: string;
     value: ContractValue;
     schedule: ContractSchedule;
+    /** The wording it starts with (a copy of a template); none when left out. */
+    document?: ContractDocumentContent;
   },
 ): Promise<{ id: string } | null> {
   assertUuid(o.tenantId);
@@ -168,12 +180,13 @@ export async function createContract(
   if (o.userId) assertUuid(o.userId, "user id");
   const value = contractValueSchema.parse(o.value);
   const schedule = contractScheduleSchema.parse(o.schedule);
+  const document = contractDocumentSchema.parse(o.document ?? EMPTY_CONTRACT_DOCUMENT);
   const made = await tx.$queryRaw<{ id: string }[]>`
     INSERT INTO app.contracts(tenant_id, project_id, quote_id, quote_version_id, number, title, currency, value,
-                              total_minor, schedule, created_by)
+                              total_minor, schedule, document, created_by)
     VALUES (${o.tenantId}::uuid, ${o.projectId}::uuid, ${o.quoteId}::uuid, ${o.quoteVersionId}::uuid, ${o.number},
             ${o.title}, ${o.currency}, ${JSON.stringify(value)}::jsonb, ${value.totalMinor}::bigint,
-            ${JSON.stringify(schedule)}::jsonb, ${o.userId}::uuid)
+            ${JSON.stringify(schedule)}::jsonb, ${JSON.stringify(document)}::jsonb, ${o.userId}::uuid)
     ON CONFLICT (tenant_id, quote_id) WHERE status <> 'cancelled' DO NOTHING
     RETURNING id`;
   return made[0] ?? null;
@@ -183,13 +196,15 @@ export async function createContract(
 export async function updateContract(
   tx: TenantTx,
   id: string,
-  change: { title?: string | null; retentionPercent?: string },
+  change: { title?: string | null; retentionPercent?: string; document?: ContractDocumentContent },
 ): Promise<boolean> {
   assertUuid(id, "contract id");
   const set: Prisma.Sql[] = [];
   if (change.title !== undefined) set.push(Prisma.sql`title = ${change.title}`);
   if (change.retentionPercent !== undefined)
     set.push(Prisma.sql`retention_percent = ${change.retentionPercent}::numeric`);
+  if (change.document !== undefined)
+    set.push(Prisma.sql`document = ${JSON.stringify(contractDocumentSchema.parse(change.document))}::jsonb`);
   if (set.length === 0) {
     const rows = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM app.contracts WHERE id = ${id}::uuid AND status = 'draft'`;
@@ -216,11 +231,21 @@ export async function moveContract(
     signedAt?: Date;
     /** `cancelled`: why. */
     reason?: string;
+    /** Going out (`sent`, `signed`): the wording with its merge fields filled in, kept from now on. */
+    merged?: ContractDocumentContent;
   },
 ): Promise<boolean> {
   assertUuid(o.id, "contract id");
   if (o.userId) assertUuid(o.userId, "user id");
   const set: Prisma.Sql[] = [Prisma.sql`status = ${o.to}`];
+  if (o.merged && o.to !== "cancelled") {
+    // Only once: a contract that was sent keeps the wording it was sent with when it is signed.
+    const merged = JSON.stringify(contractDocumentSchema.parse(o.merged));
+    set.push(
+      Prisma.sql`document = CASE WHEN merged_at IS NULL THEN ${merged}::jsonb ELSE document END`,
+      Prisma.sql`merged_at = coalesce(merged_at, now())`,
+    );
+  }
   if (o.to === "sent") set.push(Prisma.sql`sent_at = now()`, Prisma.sql`sent_by = ${o.userId}::uuid`);
   if (o.to === "signed") {
     if (!o.signedByName) throw new Error("moveContract: a signed contract names who signed");

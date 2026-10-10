@@ -79,14 +79,14 @@ afterAll(async () => {
 describe("a contract", () => {
   it("is made from a quote only once the client has accepted it", async () => {
     quoteId = await quote(false);
-    const early = await call("post", `/quotes/${quoteId}/contract`, EXEC).expect(409);
+    const early = await call("post", `/quotes/${quoteId}/contract`, EXEC).send({}).expect(409);
     expect(early.body.error.code).toBe("quote_not_accepted");
     await call("post", `/quotes/${quoteId}/accept`, EXEC).send({ version: 1 }).expect(200);
     // Someone who only reads, and someone who is not on the project.
-    await call("post", `/quotes/${quoteId}/contract`, DESIGNER).expect(403);
-    await call("post", `/quotes/${quoteId}/contract`, OUTSIDER).expect(404);
+    await call("post", `/quotes/${quoteId}/contract`, DESIGNER).send({}).expect(403);
+    await call("post", `/quotes/${quoteId}/contract`, OUTSIDER).send({}).expect(404);
 
-    const made = await call("post", `/quotes/${quoteId}/contract`, EXEC).expect(201);
+    const made = await call("post", `/quotes/${quoteId}/contract`, EXEC).send({}).expect(201);
     contractId = made.body.id as string;
     expect(made.body.number).toMatch(/^C-\d{4}-\d{4}$/);
     expect(made.body).toMatchObject({
@@ -128,7 +128,7 @@ describe("a contract", () => {
     const quoted = await call("get", `/quotes/${quoteId}`, EXEC).expect(200);
     expect(quoted.body.version.totals.payableRoundedMinor).toBe(made.body.totalMinor);
 
-    const again = await call("post", `/quotes/${quoteId}/contract`, EXEC).expect(409);
+    const again = await call("post", `/quotes/${quoteId}/contract`, EXEC).send({}).expect(409);
     expect(again.body.error.code).toBe("contract_exists");
   });
 
@@ -221,7 +221,7 @@ describe("a contract", () => {
 
   it("makes room for another when it is cancelled, and a draft can be removed", async () => {
     const other = await quote();
-    const first = await call("post", `/quotes/${other}/contract`, EXEC).expect(201);
+    const first = await call("post", `/quotes/${other}/contract`, EXEC).send({}).expect(201);
     const firstId = first.body.id as string;
     await call("post", `/contracts/${firstId}/cancel`, MANAGER).send({}).expect(400);
     await call("post", `/contracts/${firstId}/cancel`, EXEC).send({ reason: "Mine" }).expect(403);
@@ -234,7 +234,7 @@ describe("a contract", () => {
       history: { cancelledBy: "Mani Manager", cancelReason: "The client changed the scope" },
     });
 
-    const second = await call("post", `/quotes/${other}/contract`, EXEC).expect(201);
+    const second = await call("post", `/quotes/${other}/contract`, EXEC).send({}).expect(201);
     const secondId = second.body.id as string;
     expect(second.body.number).not.toBe(first.body.number);
     // Signed on paper the day before, without having been sent from here.
@@ -251,7 +251,8 @@ describe("a contract", () => {
     ).toEqual(["cancelled", "signed"]);
 
     const third = await quote();
-    const draftId = (await call("post", `/quotes/${third}/contract`, EXEC).expect(201)).body.id as string;
+    const draftId = (await call("post", `/quotes/${third}/contract`, EXEC).send({}).expect(201)).body
+      .id as string;
     await call("delete", `/contracts/${draftId}`, DESIGNER).expect(403);
     await call("delete", `/contracts/${draftId}`, EXEC).expect(200);
     await call("get", `/contracts/${draftId}`, EXEC).expect(404);
@@ -286,7 +287,7 @@ describe("a contract", () => {
       .expect(200);
     await uae("post", `/quotes/${id}/issue`).send({ version: 1 }).expect(200);
     await uae("post", `/quotes/${id}/accept`).send({ version: 1 }).expect(200);
-    const contract = await uae("post", `/quotes/${id}/contract`).expect(201);
+    const contract = await uae("post", `/quotes/${id}/contract`).send({}).expect(201);
     expect(contract.body).toMatchObject({
       currency: "AED",
       totalMinor: 105000,

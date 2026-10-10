@@ -52,6 +52,8 @@ export const PERMISSIONS = [
   "contracts.read",
   "contracts.write",
   "contracts.approve",
+  /** Keep the workspace's contract templates and its library of clauses. */
+  "contracts.templates.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -105,6 +107,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "contracts.read",
     "contracts.write",
     "contracts.approve",
+    "contracts.templates.manage",
   ],
   // A sales executive turns their own won lead into a project, and stays on it.
   sales_executive: [

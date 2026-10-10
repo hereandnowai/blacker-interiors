@@ -10,7 +10,7 @@ import { QuoteSteps } from "@/components/quote-steps";
 import { apiFetch, getMe } from "@/lib/api";
 import { ActionForm } from "@/components/action-form";
 import { makeContract } from "@/lib/contract-actions";
-import { CONTRACT_STATUS_TONE, type ContractSummary } from "@/lib/contracts";
+import { CONTRACT_STATUS_TONE, type ContractSummary, type ContractTemplate } from "@/lib/contracts";
 import { deleteQuote, saveQuoteAsTemplate } from "@/lib/quote-actions";
 import { STATUS_TONE, type Quote, type QuoteTemplateSummary } from "@/lib/quotes";
 
@@ -76,6 +76,9 @@ export default async function QuotePage({
     !inForce &&
     me.permissions.includes("contracts.write") &&
     quote.versions.some((x) => x.status === "accepted");
+  const wordings = mayMakeContract
+    ? (await apiFetch<{ items: ContractTemplate[] }>("/contract-templates", { tenant: slug, returnTo })).items
+    : [];
   const templateMessages: Record<string, string> = {};
   for (const key of ["name", "name_taken", "generic"] as const) templateMessages[key] = tt(`errors.${key}`);
   const when = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium", timeZone: quote.timezone });
@@ -247,9 +250,25 @@ export default async function QuotePage({
           ) : (
             <>
               <p className="text-ink-soft">{tc("make.intro")}</p>
-              <form action={makeContract} className="mt-3">
+              <form action={makeContract} className="mt-3 flex flex-wrap items-end gap-3">
                 <input type="hidden" name="slug" value={slug} />
                 <input type="hidden" name="quoteId" value={quote.id} />
+                {wordings.length > 1 ? (
+                  <Field label={tc("make.wording")} htmlFor="contract-wording-from">
+                    <select
+                      id="contract-wording-from"
+                      name="templateId"
+                      defaultValue={wordings.find((w) => w.isDefault)?.id ?? ""}
+                      className={inputClass}
+                    >
+                      {wordings.map((w) => (
+                        <option key={w.id} value={w.id}>
+                          {w.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                ) : null}
                 <button type="submit" className={buttonClass("primary")}>
                   {tc("make.do")}
                 </button>

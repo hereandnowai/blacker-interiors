@@ -25,7 +25,12 @@ export async function makeContract(formData: FormData): Promise<void> {
   const quoteId = read(formData, "quoteId");
   if (!SLUG.test(slug) || !UUID.test(quoteId)) notFound();
   const page = `/t/${slug}/quotes/${quoteId}`;
-  const result = await rawApi<{ id: string }>(`/quotes/${quoteId}/contract`, slug, { method: "POST" });
+  // The wording it starts with: the template that was chosen, or the workspace's default.
+  const templateId = read(formData, "templateId");
+  const result = await rawApi<{ id: string }>(`/quotes/${quoteId}/contract`, slug, {
+    method: "POST",
+    body: UUID.test(templateId) ? { templateId } : {},
+  });
   if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
   if (result.status === 403) forbidden();
   if (result.status === 404) notFound();
@@ -98,4 +103,140 @@ export async function deleteContract(formData: FormData): Promise<void> {
   // Not a draft any more: the contract's page shows how things stand.
   if (result.status !== 200) redirect(page);
   redirect(`/t/${slug}/quotes/${quoteId}`);
+}
+
+/** What saving a wording answers: nothing on success, or a key under `contracts.wording.errors`. */
+export interface WordingResult {
+  ok: boolean;
+  problem?: string;
+  /** True when the person has to sign in again. */
+  signIn?: boolean;
+}
+
+/** A server action is called from the browser: what arrives is checked, whatever the types say. */
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+const isWording = (value: unknown): value is { sections: unknown[] } =>
+  typeof value === "object" && value !== null && Array.isArray((value as { sections?: unknown }).sections);
+
+async function putWording(
+  path: string,
+  slug: string,
+  body: unknown,
+  pages: readonly string[],
+): Promise<WordingResult> {
+  const result = await rawApi<{ id: string }>(path, slug, { method: "PUT", body });
+  if (!result || result.status === 401) return { ok: false, signIn: true };
+  if (result.status === 200) {
+    for (const page of pages) revalidatePath(page);
+    return { ok: true };
+  }
+  const code = codeOf(result.body);
+  if (result.status === 400) return { ok: false, problem: "empty" };
+  return { ok: false, problem: result.status === 403 ? "forbidden" : (code ?? "generic") };
+}
+
+/** Saves the wording of a contract that has not gone out. */
+export async function saveContractWording(input: {
+  slug: unknown;
+  id: unknown;
+  content: unknown;
+}): Promise<WordingResult> {
+  const slug = text(input.slug);
+  const id = text(input.id);
+  if (!SLUG.test(slug) || !UUID.test(id) || !isWording(input.content))
+    return { ok: false, problem: "generic" };
+  return putWording(`/contracts/${id}/document`, slug, input.content, [`/t/${slug}/contracts/${id}`]);
+}
+
+/** Saves a contract template as a whole: its name, whether it is the default, and its wording. */
+export async function saveContractTemplate(input: {
+  slug: unknown;
+  id: unknown;
+  name: unknown;
+  isDefault: unknown;
+  content: unknown;
+}): Promise<WordingResult> {
+  const slug = text(input.slug);
+  const id = text(input.id);
+  const name = text(input.name).trim();
+  if (!SLUG.test(slug) || !UUID.test(id) || !isWording(input.content))
+    return { ok: false, problem: "generic" };
+  if (name === "" || name.length > 120) return { ok: false, problem: "name" };
+  const list = `/t/${slug}/settings/contract-templates`;
+  return putWording(
+    `/contract-templates/${id}`,
+    slug,
+    { name, content: input.content, ...(input.isDefault === true ? { isDefault: true } : {}) },
+    [list, `${list}/${id}`],
+  );
+}
+
+/** Starts a template under a name, without wording yet, and opens it. */
+export async function addContractTemplate(
+  _previous: ContractState,
+  formData: FormData,
+): Promise<ContractState> {
+  const slug = read(formData, "slug");
+  if (!SLUG.test(slug)) notFound();
+  const name = read(formData, "name");
+  if (name === "" || name.length > 120) return { error: "name" };
+  const list = `/t/${slug}/settings/contract-templates`;
+  const result = await rawApi<{ id: string }>("/contract-templates", slug, {
+    method: "POST",
+    body: { name, content: { sections: [] } },
+  });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(list)}`);
+  if (result.status === 403) forbidden();
+  if (result.status !== 201) return { error: codeOf(result.body) ?? "generic" };
+  revalidatePath(list);
+  redirect(`${list}/${(result.body as { id: string }).id}`);
+}
+
+export async function removeContractTemplate(formData: FormData): Promise<void> {
+  const slug = read(formData, "slug");
+  const id = read(formData, "id");
+  if (!SLUG.test(slug) || !UUID.test(id)) notFound();
+  const list = `/t/${slug}/settings/contract-templates`;
+  const result = await rawApi<{ id: string }>(`/contract-templates/${id}`, slug, { method: "DELETE" });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(list)}`);
+  if (result.status === 403) forbidden();
+  revalidatePath(list);
+  redirect(list);
+}
+
+/** Adds a clause to the library, or saves one that is there (when the form carries its id). */
+export async function saveContractClause(
+  _previous: ContractState,
+  formData: FormData,
+): Promise<ContractState> {
+  const slug = read(formData, "slug");
+  const id = read(formData, "id");
+  if (!SLUG.test(slug) || (id !== "" && !UUID.test(id))) notFound();
+  const title = read(formData, "title");
+  const body = read(formData, "body");
+  if (title === "" || title.length > 200) return { error: "title" };
+  if (body === "" || body.length > 5000) return { error: "body" };
+  const list = `/t/${slug}/settings/contract-templates`;
+  const result = await rawApi<{ id: string }>(id ? `/contract-clauses/${id}` : "/contract-clauses", slug, {
+    method: id ? "PUT" : "POST",
+    body: { title, body },
+  });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(list)}`);
+  if (result.status === 403) forbidden();
+  if (result.status === 404) notFound();
+  if (result.status !== 200 && result.status !== 201) return { error: codeOf(result.body) ?? "generic" };
+  revalidatePath(list);
+  redirect(list);
+}
+
+export async function removeContractClause(formData: FormData): Promise<void> {
+  const slug = read(formData, "slug");
+  const id = read(formData, "id");
+  if (!SLUG.test(slug) || !UUID.test(id)) notFound();
+  const list = `/t/${slug}/settings/contract-templates`;
+  const result = await rawApi<{ id: string }>(`/contract-clauses/${id}`, slug, { method: "DELETE" });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(list)}`);
+  if (result.status === 403) forbidden();
+  revalidatePath(list);
+  redirect(list);
 }

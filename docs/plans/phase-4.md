@@ -89,6 +89,7 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
 | P4-Q11 | Tally. | Sales vouchers with the party ledger named after the client, one sales ledger, and one ledger each for CGST, SGST, IGST and rounding; the ledger names are editable. **The accountant should try the first export in a test company.** |
 | P4-Q12 | Reminders. | Staff are told (in the app, and by e-mail or push by their own choices) three days before an invoice is due, on the day, and every seven days after. Nothing is sent to the client automatically in Phase 4. |
 | P4-Q13 | Can a signed contract be cancelled? | No. A contract can be cancelled (with a reason) until it is signed; after that its value changes through a change order, and what was invoiced is taken back with credit notes. A cancelled contract stays on record, and its quote can get a new one. |
+| P4-Q14 | The wording of your contracts. | Blacker starts with a short sample ("Interior works agreement (sample wording)": parties, scope as in the quote, price, payment, changes). **It is a place to start, not legal advice and not your terms.** Please replace it with wording your lawyer agrees, under Settings, Contract templates. Other workspaces start without a template. |
 
 ## 6. What I need from you during the phase
 
@@ -137,3 +138,15 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   change the title or the retention, mark as sent for signature, record the signature (who signed, which day),
   cancel with a reason, remove a draft. The project lists its contracts; a quote with a contract no longer offers
   "Delete". English, Tamil and Arabic (machine-drafted, Q42). End-to-end test `phase4-contracts.spec.ts`.
+- 2026-10-10, S3 part 1, contract wording (done in code): migration `0028_contract_wording.sql` (`contract_templates`
+  with one default per workspace, `contract_clauses`, and `document` / `merged_at` on a contract). A wording is
+  sections of clauses in plain text with merge fields in double braces (`packages/config/src/contract-document.ts`:
+  nine fields, `mergeDocument`). A new contract gets a copy of the default template, or of the one chosen. While it
+  is a draft the wording can be changed, with clauses typed or taken from the library; the page shows it with the
+  fields filled in and lists what cannot be filled in (something that is no field, or a field with nothing to
+  give, such as the address of a project that has none). Such a contract does not go out. When it goes out the
+  fields are filled in for good, so a later change of a name does not change a contract that was sent. Settings,
+  Contract templates keeps templates and the clause library (permission `contracts.templates.manage`: owner and
+  sales manager). The value, the payment schedule and the signature lines are not wording: the document adds them
+  from the contract (S3 part 2, the PDF). New question P4-Q14 (the sample wording is not legal advice).
+

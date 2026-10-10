@@ -84,6 +84,9 @@ export const updateContractSchema = z
   })
   .strict();
 
+/** Which wording a new contract starts with: a template of the workspace, or its default when none is named. */
+export const createContractSchema = z.object({ templateId: z.uuid().nullable().optional() }).strict();
+
 /** Who signed for the client and on which day, as staff record it. */
 export const signContractSchema = z
   .object({ signedByName: z.string().trim().min(1).max(200), signedOn: z.iso.date().optional() })

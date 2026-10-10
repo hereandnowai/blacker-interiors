@@ -549,6 +549,24 @@ export const FIXTURES: Record<string, Builder> = {
       [t, room],
     );
   },
+  design_pictures: async (ctx, t, tag) => {
+    const design = await one(
+      ctx,
+      "INSERT INTO app.designs(tenant_id,project_id,name) VALUES ($1,$2,'First look')",
+      [t, await siteProject(ctx, t, tag)],
+    );
+    const file = await one(
+      ctx,
+      `INSERT INTO app.attachments(tenant_id,kind,entity_id,file_name,content_type,bytes,sha256,object_key)
+       VALUES ($1,'design_picture',$2,'living.jpg','image/jpeg',10,repeat('a',64),$3)`,
+      [t, design, `tenants/${t}/design_picture/${design}/${tag}.jpg`],
+    );
+    return one(
+      ctx,
+      "INSERT INTO app.design_pictures(id,tenant_id,design_id,position,title) VALUES ($2,$1,$3,0,'Living')",
+      [t, file, design],
+    );
+  },
   floor_plans: async (ctx, t, tag) =>
     one(
       ctx,

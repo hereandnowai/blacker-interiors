@@ -481,3 +481,9 @@ export {
   type DesignRoomWrite,
   type DesignRow,
 } from "./designs.js";
+export {
+  addDesignPicture,
+  arrangeDesignPictures,
+  findDesignPictures,
+  type DesignPictureRow,
+} from "./design-pictures.js";

@@ -4180,6 +4180,10 @@
     "whatGoesIn": "ما يوضع فيها",
     "notes": "ملاحظات",
     "item": "العدد {quantity}: {description}",
-    "draftMark": "مسودة"
+    "draftMark": "مسودة",
+    "coverFor": "تصميم داخلي مقترح لـ {name}",
+    "planNamed": "المخطط: {name}",
+    "planDrawn": "المخطط كما رُسم: {name}",
+    "indicative": "المناظر استرشادية. قد تختلف الألوان والتشطيبات عمّا هو معروض."
   }
 }

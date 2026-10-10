@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
 import {
   BadRequestException,
+  Body,
   ConflictException,
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Inject,
   NotFoundException,
@@ -11,24 +14,39 @@ import {
   Post,
   Put,
   Res,
+  ServiceUnavailableException,
   StreamableFile,
 } from "@nestjs/common";
 import { ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
 import {
+  arrangeDesignPicturesSchema,
   BUDGET_TIERS,
   createDesignSchema,
+  DESIGN_PICTURE_SOURCES,
+  DESIGN_PICTURE_TITLE_MAX,
+  DESIGN_PICTURES_MAX,
   DESIGN_STATUSES,
   DESIGN_STYLES,
   designSendBackSchema,
   designSteps,
+  safeFileName,
   saveDesignSchema,
+  sniffUploadType,
   STYLE_PALETTES,
+  type ArrangeDesignPicturesInput,
   type DesignStep,
   type SaveDesignInput,
 } from "@designos/config";
 import {
+  addAttachment,
+  addDesignPicture,
+  arrangeDesignPictures,
+  attachmentKey,
   createDesign,
+  deleteAttachment,
   deleteDesign,
+  findAttachments,
+  findDesignPictures,
   findDesigns,
   findFloorPlans,
   findProjects,
@@ -39,6 +57,7 @@ import {
   type TenantTx,
 } from "@designos/db";
 import { LOCALES } from "@designos/i18n/locales";
+import type { ObjectStore } from "@designos/integrations-storage";
 import type { DeckDocumentInput } from "@designos/pdf-templates";
 import type { Response } from "express";
 import {
@@ -74,6 +93,7 @@ import { ZodValidationPipe } from "../common/zod.js";
 import { readLetterhead } from "../letterhead/letterhead.controller.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
+import { STORAGE } from "../tokens.js";
 
 const idParam = new ZodValidationPipe(z.uuid());
 const AREA_UNITS = ["sqft", "sqm"] as const;
@@ -168,13 +188,33 @@ const designView = summary.extend({
       ),
     }),
   ),
+  /**
+   * The design's pictures in their order: a render of a room, called what its page of the deck is called, and
+   * whether it goes into the deck.
+   */
+  pictures: z.array(
+    z.object({
+      id: z.uuid(),
+      title: z.string(),
+      fileName: z.string(),
+      inDeck: z.boolean(),
+      source: z.enum(DESIGN_PICTURE_SOURCES),
+    }),
+  ),
   /** What the caller may do with it now. */
   steps: z.array(z.enum(STEPS)),
 });
 type DesignView = z.infer<typeof designView>;
+/** Which deck is asked for: with the pages that list the look, the choices and the sizes after the pictures, or without. */
+const deckRequest = printRequest.extend({ appendix: z.boolean().optional() }).strict();
 
 const notFound = (what = "Design"): NotFoundException =>
   new NotFoundException({ code: "not_found", message: `${what} not found` });
+const tooManyPictures = (): ConflictException =>
+  new ConflictException({
+    code: "too_many_pictures",
+    message: `A design carries at most ${String(DESIGN_PICTURES_MAX)} pictures`,
+  });
 const wrongState = (): ConflictException =>
   new ConflictException({ code: "design_wrong_state", message: "The design is not in a state for that" });
 /** A quantity without zeros at its end: "2.000" is "2". */
@@ -203,6 +243,7 @@ export class DesignsController {
   constructor(
     @Inject(TenantDb) private readonly tdb: TenantDb,
     @Inject(PrintedDocuments) private readonly printed: PrintedDocuments,
+    @Inject(STORAGE) private readonly storage: ObjectStore,
   ) {}
 
   private viewer() {
@@ -286,6 +327,7 @@ export class DesignsController {
       }
     }
     const level = drawn?.levels[0];
+    const pictures = await findDesignPictures(tx, id);
     return {
       ...this.summary(row),
       project: { id: project.id, name: project.name },
@@ -353,6 +395,13 @@ export class DesignsController {
           })),
         };
       }),
+      pictures: pictures.map((picture) => ({
+        id: picture.id,
+        title: picture.title,
+        fileName: picture.fileName,
+        inDeck: picture.inDeck,
+        source: picture.source,
+      })),
       steps: this.steps(row),
     };
   }
@@ -604,33 +653,223 @@ export class DesignsController {
   @HttpCode(204)
   @ApiResponse({ status: 204, description: "Removed" })
   async remove(@Param("id", idParam) id: string): Promise<void> {
-    await this.tdb.run(async (tx) => {
+    const stale = await this.tdb.run(async (tx) => {
       const row = await this.design(tx, id);
-      if (row.status !== "draft" || !(await deleteDesign(tx, id))) throw wrongState();
+      if (row.status !== "draft") throw wrongState();
+      // The design's pictures go with it: nothing is left behind in the object store.
+      const keys: string[] = [];
+      for (const file of await findAttachments(tx, { kind: "design_picture", entityId: id })) {
+        const key = await deleteAttachment(tx, { kind: "design_picture", entityId: id, id: file.id });
+        if (key) keys.push(key);
+      }
+      if (!(await deleteDesign(tx, id))) throw wrongState();
+      return keys;
     });
+    for (const key of stale) await this.storage.delete(key).catch(() => undefined);
   }
 
   /**
-   * Asks for the design deck: the design as a PDF for the client, on the letterhead, in a language. The same
-   * content is printed once. A design that is not approved yet prints with "Draft" on it.
+   * Adds a picture to a draft: a render of a room, a JPEG or a PNG as the body of the request, its name in the
+   * `X-File-Name` header and what its page of the deck is called in `X-Picture-Title` (both percent-encoded;
+   * without a title the file's name stands in). It goes to the end and into the deck. The file is kept as it was
+   * sent.
+   */
+  @RequirePermissions("designs.write")
+  @AuditEntity({ type: "design" })
+  @Post("designs/:id/pictures/:pictureId")
+  @HttpCode(200)
+  @ApiZodResponse(200, designView)
+  async addPicture(
+    @Param("id", idParam) id: string,
+    @Param("pictureId", idParam) pictureId: string,
+    @Body() body: unknown,
+    @Headers("x-file-name") rawName: string | undefined,
+    @Headers("x-picture-title") rawTitle: string | undefined,
+  ): Promise<DesignView> {
+    const v = this.viewer();
+    if (!Buffer.isBuffer(body) || body.length === 0)
+      throw new BadRequestException({
+        code: "file_missing",
+        message: "Send the picture as the body of the request",
+      });
+    const type = sniffUploadType(body);
+    if (type !== "image/jpeg" && type !== "image/png")
+      throw new BadRequestException({ code: "file_kind", message: "The picture is a JPEG or a PNG" });
+    const decoded = (raw: string | undefined): string => {
+      try {
+        return decodeURIComponent(raw ?? "");
+      } catch {
+        return "";
+      }
+    };
+    const fileName = safeFileName(decoded(rawName), type);
+    const title = (decoded(rawTitle).replace(/\s+/g, " ").trim() || fileName.replace(/\.[a-z]+$/, "")).slice(
+      0,
+      DESIGN_PICTURE_TITLE_MAX,
+    );
+    const sha256 = createHash("sha256").update(body).digest("hex");
+    const before = await this.tdb.run(async (tx) => {
+      const row = await this.design(tx, id);
+      const files = await findAttachments(tx, { kind: "design_picture", entityId: id });
+      // The same picture sent again: nothing to do.
+      if (files.some((f) => f.id === pictureId)) return this.view(tx, id);
+      if (row.status !== "draft") throw wrongState();
+      if (files.length >= DESIGN_PICTURES_MAX) throw tooManyPictures();
+      return null;
+    });
+    if (before) return before;
+    const key = attachmentKey(v.tenantId, "design_picture", id, pictureId, type);
+    // The file first, then the rows that point at it: a row never points at nothing.
+    await this.storage.put(key, body, type).catch(() => {
+      throw new ServiceUnavailableException({
+        code: "storage_unavailable",
+        message: "The picture cannot be kept right now. Please try again in a moment.",
+      });
+    });
+    try {
+      return await this.tdb.run(async (tx) => {
+        await this.design(tx, id);
+        const file = await addAttachment(tx, {
+          id: pictureId,
+          tenantId: v.tenantId,
+          userId: v.userId,
+          kind: "design_picture",
+          entityId: id,
+          fileName,
+          contentType: type,
+          bytes: body.length,
+          sha256,
+          objectKey: key,
+          max: DESIGN_PICTURES_MAX,
+        });
+        if (!file) throw tooManyPictures();
+        const added = await addDesignPicture(tx, {
+          id: pictureId,
+          tenantId: v.tenantId,
+          userId: v.userId,
+          designId: id,
+          title,
+          source: "upload",
+        });
+        if (!added) throw wrongState();
+        return this.view(tx, id);
+      });
+    } catch (err) {
+      await this.storage.delete(key).catch(() => undefined);
+      throw err;
+    }
+  }
+
+  /**
+   * Writes a draft's pictures again as a list: their order, what each is called and whether it goes into the
+   * deck. The list names every picture of the design once.
+   */
+  @RequirePermissions("designs.write")
+  @AuditEntity({ type: "design" })
+  @Put("designs/:id/pictures")
+  @ApiZodBody(arrangeDesignPicturesSchema)
+  @ApiZodResponse(200, designView)
+  async arrangePictures(
+    @Param("id", idParam) id: string,
+    @ZodBody(arrangeDesignPicturesSchema) body: ArrangeDesignPicturesInput,
+  ): Promise<DesignView> {
+    return this.tdb.run(async (tx) => {
+      const row = await this.design(tx, id);
+      if (row.status !== "draft") throw wrongState();
+      const there = new Set((await findDesignPictures(tx, id)).map((picture) => picture.id));
+      const named = new Set(body.pictures.map((picture) => picture.id));
+      if (
+        named.size !== body.pictures.length ||
+        named.size !== there.size ||
+        [...named].some((p) => !there.has(p))
+      )
+        throw new ConflictException({
+          code: "pictures_changed",
+          message: "The design's pictures are not the ones in the list any more",
+        });
+      if (!(await arrangeDesignPictures(tx, { designId: id, pictures: body.pictures }))) throw wrongState();
+      return this.view(tx, id);
+    });
+  }
+
+  /** A picture of the design as it was added, checked against the checksum that was recorded then. */
+  @RequirePermissions("designs.read")
+  @Get("designs/:id/pictures/:pictureId/file")
+  @ApiProduces("image/jpeg", "image/png")
+  @ApiResponse({ status: 200, description: "The picture" })
+  async pictureFile(
+    @Param("id", idParam) id: string,
+    @Param("pictureId", idParam) pictureId: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const found = await this.tdb.run(async (tx) => {
+      await this.design(tx, id);
+      const [file] = await findAttachments(tx, { kind: "design_picture", entityId: id, id: pictureId });
+      if (!file) throw notFound("Picture");
+      return file;
+    });
+    const file = await this.storage.get(found.objectKey).catch(() => {
+      throw new ServiceUnavailableException({
+        code: "storage_unavailable",
+        message: "The picture cannot be read right now. Please try again in a moment.",
+      });
+    });
+    if (!file || createHash("sha256").update(file.body).digest("hex") !== found.sha256)
+      throw new ConflictException({
+        code: "file_damaged",
+        message: "The stored picture is missing or has changed",
+      });
+    res.setHeader("Content-Type", found.contentType);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return new StreamableFile(file.body);
+  }
+
+  /** Takes a picture out of a draft, and its file out of the store. */
+  @RequirePermissions("designs.write")
+  @AuditEntity({ type: "design" })
+  @Delete("designs/:id/pictures/:pictureId")
+  @HttpCode(200)
+  @ApiZodResponse(200, designView)
+  async removePicture(
+    @Param("id", idParam) id: string,
+    @Param("pictureId", idParam) pictureId: string,
+  ): Promise<DesignView> {
+    const { view, stale } = await this.tdb.run(async (tx) => {
+      const row = await this.design(tx, id);
+      if (row.status !== "draft") throw wrongState();
+      const stale = await deleteAttachment(tx, { kind: "design_picture", entityId: id, id: pictureId });
+      if (!stale) throw notFound("Picture");
+      return { view: await this.view(tx, id), stale };
+    });
+    await this.storage.delete(stale).catch(() => undefined);
+    return view;
+  }
+
+  /**
+   * Asks for the design deck: the design as a PDF for the client, in a language: a cover, the floor plan (the
+   * drawing as it was received when the plan has one, and the plan as drawn), a page for each picture that goes
+   * into the deck, and, unless `appendix` is false, the pages that list the look, the choices and the sizes. The
+   * same content is printed once. A design that is not approved yet prints with "Draft" on it.
    */
   @RequirePermissions("designs.read")
   @AuditEntity({ type: "design_document" })
   @Post("designs/:id/pdf")
   @HttpCode(202)
-  @ApiZodBody(printRequest)
+  @ApiZodBody(deckRequest)
   @ApiZodResponse(202, printedView, "Accepted")
   async requestPdf(
     @Param("id", idParam) id: string,
-    @ZodBody(printRequest) body: z.infer<typeof printRequest>,
+    @ZodBody(deckRequest) body: z.infer<typeof deckRequest>,
   ): Promise<PrintedView> {
     const v = this.viewer();
     return this.tdb.run(async (tx) => {
       const view = await this.view(tx, id);
-      if (view.roomCount === 0)
+      const pictures = (await findDesignPictures(tx, id)).filter((picture) => picture.inDeck);
+      if (view.roomCount === 0 && pictures.length === 0)
         throw new ConflictException({
           code: "design_empty",
-          message: "A design without rooms has nothing to show",
+          message: "A design without rooms and without pictures has nothing to show",
         });
       const row = await this.design(tx, id);
       const project = await this.project(tx, row.projectId);
@@ -652,6 +891,10 @@ export class DesignsController {
       const areaOf = new Map(
         (plan?.rooms ?? []).map((room) => [room.key, areaIn(um2OfMm2Text(room.areaMm2), view.areaUnit)]),
       );
+      // The drawing as it was received (the builder's plan), when the plan was traced over one.
+      const [received] = plan
+        ? await findAttachments(tx, { kind: "floor_plan_source", entityId: plan.id })
+        : [];
       const document: DeckDocumentInput = {
         locale,
         letterhead: { name: tenant?.name ?? "", logo: null, ...letterhead },
@@ -667,10 +910,15 @@ export class DesignsController {
           approved: view.status === "approved",
         },
         areaUnit: view.areaUnit,
+        appendix: body.appendix ?? true,
+        planPicture: received ? { src: null } : null,
+        pictures: pictures.map((picture) => ({ title: picture.title, src: null })),
         plan:
           plan && drawing
             ? {
                 name: plan.name,
+                // A plan typed as a list has its rooms side by side, not where they are: it is not drawn for a client.
+                drawn: plan.sourceKind !== "form",
                 totalArea: areaIn(um2OfMm2Text(plan.areaMm2), view.areaUnit),
                 box: drawing.box,
                 rooms: drawing.rooms.map((room) => ({
@@ -706,6 +954,16 @@ export class DesignsController {
         input: {
           document,
           logo: logo ? { key: logo.key, sha256: logo.sha256, contentType: logo.contentType } : null,
+          // Where the worker finds each picture, in the order of the pages; the checksum makes a changed
+          // picture a different deck.
+          planPicture: received
+            ? { key: received.objectKey, sha256: received.sha256, contentType: received.contentType }
+            : null,
+          pictures: pictures.map((picture) => ({
+            key: picture.objectKey,
+            sha256: picture.sha256,
+            contentType: picture.contentType,
+          })),
         },
       });
       return this.printed.view(printed, printedFileName("", locale, "design-deck"));

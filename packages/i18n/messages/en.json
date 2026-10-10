@@ -4180,6 +4180,10 @@
     "whatGoesIn": "What goes in",
     "notes": "Notes",
     "item": "{quantity} x {description}",
-    "draftMark": "Draft"
+    "draftMark": "Draft",
+    "coverFor": "Proposed interiors for {name}",
+    "planNamed": "Floor plan: {name}",
+    "planDrawn": "Floor plan as drawn: {name}",
+    "indicative": "Views are indicative. Colours and finishes may differ from what is shown."
   }
 }

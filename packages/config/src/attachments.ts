@@ -9,6 +9,7 @@ export const ATTACHMENT_KINDS = [
   "site_photo",
   "site_item_photo",
   "floor_plan_source",
+  "design_picture",
 ] as const;
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number];
 

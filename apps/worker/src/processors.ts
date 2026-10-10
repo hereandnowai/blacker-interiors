@@ -525,67 +525,90 @@ interface StoredInvoiceInput {
   logo: LogoRef | null;
 }
 
-/** How each kind of document is laid out, once the logo is known. */
-const PAGES: Record<DocumentKind, (input: unknown, logo: string | null) => { html: string; locale: Locale }> =
-  {
-    contract: (input, logo) => {
-      const { document } = input as StoredContractInput;
-      return {
-        html: renderContractHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
-        locale: document.locale,
-      };
-    },
-    invoice: (input, logo) => {
-      const { document } = input as StoredInvoiceInput;
-      return {
-        html: renderInvoiceHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
-        locale: document.locale,
-      };
-    },
-    // A credit note is laid out as the invoice it takes back is, under its own heading.
-    credit_note: (input, logo) => {
-      const { document } = input as StoredInvoiceInput;
-      return {
-        html: renderInvoiceHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
-        locale: document.locale,
-      };
-    },
-    change_order: (input, logo) => {
-      const { document } = input as { document: ChangeOrderDocumentInput };
-      return {
-        html: renderChangeOrderHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
-        locale: document.locale,
-      };
-    },
-    design_deck: (input, logo) => {
-      const { document } = input as { document: DeckDocumentInput };
-      return {
-        html: renderDeckHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
-        locale: document.locale,
-      };
-    },
-    handover_pack: (input, logo) => {
-      const { document } = input as { document: HandoverDocumentInput };
-      return {
-        html: renderHandoverHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
-        locale: document.locale,
-      };
-    },
-    purchase_order: (input, logo) => {
-      const { document } = input as { document: PurchaseOrderDocumentInput };
-      return {
-        html: renderPurchaseOrderHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
-        locale: document.locale,
-      };
-    },
-    receipt: (input, logo) => {
-      const { document } = input as { document: ReceiptDocumentInput };
-      return {
-        html: renderReceiptHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
-        locale: document.locale,
-      };
-    },
-  };
+/** A document laid out: the page, the language of its page numbers, and whether it has page numbers at all. */
+interface LaidOut {
+  html: string;
+  locale: Locale;
+  /** A deck of full sheets has no foot to number. */
+  unnumbered?: boolean;
+}
+/** The longer side, in pixels, of a picture on a sheet of a deck: about 240 to the inch across the sheet. */
+const DECK_PICTURE_SIDE = 2400;
+
+/**
+ * How each kind of document is laid out, once the logo is known, and the pictures it shows (each a `data:` URI,
+ * or null for one that is not in the store any more, in the order the API named them).
+ */
+const PAGES: Record<
+  DocumentKind,
+  (input: unknown, logo: string | null, pictures: (string | null)[]) => LaidOut
+> = {
+  contract: (input, logo) => {
+    const { document } = input as StoredContractInput;
+    return {
+      html: renderContractHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
+      locale: document.locale,
+    };
+  },
+  invoice: (input, logo) => {
+    const { document } = input as StoredInvoiceInput;
+    return {
+      html: renderInvoiceHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
+      locale: document.locale,
+    };
+  },
+  // A credit note is laid out as the invoice it takes back is, under its own heading.
+  credit_note: (input, logo) => {
+    const { document } = input as StoredInvoiceInput;
+    return {
+      html: renderInvoiceHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
+      locale: document.locale,
+    };
+  },
+  change_order: (input, logo) => {
+    const { document } = input as { document: ChangeOrderDocumentInput };
+    return {
+      html: renderChangeOrderHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
+      locale: document.locale,
+    };
+  },
+  design_deck: (input, logo, pictures) => {
+    const { document } = input as { document: DeckDocumentInput };
+    // The drawing as it was received comes first when the deck has one, then a picture for each sheet.
+    const [received, ...rest] = document.planPicture ? pictures : [null, ...pictures];
+    return {
+      html: renderDeckHtml({
+        ...document,
+        letterhead: { ...document.letterhead, logo },
+        planPicture: document.planPicture ? { src: received ?? null } : null,
+        pictures: document.pictures.map((picture, i) => ({ ...picture, src: rest[i] ?? null })),
+      }),
+      locale: document.locale,
+      unnumbered: true,
+    };
+  },
+  handover_pack: (input, logo) => {
+    const { document } = input as { document: HandoverDocumentInput };
+    return {
+      html: renderHandoverHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
+      locale: document.locale,
+    };
+  },
+  purchase_order: (input, logo) => {
+    const { document } = input as { document: PurchaseOrderDocumentInput };
+    return {
+      html: renderPurchaseOrderHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
+      locale: document.locale,
+    };
+  },
+  receipt: (input, logo) => {
+    const { document } = input as { document: ReceiptDocumentInput };
+    return {
+      html: renderReceiptHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
+      locale: document.locale,
+    };
+  },
+};
 
 /**
  * Prints a page that the API has put together, stores the file and records its checksum, size and page count.
@@ -600,8 +623,10 @@ async function printStored(
     lastAttempt: boolean;
     what: string;
     logo: LogoRef | null;
-    /** The page as HTML, once the logo is known (a `data:` URI, or null), and the language of its page numbers. */
-    page: (logo: string | null) => { html: string; locale: Locale };
+    /** The pictures the document shows, where each is kept; a document without pictures names none. */
+    pictures?: LogoRef[];
+    /** The page as HTML, once the logo and the pictures are known (each a `data:` URI, or null). */
+    page: (logo: string | null, pictures: (string | null)[]) => LaidOut;
     /** Where the file is kept. */
     key: string;
     finish: (
@@ -625,8 +650,20 @@ async function printStored(
         deps.warn?.({ documentId: o.documentId, key: o.logo.key }, `${o.what}: the logo is not in the store`);
       }
     }
-    const { html, locale } = o.page(logo);
-    const bytes = await pdf.print(html, { footerHtml: pageFooterHtml(locale) });
+    const pictures: (string | null)[] = [];
+    for (const ref of o.pictures ?? []) {
+      const file = await storage.get(ref.key);
+      const intact = file && createHash("sha256").update(file.body).digest("hex") === ref.sha256;
+      if (file && intact) {
+        pictures.push(await pdf.picture(file.body, ref.contentType, DECK_PICTURE_SIDE));
+      } else {
+        // Removed or replaced since the document was asked for: it is printed without that sheet.
+        pictures.push(null);
+        deps.warn?.({ documentId: o.documentId, key: ref.key }, `${o.what}: a picture is not in the store`);
+      }
+    }
+    const { html, locale, unnumbered } = o.page(logo, pictures);
+    const bytes = await pdf.print(html, unnumbered ? {} : { footerHtml: pageFooterHtml(locale) });
     const pages = countPdfPages(bytes);
     if (bytes.length === 0 || pages === 0) throw new Error("The printer returned no pages");
     await storage.put(o.key, bytes, "application/pdf");
@@ -692,6 +729,12 @@ export async function quotePdf(
   });
 }
 
+/** The pictures a stored document names: the drawing as it was received first, when there is one. */
+function picturesOf(input: unknown): LogoRef[] {
+  const named = input as { planPicture?: LogoRef | null; pictures?: LogoRef[] };
+  return [...(named.planPicture ? [named.planPicture] : []), ...(named.pictures ?? [])];
+}
+
 /**
  * Prints a document other than a quote (a contract, an invoice) in the same way: what it says was put together
  * by the API and kept with the row; its kind says which page it is laid out as.
@@ -718,7 +761,8 @@ export async function documentPdf(
     lastAttempt: meta.lastAttempt,
     what: `${waiting.kind} pdf`,
     logo: (waiting.input as { logo?: LogoRef | null }).logo ?? null,
-    page: (logo) => PAGES[waiting.kind](waiting.input, logo),
+    pictures: picturesOf(waiting.input),
+    page: (logo, pictures) => PAGES[waiting.kind](waiting.input, logo, pictures),
     key: documentKey(data.tenantId, waiting.kind, waiting.entityId, waiting.id),
     finish: (tx, file) => finishDocument(tx, { id: waiting.id, ...file }),
     fail: (tx, error) => failDocument(tx, { id: waiting.id, error }),

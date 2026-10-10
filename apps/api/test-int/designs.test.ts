@@ -1,6 +1,7 @@
+import { createMemoryStore } from "@designos/integrations-storage";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { JobQueue } from "../src/imports/job-queue.js";
-import { JOB_QUEUE } from "../src/tokens.js";
+import { JOB_QUEUE, STORAGE } from "../src/tokens.js";
 import { PLATFORM, startApp, type Harness } from "./harness.js";
 
 let h: Harness;
@@ -18,6 +19,13 @@ let planId = "";
 let otherPlanId = "";
 let designId = "";
 let wardrobeId = "";
+const store = createMemoryStore();
+// Enough of a file to be recognised as what it is.
+const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(RUN)]);
+const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(RUN)]);
+const PICTURE = "2c3d4e5f-6a7b-4c8d-8e9f-0a1b2c3d4e5f";
+const OTHER_PICTURE = "3d4e5f6a-7b8c-4d9e-9f0a-1b2c3d4e5f6a";
+const THIRD_PICTURE = "4e5f6a7b-8c9d-4e0f-8a1b-2c3d4e5f6a7b";
 const queued: { name: string; data: Record<string, unknown> }[] = [];
 const queue: JobQueue = {
   enqueue: (name, data) => {
@@ -56,7 +64,9 @@ const saved = (items: Record<string, unknown>[]) => ({
 });
 
 beforeAll(async () => {
-  h = await startApp({ configure: (b) => b.overrideProvider(JOB_QUEUE).useValue(queue) });
+  h = await startApp({
+    configure: (b) => b.overrideProvider(JOB_QUEUE).useValue(queue).overrideProvider(STORAGE).useValue(store),
+  });
   await h.addUser(DESIGNER, "Deepa Designer", "blacker", "designer");
   await h.addUser(PM, "Prem Manager", "blacker", "project_manager");
   await h.addUser(MANAGER, "Mani Manager", "blacker", "sales_manager");
@@ -439,6 +449,139 @@ describe("a project's designs", () => {
     await start(SITE, { designId }).expect(403);
   });
 
+  it("carry pictures of the rooms: added to a draft, named, put in order, left out of the deck, and removed with their files", async () => {
+    const upload = (
+      id: string,
+      pictureId: string,
+      body: Buffer,
+      type: string,
+      o: { title?: string; name?: string; email?: string } = {},
+    ) => {
+      const sent = call("post", `/designs/${id}/pictures/${pictureId}`, o.email ?? DESIGNER)
+        .set("Content-Type", type)
+        .set("X-File-Name", encodeURIComponent(o.name ?? "living 1.jpg"));
+      return (o.title === undefined ? sent : sent.set("X-Picture-Title", encodeURIComponent(o.title))).send(
+        body,
+      );
+    };
+    const kept = (id: string): string[] => store.keys().filter((k) => k.includes(`design_picture/${id}`));
+    expect((await call("get", `/designs/${designId}`, SITE).expect(200)).body.pictures).toEqual([]);
+    const first = await upload(designId, PICTURE, jpeg, "image/jpeg", {
+      title: "  Living –  TV unit ",
+    }).expect(200);
+    expect(first.body.pictures).toEqual([
+      { id: PICTURE, title: "Living – TV unit", fileName: "living 1.jpg", inDeck: true, source: "upload" },
+    ]);
+    // Without a title the file's name stands in; a new picture goes to the end.
+    const second = await upload(designId, OTHER_PICTURE, png, "image/png", {
+      name: "Master bedroom.png",
+    }).expect(200);
+    expect(
+      second.body.pictures.map((p: { title: string; fileName: string }) => [p.title, p.fileName]),
+    ).toEqual([
+      ["Living – TV unit", "living 1.jpg"],
+      ["Master bedroom", "Master bedroom.png"],
+    ]);
+    expect(kept(designId)).toHaveLength(2);
+    // Sent again, nothing changes.
+    expect((await upload(designId, PICTURE, jpeg, "image/jpeg").expect(200)).body.pictures).toHaveLength(2);
+    expect(kept(designId)).toHaveLength(2);
+    // A picture comes back as it was sent, to whoever sees the project.
+    const file = await call("get", `/designs/${designId}/pictures/${OTHER_PICTURE}/file`, SITE)
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => {
+          done(null, Buffer.concat(chunks));
+        });
+      });
+    expect(file.status).toBe(200);
+    expect(file.headers["content-type"]).toBe("image/png");
+    expect(Buffer.compare(file.body as Buffer, png)).toBe(0);
+    // What is not a picture is refused by what it is; so is whoever may not change designs. Who does not see the
+    // design does not see its pictures.
+    const refused = await upload(designId, THIRD_PICTURE, Buffer.from(`%PDF-1.7 ${RUN}`), "image/png");
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.code).toBe("file_kind");
+    expect(
+      (await upload(designId, THIRD_PICTURE, Buffer.alloc(0), "image/png").expect(400)).body.error.code,
+    ).toBe("file_missing");
+    await upload(designId, THIRD_PICTURE, png, "image/png", { email: SITE }).expect(403);
+    await upload(designId, THIRD_PICTURE, png, "image/png", { email: EXEC }).expect(403);
+    await call("get", `/designs/${designId}/pictures/${PICTURE}/file`, EXEC).expect(404);
+
+    // The list as a whole: another order, another name, and one left out of the deck.
+    const arrange = (pictures: unknown[], email = DESIGNER) =>
+      call("put", `/designs/${designId}/pictures`, email).send({ pictures });
+    const arranged = await arrange([
+      { id: OTHER_PICTURE, title: "Bedroom 1", inDeck: false },
+      { id: PICTURE, title: "Living", inDeck: true },
+    ]).expect(200);
+    expect(
+      arranged.body.pictures.map((p: { id: string; title: string; inDeck: boolean }) => [
+        p.id,
+        p.title,
+        p.inDeck,
+      ]),
+    ).toEqual([
+      [OTHER_PICTURE, "Bedroom 1", false],
+      [PICTURE, "Living", true],
+    ]);
+    // A list that leaves a picture out, names one twice or names one that is not there changes nothing.
+    for (const list of [
+      [{ id: PICTURE, title: "Living", inDeck: true }],
+      [
+        { id: PICTURE, title: "Living", inDeck: true },
+        { id: PICTURE, title: "Living", inDeck: true },
+      ],
+      [
+        { id: PICTURE, title: "Living", inDeck: true },
+        { id: THIRD_PICTURE, title: "Kitchen", inDeck: true },
+      ],
+    ])
+      expect((await arrange(list).expect(409)).body.error.code).toBe("pictures_changed");
+    await arrange([
+      { id: OTHER_PICTURE, title: " ", inDeck: false },
+      { id: PICTURE, title: "Living", inDeck: true },
+    ]).expect(400);
+    await arrange([], SITE).expect(403);
+    // A picture is taken out, and its file with it.
+    await upload(designId, THIRD_PICTURE, png, "image/png", { title: "Kitchen" }).expect(200);
+    expect(kept(designId)).toHaveLength(3);
+    const without = await call("delete", `/designs/${designId}/pictures/${THIRD_PICTURE}`, DESIGNER).expect(
+      200,
+    );
+    expect(without.body.pictures.map((p: { title: string }) => p.title)).toEqual(["Bedroom 1", "Living"]);
+    expect(kept(designId)).toHaveLength(2);
+    await call("delete", `/designs/${designId}/pictures/${THIRD_PICTURE}`, DESIGNER).expect(404);
+    await call("get", `/designs/${designId}/pictures/${THIRD_PICTURE}/file`, DESIGNER).expect(404);
+
+    // Only a draft's pictures change; what went to review is shown as it stands. A removed draft takes its files.
+    const other = (
+      await call("post", `/projects/${projectId}/designs`, DESIGNER)
+        .send({ name: "Pictured", floorPlanId: planId })
+        .expect(201)
+    ).body.id as string;
+    await upload(other, THIRD_PICTURE, jpeg, "image/jpeg", { title: "Foyer" }).expect(200);
+    await call("post", `/designs/${other}/submit`, DESIGNER).expect(200);
+    const late = await upload(other, "5f6a7b8c-9d0e-4f1a-9b2c-3d4e5f6a7b8c", png, "image/png");
+    expect(late.status).toBe(409);
+    expect(late.body.error.code).toBe("design_wrong_state");
+    await call("put", `/designs/${other}/pictures`, DESIGNER)
+      .send({ pictures: [{ id: THIRD_PICTURE, title: "Entrance", inDeck: true }] })
+      .expect(409);
+    await call("delete", `/designs/${other}/pictures/${THIRD_PICTURE}`, DESIGNER).expect(409);
+    expect((await call("get", `/designs/${other}`, SITE).expect(200)).body.pictures).toMatchObject([
+      { id: THIRD_PICTURE, title: "Foyer" },
+    ]);
+    expect(kept(other)).toHaveLength(1);
+    await call("post", `/designs/${other}/send-back`, MANAGER).send({ note: "Not this one." }).expect(200);
+    await call("delete", `/designs/${other}`, DESIGNER).expect(204);
+    expect(kept(other)).toHaveLength(0);
+    expect(kept(designId)).toHaveLength(2);
+  });
+
   it("are printed as a deck for the client: asked for once per content and language, by whoever sees the design", async () => {
     const asked = await call("post", `/designs/${designId}/pdf`, SITE).send({ locale: "en" }).expect(202);
     expect(asked.body).toMatchObject({ status: "pending", fileName: "design-deck-en.pdf" });
@@ -446,6 +589,17 @@ describe("a project's designs", () => {
     // What the printer is handed: the design as it stands, with the plan as lines to draw.
     const kept = await h.pool.query("SELECT kind, input FROM app.documents WHERE id = $1", [asked.body.id]);
     expect(kept.rows[0].kind).toBe("design_deck");
+    // The pictures that go into the deck, a page each in their order; where each file is, with its checksum.
+    expect(kept.rows[0].input.document.pictures).toEqual([{ title: "Living", src: null }]);
+    expect(kept.rows[0].input.document).toMatchObject({ appendix: true, planPicture: null });
+    expect(kept.rows[0].input.pictures).toMatchObject([
+      {
+        key: expect.stringContaining(`design_picture/${designId}/${PICTURE}.jpg`),
+        contentType: "image/jpeg",
+      },
+    ]);
+    expect(kept.rows[0].input.pictures[0].sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(kept.rows[0].input.planPicture).toBeNull();
     const document = kept.rows[0].input.document as Record<string, unknown> & {
       plan: { rooms: Record<string, unknown>[]; walls: unknown[] };
       rooms: Record<string, unknown>[];
@@ -489,6 +643,13 @@ describe("a project's designs", () => {
     const arabic = await call("post", `/designs/${designId}/pdf`, PM).send({ locale: "ar" }).expect(202);
     expect(arabic.body).toMatchObject({ fileName: "design-deck-ar.pdf" });
     expect(arabic.body.id).not.toBe(asked.body.id);
+    // Without the pages that list the look, the choices and the sizes it is another document.
+    const short = await call("post", `/designs/${designId}/pdf`, PM)
+      .send({ locale: "en", appendix: false })
+      .expect(202);
+    expect(short.body.id).not.toBe(asked.body.id);
+    const shortKept = await h.pool.query("SELECT input FROM app.documents WHERE id = $1", [short.body.id]);
+    expect(shortKept.rows[0].input.document.appendix).toBe(false);
     const state = await call("get", `/designs/${designId}/pdf/${asked.body.id as string}`, SITE).expect(200);
     expect(state.body).toMatchObject({ id: asked.body.id, status: "pending" });
     // Not for someone who does not see the project, and not for a design with nothing in it.

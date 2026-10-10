@@ -8,8 +8,32 @@ import { chromium, type Browser } from "playwright-core";
 export interface PdfPrinter {
   /** `footerHtml` is drawn at the foot of every page; `pageNumber` and `totalPages` spans in it are filled in. */
   print(html: string, o?: { footerHtml?: string }): Promise<Uint8Array>;
+  /**
+   * A picture made ready for a page: a JPEG as a `data:` URI, no longer than `maxSide` pixels along its longer
+   * side, turned the way its camera said. A document with twenty full-page pictures would otherwise weigh what
+   * they weigh together. Rejects when the bytes are not a picture the browser can read.
+   */
+  picture(bytes: Uint8Array, contentType: string, maxSide: number): Promise<string>;
   close(): Promise<void>;
 }
+
+// Runs in the page: draws the picture on a canvas of the wanted size and hands it back as a JPEG.
+const SHRINK = `async ({ src, maxSide }) => {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const context = canvas.getContext("2d");
+  // A PNG may be see-through, a JPEG is not: what shows through is white paper.
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.imageSmoothingQuality = "high";
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.86);
+}`;
 
 /** How many pages a PDF has, from its page objects. Chromium writes them out plainly. */
 export function countPdfPages(pdf: Uint8Array): number {
@@ -73,31 +97,58 @@ export function createChromiumPrinter(
     }
   };
 
+  const shrink = async (bytes: Uint8Array, contentType: string, maxSide: number): Promise<string> => {
+    browser ??= chromium.launch({ headless: true });
+    const context = await (await browser).newContext({ offline: true });
+    try {
+      const page = await context.newPage();
+      await page.route("**/*", (route) =>
+        route.request().url().startsWith("data:") ? route.continue() : route.abort(),
+      );
+      await page.setContent("<!doctype html><title>picture</title>", {
+        waitUntil: "load",
+        timeout: timeoutMs,
+      });
+      const src = `data:${contentType};base64,${Buffer.from(bytes).toString("base64")}`;
+      const made: unknown = await page.evaluate(`(${SHRINK})(${JSON.stringify({ src, maxSide })})`);
+      if (typeof made !== "string" || !made.startsWith("data:image/jpeg;base64,"))
+        throw new Error("The picture could not be made ready");
+      return made;
+    } finally {
+      await context.close().catch(() => undefined);
+    }
+  };
+
+  /** One piece of work for the browser at a time slot: timed, counted, and a failed browser is not kept. */
+  const guarded = async <T>(what: string, work: () => Promise<T>): Promise<T> => {
+    await acquire();
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const result = await Promise.race([
+        work(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            reject(new Error(`${what} took longer than ${String(timeoutMs / 1000)} s`));
+          }, timeoutMs);
+        }),
+      ]);
+      printed += 1;
+      if (printed >= restartAfter && running === 1) await closeBrowser();
+      return result;
+    } catch (err) {
+      // A browser that failed or hung is not trusted with the next piece of work.
+      await closeBrowser();
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      release();
+    }
+  };
+
   return {
-    async print(html, options = {}) {
-      await acquire();
-      let timer: NodeJS.Timeout | undefined;
-      try {
-        const result = await Promise.race([
-          render(html, options.footerHtml),
-          new Promise<never>((_, reject) => {
-            timer = setTimeout(() => {
-              reject(new Error(`Printing took longer than ${String(timeoutMs / 1000)} s`));
-            }, timeoutMs);
-          }),
-        ]);
-        printed += 1;
-        if (printed >= restartAfter && running === 1) await closeBrowser();
-        return result;
-      } catch (err) {
-        // A browser that failed or hung is not trusted with the next print.
-        await closeBrowser();
-        throw err;
-      } finally {
-        clearTimeout(timer);
-        release();
-      }
-    },
+    print: (html, options = {}) => guarded("Printing", () => render(html, options.footerHtml)),
+    picture: (bytes, contentType, maxSide) =>
+      guarded("Making a picture ready", () => shrink(bytes, contentType, maxSide)),
     close: closeBrowser,
   };
 }

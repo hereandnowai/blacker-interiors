@@ -400,9 +400,13 @@ export {
   type StartInspectionInput,
 } from "./site.js";
 export {
+  arrangeDesignPicturesSchema,
   BUDGET_TIERS,
   createDesignSchema,
   DESIGN_ITEMS_MAX,
+  DESIGN_PICTURE_SOURCES,
+  DESIGN_PICTURE_TITLE_MAX,
+  DESIGN_PICTURES_MAX,
   DESIGN_ROOMS_MAX,
   DESIGN_STATUSES,
   DESIGN_STYLES,
@@ -414,7 +418,9 @@ export {
   ROOM_ASPECTS,
   saveDesignSchema,
   STYLE_PALETTES,
+  type ArrangeDesignPicturesInput,
   type BudgetTier,
+  type DesignPictureSource,
   type DesignItemInput,
   type DesignRoomInput,
   type DesignStatus,

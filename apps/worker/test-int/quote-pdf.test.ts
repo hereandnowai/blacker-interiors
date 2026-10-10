@@ -290,6 +290,7 @@ describe("quote-pdf", () => {
   it("is tried again when printing fails, and marked as failed after the last try", async () => {
     const broken: PdfPrinter = {
       print: () => Promise.reject(new Error("browser crashed")),
+      picture: () => Promise.reject(new Error("browser crashed")),
       close: () => Promise.resolve(),
     };
     const id = await waiting({ document: document({ notes: "Never printed." }), logo: null });

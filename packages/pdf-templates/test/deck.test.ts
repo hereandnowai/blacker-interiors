@@ -27,8 +27,12 @@ const input = (over: Partial<DeckDocumentInput> = {}): DeckDocumentInput => ({
     approved: true,
   },
   areaUnit: "sqft",
+  appendix: true,
+  planPicture: null,
+  pictures: [],
   plan: {
     name: "Flat",
+    drawn: true,
     totalArea: "285.31",
     box: { x: -200, y: -200, width: 7300, height: 5000 },
     rooms: [
@@ -89,14 +93,19 @@ const words = (html: string): string =>
     .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ");
 
+const PICTURE =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+const sheets = (html: string): number => (html.match(/<section class="sheet/g) ?? []).length;
+
 describe("the design deck", () => {
   it("says whose design it is, its look, and room by room what was chosen and what goes in", () => {
     const html = renderDeckHtml(input());
     const text = words(html);
     expect(html.startsWith("<!doctype html>")).toBe(true);
     expect(html).toContain('<html lang="en" dir="ltr">');
+    // The cover: whose interiors, the project, the firm in type when it has no logo, and where to find it.
+    expect(text).toContain("Proposed interiors for Mrs. Sangeetha 213/4, Golden opulence Blacker Interiors");
     expect(text).toContain("DESIGN PROPOSAL");
-    expect(text).toContain("213/4, Golden opulence");
     expect(text).toContain("Prepared for Mrs. Sangeetha");
     expect(text).toContain("Warm and plain, version 2");
     expect(text).toContain("Style Indian contemporary");
@@ -110,9 +119,64 @@ describe("the design deck", () => {
     expect(text).toContain("Notes Keep the window wall free.");
     expect(text).toContain(`1 x Sliding wardrobe 7'0" x 6'10.7" x 2'0"`);
     expect(text).toContain("2 x Bedside table");
-    // Approved: no "Draft" on it. The letterhead's address is at the foot.
+    // Approved: no "Draft" on it. The firm's address and telephone are on the cover.
     expect(text).not.toContain("Draft");
-    expect(text).toContain("Aminjikarai");
+    expect(text).toContain("Aminjikarai, Ch-29. 9884225678");
+    // Landscape sheets, four to three: the cover and the plan as drawn. Without pictures nothing is said of views.
+    expect(html).toContain("@page { size: 254mm 190.5mm; margin: 0; }");
+    expect(sheets(html)).toBe(2);
+    expect(text).toContain("Floor plan: Flat");
+    expect(text).not.toContain("Views are indicative");
+  });
+
+  it("gives every picture a sheet with what it shows, after the drawing as it was received", () => {
+    const html = renderDeckHtml(
+      input({
+        planPicture: { src: PICTURE },
+        pictures: [
+          { title: "Entrance – shoe rack", src: PICTURE },
+          // This one could not be read: it gets no sheet.
+          { title: "Lost", src: null },
+          { title: "Living <1>", src: PICTURE },
+        ],
+      }),
+    );
+    const text = words(html);
+    // The cover, the builder's drawing, ours, and two pictures.
+    expect(sheets(html)).toBe(5);
+    expect(html.match(/<img src="data:image\/png;base64,/g)).toHaveLength(3);
+    expect(text.indexOf("Floor plan: Flat")).toBeLessThan(text.indexOf("Floor plan as drawn: Flat"));
+    expect(text.indexOf("Floor plan as drawn: Flat")).toBeLessThan(text.indexOf("Entrance – shoe rack"));
+    expect(text.indexOf("Entrance – shoe rack")).toBeLessThan(text.indexOf("Living &lt;1&gt;"));
+    expect(text.indexOf("Living &lt;1&gt;")).toBeLessThan(text.indexOf("DESIGN PROPOSAL"));
+    expect(text).not.toContain("Lost");
+    expect(html).toContain('alt="Entrance – shoe rack"');
+    // Said once, at the end of the pages in words.
+    expect(
+      text.match(/Views are indicative\. Colours and finishes may differ from what is shown\./g),
+    ).toHaveLength(1);
+    expect(html).toContain('<div class="indicative">');
+  });
+
+  it("can be the pictures alone, as the firm's own decks are", () => {
+    const html = renderDeckHtml(
+      input({ appendix: false, plan: null, rooms: [], pictures: [{ title: "Living", src: PICTURE }] }),
+    );
+    const text = words(html);
+    expect(sheets(html)).toBe(2);
+    for (const gone of ["DESIGN PROPOSAL", "The look", "Room by room", "Floor plan"])
+      expect(text, gone).not.toContain(gone);
+    // Under the last picture.
+    expect(text).toContain("Living Views are indicative.");
+  });
+
+  it("does not draw a plan that was typed as a list, whose rooms are not where they are in the flat", () => {
+    const base = input();
+    const html = renderDeckHtml(input({ plan: base.plan ? { ...base.plan, drawn: false } : null }));
+    expect(sheets(html)).toBe(1);
+    expect(html).not.toContain("<svg");
+    // Its name and area are still said, in words.
+    expect(words(html)).toContain("Floor plan Flat : 285.31 sq.ft");
   });
 
   it("draws the plan from its own measurements, and takes only colours as colours", () => {
@@ -138,7 +202,10 @@ describe("the design deck", () => {
         }),
       ),
     );
-    expect(text).toContain("Draft Not yet approved");
+    expect(text).toContain("Draft");
+    expect(text).toContain("Not yet approved");
+    // Without a client the cover says what it is.
+    expect(text).toContain("DESIGN PROPOSAL 213/4, Golden opulence");
     expect(text).toContain("Style Not chosen yet");
     for (const gone of ["Prepared for", "Colours", "What you asked for", "Floor plan", "Room by room"])
       expect(text, gone).not.toContain(gone);

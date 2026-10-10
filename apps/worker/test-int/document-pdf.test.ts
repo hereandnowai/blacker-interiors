@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { deflateSync } from "node:zlib";
 import { createDb, seed } from "@designos/db";
 import { createMemoryStore } from "@designos/integrations-storage";
 import type {
@@ -27,6 +28,36 @@ const INVOICE = randomUUID();
 let tenantId = "";
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+/** A real PNG of one colour, of any size: enough of a picture for a browser to read and to make smaller. */
+function pngOf(width: number, height: number, rgb: [number, number, number]): Buffer {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+    let crc = 0xffffffff;
+    for (const byte of body) crc = (crcTable[(crc ^ byte) & 0xff] ?? 0) ^ (crc >>> 8);
+    const head = Buffer.alloc(4);
+    head.writeUInt32BE(data.length);
+    const tail = Buffer.alloc(4);
+    tail.writeUInt32BE((crc ^ 0xffffffff) >>> 0);
+    return Buffer.concat([head, body, tail]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8); // eight bits a channel, red green blue
+  const line = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, Buffer.from(rgb))]);
+  const pixels = Buffer.concat(Array.from({ length: height }, () => line));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(pixels)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
 
 /** The reference estimate as a contract: 21,27,968 with central and state tax, 60 / 30 / 10. */
 const contract = (over: Partial<ContractDocumentInput> = {}): ContractDocumentInput => ({
@@ -202,6 +233,7 @@ describe("document-pdf", () => {
   it("leaves a failure to the queue while retries remain, and records it on the last attempt", async () => {
     const broken: PdfPrinter = {
       print: () => Promise.reject(new Error("the browser is gone")),
+      picture: () => Promise.reject(new Error("the browser is gone")),
       close: () => Promise.resolve(),
     };
     const id = await waiting(contract({ title: "Will not print" }));
@@ -554,8 +586,8 @@ describe("document-pdf", () => {
     expect(text).toContain("Skirting gap");
     expect(text).toContain("Hardware: 5 years from the maker.");
   });
-  it("prints a design deck with the look, the plan and the rooms, and says so until it is approved", async () => {
-    const deck = (approved: boolean): DeckDocumentInput => ({
+  it("prints a design deck as landscape sheets: cover, plan, a sheet a picture, then the pages in words", async () => {
+    const deck = (approved: boolean, over: Partial<DeckDocumentInput> = {}): DeckDocumentInput => ({
       locale: "en",
       letterhead: contract().letterhead,
       project: "213/4, Golden opulence",
@@ -570,8 +602,12 @@ describe("document-pdf", () => {
         approved,
       },
       areaUnit: "sqft",
+      appendix: true,
+      planPicture: null,
+      pictures: [],
       plan: {
         name: "Flat",
+        drawn: true,
         totalArea: "120.00",
         box: { x: -200, y: -200, width: 3700, height: 4300 },
         rooms: [
@@ -601,18 +637,40 @@ describe("document-pdf", () => {
           items: [{ description: "Sliding wardrobe", size: `7'0" x 6'10.7"`, quantity: "1" }],
         },
       ],
+      ...over,
     });
-    const printed = async (document: DeckDocumentInput): Promise<string> => {
+    const printed = async (
+      document: DeckDocumentInput,
+      files: Record<string, unknown> = {},
+    ): Promise<{ text: string; pdf: Uint8Array; pages: number }> => {
       const made = await pool.query(
         "INSERT INTO app.documents(tenant_id,kind,entity_id,locale,input,input_hash) VALUES ($1,'design_deck',$2,'en',$3::jsonb,$4) RETURNING id",
-        [tenantId, CONTRACT, JSON.stringify({ document, logo: null }), sha(Buffer.from(randomUUID()))],
+        [
+          tenantId,
+          CONTRACT,
+          JSON.stringify({ document, logo: null, ...files }),
+          sha(Buffer.from(randomUUID())),
+        ],
       );
       const id = made.rows[0].id as string;
-      expect(await print(id)).toMatchObject({ status: "printed" });
+      const result = (await print(id)) as { status: string; pages?: number };
+      expect(result).toMatchObject({ status: "printed" });
       const file = await store.get(`tenants/${tenantId}/design_decks/${CONTRACT}/${id}.pdf`);
-      return textOf(file?.body ?? new Uint8Array());
+      const pdf = file?.body ?? new Uint8Array();
+      return { text: await textOf(pdf), pdf, pages: result.pages ?? 0 };
     };
-    const approved = await printed(deck(true));
+    const sheetsOf = (pdf: Uint8Array): string[] =>
+      Buffer.from(pdf)
+        .toString("latin1")
+        .match(/\/MediaBox\s*\[[^\]]*\]/g) ?? [];
+    const plain = await printed(deck(true));
+    const approved = plain.text;
+    // The cover, the plan as drawn, and one page in words: every one a landscape sheet, four to three.
+    expect(plain.pages).toBe(3);
+    expect(sheetsOf(plain.pdf)).toHaveLength(3);
+    for (const box of sheetsOf(plain.pdf)) expect(box).toMatch(/\[\s*0 0 720 540\s*\]/);
+    expect(approved).toMatch(/PROPOSED INTERIORS FOR MRS\. SANGEETHA/i);
+    expect(approved).toMatch(/FLOOR PLAN: FLAT/i);
     expect(approved).toContain("DESIGN PROPOSAL");
     expect(approved).toContain("Prepared for Mrs. Sangeetha");
     expect(approved).toContain("Indian contemporary");
@@ -620,6 +678,44 @@ describe("document-pdf", () => {
     expect(approved).toContain("Walnut veneer");
     expect(approved).toContain("1 x Sliding wardrobe");
     expect(approved).not.toContain("Not yet approved");
-    expect(await printed(deck(false))).toContain("Not yet approved");
-  });
+    expect(approved).not.toMatch(/Page \d/);
+    expect((await printed(deck(false))).text).toContain("Not yet approved");
+
+    // With pictures: the drawing as it was received, a large render, and one that is gone from the store.
+    const received = pngOf(1200, 900, [250, 250, 250]);
+    const render = pngOf(3200, 2400, [190, 160, 120]);
+    await store.put(`tenants/${tenantId}/floor_plan_source/p/received.png`, received, "image/png");
+    await store.put(`tenants/${tenantId}/design_picture/d/living.png`, render, "image/png");
+    const ref = (key: string, body: Buffer) => ({ key, sha256: sha(body), contentType: "image/png" });
+    const pictured = await printed(
+      deck(true, {
+        appendix: false,
+        planPicture: { src: null },
+        pictures: [
+          { title: "Living – TV unit", src: null },
+          { title: "Kitchen", src: null },
+        ],
+      }),
+      {
+        planPicture: ref(`tenants/${tenantId}/floor_plan_source/p/received.png`, received),
+        pictures: [
+          ref(`tenants/${tenantId}/design_picture/d/living.png`, render),
+          ref(`tenants/${tenantId}/design_picture/d/gone.png`, render),
+        ],
+      },
+    );
+    // Cover, the drawing as received, the plan as drawn, one picture. The picture that is gone has no sheet.
+    expect(pictured.pages).toBe(4);
+    for (const box of sheetsOf(pictured.pdf)) expect(box).toMatch(/\[\s*0 0 720 540\s*\]/);
+    expect(pictured.text).toMatch(/FLOOR PLAN AS DRAWN: FLAT/i);
+    expect(pictured.text).toMatch(/LIVING – TV UNIT/i);
+    expect(pictured.text).not.toMatch(/KITCHEN/i);
+    expect(pictured.text).not.toContain("DESIGN PROPOSAL");
+    expect(pictured.text).toContain("Views are indicative.");
+    // The render went in no larger than a sheet needs: 3200 pixels across became 2400.
+    const raw = Buffer.from(pictured.pdf).toString("latin1");
+    expect(raw).toMatch(/\/Width 2400\b/);
+    expect(raw).not.toMatch(/\/Width 3200\b/);
+    expect(raw).toMatch(/\/Width 1200\b/);
+  }, 120_000);
 });

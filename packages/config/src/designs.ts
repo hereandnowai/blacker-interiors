@@ -40,6 +40,13 @@ export const BUDGET_TIERS = ["essential", "standard", "premium"] as const;
 export type BudgetTier = (typeof BUDGET_TIERS)[number];
 
 /** A draft is worked on; in review it waits for someone who may approve it; approved, it can go to the client. */
+/** Where a picture of a design came from: uploaded, taken from the 3D view, or rendered by the app. */
+export const DESIGN_PICTURE_SOURCES = ["upload", "view", "render"] as const;
+export type DesignPictureSource = (typeof DESIGN_PICTURE_SOURCES)[number];
+/** How many pictures a design carries (the reference deck has 23; PV-Q7). */
+export const DESIGN_PICTURES_MAX = 40;
+export const DESIGN_PICTURE_TITLE_MAX = 120;
+
 export const DESIGN_STATUSES = ["draft", "in_review", "approved"] as const;
 export type DesignStatus = (typeof DESIGN_STATUSES)[number];
 
@@ -124,6 +131,27 @@ export const saveDesignSchema = z
   })
   .strict();
 export type SaveDesignInput = z.infer<typeof saveDesignSchema>;
+
+/**
+ * The pictures of a design as a list: their order, what each is called on its page of the deck (the room's name,
+ * in the firm's words) and whether it goes into the deck. The list names every picture of the design once.
+ */
+export const arrangeDesignPicturesSchema = z
+  .object({
+    pictures: z
+      .array(
+        z
+          .object({
+            id: z.uuid(),
+            title: z.string().trim().min(1).max(DESIGN_PICTURE_TITLE_MAX),
+            inDeck: z.boolean(),
+          })
+          .strict(),
+      )
+      .max(DESIGN_PICTURES_MAX),
+  })
+  .strict();
+export type ArrangeDesignPicturesInput = z.infer<typeof arrangeDesignPicturesSchema>;
 
 /** Why a design is sent back from review. */
 export const designSendBackSchema = z.object({ note: text(1000) }).strict();

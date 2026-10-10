@@ -306,7 +306,7 @@ test("the owner draws a blank plan in the editor, from the keyboard and with the
   await expect(view.locator("canvas")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "From the corner" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Turn left" }).click();
-  await page.getByRole("button", { name: "From above" }).click();
+  await page.getByRole("button", { name: "From above", exact: true }).click();
   await expect(view).toHaveAttribute("data-view", "top");
   await expectNoA11yViolations(page, "plan in 3D (en)");
   await page.getByRole("link", { name: "Back to the plan" }).click();

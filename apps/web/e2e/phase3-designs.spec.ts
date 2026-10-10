@@ -111,6 +111,12 @@ test("the owner designs on a floor plan, has the design reviewed, and opens it a
   await expect(page.getByRole("heading", { level: 1, name: "The design in 3D" })).toBeVisible();
   await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-modules", "1");
   await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-parts", "10");
+  // One room from inside it: this bedroom has no door in the plan, so it is first seen from a corner.
+  await page.getByLabel("Look at").selectOption({ label: "Bed room" });
+  await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-look", /\.corner1$/);
+  await expect(page.getByRole("button", { name: "From corner 1" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "From above the room" }).click();
+  await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-look", /\.top$/);
   await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-rooms", "2");
   await expectNoA11yViolations(page, "design in 3D (en)");
   await page.getByRole("link", { name: "Back to the design" }).click();

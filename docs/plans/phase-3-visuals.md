@@ -203,3 +203,8 @@ Nothing paid, no account, no outside service at run time: the files are fetched 
   sits above. Colours only; materials come with V4. Still open in V2: a catalogue item's usual sizes and kind,
   so that a line picked from the catalogue brings them. Known and left for V3: from the corner the outer walls
   hide much of a room; V3 adds a camera for each room.
+- 2026-10-10, V3 part 1, a room from inside (done in code): both 3D pages have **Look at**: the whole flat, or
+  one room, seen from its door, from each of its corners, or from above it (the places `sceneOf` gives). Inside
+  a room "Turn left" and "Turn right" turn the eye where it stands. Still open in V3: placing and sliding a
+  module in the view itself with `snapToWall`, and the table that does the same from the keyboard (today a line
+  gets its place in the design's form).

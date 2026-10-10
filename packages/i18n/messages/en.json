@@ -3972,7 +3972,12 @@
     "farther": "Farther",
     "noWebgl": "This browser cannot draw in 3D. The plan's drawing and its list of rooms say the same.",
     "note": "Walls stand 3 m high, doors 2.1 m, and windows from 0.9 m to 2.1 m, unless the plan says otherwise.",
-    "back": "Back to the plan"
+    "back": "Back to the plan",
+    "lookAt": "Look at",
+    "whole": "The whole flat",
+    "fromDoor": "From the door",
+    "fromCorner": "From corner {n}",
+    "fromAbove": "From above the room"
   },
   "designs": {
     "title": "Designs",

@@ -76,6 +76,11 @@ export default async function DesignViewPage({
               closer: t3("closer"),
               farther: t3("farther"),
               noWebgl: t3("noWebgl"),
+              lookAt: t3("lookAt"),
+              whole: t3("whole"),
+              fromDoor: t3("fromDoor"),
+              fromCorner: t3.raw("fromCorner") as string,
+              fromAbove: t3("fromAbove"),
             }}
           />
           <p className="mt-3 max-w-3xl text-sm text-ink-soft">{t("view3d.note")}</p>

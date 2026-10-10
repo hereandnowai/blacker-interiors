@@ -59,6 +59,11 @@ export default async function PlanViewPage({
               closer: t("closer"),
               farther: t("farther"),
               noWebgl: t("noWebgl"),
+              lookAt: t("lookAt"),
+              whole: t("whole"),
+              fromDoor: t("fromDoor"),
+              fromCorner: t.raw("fromCorner") as string,
+              fromAbove: t("fromAbove"),
             }}
           />
           <p className="mt-3 max-w-3xl text-sm text-ink-soft">{t("note")}</p>

@@ -1,7 +1,7 @@
 "use client";
 
 import type { Scene } from "@designos/floorplan";
-import { buttonClass } from "@designos/ui";
+import { buttonClass, inputClass } from "@designos/ui";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -40,13 +40,23 @@ export default function PlanView3d({
     closer: string;
     farther: string;
     noWebgl: string;
+    /** Looking at one room from inside it: the chooser, its first entry, and the places to stand ("{n}" is the corner's number). */
+    lookAt: string;
+    whole: string;
+    fromDoor: string;
+    fromCorner: string;
+    fromAbove: string;
   };
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const act = useRef<(what: "corner" | "top" | "left" | "right" | "closer" | "farther") => void>(
     () => undefined,
   );
+  const look = useRef<(key: string) => void>(() => undefined);
   const [view, setView] = useState<"corner" | "top">("corner");
+  // The room that is looked at from inside ("" is the whole flat from outside), and where the eye stands in it.
+  const [room, setRoom] = useState("");
+  const [spot, setSpot] = useState("");
   const [failed, setFailed] = useState(false);
   const parts = shown.modules.reduce((sum, module) => sum + module.parts.length, 0);
 
@@ -132,16 +142,40 @@ export default function PlanView3d({
       renderer.render(scene, camera);
     };
     controls.addEventListener("change", draw);
+    // Inside a room the eye turns where it stands; outside, it goes round the flat.
+    let inside = false;
     const place = (which: "corner" | "top"): void => {
+      inside = false;
+      camera.fov = 45;
+      camera.updateProjectionMatrix();
+      controls.target.copy(middle);
       if (which === "top") camera.position.set(middle.x, middle.y + size * 1.15, middle.z + 0.001);
       else camera.position.set(middle.x + size * 0.55, middle.y + size * 0.6, middle.z + size * 0.75);
       controls.update();
       draw();
     };
     const turn = (by: number): void => {
-      const from = camera.position.clone().sub(controls.target);
-      from.applyAxisAngle(new THREE.Vector3(0, 1, 0), by);
-      camera.position.copy(controls.target).add(from);
+      if (inside) {
+        const gaze = controls.target.clone().sub(camera.position);
+        gaze.applyAxisAngle(new THREE.Vector3(0, 1, 0), -by);
+        controls.target.copy(camera.position).add(gaze);
+      } else {
+        const from = camera.position.clone().sub(controls.target);
+        from.applyAxisAngle(new THREE.Vector3(0, 1, 0), by);
+        camera.position.copy(controls.target).add(from);
+      }
+      controls.update();
+      draw();
+    };
+    look.current = (key) => {
+      const at = shown.cameras.find((one) => one.key === key);
+      if (!at) return;
+      inside = at.kind !== "top";
+      camera.fov = at.fovDeg;
+      camera.updateProjectionMatrix();
+      controls.target.set(at.to.x, at.to.z, at.to.y);
+      // Straight above its target a camera has no "up" to turn about: a hair to one side gives it one.
+      camera.position.set(at.from.x, at.from.z, at.from.y + (at.kind === "top" ? 0.001 : 0));
       controls.update();
       draw();
     };
@@ -155,6 +189,8 @@ export default function PlanView3d({
       if (what === "corner" || what === "top") {
         place(what);
         setView(what);
+        setRoom("");
+        setSpot("");
       } else if (what === "left") turn(-Math.PI / 8);
       else if (what === "right") turn(Math.PI / 8);
       else dolly(what === "closer" ? 0.8 : 1.25);
@@ -183,6 +219,7 @@ export default function PlanView3d({
       renderer.dispose();
       canvas.remove();
       act.current = () => undefined;
+      look.current = () => undefined;
     };
   }, [shown]);
 
@@ -199,16 +236,71 @@ export default function PlanView3d({
       {text}
     </button>
   );
+  const spots = shown.cameras.filter((one) => one.roomId === room);
+  const spotName = (one: Scene["cameras"][number]): string =>
+    one.kind === "door"
+      ? labels.fromDoor
+      : one.kind === "top"
+        ? labels.fromAbove
+        : labels.fromCorner.replace("{n}", one.key.slice(one.key.lastIndexOf("corner") + 6));
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
-        {button("corner", labels.corner, view === "corner")}
-        {button("top", labels.top, view === "top")}
+        {button("corner", labels.corner, room === "" && view === "corner")}
+        {button("top", labels.top, room === "" && view === "top")}
         {button("left", labels.left)}
         {button("right", labels.right)}
         {button("closer", labels.closer)}
         {button("farther", labels.farther)}
       </div>
+      {shown.floors.length > 0 && shown.cameras.length > 0 ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="plan-3d-room" className="text-sm font-semibold text-ink">
+              {labels.lookAt}
+            </label>
+            <select
+              id="plan-3d-room"
+              value={room}
+              onChange={(event) => {
+                const next = event.target.value;
+                setRoom(next);
+                // A room is first seen from its door, or from its first corner when it has none.
+                const first = shown.cameras.find((one) => one.roomId === next);
+                if (first) {
+                  setSpot(first.key);
+                  look.current(first.key);
+                } else {
+                  setSpot("");
+                  act.current(view);
+                }
+              }}
+              className={inputClass}
+            >
+              <option value="">{labels.whole}</option>
+              {shown.floors.map((floor) => (
+                <option key={floor.roomId} value={floor.roomId}>
+                  {floor.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          {spots.map((one) => (
+            <button
+              key={one.key}
+              type="button"
+              aria-pressed={spot === one.key}
+              onClick={() => {
+                setSpot(one.key);
+                look.current(one.key);
+              }}
+              className={buttonClass(spot === one.key ? "primary" : "secondary")}
+            >
+              {spotName(one)}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div
         ref={holder}
         role="img"
@@ -219,6 +311,7 @@ export default function PlanView3d({
         data-modules={shown.modules.length}
         data-parts={parts}
         data-view={view}
+        data-look={spot}
         className="overflow-hidden rounded-xl border border-line bg-surface"
         style={{ height: HEIGHT, touchAction: "none" }}
       />

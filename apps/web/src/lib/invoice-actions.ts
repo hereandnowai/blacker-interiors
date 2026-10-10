@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { forbidden, notFound, redirect } from "next/navigation";
-import { rawApi } from "@/lib/api";
+import { UPLOAD_MAX_BYTES, UPLOAD_TYPES } from "@designos/config";
+import { rawApi, rawApiUpload } from "@/lib/api";
+import { PAYMENT_METHODS } from "@/lib/invoices";
 
 const SLUG = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -154,4 +156,124 @@ export async function invoicePdfState(input: {
   const documentId = text(input.documentId);
   if (!SLUG.test(slug) || !UUID.test(id) || !UUID.test(documentId)) return { ok: false, problem: "failed" };
   return pdfState(await rawApi<{ id: string }>(`/invoices/${id}/pdf/${documentId}`, slug), false);
+}
+
+/** A file from a form, if one was chosen and it can be one that is taken; else why not, or nothing. */
+function chosenFile(formData: FormData, key: string): File | "too_large" | "file_kind" | null {
+  const file = formData.get(key);
+  if (!(file instanceof File) || file.size === 0) return null;
+  if (file.size > UPLOAD_MAX_BYTES) return "too_large";
+  if (!(UPLOAD_TYPES as readonly string[]).includes(file.type)) return "file_kind";
+  return file;
+}
+
+/**
+ * Records money that arrived for an invoice: the amount as it is typed, how it came, the day and the reference.
+ * A proof chosen in the same form is attached to the new payment. The API decides whether the amount can be taken.
+ */
+export async function recordPayment(_previous: InvoiceState, formData: FormData): Promise<InvoiceState> {
+  const slug = read(formData, "slug");
+  const id = read(formData, "id");
+  if (!SLUG.test(slug) || !UUID.test(id)) notFound();
+  const page = `/t/${slug}/invoices/${id}`;
+  const amount = read(formData, "amount").replace(/[\s,]/g, "");
+  if (!/^\d{1,13}(\.\d{1,3})?$/.test(amount)) return { error: "amount" };
+  const method = read(formData, "method");
+  if (!(PAYMENT_METHODS as readonly string[]).includes(method)) return { error: "generic" };
+  const paidOn = read(formData, "paidOn");
+  if (!DATE.test(paidOn)) return { error: "dates" };
+  const proof = chosenFile(formData, "proof");
+  if (proof === "too_large" || proof === "file_kind") return { error: proof };
+  const reference = read(formData, "reference").slice(0, 100);
+  const notes = read(formData, "notes").slice(0, 1000);
+  const result = await rawApi<{ items: { id: string }[] }>(`/invoices/${id}/payments`, slug, {
+    method: "POST",
+    body: {
+      amount,
+      method,
+      paidOn,
+      ...(reference ? { reference } : {}),
+      ...(notes ? { notes } : {}),
+      ...(formData.get("sameReference") === "on" ? { sameReference: true } : {}),
+    },
+  });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
+  if (result.status === 403) forbidden();
+  if (result.status === 404) notFound();
+  if (result.status !== 201) return { error: codeOf(result.body) ?? "generic" };
+  revalidatePath(page);
+  if (proof) {
+    // The newest payment is the one just recorded.
+    const paymentId = (result.body as { items: { id: string }[] }).items.at(-1)?.id;
+    const kept = paymentId
+      ? await rawApiUpload<unknown>(`/payments/${paymentId}/proofs`, slug, {
+          bytes: Buffer.from(await proof.arrayBuffer()),
+          contentType: proof.type,
+          name: proof.name,
+        })
+      : null;
+    // The payment is recorded either way; a proof that could not be kept is said, and can be attached again.
+    if (kept?.status !== 201) redirect(`${page}?proof=failed`);
+  }
+  redirect(page);
+}
+
+/** Takes back a payment that was recorded by mistake, with the reason. */
+export async function voidPayment(_previous: InvoiceState, formData: FormData): Promise<InvoiceState> {
+  const slug = read(formData, "slug");
+  const id = read(formData, "id");
+  const paymentId = read(formData, "paymentId");
+  if (!SLUG.test(slug) || !UUID.test(id) || !UUID.test(paymentId)) notFound();
+  const page = `/t/${slug}/invoices/${id}`;
+  const reason = read(formData, "reason").slice(0, 1000);
+  if (reason === "") return { error: "voidReason" };
+  const result = await rawApi<unknown>(`/payments/${paymentId}/void`, slug, {
+    method: "POST",
+    body: { reason },
+  });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
+  if (result.status === 403) forbidden();
+  if (result.status === 404) notFound();
+  if (result.status !== 200) return { error: codeOf(result.body) ?? "generic" };
+  revalidatePath(page);
+  redirect(page);
+}
+
+/** Attaches the proof of a payment that is already recorded. */
+export async function uploadPaymentProof(_previous: InvoiceState, formData: FormData): Promise<InvoiceState> {
+  const slug = read(formData, "slug");
+  const id = read(formData, "id");
+  const paymentId = read(formData, "paymentId");
+  if (!SLUG.test(slug) || !UUID.test(id) || !UUID.test(paymentId)) notFound();
+  const page = `/t/${slug}/invoices/${id}`;
+  const proof = chosenFile(formData, "proof");
+  if (proof === null) return { error: "file_missing" };
+  if (proof === "too_large" || proof === "file_kind") return { error: proof };
+  const result = await rawApiUpload<unknown>(`/payments/${paymentId}/proofs`, slug, {
+    bytes: Buffer.from(await proof.arrayBuffer()),
+    contentType: proof.type,
+    name: proof.name,
+  });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
+  if (result.status === 403) forbidden();
+  if (result.status === 404) notFound();
+  if (result.status === 413) return { error: "too_large" };
+  if (result.status === 503) return { error: "storage_unavailable" };
+  if (result.status !== 201) return { error: codeOf(result.body) ?? "generic" };
+  revalidatePath(page);
+  redirect(page);
+}
+
+export async function removePaymentProof(formData: FormData): Promise<void> {
+  const slug = read(formData, "slug");
+  const id = read(formData, "id");
+  const paymentId = read(formData, "paymentId");
+  const fileId = read(formData, "fileId");
+  if (!SLUG.test(slug) || !UUID.test(id) || !UUID.test(paymentId) || !UUID.test(fileId)) notFound();
+  const page = `/t/${slug}/invoices/${id}`;
+  const result = await rawApi<unknown>(`/payments/${paymentId}/proofs/${fileId}`, slug, { method: "DELETE" });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
+  if (result.status === 403) forbidden();
+  revalidatePath(page);
+  redirect(page);
 }

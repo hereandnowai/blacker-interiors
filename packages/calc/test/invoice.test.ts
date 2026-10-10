@@ -4,6 +4,7 @@ import {
   contractValue,
   creditFor,
   InvoiceError,
+  paymentState,
   money,
   moneyToFixed,
   remainingValue,
@@ -302,5 +303,41 @@ describe("the UPI payment text", () => {
     expect(() => upiPaymentUri({ ...request, reference: "X", payeeName: " " })).toThrow(/name/);
     expect(() => upiPaymentUri({ ...request, reference: "" })).toThrow(/reference/);
     expect(() => upiPaymentUri({ ...request, reference: "X".repeat(36) })).toThrow(/reference/);
+  });
+});
+
+describe("payments against an invoice", () => {
+  const inr = (minor: bigint) => ({ minor, currency: "INR" });
+  const total = inr(127678080n); // 12,76,780.80
+
+  it("leave it unpaid, partly paid or paid, with what is still outstanding", () => {
+    expect(paymentState(total, [])).toEqual({ paid: inr(0n), outstanding: total, state: "unpaid" });
+    expect(paymentState(total, [inr(100000000n)])).toEqual({
+      paid: inr(100000000n),
+      outstanding: inr(27678080n),
+      state: "part_paid",
+    });
+    expect(paymentState(total, [inr(100000000n), inr(27678079n)]).state).toBe("part_paid");
+    expect(paymentState(total, [inr(100000000n), inr(27678080n)])).toEqual({
+      paid: total,
+      outstanding: inr(0n),
+      state: "paid",
+    });
+  });
+
+  it("cannot come to more than the invoice, be nothing or less, or be in another currency", () => {
+    const code = (run: () => unknown): string => {
+      try {
+        run();
+      } catch (err) {
+        return err instanceof InvoiceError ? err.code : "other";
+      }
+      return "none";
+    };
+    expect(code(() => paymentState(total, [inr(127678081n)]))).toBe("over_paid");
+    expect(code(() => paymentState(total, [total, inr(1n)]))).toBe("over_paid");
+    expect(code(() => paymentState(total, [inr(0n)]))).toBe("over_paid");
+    expect(code(() => paymentState(total, [inr(-100n)]))).toBe("over_paid");
+    expect(code(() => paymentState(total, [{ minor: 100n, currency: "AED" }]))).toBe("currency_mismatch");
   });
 });

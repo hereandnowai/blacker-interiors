@@ -79,3 +79,31 @@ export const INVOICE_STATUS_TONE: Record<InvoiceStatus, "neutral" | "good" | "wa
   credited: "neutral",
   cancelled: "bad",
 };
+
+export const PAYMENT_METHODS = ["upi", "bank_transfer", "cash", "cheque", "card", "other"] as const;
+
+/** The payments of an invoice (`GET /invoices/:id/payments`), with how the invoice stands against them. */
+export interface InvoicePayments {
+  invoiceId: string;
+  status: InvoiceStatus;
+  currency: string;
+  totalMinor: number;
+  paidMinor: number;
+  outstandingMinor: number;
+  /** True when the person may record money for this invoice now. */
+  canRecord: boolean;
+  items: {
+    id: string;
+    receiptNumber: string;
+    amountMinor: number;
+    currency: string;
+    method: (typeof PAYMENT_METHODS)[number];
+    reference: string | null;
+    paidOn: string;
+    notes: string | null;
+    recordedAt: string;
+    recordedBy: string | null;
+    voided: { at: string; by: string | null; reason: string } | null;
+    proofs: { id: string; fileName: string; contentType: string; bytes: number; uploadedAt: string }[];
+  }[];
+}

@@ -93,6 +93,7 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
 | P4-Q15 | Which files may be attached as a signed copy, and how large? | A PDF, or a photograph as JPEG or PNG; at most 10 MB each; at most 10 files on a contract. Only someone who may send contracts out attaches or removes one. |
 | P4-Q16 | **E-signature through DocuSeal: the free edition cannot be handed a PDF through its API.** Checked on 2026-10-10 on DocuSeal's own pages: sending a PDF (or HTML, or DOCX) for signature through the API is a Pro feature (about 240 USD per user per year, plus 0.20 USD per signed document). The free self-hosted edition has an API and webhooks, but only for templates that were built by hand in DocuSeal's own screen. Your zero-cost rule forbids the paid edition. Which way do you want? (a) Staff open DocuSeal themselves, upload the contract PDF there, send it, and attach the signed copy here: free, works today, two screens. (b) A hand-built "signature page" template in DocuSeal that this app fills in (contract number, value, the PDF's checksum) and sends by itself: free and one click, but the client signs that page, not the contract's own pages. (c) Another free self-hosted tool that takes a PDF through its API (Documenso and OpenSign are candidates; each would need checking and an ADR). (d) Pay for DocuSeal Pro, as an adapter that is off unless you switch it on. | **(a)**: nothing more is built for now. Contracts are signed on paper or in a tool of your choice, and the signed copy is attached (S4 part 1). The adapter package is written once you choose, because (b), (c) and (d) are three different programs. |
 | P4-Q17 | When does an invoice fall due, and what about the client's own tax number? | An invoice falls due 7 days after it is issued; the number of days is a billing setting, and the due date can be typed when an invoice is issued. A client's tax number (GSTIN, TRN) is typed when their invoice is issued and printed on it; clients have no field for it yet. |
+| P4-Q18 | Where is money recorded when it arrives for a proforma? | On the tax invoice. A proforma only asks; when the money arrives, the tax invoice of that milestone is raised and issued and the payment is recorded on it (this is the order P4-Q3 describes). **For the accountant, with P4-Q3.** |
 
 ## 6. What I need from you during the phase
 
@@ -209,4 +210,14 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   one is not printed. The invoice page has a "Download PDF" panel. A full invoice was printed and looked at: one
   page in English, Tamil and Arabic. S5 is complete; what an Indian tax invoice must show (P4-Q7) is on the page
   as far as the workspace has filled it in. **An accountant should check the first real invoice.**
+- 2026-10-10, S6 part 1, payments (done in code): money is recorded against an issued tax invoice, in part or in
+  full, never more than is outstanding (`paymentState` in `packages/calc` decides, with the invoice held locked):
+  amount, how it came (UPI, bank transfer, cash, cheque, card, other), the day, the bank's reference and a note.
+  Each payment gets a receipt number (`RCT/26-27/0001`); the invoice becomes partly paid or paid. A reference that
+  another payment already carries is refused unless the person says it is a different payment, which catches the
+  same money typed twice; `GET /payments?reference=` finds a payment from a line of a bank statement. A proof (PDF,
+  JPEG, PNG) can be attached when recording or later. A payment recorded by mistake is taken back with a reason,
+  never removed; its receipt number stays used and the invoice is open again. Migration `0033_payments.sql`,
+  `packages/db/src/payments.ts`, `apps/api/src/billing/payments.controller.ts`, the Payments card on the invoice
+  page. Still to come in S6: the receipt as a PDF, credit notes, retention. New question P4-Q18.
 

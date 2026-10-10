@@ -307,3 +307,24 @@ export const invoiceDetailsSchema = z
   })
   .strict();
 export type InvoiceDetails = z.infer<typeof invoiceDetailsSchema>;
+
+/**
+ * Money that arrived for an invoice, as staff record it: the amount in major units as it is typed, how it came, the
+ * day, and the reference the bank or the payer's app gave it. `sameReference` says that the person has seen that
+ * another payment carries the same reference and means it.
+ */
+export const recordPaymentSchema = z
+  .object({
+    amount: z
+      .string()
+      .trim()
+      .regex(/^\d{1,13}(\.\d{1,3})?$/),
+    method: z.enum(PAYMENT_METHODS),
+    paidOn: z.iso.date(),
+    reference: z.string().trim().min(1).max(100).nullable().optional(),
+    notes: z.string().trim().max(1000).nullable().optional(),
+    sameReference: z.boolean().optional(),
+  })
+  .strict();
+
+export const voidPaymentSchema = z.object({ reason: z.string().trim().min(1).max(1000) }).strict();

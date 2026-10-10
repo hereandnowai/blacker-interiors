@@ -369,7 +369,6 @@ test("the signed contract is invoiced by milestone, and the invoice is issued wi
   await expect(says).toContainText("Thank you.");
   await expect(page.getByRole("region", { name: "History" })).toContainText(/Issued by .+ on .+\./);
   await expect(issue).toHaveCount(0);
-  await expect(page.locator("details > summary")).toHaveCount(0);
   await expectNoA11yViolations(page, "issued invoice (en)");
 
   // As a PDF, named after its number.
@@ -389,10 +388,43 @@ test("the signed contract is invoiced by milestone, and the invoice is issued wi
   for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer);
   expect(Buffer.concat(chunks).subarray(0, 5).toString("latin1")).toBe("%PDF-");
 
+  // Money arrives in two parts: each gets a receipt number, and the invoice follows.
+  const payments = page.getByRole("region", { name: "Payments" });
+  await expect(payments).toContainText("No payment has been recorded yet.");
+  await expect(payments.getByLabel("Amount (INR)")).toHaveValue("70800");
+  await payments.getByLabel("Amount (INR)").fill("99999");
+  await payments.getByRole("button", { name: "Record the payment" }).click();
+  await expect(payments.getByRole("alert")).toContainText(
+    "That is more than is still to come on this invoice.",
+  );
+  await payments.getByLabel("Amount (INR)").fill("50000");
+  await payments.getByLabel("Reference (UTR, cheque or transfer number)").fill(`UTR${RUN}`);
+  await payments.getByRole("button", { name: "Record the payment" }).click();
+  await expect(page.getByText("Partly paid", { exact: true })).toBeVisible();
+  const received = payments.getByRole("listitem");
+  await expect(received).toHaveCount(1);
+  await expect(received).toContainText(/RCT\/\d\d-\d\d\/\d{4}/);
+  await expect(received).toContainText(`Reference: UTR${RUN}`);
+  await expect(payments).toContainText("₹50,000");
+  await expect(payments).toContainText("₹20,800");
+  // The same reference again is usually the same money typed twice: it is taken only when that is meant.
+  await expect(payments.getByLabel("Amount (INR)")).toHaveValue("20800");
+  await payments.getByLabel("Reference (UTR, cheque or transfer number)").fill(`UTR${RUN}`);
+  await payments.getByRole("button", { name: "Record the payment" }).click();
+  await expect(payments.getByRole("alert")).toContainText("Another payment already carries this reference.");
+  await payments
+    .getByLabel("Another payment already carries this reference, and this is a different payment")
+    .check();
+  await payments.getByRole("button", { name: "Record the payment" }).click();
+  await expect(page.getByText("Paid", { exact: true })).toBeVisible();
+  await expect(received).toHaveCount(2);
+  await expect(payments.getByRole("button", { name: "Record the payment" })).toHaveCount(0);
+  await expectNoA11yViolations(page, "paid invoice (en)");
+
   // The contract shows the number against the milestone; the project lists the invoice.
   await page.getByRole("link", { name: /^Contract C-/ }).click();
   await expect(advance.getByRole("link", { name: number })).toBeVisible();
-  await expect(advance).toContainText("Issued");
+  await expect(advance).toContainText("Paid");
   await expect(advance.getByRole("button", { name: "Raise a proforma for Main advance" })).toBeVisible();
   await page.goto(projectUrl);
   const listed = page.getByRole("region", { name: "Invoices" }).getByRole("listitem");

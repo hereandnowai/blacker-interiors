@@ -23,7 +23,12 @@ import type { TaxComponent } from "./tax.js";
 export class InvoiceError extends Error {
   constructor(
     readonly code:
-      "invalid_weights" | "over_invoiced" | "credit_too_large" | "currency_mismatch" | "invalid_upi",
+      | "invalid_weights"
+      | "over_invoiced"
+      | "over_paid"
+      | "credit_too_large"
+      | "currency_mismatch"
+      | "invalid_upi",
     message: string,
   ) {
     super(message);
@@ -293,4 +298,37 @@ export function upiPaymentUri(o: {
   ];
   // The UPI specification wants percent-encoding with %20 for a space, not "+".
   return `upi://pay?${pairs.map(([k, v]) => `${k}=${encodeURIComponent(v.slice(0, 80))}`).join("&")}`;
+}
+
+/** How an invoice stands against what has been paid for it. */
+export interface PaymentState {
+  paid: Money;
+  outstanding: Money;
+  /** `unpaid`: nothing yet; `part_paid`: some of it; `paid`: all of it. */
+  state: "unpaid" | "part_paid" | "paid";
+}
+
+/**
+ * Where an invoice of `total` stands once these payments are counted. A payment is an amount of more than nothing
+ * in the invoice's currency; together they may not come to more than the invoice, which would be a refund, not a
+ * payment.
+ */
+export function paymentState(total: Money, payments: readonly Money[]): PaymentState {
+  for (const payment of payments) {
+    if (payment.currency !== total.currency)
+      throw new InvoiceError("currency_mismatch", "A payment is in the invoice's own currency");
+    if (payment.minor <= 0n) throw new InvoiceError("over_paid", "A payment is for more than nothing");
+  }
+  const paid = sumMoney(payments, total.currency);
+  if (paid.minor > total.minor) {
+    throw new InvoiceError(
+      "over_paid",
+      `The payments come to ${moneyToFixed(paid)}, more than the invoice's ${moneyToFixed(total)}`,
+    );
+  }
+  return {
+    paid,
+    outstanding: subMoney(total, paid),
+    state: paid.minor === 0n ? "unpaid" : paid.minor === total.minor ? "paid" : "part_paid",
+  };
 }

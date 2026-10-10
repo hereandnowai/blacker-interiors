@@ -65,6 +65,7 @@ export {
   contractValue,
   creditFor,
   InvoiceError,
+  paymentState,
   remainingValue,
   retentionOn,
   splitValue,
@@ -72,5 +73,6 @@ export {
   upiPaymentUri,
   type InvoiceAmounts,
   type PartInput,
+  type PaymentState,
   type ValueGroup,
 } from "./invoice.js";

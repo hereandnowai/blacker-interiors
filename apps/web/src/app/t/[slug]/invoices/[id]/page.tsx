@@ -4,10 +4,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/action-form";
+import { InvoicePayments } from "@/components/invoice-payments";
 import { InvoicePdf } from "@/components/invoice-pdf";
 import { apiFetch, getMe } from "@/lib/api";
 import { cancelInvoice, deleteInvoice, issueInvoice } from "@/lib/invoice-actions";
-import { INVOICE_STATUS_TONE, type Invoice } from "@/lib/invoices";
+import { INVOICE_STATUS_TONE, type Invoice, type InvoicePayments as Payments } from "@/lib/invoices";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("invoices"))("title") };
@@ -24,8 +25,15 @@ interface Billing {
  * no number yet; issuing it gives it one and fixes what it says. What can be done next is offered as the API
  * allows it.
  */
-export default async function InvoicePage({ params }: { params: Promise<{ slug: string; id: string }> }) {
+export default async function InvoicePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string; id: string }>;
+  searchParams: Promise<{ proof?: string }>;
+}) {
   const { slug, id } = await params;
+  const { proof } = await searchParams;
   const returnTo = `/t/${slug}/invoices/${id}`;
   const t = await getTranslations("invoices");
   const tq = await getTranslations("quotes");
@@ -41,6 +49,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ slug: 
   const billing =
     draft && me.permissions.includes("invoices.read")
       ? await apiFetch<Billing>("/billing-settings", { tenant: slug, returnTo })
+      : null;
+  // Money is recorded against an issued tax invoice.
+  const payments =
+    invoice.kind === "tax_invoice" && invoice.details
+      ? await apiFetch<Payments>(`/invoices/${invoice.id}/payments`, { tenant: slug, returnTo })
       : null;
   const money = (minor: number): string => formatMoney(minor, invoice.currency, locale);
   const day = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium", timeZone: "UTC" });
@@ -212,6 +225,16 @@ export default async function InvoicePage({ params }: { params: Promise<{ slug: 
             ) : null}
           </ul>
         </Card>
+
+        {payments ? (
+          <InvoicePayments
+            slug={slug}
+            payments={payments}
+            timezone={invoice.timezone}
+            proofFailed={proof === "failed"}
+            canWrite={me.permissions.includes("invoices.write")}
+          />
+        ) : null}
 
         {d && invoice.status !== "cancelled" ? (
           <div className="max-w-3xl">

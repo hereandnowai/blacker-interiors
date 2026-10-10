@@ -22,6 +22,7 @@ import { ProjectsController } from "./projects/projects.controller.js";
 import { PublicEnquiryController } from "./public/enquiry.controller.js";
 import { BillingSettingsController } from "./billing/billing-settings.controller.js";
 import { InvoicesController } from "./billing/invoices.controller.js";
+import { PaymentsController } from "./billing/payments.controller.js";
 import { ContractTemplatesController } from "./contracts/contract-templates.controller.js";
 import { ContractsController } from "./contracts/contracts.controller.js";
 import { LetterheadController } from "./letterhead/letterhead.controller.js";
@@ -71,6 +72,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     ContractTemplatesController,
     BillingSettingsController,
     InvoicesController,
+    PaymentsController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AccessGuard },

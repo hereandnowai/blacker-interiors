@@ -64,6 +64,14 @@ export {
 } from "./attachments.js";
 export { nextCounter } from "./counters.js";
 export {
+  findPayments,
+  lockInvoice,
+  RECEIPT_COUNTER_KEY,
+  recordPayment,
+  voidPayment,
+  type PaymentRow,
+} from "./payments.js";
+export {
   cancelInvoice,
   createInvoice,
   deleteInvoice,

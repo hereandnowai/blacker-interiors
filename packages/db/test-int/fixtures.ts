@@ -239,6 +239,27 @@ export const FIXTURES: Record<string, Builder> = {
       [t, project, quote, version, `C-${tag}`],
     );
   },
+  payments: async (ctx, t, tag) => {
+    const { project, quote, version } = await quoteChain(ctx, t, tag);
+    const contract = await one(
+      ctx,
+      `INSERT INTO app.contracts(tenant_id,project_id,quote_id,quote_version_id,number,currency,value,total_minor)
+       VALUES ($1,$2,$3,$4,$5,'INR','{}'::jsonb,0)`,
+      [t, project, quote, version, `CP-${tag}`],
+    );
+    const invoice = await one(
+      ctx,
+      `INSERT INTO app.invoices(tenant_id,project_id,contract_id,kind,milestone_index,label,currency,amounts,total_minor)
+       VALUES ($1,$2,$3,'tax_invoice',0,'Advance','INR','{}'::jsonb,100)`,
+      [t, project, contract],
+    );
+    return one(
+      ctx,
+      `INSERT INTO app.payments(tenant_id,project_id,invoice_id,receipt_number,amount_minor,currency,method,paid_on)
+       VALUES ($1,$2,$3,$4,100,'INR','upi',current_date)`,
+      [t, project, invoice, `R-${tag}`.slice(0, 16)],
+    );
+  },
   invoices: async (ctx, t, tag) => {
     const { project, quote, version } = await quoteChain(ctx, t, tag);
     const contract = await one(

@@ -24,7 +24,7 @@ DesignOS is LIVE at `https://designos.ruthranraghavan.com` on Node A, still on t
   - S3 is green: CI at `85fd314` (check `gh run list` for its E2E).
   - S4 part 1, the signed copy, done in code (check `git log` / `gh run list`): `packages/config/src/attachments.ts`, migration `0030_attachments.sql`, `packages/db/src/attachments.ts`, `POST/GET/DELETE /contracts/:id/signed-copies` (the file is the request body; raw body parser in `apps/api/src/bootstrap.ts`), `rawApiUpload` in `apps/web/src/lib/api.ts`, the Signed copy card on the contract page. Server actions now take 12 MB (`apps/web/next.config.ts`).
   - S4 part 2 (signing through a service) **waits for the owner: P4-Q16**. Checked on 2026-10-10: the free DocuSeal cannot be sent a PDF through its API (Pro only), so the zero-cost rule rules out the adapter the plan assumed. Options and the default (sign elsewhere, attach the copy) are in `docs/plans/phase-4.md`. Do not write an e-sign adapter before the owner chooses.
-  - Next: (`packages/integrations/esign`: DocuSeal, stand-in, upload), S5 invoices, S6 payments, S7 ageing/reminders/exports, S8 change orders and exit.
+  - Next: S5 invoices, S6 payments, S7 ageing/reminders/exports, S8 change orders and exit.
 
 ## Standing instruction from the owner (2026-10-09)
 "Build all the remaining phases and do not stop." So: no stop for plan approval. Write each phase plan with defaults, record decisions and open questions in `docs/plans/phase-N.md`, and keep going slice by slice. Still pause for: deploys (owner runs the command), accounts only the owner can create (Brevo, Oracle, Groq, AI Studio), AI model choices (Rule 3) and Q32 before Phase 3 planning, and anything irreversible.

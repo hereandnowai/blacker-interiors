@@ -40,6 +40,9 @@ export PGBACKREST_TLS_DIR="$CLIENT_TLS"
 # apply the real migrations so platform.backup_runs and the audit table exist exactly as in production
 for f in "$root"/packages/db/migrations/*.sql; do psql_a <"$f" >/dev/null 2>&1 || { bad "migration $(basename "$f")"; break; }; done
 ok "migrations applied"
+# Until here the repository had no stanza, so every background WAL push failed. That must not touch the database:
+# with PostgreSQL as process 1 of its container, each failed push restarted it (found on 2026-10-10).
+if docker logs "$P" 2>&1 | grep -q "terminating any other active server processes"; then bad "the database kept running while archiving failed"; else ok "the database kept running while archiving failed"; fi
 
 PG_CONTAINER=$P bash "$root/infra/scripts/backup-init.sh" >"$TMP/init.log" 2>&1 && ok "stanza created and 'pgbackrest check' passes over TLS" || { bad "stanza create/check"; tail -30 "$TMP/init.log"; }
 

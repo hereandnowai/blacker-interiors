@@ -30,3 +30,21 @@ Source: PRD.md, CLAUDE.md, reference/
 - **Restore test** runs against Node B's local repository inside a container with no network, and also asserts that row-level security holds after a restore. A failed or unrecorded run is visible through `RestoreTestFailed` and `RestoreTestStale`.
 - **Proof in CI** (`infra/scripts/backup-smoke.sh`): point-in-time recovery excludes a row written after the target, a wrong passphrase makes the test fail, and a wrong certificate is refused.
 - **Open risk, unchanged:** restoring an x86 backup on ARM is covered by the S12 drill on the real pair (ADR-0007 addendum).
+
+## Addendum 2026-10-10: PostgreSQL is not process 1 of its container
+
+Found by the backup proof in CI, the first time it ran against all 54 migrations. With `archive-async=y`,
+pgBackRest sends WAL from a background process that outlives the command PostgreSQL started. In a container
+whose process 1 is PostgreSQL itself, that orphan becomes PostgreSQL's child; when it exits with an error (the
+repository cannot be reached, or has no stanza yet), PostgreSQL 18 treats it as a crashed child and restarts the
+whole database: "untracked child process exited with exit code 103", then "terminating any other active server
+processes", every ten seconds for as long as the repository is away. With backups switched on, Node B being
+down would have taken the live database down with it.
+
+Decision: the database containers run with a small init as process 1 (`init: true` in
+`infra/compose/node-a/data.yml` and `infra/compose/node-b/standby.yml`). The orphan is then the init's, and
+PostgreSQL carries on; WAL simply queues until the repository is back, which is what archiving is meant to do.
+`infra/scripts/backup-smoke.sh` now starts the database before the repository on purpose and fails if the
+database restarted meanwhile. The database container on Node A was created before this: it must be recreated
+once before backups are switched on (`docs/runbooks/onboarding-manual-steps.md`, section 6). Until then
+`archive_command` is `/bin/true` there, so nothing is at risk.

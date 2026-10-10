@@ -128,3 +128,15 @@ Symptom: a PDF stayed "pending" for ever although the worker logged `quote-pdf .
 ## 2026-10-10: a browser component cannot import `@designos/config` from its front door
 Symptom: `next build` fails with `UnhandledSchemeError: Reading from "node:fs"` (lint and typecheck pass). Cause: the package's `index.ts` also loads the env schema and the model allow-list, which read files. Fix: import the one module through a subpath export (`@designos/config/contract-document`, added in `packages/config/package.json`), as `@designos/i18n` does with `/money` and `/locales`. Always run `pnpm --filter @designos/web run build` after adding a client component.
 
+## 2026-10-10: PostgreSQL 18 as process 1 restarts when an orphaned helper fails
+Symptom (backup smoke in CI): "untracked child process (PID n) exited with exit code 103", then "terminating any other active server processes" every 10 seconds, and whatever talks to the database meanwhile gets "the database system is in recovery mode". Cause: pgBackRest's background WAL sender (`archive-async=y`) is orphaned and adopted by process 1, which in the official image is the postmaster; PostgreSQL 18 treats its failing exit as a crash. Fix: `init: true` on the database services (`node-a/data.yml`, `node-b/standby.yml`). The infrastructure proofs only run when `infra/`, `.github/` or `tooling/` change, so a break like this can sit unseen for many pushes.
+
+## 2026-10-10: a canvas font cannot be sized in micrometres
+Konva text inside a layer scaled from micrometres needs a font size in the hundreds of thousands, which browsers do not draw. Write labels on a second, unscaled layer in pixels (`apps/web/src/components/plan-canvas.tsx`).
+
+## 2026-10-10: prettier run from inside a package ignores the root `.prettierignore`
+`pnpm exec prettier --write .` in `packages/floorplan` reformatted `src/generated/`, and the schema freshness guard then failed. Run prettier from the repository root.
+
+## 2026-10-10: rehearsing a client screen without Keycloak
+E2E runs only in CI and Actions minutes are short. A client component can be tried locally in the Playwright Chromium: bundle it with the repository's esbuild (`node_modules/.pnpm/esbuild@*/node_modules/esbuild`, JS API with a small plugin that maps `@/` to `apps/web/src` and replaces `@/lib/api`, server actions or `next/dynamic` with stand-ins), serve it from a tiny node server or `page.route`, and drive it with the same selectors as the E2E test. The entry file must sit inside `apps/web` (so that `react` resolves) and is deleted afterwards. Both the offline phone page and the plan editor were proven this way before their CI run.
+

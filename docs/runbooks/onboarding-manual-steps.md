@@ -51,6 +51,20 @@ register it with Prometheus, add the Uptime Kuma monitors.
 
 ## 6. Backups (S11)
 
+Before anything else in this section, check once that the database container has an init as its first process
+(needed since 2026-10-10, ADR-0008 addendum; without it a failed WAL push restarts the database):
+
+```
+ssh hn@ai "docker inspect designos-data-postgres-1 --format '{{.HostConfig.Init}}'"
+```
+
+If it does not say `true`, the container predates the fix and has to be recreated once, at a quiet moment, from
+the newest `main` in `~/designos/repo`: the `postgres` service of the data stack, through `~/designos/dc.sh` (which
+decrypts the settings), the same way as the object store in `docs/runbooks/quote-pdf.md`. The site is down for
+about half a minute; no data is touched, it lives in the volume. The exact command is not written here on
+purpose: `dc.sh` lives on Node A, not in this repository. Ask for it when you are at this step.
+
+
 Follow `docs/runbooks/restore-test.md` one-time setup: certificates, repository on Node B, Node A environment, R2 credentials, `backup-init.sh --full`,
 timers. Run the first restore test by hand and confirm an `ok` row on the super-admin backups page.
 

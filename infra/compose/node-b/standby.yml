@@ -9,6 +9,8 @@ services:
   postgres-standby:
     image: ${POSTGRES_IMAGE:?registry image from infra/docker/postgres.Dockerfile}
     restart: unless-stopped
+    # As on Node A (see data.yml): PostgreSQL must not be process 1, or an orphaned helper that fails restarts it.
+    init: true
     entrypoint: ["/standby-entrypoint.sh"]
     # pgBackRest settings for local archiving and restore_command (cipher passphrase etc.); optional until backups exist.
     env_file:

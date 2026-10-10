@@ -5,6 +5,11 @@ services:
     # Production sets POSTGRES_IMAGE to the registry image built from infra/docker/postgres.Dockerfile (adds pgBackRest).
     image: ${POSTGRES_IMAGE:-postgres:18.6-bookworm}
     restart: unless-stopped
+    # A small init is process 1, not PostgreSQL. pgBackRest sends WAL in the background (archive-async): that
+    # sender outlives the command that started it and would be adopted by process 1. PostgreSQL 18 restarts the
+    # whole database when a child it does not know exits with an error, so with the repository away the
+    # database would restart every few seconds. With an init, the orphan is the init's, and PostgreSQL carries on.
+    init: true
     environment:
       POSTGRES_USER: designos_owner
       POSTGRES_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?set in .env.sops}

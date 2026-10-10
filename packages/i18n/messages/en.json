@@ -3833,7 +3833,8 @@
     "drawing": {
       "title": "Drawing",
       "label": "The plan drawn to scale: {count, plural, one {# room} other {# rooms}}, each with its name and area.",
-      "listNote": "A plan typed as a list does not know how the rooms lie in the flat, so they are set side by side. Each room has its true size."
+      "listNote": "A plan typed as a list does not know how the rooms lie in the flat, so they are set side by side. Each room has its true size.",
+      "in3d": "See it in 3D"
     },
     "steps": {
       "title": "What next",
@@ -3956,5 +3957,20 @@
       "real": "is really this long",
       "apply": "Set the scale"
     }
+  },
+  "plan3d": {
+    "title": "The plan in 3D",
+    "intro": "{name}: the walls raised from the plan, with doors and windows cut out. Drag to go round it; the buttons do the same from the keyboard.",
+    "empty": "This plan has no rooms yet, so there is nothing to raise.",
+    "canvas": "The plan in 3D: {count, plural, one {# room} other {# rooms}} with walls around them.",
+    "corner": "From the corner",
+    "top": "From above",
+    "left": "Turn left",
+    "right": "Turn right",
+    "closer": "Closer",
+    "farther": "Farther",
+    "noWebgl": "This browser cannot draw in 3D. The plan's drawing and its list of rooms say the same.",
+    "note": "Walls stand 3 m high, doors 2.1 m, and windows from 0.9 m to 2.1 m, unless the plan says otherwise.",
+    "back": "Back to the plan"
   }
 }

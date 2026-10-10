@@ -292,4 +292,19 @@ test("the owner draws a blank plan in the editor, from the keyboard and with the
   await expect(rooms.getByRole("row").filter({ hasText: "Hall" })).toContainText("Not stated");
   await expect(rooms.getByRole("row").filter({ hasText: "Room 2" })).toBeVisible();
   await expect(page.getByRole("img", { name: /^The plan drawn to scale: 2 rooms/ })).toBeVisible();
+
+  // The same plan in 3D: eight walls, and the door's wall in two pieces with one above the door.
+  await page.getByRole("link", { name: "See it in 3D" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "The plan in 3D" })).toBeVisible();
+  const view = page.getByTestId("plan-3d");
+  await expect(view).toHaveAttribute("data-rooms", "2");
+  await expect(view).toHaveAttribute("data-boxes", "10");
+  await expect(view.locator("canvas")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "From the corner" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Turn left" }).click();
+  await page.getByRole("button", { name: "From above" }).click();
+  await expect(view).toHaveAttribute("data-view", "top");
+  await expectNoA11yViolations(page, "plan in 3D (en)");
+  await page.getByRole("link", { name: "Back to the plan" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Traced flat" })).toBeVisible();
 });

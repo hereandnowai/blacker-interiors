@@ -160,7 +160,7 @@ Build scripts: `esbuild`, `lefthook`, `prisma`, `@prisma/engines`, `msgpackr-ext
 | Playwright (Chromium) | Apache-2.0 (Chromium BSD-3) | Yes | |
 | sharp (libvips) | Apache-2.0 (libvips LGPL-3.0, dynamically linked) | Yes | |
 | Konva 10.7.0, react-konva 19.3.0 | MIT | Yes | the 2D plan editor (`apps/web`, in the browser only; added in Phase 3 S4) |
-| Three.js, `@react-three/fiber`, `@react-three/drei` | MIT | Yes | |
+| Three.js 0.186.1 (with `@types/three` 0.186.0 for the build) | MIT | Yes | the 3D view of a plan (`apps/web`, in the browser only; added in Phase 3 S5). `@react-three/fiber` and `@react-three/drei` were not added: the view is small enough for three.js itself |
 | dxf-parser | MIT | Yes | |
 | pdfjs-dist (floor plan PDF rasterising) | Apache-2.0 | Yes | |
 | decimal.js | MIT | Yes | calc internals only |

@@ -15,5 +15,15 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        // The 3D view of a plan needs WebGL. A CI machine has no graphics card, and Chromium no longer falls back
+        // to drawing in software unless it is told that it may.
+        launchOptions: { args: ["--enable-unsafe-swiftshader"] },
+      },
+    },
+  ],
 });

@@ -128,6 +128,11 @@ export default async function PlanPage({
             {plan.sourceKind === "form" ? (
               <p className="mt-3 max-w-3xl text-ink-soft">{t("drawing.listNote")}</p>
             ) : null}
+            <p className="mt-3">
+              <Link href={`${page}/view`} className={buttonClass("secondary")}>
+                {t("drawing.in3d")}
+              </Link>
+            </p>
           </Card>
         ) : null}
 

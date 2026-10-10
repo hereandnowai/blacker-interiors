@@ -223,3 +223,11 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   provisional scale of a centimetre to the pixel. Migration `0055_floor_plan_picture.sql` (the attachment kind).
   **S4 is complete** except pointing out the two ends of a known length on the canvas itself (today the known
   length is a side of a room). Not yet: a PDF or a DXF as the source (S3 part 2).
+- 2026-10-10, S5 part 1, the plan in 3D (done in code): on a plan's page, **See it in 3D**. The walls are raised
+  from the plan and cut around doors and windows, each room has its floor, and the view goes round by dragging
+  or, from the keyboard, with **From the corner**, **From above**, **Turn left**, **Turn right**, **Closer** and
+  **Farther**. Walls stand 3 m, doors 2.1 m, windows from 0.9 m to 2.1 m unless the plan says otherwise. Drawn
+  by Three.js 0.186.1 (MIT, recorded in `docs/dependencies.md`) on its own, without the React wrappers the plan
+  named: the view is small enough. Where a browser cannot draw in 3D, the page says so. Not in this part:
+  placing catalogue modules against walls with the warnings (the checks are written: `snapToWall`,
+  `placementProblems`; a catalogue item first needs its width, depth and height, P3-Q4), and "take a picture".

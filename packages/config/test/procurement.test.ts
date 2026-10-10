@@ -223,11 +223,14 @@ describe("buying settings", () => {
       approvalLimit: "40000",
     });
     expect(purchasingSettingsFrom({ approvalLimit: -1 })).toEqual(DEFAULT_PURCHASING_SETTINGS);
-    // Settings kept before requests for prices had a prefix of their own get the usual one.
+    // Settings kept before requests for prices and production orders had prefixes of their own get the usual ones.
     const kept = { prefixes: { purchase_order: "BPO", goods_receipt: "G" }, approvalLimit: null };
-    expect(purchasingSettingsFrom(kept)).toEqual({ ...kept, prefixes: { ...kept.prefixes, rfq: "RFQ" } });
+    expect(purchasingSettingsFrom(kept)).toEqual({
+      ...kept,
+      prefixes: { ...kept.prefixes, rfq: "RFQ", production_order: "PRD" },
+    });
     const whole = {
-      prefixes: { purchase_order: "BPO", goods_receipt: "G", rfq: "ASK" },
+      prefixes: { purchase_order: "BPO", goods_receipt: "G", rfq: "ASK", production_order: "JOB" },
       approvalLimit: null,
     };
     expect(purchasingSettingsFrom(whole)).toEqual(whole);

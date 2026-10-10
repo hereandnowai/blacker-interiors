@@ -156,6 +156,7 @@ describe("notification preferences", () => {
     { kind: "quote_approval_requested", email: true, push: true },
     { kind: "quote_decided", email: true, push: true },
     { kind: "invoice_due", email: true, push: true },
+    { kind: "dispatch_payment_due", email: true, push: true },
   ];
 
   const PUSH_OFF = { available: false, publicKey: null, devices: 0 };

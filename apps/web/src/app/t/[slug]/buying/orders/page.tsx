@@ -212,6 +212,18 @@ export default async function OrdersPage({
                   className={`${inputClass} w-36`}
                 />
               </Field>
+              <Field label={t("settings.prefixProduction")} htmlFor="buying-prefix-production">
+                <input
+                  id="buying-prefix-production"
+                  name="prefixProduction"
+                  required
+                  maxLength={6}
+                  defaultValue={settings.settings.prefixes.production_order}
+                  autoComplete="off"
+                  dir="ltr"
+                  className={`${inputClass} w-36`}
+                />
+              </Field>
               <Field label={t("settings.limit", { currency: settings.currency })} htmlFor="buying-limit">
                 <input
                   id="buying-limit"

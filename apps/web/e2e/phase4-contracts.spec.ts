@@ -667,3 +667,48 @@ test("the owner fills in the billing settings, and is told what is still missing
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(lacking).toContainText("Your tax registration number.");
 });
+
+/**
+ * Production and billing (Phase 5 S6). A production order for the project names the payment of the signed
+ * contract that falls due on dispatch (the second line of its schedule is offered first). When the order is
+ * dispatched, whoever bills is told which payment to invoice; the invoice is not raised by itself.
+ */
+test("a production order is dispatched, and those who bill are told which payment to invoice", async ({
+  page,
+}) => {
+  await signIn(page, USERS.admin);
+  await page.waitForURL(/\/t\/blacker$/);
+  const projectId = projectUrl.split("?")[0]?.split("/").pop() ?? "";
+  await page.goto(`/t/blacker/production/new?project=${projectId}`);
+  await expect(page.getByRole("heading", { level: 1, name: "New production order" })).toBeVisible();
+  const payment = page.getByLabel("Payment that falls due on dispatch");
+  await expect(payment).not.toHaveValue("");
+  // "<contract number>: <the line's label>".
+  const line = (await payment.locator("option:checked").innerText()).split(": ").slice(1).join(": ").trim();
+  expect(line).not.toBe("");
+  await page.getByLabel("What this job is").fill(`Wardrobes ${RUN}`);
+  await page.getByLabel("Row 1: what is made").fill("Wardrobe");
+  await page.getByLabel("Row 1: quantity").fill("1");
+  await page.getByRole("button", { name: "Save the production order" }).click();
+  await page.waitForURL(/\/t\/blacker\/production\/[0-9a-f-]{36}$/);
+  const number = (await page.getByRole("heading", { level: 1 }).innerText()).trim();
+  expect(number).toMatch(/^PRD\/\d\d-\d\d\/\d{4}$/);
+  await expect(page.getByRole("region", { name: "Details" })).toContainText(line);
+
+  const next = page.getByRole("region", { name: "What next" });
+  const now = page.locator('[aria-current="step"]');
+  for (const stage of ["Cutting", "Edge banding", "Assembly", "Quality check", "Dispatch"]) {
+    await next.getByRole("button", { name: `Move on to: ${stage}` }).click();
+    await expect(now).toContainText(stage);
+  }
+  await expect(next).toContainText(`The people who bill will be told to raise the invoice for "${line}".`);
+  await next.getByRole("button", { name: "Mark as dispatched" }).click();
+  await expect(page.getByText("Dispatched", { exact: true })).toBeVisible();
+
+  await page.goto("/t/blacker/notifications");
+  const told = page.getByRole("listitem").filter({ hasText: number });
+  await expect(told).toContainText("Goods dispatched: a payment is to be invoiced");
+  await expect(told).toContainText(
+    `was dispatched. The payment "${line}" of its contract is now to be invoiced.`,
+  );
+});

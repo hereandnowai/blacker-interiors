@@ -64,19 +64,31 @@ export const stockMovementSchema = z
     quantity: stockQuantitySchema,
     direction: z.enum(["in", "out"]).optional(),
     projectId: z.uuid().optional(),
+    /** The production order an issue is for, or a return comes back from; its project is then the movement's. */
+    productionOrderId: z.uuid().optional(),
     movedOn: z.iso.date().optional(),
     note: clearable(text(500)),
   })
   .strict()
   .refine(onePlace, { message: "Name one place", path: ["locationId"] })
+  .refine((b) => b.productionOrderId === undefined || b.kind === "issue" || b.kind === "return", {
+    message: "Only an issue or a return names a production order",
+    path: ["productionOrderId"],
+  })
   .refine((b) => (b.kind === "adjustment") === (b.direction !== undefined), {
     message: "An adjustment, and only an adjustment, says which way",
     path: ["direction"],
   })
-  .refine((b) => (b.kind !== "issue" && b.kind !== "return") || b.projectId !== undefined, {
-    message: "An issue or a return names the project",
-    path: ["projectId"],
-  })
+  .refine(
+    (b) =>
+      (b.kind !== "issue" && b.kind !== "return") ||
+      b.projectId !== undefined ||
+      b.productionOrderId !== undefined,
+    {
+      message: "An issue or a return names the project, or the production order it is for",
+      path: ["projectId"],
+    },
+  )
   .refine((b) => b.kind === "issue" || b.kind === "return" || b.projectId === undefined, {
     message: "Only an issue or a return names a project",
     path: ["projectId"],

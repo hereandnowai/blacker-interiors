@@ -2,6 +2,7 @@ import { buttonClass, focusRing } from "@designos/ui";
 import {
   Bell,
   Contact,
+  Factory,
   FolderKanban,
   LayoutDashboard,
   Package,
@@ -27,6 +28,7 @@ const ICONS = {
   catalog: Package,
   invoices: Receipt,
   buying: Truck,
+  production: Factory,
   settings: SlidersHorizontal,
   audit: ScrollText,
 } as const satisfies Record<string, LucideIcon>;

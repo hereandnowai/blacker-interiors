@@ -11,6 +11,7 @@ export const NOTIFICATION_KINDS = [
   "quote_approval_requested",
   "quote_decided",
   "invoice_due",
+  "dispatch_payment_due",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -32,6 +33,8 @@ export interface Notification {
   invoiceId: string | null;
   dueDate: string | null;
   stage: "soon" | "today" | "overdue" | null;
+  contractId: string | null;
+  productionOrderId: string | null;
   readAt: string | null;
   createdAt: string;
 }
@@ -62,28 +65,30 @@ export const kindsFor = (permissions: readonly string[]): NotificationKind[] =>
           ? permissions.includes("quotes.approve")
           : kind === "quote_decided"
             ? permissions.includes("quotes.write")
-            : kind === "invoice_due"
+            : kind === "invoice_due" || kind === "dispatch_payment_due"
               ? permissions.includes("invoices.write")
               : permissions.includes("leads.read"),
   );
 
 /**
- * Where a notification leads: the quote, else the project when it has one, else the lead; an allowance has no page
- * of its own.
+ * Where a notification leads: the quote, the invoice or the contract it is about, else the project when it has
+ * one, else the lead; an allowance has no page of its own.
  */
 export const notificationHref = (
   slug: string,
-  n: Pick<Notification, "leadId" | "projectId" | "quoteId" | "invoiceId">,
+  n: Pick<Notification, "leadId" | "projectId" | "quoteId" | "invoiceId" | "contractId">,
 ): string | null =>
   n.quoteId
     ? `/t/${slug}/quotes/${n.quoteId}`
     : n.invoiceId
       ? `/t/${slug}/invoices/${n.invoiceId}`
-      : n.projectId
-        ? `/t/${slug}/projects/${n.projectId}`
-        : n.leadId
-          ? `/t/${slug}/leads/${n.leadId}`
-          : null;
+      : n.contractId
+        ? `/t/${slug}/contracts/${n.contractId}`
+        : n.projectId
+          ? `/t/${slug}/projects/${n.projectId}`
+          : n.leadId
+            ? `/t/${slug}/leads/${n.leadId}`
+            : null;
 
 /** The number on the bell. A failure shows no number; it never breaks the page around it. */
 export const unreadNotifications = cache(async (slug: string): Promise<number> => {

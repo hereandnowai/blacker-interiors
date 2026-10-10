@@ -80,6 +80,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
     : [];
   const ti = await getTranslations("invoices");
   const tr = await getTranslations("requirement");
+  const tpr = await getTranslations("production");
   // Per currency (there is normally one); empty while no contract of the project is signed.
   const figures = me.permissions.includes("invoices.read")
     ? (
@@ -391,6 +392,22 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
                   className={`rounded font-semibold text-ink underline underline-offset-4 ${focusRing}`}
                 >
                   {tr("open")}
+                </Link>
+              </p>
+            </Card>
+          ) : null}
+          {me.permissions.includes("production.read") ? (
+            <Card aria-labelledby="project-production">
+              <h2 id="project-production" className="mb-2 text-lg font-bold text-ink">
+                {tpr("title")}
+              </h2>
+              <p className="text-ink-soft">{tpr("aboutProject")}</p>
+              <p className="mt-2">
+                <Link
+                  href={`/t/${slug}/production?stage=all&project=${project.id}`}
+                  className={`rounded font-semibold text-ink underline underline-offset-4 ${focusRing}`}
+                >
+                  {tpr("openProjectOrders")}
                 </Link>
               </p>
             </Card>

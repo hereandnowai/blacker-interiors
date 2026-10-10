@@ -71,6 +71,10 @@ export const PERMISSIONS = [
   "purchases.read",
   "purchases.write",
   "purchases.approve",
+  // Production (Phase 5). `production.read` shows the jobs on the factory floor and where each stands;
+  // `production.manage` writes them, moves them from stage to stage and keeps their cut lists.
+  "production.read",
+  "production.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -179,9 +183,12 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "stock.manage",
     "purchases.read",
     "purchases.approve",
+    "production.read",
+    "production.manage",
   ],
-  // The site supervisor sees what is in stock, to know what can be sent to the site, but not the catalogue's prices.
-  site_supervisor: [...read, "projects.read", "stock.read"],
+  // The site supervisor sees what is in stock, to know what can be sent to the site, but not the catalogue's
+  // prices; and where the factory stands with what the site is waiting for.
+  site_supervisor: [...read, "projects.read", "stock.read", "production.read"],
   // Procurement keeps the vendors and what they charge, keeps the stock, and buys for the projects they are on.
   procurement: [
     ...read,
@@ -193,6 +200,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "stock.manage",
     "purchases.read",
     "purchases.write",
+    "production.read",
   ],
   // Accounts bill every client, so they see all of them; they do not edit them.
   accounts: [
@@ -210,6 +218,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "vendors.read",
     "stock.read",
     "purchases.read",
+    "production.read",
   ],
 };
 

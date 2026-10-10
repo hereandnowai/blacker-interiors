@@ -34,6 +34,12 @@ export interface NotificationRow {
   invoiceId: string | null;
   dueDate: string | null;
   stage: InvoiceDueStage | null;
+  /**
+   * For a production order that was dispatched: the contract whose payment line is now to be invoiced, and the
+   * order itself. The line's label is in `note`.
+   */
+  contractId: string | null;
+  productionOrderId: string | null;
   readAt: Date | null;
   createdAt: Date;
   /** `createdAt` to the microsecond, as the database holds it: pass it back as `before.at` for the next page. */
@@ -61,6 +67,8 @@ export interface NotificationDetail {
   invoiceId?: string;
   dueDate?: string;
   stage?: string;
+  contractId?: string;
+  productionOrderId?: string;
 }
 
 interface Raw {
@@ -98,6 +106,8 @@ const toRow = (r: Raw): NotificationRow => ({
   invoiceId: r.detail.invoiceId ?? null,
   dueDate: r.detail.dueDate ?? null,
   stage: asDueStage(r.detail.stage),
+  contractId: r.detail.contractId ?? null,
+  productionOrderId: r.detail.productionOrderId ?? null,
   readAt: r.read_at,
   createdAt: r.created_at,
   createdAtExact: r.created_at_exact,
@@ -248,6 +258,32 @@ export async function notifyQuoteDecided(
       JOIN app.memberships m ON m.tenant_id = q.tenant_id AND m.user_id = ${o.toUserId}::uuid
      WHERE q.id = ${o.quoteId}::uuid AND m.status = 'active'`;
   return written > 0;
+}
+
+/**
+ * Tells everyone who bills that a production order was dispatched and that the line of its contract's payment
+ * schedule it names is now to be invoiced (P5-Q9). The invoice is not raised by itself. Nothing is written for
+ * an order that names no payment line. Returns how many people were told.
+ */
+export function notifyDispatchPaymentDue(
+  tx: TenantTx,
+  o: { productionOrderId: string; byUserId: string | null },
+): Promise<number> {
+  assertUuid(o.productionOrderId, "production order id");
+  if (o.byUserId) assertUuid(o.byUserId, "user id");
+  return tx.$executeRaw`
+    INSERT INTO app.notifications(tenant_id, user_id, kind, project_id, subject, detail, created_by)
+    SELECT o.tenant_id, r.user_id, 'dispatch_payment_due', o.project_id,
+           left(concat_ws(': ', o.number, coalesce(cl.name, p.name)), 300),
+           jsonb_build_object('contractId', o.contract_id, 'productionOrderId', o.id,
+                              'note', left(coalesce(o.payment_label, c.number), 200)),
+           ${o.byUserId}::uuid
+      FROM app.production_orders o
+      JOIN app.projects p ON p.tenant_id = o.tenant_id AND p.id = o.project_id
+      LEFT JOIN app.clients cl ON cl.tenant_id = p.tenant_id AND cl.id = p.client_id
+      JOIN app.contracts c ON c.tenant_id = o.tenant_id AND c.id = o.contract_id
+      JOIN (${membersWith("invoices.write")}) r ON r.tenant_id = o.tenant_id
+     WHERE o.id = ${o.productionOrderId}::uuid AND o.payment_line IS NOT NULL`;
 }
 
 /**

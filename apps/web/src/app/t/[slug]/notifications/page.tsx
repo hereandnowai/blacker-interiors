@@ -78,6 +78,8 @@ export default async function NotificationsPage({
         : "";
       return t(`invoiceDue.${n.stage ?? "today"}`, { name: n.subject, date });
     }
+    if (n.kind === "dispatch_payment_due")
+      return t("dispatchPaymentDue", { name: n.subject, line: n.note ?? "" });
     return n.kind === "follow_up_due" && n.activityKind
       ? `${ta(`kinds.${n.activityKind}`)}: ${n.subject}`
       : n.subject;

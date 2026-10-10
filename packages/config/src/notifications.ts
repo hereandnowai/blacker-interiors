@@ -17,6 +17,8 @@ export const NOTIFICATION_KINDS = [
   "quote_decided",
   /** An invoice is about to fall due, falls due today, or has been due for another week (to those who bill). */
   "invoice_due",
+  /** A production order was dispatched, and a line of its contract's payment schedule is now to be invoiced. */
+  "dispatch_payment_due",
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

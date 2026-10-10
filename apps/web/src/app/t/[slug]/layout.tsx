@@ -39,6 +39,9 @@ export default async function TenantLayout({
   if (["vendors.read", "stock.read", "purchases.read"].some((p) => me.permissions.includes(p))) {
     links.push({ href: `/t/${slug}/buying`, label: t("buying"), icon: "buying" });
   }
+  if (me.permissions.includes("production.read")) {
+    links.push({ href: `/t/${slug}/production`, label: t("production"), icon: "production" });
+  }
   if (me.permissions.includes("tenant.settings.read")) {
     links.push({ href: `/t/${slug}/settings`, label: t("settings"), icon: "settings" });
   }

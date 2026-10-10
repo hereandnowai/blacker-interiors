@@ -31,6 +31,7 @@ import {
   createStore,
   ensureSite,
   findStockLocations,
+  findProductionOrders,
   findStockMovements,
   recordStockMovement,
   setReorderLevel,
@@ -407,6 +408,22 @@ export class StockController {
       const movedOn = await this.day(tx, body.movedOn);
       const locationId = await this.place(tx, body);
       const out = body.kind === "issue" || (body.kind === "adjustment" && body.direction === "out");
+      // Materials for a job on the factory floor: the movement names the job and goes to its project.
+      let projectId = body.projectId ?? null;
+      if (body.productionOrderId) {
+        const [job] = await findProductionOrders(tx, { id: body.productionOrderId });
+        if (!job || (projectId !== null && projectId !== job.projectId))
+          throw new BadRequestException({
+            code: "no_such_production_order",
+            message: "There is no such production order for this project",
+          });
+        if (job.stage === "dispatched" || job.stage === "cancelled")
+          throw new ConflictException({
+            code: "production_closed",
+            message: "This production order has gone out or was cancelled",
+          });
+        projectId = job.projectId;
+      }
       const made = await recordStockMovement(tx, {
         ...this.who(),
         locationId,
@@ -414,7 +431,8 @@ export class StockController {
         kind: body.kind,
         quantity: `${out ? "-" : ""}${body.quantity}`,
         movedOn,
-        projectId: body.projectId ?? null,
+        projectId,
+        ...(body.productionOrderId ? { refType: "production_order", refId: body.productionOrderId } : {}),
         note: body.note ?? null,
       });
       if (typeof made === "string") this.refuse(made);

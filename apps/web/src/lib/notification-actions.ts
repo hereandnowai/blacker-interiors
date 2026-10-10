@@ -58,6 +58,7 @@ const KINDS = [
   "quote_approval_requested",
   "quote_decided",
   "invoice_due",
+  "dispatch_payment_due",
 ];
 
 /**

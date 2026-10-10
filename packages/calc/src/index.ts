@@ -112,3 +112,10 @@ export {
   type RecipeLine,
   type Requirement,
 } from "./requirement.js";
+export {
+  CutListError,
+  cutListTotals,
+  type CutListBoard,
+  type CutListTotals,
+  type CutPart,
+} from "./cut-list.js";

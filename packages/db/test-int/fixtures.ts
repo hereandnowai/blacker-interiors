@@ -53,6 +53,25 @@ async function goodsChain(
   return { receipt, line, item, place };
 }
 
+/** A production order of a project of its own. */
+async function productionOrder(ctx: Ctx, t: string, tag: string): Promise<string> {
+  const some = Math.random().toString(36).slice(2, 8);
+  const client = await one(ctx, "INSERT INTO app.clients(tenant_id,name) VALUES ($1,$2)", [
+    t,
+    `Made for ${tag} ${some}`,
+  ]);
+  const project = await one(ctx, "INSERT INTO app.projects(tenant_id,name,client_id) VALUES ($1,$2,$3)", [
+    t,
+    `Made ${tag} ${some}`,
+    client,
+  ]);
+  return one(
+    ctx,
+    "INSERT INTO app.production_orders(tenant_id,number,project_id,title) VALUES ($1,$2,$3,'Wardrobes')",
+    [t, `P-${tag.slice(0, 6)}-${some}`, project],
+  );
+}
+
 /** A request for prices with one line and one vendor that was asked. */
 async function rfqChain(
   ctx: Ctx,
@@ -417,6 +436,28 @@ export const FIXTURES: Record<string, Builder> = {
       [t, order, item],
     );
   },
+  production_orders: (ctx, t, tag) => productionOrder(ctx, t, tag),
+  production_order_items: async (ctx, t, tag) =>
+    one(
+      ctx,
+      `INSERT INTO app.production_order_items(tenant_id,production_order_id,position,description,quantity,unit)
+       VALUES ($1,$2,0,'Wardrobe',1,'no')`,
+      [t, await productionOrder(ctx, t, tag)],
+    ),
+  production_stage_events: async (ctx, t, tag) =>
+    one(
+      ctx,
+      `INSERT INTO app.production_stage_events(tenant_id,production_order_id,from_stage,to_stage)
+       VALUES ($1,$2,'planned','cutting')`,
+      [t, await productionOrder(ctx, t, tag)],
+    ),
+  cut_list_parts: async (ctx, t, tag) =>
+    one(
+      ctx,
+      `INSERT INTO app.cut_list_parts(tenant_id,production_order_id,position,part,length_mm,width_mm,thickness_mm,quantity,material)
+       VALUES ($1,$2,0,'Side',2100,560,18,2,'Plywood')`,
+      [t, await productionOrder(ctx, t, tag)],
+    ),
   rfqs: async (ctx, t, tag) => (await rfqChain(ctx, t, tag)).rfq,
   rfq_lines: async (ctx, t, tag) => (await rfqChain(ctx, t, tag)).line,
   rfq_vendors: async (ctx, t, tag) => (await rfqChain(ctx, t, tag)).asked,

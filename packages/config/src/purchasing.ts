@@ -42,13 +42,18 @@ const prefix = z
 export const PURCHASING_SETTINGS_KEY = "purchasing";
 
 /**
- * How purchase orders, goods received and requests for prices are numbered, and the amount (in the workspace's own currency, in major
+ * How purchase orders, goods received, requests for prices and production orders are numbered, and the amount (in the workspace's own currency, in major
  * units) up to which an order goes out without approval (P5-Q3). Null: by the workspace's country.
  */
 export const purchasingSettingsSchema = z
   .object({
     prefixes: z
-      .object({ purchase_order: prefix, goods_receipt: prefix, rfq: prefix.default("RFQ") })
+      .object({
+        purchase_order: prefix,
+        goods_receipt: prefix,
+        rfq: prefix.default("RFQ"),
+        production_order: prefix.default("PRD"),
+      })
       .strict(),
     approvalLimit: z
       .string()
@@ -60,7 +65,7 @@ export const purchasingSettingsSchema = z
 export type PurchasingSettings = z.infer<typeof purchasingSettingsSchema>;
 
 export const DEFAULT_PURCHASING_SETTINGS: PurchasingSettings = {
-  prefixes: { purchase_order: "PO", goods_receipt: "GRN", rfq: "RFQ" },
+  prefixes: { purchase_order: "PO", goods_receipt: "GRN", rfq: "RFQ", production_order: "PRD" },
   approvalLimit: null,
 };
 

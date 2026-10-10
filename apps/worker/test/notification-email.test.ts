@@ -26,6 +26,8 @@ const job = (over: Partial<NotificationDelivery> = {}): NotificationDelivery => 
   invoiceId: null,
   dueDate: null,
   stage: null,
+  contractId: null,
+  productionOrderId: null,
   to: { address: "asha@blacker.example", name: "Asha", locale: null },
   workspace: { name: "Blacker Interiors", slug: "blacker", timezone: "Asia/Kolkata", locale: "en" },
   ...over,
@@ -230,5 +232,40 @@ describe("an invoice that is due", () => {
   it("is written in the reader's language", () => {
     expect(due("today", "ta").body).toContain("இன்று");
     expect(due("overdue", "ar").subject).toContain("فاتورة مستحقة");
+  });
+});
+
+describe("a production order that was dispatched", () => {
+  const CONTRACT = "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a";
+  const dispatched = (locale = "en") =>
+    renderNotificationEmail(
+      job({
+        kind: "dispatch_payment_due",
+        subject: "PRD/26-27/0001: Mrs. Sangeetha",
+        leadId: null,
+        projectId: PROJECT,
+        activityKind: null,
+        dueAt: null,
+        note: "On dispatch",
+        contractId: CONTRACT,
+        productionOrderId: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        to: { address: "anil@blacker.example", name: "Anil", locale },
+      }),
+      at,
+    );
+
+  it("names the payment line that is now to be invoiced, and leads to the contract", () => {
+    const mail = dispatched();
+    expect(mail.subject).toBe("Dispatched, payment to invoice: PRD/26-27/0001: Mrs. Sangeetha");
+    expect(mail.body).toBe(
+      'PRD/26-27/0001: Mrs. Sangeetha was dispatched. The payment "On dispatch" of its contract is now to be invoiced.',
+    );
+    expect(mail.url).toBe(`https://designos.example.test/t/blacker/contracts/${CONTRACT}`);
+  });
+
+  it("is written in the reader's language", () => {
+    expect(dispatched("ta").body).toContain("On dispatch");
+    expect(dispatched("ta").subject).toContain("அனுப்பப்பட்டது");
+    expect(dispatched("ar").subject).toContain("تم الشحن");
   });
 });

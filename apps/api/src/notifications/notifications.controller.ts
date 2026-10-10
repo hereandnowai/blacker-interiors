@@ -73,6 +73,8 @@ const toResponse = (n: NotificationRow): NotificationResponse => ({
   invoiceId: n.invoiceId,
   dueDate: n.dueDate,
   stage: n.stage,
+  contractId: n.contractId,
+  productionOrderId: n.productionOrderId,
   readAt: n.readAt?.toISOString() ?? null,
   createdAt: n.createdAt.toISOString(),
 });

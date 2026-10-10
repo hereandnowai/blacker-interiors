@@ -31,6 +31,12 @@ export const notificationResponse = z.object({
   invoiceId: z.uuid().nullable(),
   dueDate: z.iso.date().nullable(),
   stage: z.enum(["soon", "today", "overdue"]).nullable(),
+  /**
+   * For a production order that was dispatched: the contract whose payment line is now to be invoiced (its label
+   * is in `note`), and the order.
+   */
+  contractId: z.uuid().nullable(),
+  productionOrderId: z.uuid().nullable(),
   readAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
 });

@@ -41,11 +41,16 @@ const escapeHtml = (text: string): string =>
 /** Line breaks would end a header early; a subject is one line. */
 const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
 
-/** Where the notification leads: the quote, else the project when it has one, else the lead, else the inbox. */
+/**
+ * Where the notification leads: the quote, the invoice or the contract it is about, else the project when it has
+ * one, else the lead, else the inbox.
+ */
 export function notificationUrl(publicUrl: string, job: NotificationDelivery): string {
   const base = `${publicUrl.replace(/\/+$/, "")}/t/${encodeURIComponent(job.workspace.slug)}`;
   if (job.quoteId) return `${base}/quotes/${job.quoteId}`;
   if (job.invoiceId) return `${base}/invoices/${job.invoiceId}`;
+  // A dispatch leads to the contract, where the invoice for its payment line is raised.
+  if (job.contractId) return `${base}/contracts/${job.contractId}`;
   if (job.projectId) return `${base}/projects/${job.projectId}`;
   if (job.leadId) return `${base}/leads/${job.leadId}`;
   return `${base}/notifications`;
@@ -82,6 +87,8 @@ export function renderNotificationEmail(job: NotificationDelivery, o: { publicUr
         )
       : "";
     body = fill(m.invoiceDue[job.stage ?? "today"], { ...values, date });
+  } else if (job.kind === "dispatch_payment_due") {
+    body = fill(m.dispatchPaymentDue, { ...values, line: oneLine(job.note ?? "") });
   } else if (job.kind === "quote_decided") {
     const note = job.note ? ` ${fill(m.quoteDecision.note, { note: oneLine(job.note) })}` : "";
     body = `${fill(m.quoteDecision[job.decision === "returned" ? "returned" : "approved"], values)}${note}`;

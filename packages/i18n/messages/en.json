@@ -38,7 +38,8 @@
     "projects": "Projects",
     "catalog": "Catalogue",
     "invoices": "Invoices",
-    "buying": "Buying"
+    "buying": "Buying",
+    "production": "Production"
   },
   "settings": {
     "title": "Workspace settings",
@@ -894,7 +895,8 @@
       "quota_warning": "An allowance is nearly used up",
       "quote_approval_requested": "A quote is waiting for your approval",
       "quote_decided": "A decision on a quote you sent for approval",
-      "invoice_due": "An invoice is due"
+      "invoice_due": "An invoice is due",
+      "dispatch_payment_due": "Goods dispatched: a payment is to be invoiced"
     },
     "quota": {
       "maps_tiles": "Map views today: {used} of {cap} used. When they run out, addresses still show as text.",
@@ -909,7 +911,8 @@
         "quota_warning": "{workspace}: an allowance is nearly used up",
         "quote_approval_requested": "Quote waiting for your approval: {name}",
         "quote_decided": "A decision on your quote: {name}",
-        "invoice_due": "Invoice due: {name}"
+        "invoice_due": "Invoice due: {name}",
+        "dispatch_payment_due": "Dispatched, payment to invoice: {name}"
       },
       "hello": "Hello {name},",
       "body": {
@@ -954,7 +957,8 @@
       "soon": "{name} falls due on {date}.",
       "today": "{name} falls due today.",
       "overdue": "{name} has been due since {date} and is not paid in full."
-    }
+    },
+    "dispatchPaymentDue": "{name} was dispatched. The payment \"{line}\" of its contract is now to be invoiced."
   },
   "templates": {
     "title": "Message templates",
@@ -2693,7 +2697,8 @@
         "prefix": "A prefix is 1 to 6 letters and digits.",
         "limit": "The limit is a number."
       },
-      "prefixRfq": "Prefix of requests for prices"
+      "prefixRfq": "Prefix of requests for prices",
+      "prefixProduction": "Prefix of production orders"
     },
     "errors": {
       "vendor": "Choose a vendor.",
@@ -2880,6 +2885,190 @@
       "rfq_no_prices": "This vendor has given no prices.",
       "rfq_answer_invalid": "These figures cannot be worked out. Check the prices and packs.",
       "purchase_order_invalid": "The order cannot be worked out from this answer. Check its prices and packs.",
+      "generic": "That did not work. Try again."
+    }
+  },
+  "production": {
+    "title": "Production",
+    "subtitle": "The jobs on the factory floor, and the stage each one is at.",
+    "back": "Back to production",
+    "addOne": "New production order",
+    "newTitle": "New production order",
+    "newIntro": "A production order is for a project. Choose the project first.",
+    "noProjects": "There is no project yet. A production order is written for a project.",
+    "continue": "Continue",
+    "create": "Save the production order",
+    "save": "Save the changes",
+    "change": "Change the production order",
+    "stage": "Show",
+    "openOnes": "Planned and on the floor",
+    "allOnes": "Everything",
+    "apply": "Show",
+    "reset": "Reset",
+    "ofProject": "Production orders of {name}.",
+    "noMatch": "No production order matches.",
+    "empty": "Nothing is planned or on the floor.",
+    "order": "Order",
+    "client": "Client",
+    "details": "Details",
+    "openProject": "Open the project",
+    "item": "What is made",
+    "quantity": "Quantity",
+    "stagesTitle": "Stages",
+    "stageDone": "Done",
+    "stageNow": "Now",
+    "cancelledBecause": "Cancelled: {reason}",
+    "aboutProject": "What the factory makes for this project, and how far each job is.",
+    "openProjectOrders": "See this project's production orders",
+    "stages": {
+      "planned": "Planned",
+      "cutting": "Cutting",
+      "edge_banding": "Edge banding",
+      "assembly": "Assembly",
+      "quality_check": "Quality check",
+      "dispatch": "Dispatch",
+      "dispatched": "Dispatched",
+      "cancelled": "Cancelled"
+    },
+    "fields": {
+      "title": "What this job is",
+      "dueOn": "Needed by",
+      "project": "Project",
+      "chooseProject": "Choose a project",
+      "payment": "Payment that falls due on dispatch",
+      "noPayment": "None",
+      "paymentNote": "When the job is dispatched, the people who bill are told to raise the invoice for this payment. The invoice is not raised by itself.",
+      "paymentNone": "This project has no signed contract yet, so there is no payment to name. It can be added later.",
+      "items": "What is made",
+      "itemsNote": "Type what the factory makes, how many, and in which unit. A row without a description is left out.",
+      "item": "Row {n}: what is made",
+      "itemHint": "For example: wardrobe, 3 doors",
+      "quantity": "Row {n}: quantity",
+      "quantityHint": "How many",
+      "unit": "Row {n}: unit",
+      "notes": "Notes for the factory"
+    },
+    "steps": {
+      "title": "What next",
+      "advance": "Move on to: {stage}",
+      "dispatch": "Mark as dispatched",
+      "dispatchHint": "The people who bill will be told to raise the invoice for \"{line}\".",
+      "back": "Send back to: {stage}",
+      "backReason": "Why it goes back",
+      "backYes": "Send it back",
+      "cancel": "Cancel the production order",
+      "cancelIntro": "The order stays on record with the reason, and nothing more is done to it.",
+      "cancelReason": "Why it is cancelled",
+      "cancelYes": "Yes, cancel it",
+      "delete": "Delete the production order",
+      "deleteIntro": "Work has not started, so the order can be removed altogether.",
+      "deleteYes": "Yes, delete it"
+    },
+    "cut": {
+      "title": "Cut list",
+      "saved": "The cut list is saved.",
+      "none": "There is no cut list yet.",
+      "totals": "What the cut list adds up to",
+      "board": "Board",
+      "pieces": "Pieces",
+      "area": "Area (sq.m)",
+      "band": "Edge band (m)",
+      "thick": "{mm} mm thick",
+      "totalsNote": "The net of the parts as listed. Offcuts, the saw's cut and how the parts sit on the boards are not counted.",
+      "part": "Part",
+      "size": "Length × width × thickness (mm)",
+      "material": "Material",
+      "banded": "Edges banded",
+      "edges": "Long: {long}, short: {short}",
+      "download": "Download the cut list (CSV)",
+      "importTitle": "Read a cut list from a CSV file",
+      "importIntro": "The file has one part per row, in the columns of the download: part, length, width, thickness (all in mm), quantity, material, long edges banded, short edges banded (0, 1 or 2). It takes the place of the cut list that is here now.",
+      "file": "CSV file",
+      "importYes": "Read the file",
+      "typeTitle": "Type the cut list",
+      "changeTitle": "Change the cut list",
+      "typeIntro": "Sizes are in millimetres. A row without a part's name is left out. For more rows, save and open this again.",
+      "save": "Save the cut list",
+      "csv": {
+        "row": "Row {line} of the file:",
+        "empty": "The file has no parts in it.",
+        "too_large": "The file is too large. A cut list file is at most 200 KB.",
+        "unreadable": "This is not a CSV file. Save the spreadsheet as CSV and try again.",
+        "too_many": "A cut list takes up to 500 parts.",
+        "columns": "There are too few columns. A row has at least part, length, width, thickness, quantity and material.",
+        "part": "The part has no name, or the name is too long.",
+        "length": "The length is not a number of millimetres above nothing.",
+        "width": "The width is not a number of millimetres above nothing.",
+        "thickness": "The thickness is not a number of millimetres above nothing.",
+        "quantity": "The quantity is not a whole number above nothing.",
+        "material": "The material is missing, or its name is too long.",
+        "band": "Edges banded is 0, 1 or 2.",
+        "refused": "The cut list cannot be changed any more."
+      },
+      "fields": {
+        "part": "Row {n}: part",
+        "lengthMm": "Row {n}: length in mm",
+        "widthMm": "Row {n}: width in mm",
+        "thicknessMm": "Row {n}: thickness in mm",
+        "quantity": "Row {n}: pieces",
+        "material": "Row {n}: material",
+        "bandLong": "Row {n}: long edges banded",
+        "bandShort": "Row {n}: short edges banded"
+      },
+      "hints": {
+        "lengthMm": "Length",
+        "widthMm": "Width",
+        "thicknessMm": "Thickness"
+      },
+      "options": {
+        "bandLong": "Long edges banded: {n}",
+        "bandShort": "Short edges banded: {n}"
+      }
+    },
+    "materials": {
+      "title": "Materials from stock",
+      "none": "Nothing has been issued for this order yet.",
+      "material": "Material",
+      "issued": "Issued, less what came back",
+      "moveTitle": "Issue a material, or take one back",
+      "moveIntro": "An issue takes the material out of the store for this order and its project. What was not used is taken back into the store.",
+      "kind": "What happens",
+      "issue": "Issue to this order",
+      "return": "Take back into the store",
+      "choose": "Choose a material",
+      "place": "Store",
+      "choosePlace": "Choose a store",
+      "quantity": "Quantity",
+      "save": "Record it"
+    },
+    "history": {
+      "title": "History",
+      "none": "Work has not started yet.",
+      "moved": "{from} to {to}: {name}, {when}.",
+      "someone": "someone"
+    },
+    "errors": {
+      "title": "Say what this job is.",
+      "date": "That is not a date.",
+      "quantity": "A quantity is a number of more than nothing, with up to three decimals.",
+      "items_none": "Type at least one thing that is made.",
+      "no_such_project": "That project is not there any more, or you are not on it.",
+      "no_such_contract": "That contract does not belong to this project.",
+      "no_such_payment_line": "The contract's payment schedule has no such line any more.",
+      "contract_not_signed": "The contract is not signed.",
+      "production_wrong_state": "This order has moved on since the page was loaded. Look at it again.",
+      "production_in_use": "Materials were issued for this order, so it cannot be deleted. Cancel it instead.",
+      "production_closed": "This order has gone out or was cancelled.",
+      "reason": "Say why.",
+      "size": "A size is a number of millimetres above nothing, with up to three decimals.",
+      "pieces": "The pieces are a whole number above nothing.",
+      "material": "Say what each part is cut from.",
+      "item": "Choose a material.",
+      "place": "Choose a store.",
+      "not_enough": "That store does not hold that much of the material.",
+      "location_off": "That store is switched off.",
+      "no_location": "That store is not there any more.",
+      "no_item": "That material is not in the catalogue any more.",
       "generic": "That did not work. Try again."
     }
   }

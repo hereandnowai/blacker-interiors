@@ -265,13 +265,15 @@ export async function saveBuyingSettings(_previous: OrderState, formData: FormDa
   const order = read(formData, "prefixOrder");
   const receipt = read(formData, "prefixReceipt");
   const rfq = read(formData, "prefixRfq");
-  if (![order, receipt, rfq].every((prefix) => /^[A-Za-z0-9]{1,6}$/.test(prefix))) return { error: "prefix" };
+  const production = read(formData, "prefixProduction");
+  if (![order, receipt, rfq, production].every((prefix) => /^[A-Za-z0-9]{1,6}$/.test(prefix)))
+    return { error: "prefix" };
   const limit = read(formData, "approvalLimit").replace(/,/g, "");
   if (limit !== "" && !/^\d{1,12}(\.\d{1,3})?$/.test(limit)) return { error: "limit" };
   const result = await rawApi<unknown>("/purchasing-settings", slug, {
     method: "PUT",
     body: {
-      prefixes: { purchase_order: order, goods_receipt: receipt, rfq },
+      prefixes: { purchase_order: order, goods_receipt: receipt, rfq, production_order: production },
       approvalLimit: limit === "" ? null : limit,
     },
   });

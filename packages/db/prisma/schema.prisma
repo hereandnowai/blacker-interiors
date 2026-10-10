@@ -295,41 +295,42 @@ model contract_templates {
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model contracts {
-  id                    String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id             String          @db.Uuid
-  project_id            String          @db.Uuid
-  quote_id              String          @db.Uuid
-  quote_version_id      String          @db.Uuid
+  id                    String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id             String              @db.Uuid
+  project_id            String              @db.Uuid
+  quote_id              String              @db.Uuid
+  quote_version_id      String              @db.Uuid
   number                String
   title                 String?
-  status                String          @default("draft")
-  currency              String          @db.Char(3)
+  status                String              @default("draft")
+  currency              String              @db.Char(3)
   value                 Json
   total_minor           BigInt
-  schedule              Json            @default("[]")
-  retention_percent     Decimal         @default(0) @db.Decimal(5, 2)
-  sent_at               DateTime?       @db.Timestamptz(6)
-  sent_by               String?         @db.Uuid
-  signed_at             DateTime?       @db.Timestamptz(6)
+  schedule              Json                @default("[]")
+  retention_percent     Decimal             @default(0) @db.Decimal(5, 2)
+  sent_at               DateTime?           @db.Timestamptz(6)
+  sent_by               String?             @db.Uuid
+  signed_at             DateTime?           @db.Timestamptz(6)
   signed_by_name        String?
-  signed_recorded_by    String?         @db.Uuid
-  cancelled_at          DateTime?       @db.Timestamptz(6)
-  cancelled_by          String?         @db.Uuid
+  signed_recorded_by    String?             @db.Uuid
+  cancelled_at          DateTime?           @db.Timestamptz(6)
+  cancelled_by          String?             @db.Uuid
   cancel_reason         String?
-  created_at            DateTime        @default(now()) @db.Timestamptz(6)
-  updated_at            DateTime        @default(now()) @db.Timestamptz(6)
-  created_by            String?         @db.Uuid
-  document              Json            @default("{\"sections\": []}")
-  merged_at             DateTime?       @db.Timestamptz(6)
-  retention_released_at DateTime?       @db.Timestamptz(6)
-  retention_released_by String?         @db.Uuid
+  created_at            DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime            @default(now()) @db.Timestamptz(6)
+  created_by            String?             @db.Uuid
+  document              Json                @default("{\"sections\": []}")
+  merged_at             DateTime?           @db.Timestamptz(6)
+  retention_released_at DateTime?           @db.Timestamptz(6)
+  retention_released_by String?             @db.Uuid
   change_orders         change_orders[]
-  currencies            currencies      @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
-  tenants               tenants         @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  projects              projects        @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
-  quotes                quotes          @relation(fields: [tenant_id, quote_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
-  quote_versions        quote_versions  @relation(fields: [tenant_id, quote_version_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  currencies            currencies          @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  tenants               tenants             @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects              projects            @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  quotes                quotes              @relation(fields: [tenant_id, quote_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  quote_versions        quote_versions      @relation(fields: [tenant_id, quote_version_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   invoices              invoices[]
+  production_orders     production_orders[]
 
   @@unique([tenant_id, quote_id], map: "contracts_quote_idx", where: raw("(status <> 'cancelled'::text)"))
   @@unique([tenant_id, id])
@@ -361,6 +362,32 @@ model credit_notes {
 
   @@unique([tenant_id, id])
   @@index([tenant_id, invoice_id], map: "credit_notes_invoice_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model cut_list_parts {
+  id                  String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String            @db.Uuid
+  production_order_id String            @db.Uuid
+  position            Int
+  part                String
+  length_mm           Decimal           @db.Decimal(14, 3)
+  width_mm            Decimal           @db.Decimal(14, 3)
+  thickness_mm        Decimal           @db.Decimal(14, 3)
+  quantity            Int
+  material            String
+  band_long           Int               @default(0) @db.SmallInt
+  band_short          Int               @default(0) @db.SmallInt
+  created_at          DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime          @default(now()) @db.Timestamptz(6)
+  created_by          String?           @db.Uuid
+  tenants             tenants           @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  production_orders   production_orders @relation(fields: [tenant_id, production_order_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, production_order_id, position])
   @@schema("app")
 }
 
@@ -835,6 +862,84 @@ model price_lists {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model production_order_items {
+  id                  String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String            @db.Uuid
+  production_order_id String            @db.Uuid
+  position            Int
+  description         String
+  quantity            Decimal           @db.Decimal(14, 3)
+  unit                String
+  created_at          DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime          @default(now()) @db.Timestamptz(6)
+  created_by          String?           @db.Uuid
+  tenants             tenants           @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  production_orders   production_orders @relation(fields: [tenant_id, production_order_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, production_order_id, position])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model production_orders {
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id               String                    @db.Uuid
+  number                  String
+  project_id              String                    @db.Uuid
+  title                   String
+  stage                   String                    @default("planned")
+  due_on                  DateTime?                 @db.Date
+  notes                   String?
+  contract_id             String?                   @db.Uuid
+  payment_line            Int?
+  payment_label           String?
+  started_at              DateTime?                 @db.Timestamptz(6)
+  dispatched_at           DateTime?                 @db.Timestamptz(6)
+  dispatched_by           String?                   @db.Uuid
+  cancelled_at            DateTime?                 @db.Timestamptz(6)
+  cancelled_by            String?                   @db.Uuid
+  cancel_reason           String?
+  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime                  @default(now()) @db.Timestamptz(6)
+  created_by              String?                   @db.Uuid
+  cut_list_parts          cut_list_parts[]
+  production_order_items  production_order_items[]
+  contracts               contracts?                @relation(fields: [tenant_id, contract_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tenants                 tenants                   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects                projects                  @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  production_stage_events production_stage_events[]
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, project_id], map: "production_orders_project_idx")
+  @@index([tenant_id, stage], map: "production_orders_stage_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model production_stage_events {
+  id                  String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String            @db.Uuid
+  production_order_id String            @db.Uuid
+  from_stage          String
+  to_stage            String
+  note                String?
+  created_at          DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime          @default(now()) @db.Timestamptz(6)
+  created_by          String?           @db.Uuid
+  tenants             tenants           @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  production_orders   production_orders @relation(fields: [tenant_id, production_order_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, production_order_id, created_at, id], map: "production_stage_events_order_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model project_members {
   id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id   String      @db.Uuid
@@ -881,6 +986,7 @@ model projects {
   invoices          invoices[]
   notifications     notifications[]
   payments          payments[]
+  production_orders production_orders[]
   project_members   project_members[]
   currencies        currencies?              @relation(fields: [budget_currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
   clients           clients                  @relation(fields: [tenant_id, client_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -1409,6 +1515,7 @@ model stock_movements {
   @@index([tenant_id, catalog_item_id, moved_on(sort: Desc), created_at(sort: Desc)], map: "stock_movements_item_idx")
   @@index([tenant_id, location_id, catalog_item_id], map: "stock_movements_place_idx")
   @@index([tenant_id, project_id], map: "stock_movements_project_idx", where: raw("(project_id IS NOT NULL)"))
+  @@index([tenant_id, ref_type, ref_id], map: "stock_movements_ref_idx", where: raw("(ref_id IS NOT NULL)"))
   @@schema("app")
 }
 
@@ -1630,6 +1737,7 @@ model tenants {
   contract_templates               contract_templates?
   contracts                        contracts[]
   credit_notes                     credit_notes[]
+  cut_list_parts                   cut_list_parts[]
   documents                        documents[]
   goods_receipt_lines              goods_receipt_lines[]
   goods_receipts                   goods_receipts[]
@@ -1647,6 +1755,9 @@ model tenants {
   pipeline_stages                  pipeline_stages[]
   price_list_items                 price_list_items[]
   price_lists                      price_lists[]
+  production_order_items           production_order_items[]
+  production_orders                production_orders[]
+  production_stage_events          production_stage_events[]
   project_members                  project_members[]
   projects                         projects[]
   properties                       properties[]

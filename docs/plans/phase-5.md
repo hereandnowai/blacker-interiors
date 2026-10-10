@@ -116,6 +116,9 @@ code on what is already there. No outside service is called by anything in this 
 | P5-Q21 | May more arrive than was ordered? | No: a delivery is recorded up to what is still to come on each line. If the vendor sends more and you keep it, order the extra with another purchase order. |
 | P5-Q22 | How are vendors' answers compared? | By what each comes to for what you need, before tax: the whole packs that cover each quantity, at the vendor's price. A lower price for a bigger pack is therefore not taken for the cheaper one. The program marks the lowest; you choose. Delivery time is shown beside it and is not weighed in. |
 | P5-Q23 | Does the program send the request to the vendors? | No. You send it yourself, as today (phone, WhatsApp, e-mail), and record who was asked and what each answered. Sending by e-mail can follow once e-mail is set up. An answer does not change the vendor's own price list. |
+| P5-Q24 | Who runs production? | The project manager and the owner write production orders and move them from stage to stage. Procurement, accounts and the site supervisor can follow them (the site supervisor only for their own projects). There is no separate factory role yet: say if the factory supervisor should have a sign-in of their own. |
+| P5-Q25 | What does the cut list add up? | Per board (a material in a thickness): pieces, area in square metres and edge band in metres, net of the parts as listed. Sizes are typed in millimetres. Offcuts, the saw's cut and how parts sit on boards are not worked out (that comes with the design studio's modules). |
+| P5-Q26 | Who is told when a job is dispatched? | Everyone who bills (accounts, the sales manager, the owner), in the app and by e-mail or push as each has chosen, including the person who dispatched it. It names the payment line and leads to the contract, where the invoice is raised. An order without a payment line tells nobody. |
 
 ## 6. What I need from you during the phase
 
@@ -208,3 +211,19 @@ code on what is already there. No outside service is called by anything in this 
   cancelling that order frees it. A request is closed when it is done with and can be opened again; one no
   order was made from can be deleted. The program does not write to the vendors (P5-Q23). Migration
   `0045_rfqs.sql`; no new permissions (`purchases.read` and `.write`); no new dependency.
+- 2026-10-10, S6, production (done in code): a new **Production** entry in the menu. A production order is
+  written for a project: what the factory makes, by when, and (if the project has a signed contract) the payment
+  of its schedule that falls due on dispatch; the second line is offered first (P5-Q9). It gets its number at
+  once (`PRD/26-27/0001`; the prefix is set with the buying settings). It moves through cutting, edge banding,
+  assembly, quality check and dispatch one stage at a time; a stage is sent back one step with a reason; every
+  move keeps who did it and when (P5-Q7). **Mark as dispatched** ends it and tells everyone who bills which
+  payment to invoice, with a link to the contract; nothing is invoiced by itself (P5-Q26). An order that never
+  started can be deleted; one that started is cancelled with a reason. **Cut list**: read from a CSV file (a
+  wrong row is named with its row number and nothing is kept), typed or changed by hand, and downloaded as CSV
+  for the factory; the page adds it up per board (`cutListTotals` in the engine, P5-Q25). **Materials from
+  stock**: an issue or a return on the order's page writes a stock movement that names the order and goes to
+  its project, so the stock ledger and the project's Materials page follow. A project's page links to its
+  production orders. Migration `0046_production.sql`; new permissions `production.read` and
+  `production.manage` (P5-Q24); a new notification kind `dispatch_payment_due`; no new dependency. This meets
+  exit criterion 2 (`apps/api/test-int/production-orders.test.ts`, and end to end in
+  `phase4-contracts.spec.ts` and `phase5-production.spec.ts`).

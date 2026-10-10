@@ -8,6 +8,7 @@ import pg from "pg";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  AI_WORKER_ONLY,
   AUTHENTICATED_ONLY,
   IS_PUBLIC,
   MEMBER_ONLY,
@@ -90,14 +91,29 @@ describe("route policy (default-deny)", () => {
           continue;
         routes += 1;
         const targets = [handler, w.metatype as object];
-        const ok = [IS_PUBLIC, PERMISSIONS_KEY, MEMBER_ONLY, AUTHENTICATED_ONLY, PLATFORM_ONLY].some(
-          (k) => reflector.getAllAndOverride(k, targets as never) !== undefined,
-        );
+        const ok = [
+          IS_PUBLIC,
+          PERMISSIONS_KEY,
+          MEMBER_ONLY,
+          AUTHENTICATED_ONLY,
+          PLATFORM_ONLY,
+          AI_WORKER_ONLY,
+        ].some((k) => reflector.getAllAndOverride(k, targets as never) !== undefined);
         if (!ok) missing.push(`${String(w.metatype?.name)}.${name}`);
       }
     }
     expect(routes).toBeGreaterThanOrEqual(14);
     expect(missing).toEqual([]);
+  });
+
+  it("has no address for the AI worker on a server where no worker token is set", async () => {
+    // This app was started without AI_WORKER_TOKEN: whatever is shown, there is nothing there.
+    for (const shown of ["", "x".repeat(40), "undefined"])
+      await http()
+        .post("/internal/ai/claim")
+        .set("Host", PLATFORM)
+        .set("Authorization", `Bearer ${shown}`)
+        .expect(404);
   });
 });
 

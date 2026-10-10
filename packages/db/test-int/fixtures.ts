@@ -549,6 +549,27 @@ export const FIXTURES: Record<string, Builder> = {
       [t, room],
     );
   },
+  ai_jobs: (ctx, t) =>
+    one(
+      ctx,
+      `INSERT INTO app.ai_jobs(tenant_id,task,audience,consented,prompt_version,input,input_hash)
+       VALUES ($1,'text.generate','staff',true,'deck-wording.v1','{}'::jsonb,repeat('b',64))`,
+      [t],
+    ),
+  ai_usage: async (ctx, t) => {
+    const job = await one(
+      ctx,
+      `INSERT INTO app.ai_jobs(tenant_id,task,audience,consented,prompt_version,input,input_hash)
+       VALUES ($1,'text.generate','staff',true,'deck-wording.v1','{}'::jsonb,repeat('c',64))`,
+      [t],
+    );
+    return one(
+      ctx,
+      `INSERT INTO app.ai_usage(tenant_id,job_id,task,provider,model,prompt_version,outcome)
+       VALUES ($1,$2,'text.generate','groq','a-model','deck-wording.v1','ok')`,
+      [t, job],
+    );
+  },
   design_renders: async (ctx, t, tag) => {
     const design = await one(
       ctx,

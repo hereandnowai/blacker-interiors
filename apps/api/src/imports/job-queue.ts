@@ -3,8 +3,11 @@ import type { Redis } from "ioredis";
 
 /** Hands long work to the worker (`apps/worker`). The API never does that work in a request. */
 export interface JobQueue {
-  /** `queue` is the worker's `default` queue unless said: renders have their own (`render`, ADR-0013). */
-  enqueue(name: string, data: Record<string, unknown>, queue?: "default" | "render"): Promise<void>;
+  /**
+   * `queue` is the worker's `default` queue unless said: renders have their own (`render`, ADR-0013), and so has
+   * the Python AI worker (`ai`, ADR-0012).
+   */
+  enqueue(name: string, data: Record<string, unknown>, queue?: "default" | "render" | "ai"): Promise<void>;
   close(): Promise<void>;
 }
 

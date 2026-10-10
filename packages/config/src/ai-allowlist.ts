@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 /**
@@ -57,6 +58,10 @@ export function parseAllowlist(raw: unknown): Allowlist {
   }
   return list;
 }
+
+/** Where the approved file is in this repository and in the images, whatever directory a program was started in. */
+export const repoAllowlistPath = (): string =>
+  fileURLToPath(new URL("../../../config/ai-models.allowlist.json", import.meta.url));
 
 export function loadAllowlist(path = "config/ai-models.allowlist.json"): Allowlist {
   return parseAllowlist(JSON.parse(readFileSync(path, "utf8")));

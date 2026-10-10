@@ -1,10 +1,11 @@
 import { Global, Module } from "@nestjs/common";
-import { loadEnv, type Env } from "@designos/config";
+import { loadAllowlist, loadEnv, repoAllowlistPath, type Allowlist, type Env } from "@designos/config";
 import { createDb, type Db } from "@designos/db";
 import { createTileProvider, type TileProvider } from "@designos/integrations-maps";
 import { Redis } from "ioredis";
 import { createAccessTokenVerifier, createRemoteKeys } from "@designos/auth";
 import { KeycloakPrincipalResolver } from "./auth/keycloak-principal.resolver.js";
+import { AiJobs } from "./ai/ai-jobs.service.js";
 import { PrintedDocuments } from "./common/printed-documents.js";
 import { TenantDb } from "./tenancy/tenant-db.service.js";
 import { TenantResolver } from "./tenancy/tenant-resolver.js";
@@ -14,6 +15,7 @@ import { createValkeyTileCache, type TileCache } from "./map/tile-cache.js";
 import { createValkeyRateLimiter, type RateLimiter } from "./public/rate-limiter.js";
 import { createS3Store, type ObjectStore } from "@designos/integrations-storage";
 import {
+  AI_ALLOWLIST,
   DB,
   ENV,
   JOB_QUEUE,
@@ -126,8 +128,11 @@ import {
           region: env.S3_REGION,
         }),
     },
+    // Read once at start-up; the API calls no model and never changes the file (Rule 3).
+    { provide: AI_ALLOWLIST, useFactory: (): Allowlist => loadAllowlist(repoAllowlistPath()) },
     TenantDb,
     PrintedDocuments,
+    AiJobs,
   ],
   exports: [
     ENV,
@@ -137,6 +142,8 @@ import {
     PRINCIPAL_RESOLVER,
     TenantDb,
     PrintedDocuments,
+    AiJobs,
+    AI_ALLOWLIST,
     METRICS,
     TRACING,
     MAP_TILES,

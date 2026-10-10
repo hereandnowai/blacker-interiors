@@ -172,6 +172,11 @@ export const envSchema = z
     RENDER_DRAFT_DAILY_CAP: z.coerce.number().int().min(0).max(10_000).default(60),
     RENDER_FINAL_DAILY_CAP: z.coerce.number().int().min(0).max(10_000).default(20),
     /**
+     * What the Python AI worker shows the API to be let in (`/internal/ai`). Without it those addresses do not
+     * exist. A long random text, the same in the worker's settings; it is not a provider's key.
+     */
+    AI_WORKER_TOKEN: z.string().min(32).max(200).optional(),
+    /**
      * Which queues this worker takes work from (comma-separated). The worker beside Blender takes `render` only;
      * a worker without Blender must not take it.
      */

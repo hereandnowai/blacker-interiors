@@ -182,3 +182,11 @@ describe("photo-like renders", () => {
     expect([on.BLENDER_BIN, on.RENDER_THREADS]).toEqual(["/opt/blender/blender", 6]);
   });
 });
+
+describe("the AI worker's way in", () => {
+  it("is closed unless a long token is set", () => {
+    expect(loadEnv({ ...base }).AI_WORKER_TOKEN).toBeUndefined();
+    expect(loadEnv({ ...base, AI_WORKER_TOKEN: "t".repeat(40) }).AI_WORKER_TOKEN).toHaveLength(40);
+    expect(() => loadEnv({ ...base, AI_WORKER_TOKEN: "short" })).toThrow();
+  });
+});

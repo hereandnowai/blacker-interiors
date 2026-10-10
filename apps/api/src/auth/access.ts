@@ -7,6 +7,7 @@ export const PERMISSIONS_KEY = "designos:permissions";
 export const MEMBER_ONLY = "designos:member";
 export const AUTHENTICATED_ONLY = "designos:authenticated";
 export const PLATFORM_ONLY = "designos:platform";
+export const AI_WORKER_ONLY = "designos:ai-worker";
 
 /** Route needs no authentication (health, login redirect). Everything else is default-deny. */
 export const Public = (): MethodDecorator & ClassDecorator => SetMetadata(IS_PUBLIC, true);
@@ -20,6 +21,12 @@ export const TenantMember = (): MethodDecorator & ClassDecorator => SetMetadata(
 export const Authenticated = (): MethodDecorator & ClassDecorator => SetMetadata(AUTHENTICATED_ONLY, true);
 /** Platform administration: super admin only, platform host only (never reachable through a tenant hostname). */
 export const PlatformOnly = (): MethodDecorator & ClassDecorator => SetMetadata(PLATFORM_ONLY, true);
+
+/**
+ * The Python AI worker's own addresses: no person may call them. They exist only on the platform host, only when
+ * `AI_WORKER_TOKEN` is set, and only for a caller that shows it.
+ */
+export const AiWorkerOnly = (): MethodDecorator & ClassDecorator => SetMetadata(AI_WORKER_ONLY, true);
 
 /** Implemented by Keycloak JWT verification in S5. Returns null when the request carries no valid credentials. */
 export interface PrincipalResolver {

@@ -500,3 +500,19 @@ export {
   findDesignPictures,
   type DesignPictureRow,
 } from "./design-pictures.js";
+export {
+  answerAiJobFrom,
+  claimNextAiJob,
+  createAiJob,
+  findAiJob,
+  findRecentAiJobs,
+  findSameAiAnswer,
+  finishAiJob,
+  refuseAiJob,
+  releaseAiJob,
+  summariseAiUsage,
+  type AiJobRow,
+  type AiUsageSummary,
+  type ClaimedAiJob,
+  type NewAiJob,
+} from "./ai-jobs.js";

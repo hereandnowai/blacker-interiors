@@ -1,0 +1,445 @@
+import { CONSENT_TEXT_VERSIONS, type Allowlist } from "@designos/config";
+import type { AiJobRow } from "@designos/db";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { AiJobs, type AiQuestion } from "../src/ai/ai-jobs.service.js";
+import type { JobQueue } from "../src/imports/job-queue.js";
+import { requestContext } from "../src/tenancy/tenant-context.js";
+import { AI_ALLOWLIST, JOB_QUEUE } from "../src/tokens.js";
+import { PLATFORM, startApp, type Harness } from "./harness.js";
+
+let h: Harness;
+const TOKEN = "made-up-worker-token-".repeat(3);
+const RUN = String(Date.now()).slice(-6);
+const DESIGNER = `ai-designer-${RUN}@blacker.example`;
+const OTHER = `ai-other-${RUN}@blacker.example`;
+const ADMIN = "admin@blacker.example";
+const tenants = new Map<string, string>();
+// Model names are never written in a test: they come from the approved file (Rule 3).
+let first = "";
+let second = "";
+const queued: { name: string; data: Record<string, unknown>; queue: string | undefined }[] = [];
+let queueDown = false;
+const queue: JobQueue = {
+  enqueue: (name, data, to) => {
+    if (queueDown) return Promise.reject(new Error("the queue is down"));
+    queued.push({ name, data, queue: to });
+    return Promise.resolve();
+  },
+  close: () => Promise.resolve(),
+};
+const call = (method: "get" | "post", path: string, email: string, slug = "blacker") =>
+  h.http()[method](`/t/${slug}${path}`).set("Host", PLATFORM).set(h.as(email));
+const worker = (path: string, token: string | null = TOKEN) => {
+  const req = h.http().post(`/internal/ai${path}`).set("Host", PLATFORM);
+  return token === null ? req : req.set("Authorization", `Bearer ${token}`);
+};
+/** Asks as a feature's controller would: inside a request of that person in that workspace. */
+const ask = (email: string, q: Partial<AiQuestion> = {}, slug = "blacker"): Promise<AiJobRow> =>
+  requestContext.run(
+    {
+      requestId: `test-${RUN}`,
+      tenant: { id: tenants.get(slug) ?? "", slug, source: "path" },
+      principal: { userId: h.userId(email), email },
+    },
+    () =>
+      h.app.get(AiJobs).ask({
+        task: "text.generate",
+        audience: "staff",
+        promptVersion: "deck-wording.v1",
+        input: { room: `Living ${RUN}`, style: "modern" },
+        ...q,
+      }),
+  );
+/** Takes whatever an earlier run left waiting, so that what is handed out next is this test's own. */
+async function drain(): Promise<void> {
+  for (;;) {
+    const res = await worker("/claim").expect(200);
+    if (res.body.job === null) return;
+  }
+}
+const consent = (email: string, decision: "granted" | "declined") =>
+  call("post", "/consents", email)
+    .send({
+      purpose: "ai_free_tier_data_use",
+      decision,
+      textVersion: CONSENT_TEXT_VERSIONS.ai_free_tier_data_use,
+      locale: "en",
+      providers: ["groq", "google-ai-studio"],
+    })
+    .expect(201);
+
+beforeAll(async () => {
+  h = await startApp({
+    env: { AI_WORKER_TOKEN: TOKEN },
+    configure: (b) => b.overrideProvider(JOB_QUEUE).useValue(queue),
+  });
+  await h.addUser(DESIGNER, "Deepa Designer", "blacker", "designer");
+  await h.addUser(OTHER, "Oviya Other", "blacker", "designer");
+  for (const row of (await h.pool.query("SELECT id, slug FROM platform.tenants")).rows)
+    tenants.set(row.slug as string, row.id as string);
+  const approved = h.app.get<Allowlist>(AI_ALLOWLIST);
+  [first = "", second = ""] = approved.providers.groq.models;
+  await drain();
+});
+
+afterAll(async () => {
+  await h.close();
+});
+
+describe("the AI worker's addresses", () => {
+  it("do not exist for anyone who does not show the worker's token", async () => {
+    await worker("/claim", null).expect(404);
+    await worker("/claim", "x".repeat(60)).expect(404);
+    // Not for a signed-in person, whatever their role, and not under a workspace's address.
+    await h.http().post("/internal/ai/claim").set("Host", PLATFORM).set(h.as(ADMIN)).expect(404);
+    await h
+      .http()
+      .post("/t/blacker/internal/ai/claim")
+      .set("Host", PLATFORM)
+      .set("Authorization", `Bearer ${TOKEN}`)
+      .expect(404);
+    expect((await worker("/claim").expect(200)).body).toEqual({ job: null });
+  });
+});
+
+describe("asking AI", () => {
+  let jobId = "";
+
+  it("ends at once on the manual path until the person has accepted the disclosure", async () => {
+    const status = await call("get", "/ai/status", DESIGNER).expect(200);
+    expect(status.body).toEqual({
+      available: true,
+      enabled: true,
+      policy: "on",
+      workerSet: true,
+      consent: "none",
+      consentTextVersion: CONSENT_TEXT_VERSIONS.ai_free_tier_data_use,
+      canUse: true,
+      canManage: false,
+    });
+    const refused = await ask(DESIGNER);
+    expect(refused).toMatchObject({
+      status: "final",
+      finalPath: "feature_hidden",
+      reason: "consent_declined",
+      result: null,
+      provider: null,
+    });
+    await consent(DESIGNER, "declined");
+    expect((await call("get", "/ai/status", DESIGNER).expect(200)).body.consent).toBe("declined");
+    expect((await ask(DESIGNER)).reason).toBe("consent_declined");
+    expect(queued).toEqual([]);
+    expect((await worker("/claim").expect(200)).body.job).toBeNull();
+  });
+
+  it("records the job and wakes the worker once the disclosure is accepted", async () => {
+    await consent(DESIGNER, "granted");
+    expect((await call("get", "/ai/status", DESIGNER).expect(200)).body.consent).toBe("granted");
+    const made = await ask(DESIGNER, {
+      actorCountry: "IN",
+      subject: { kind: "design", id: tenants.get("blacker") ?? "" },
+    });
+    jobId = made.id;
+    expect(made).toMatchObject({ status: "waiting", outcome: null, result: null, subjectKind: "design" });
+    expect(queued).toEqual([
+      { name: "ai-job", data: { tenantId: tenants.get("blacker"), jobId }, queue: "ai" },
+    ]);
+    const seen = await call("get", `/ai/jobs/${jobId}`, DESIGNER).expect(200);
+    expect(seen.body).toMatchObject({ id: jobId, task: "text.generate", status: "waiting", finalPath: null });
+    // Somebody else's job is not shown to a colleague, but to whoever looks after AI in the workspace.
+    await call("get", `/ai/jobs/${jobId}`, OTHER).expect(404);
+    await call("get", `/ai/jobs/${jobId}`, ADMIN).expect(200);
+    await call("get", `/ai/jobs/${jobId}`, "admin@test-interiors.example", "test-interiors").expect(404);
+  });
+
+  it("hands the job to the worker with what its router decides on", async () => {
+    const res = await worker("/claim").expect(200);
+    expect(res.body.job).toEqual({
+      id: jobId,
+      tenantId: tenants.get("blacker"),
+      task: "text.generate",
+      audience: "staff",
+      promptVersion: "deck-wording.v1",
+      input: { room: `Living ${RUN}`, style: "modern" },
+      attempt: 1,
+      context: { aiEnabled: true, aiPolicy: "on", tenantRegion: "IN", actorCountry: "IN", consented: true },
+    });
+    expect((await worker("/claim").expect(200)).body.job).toBeNull();
+    const audit = await h.pool.query(
+      "SELECT actor_kind, after FROM app.audit_events WHERE action = 'system.ai.job_taken' AND entity_id = $1",
+      [jobId],
+    );
+    expect(audit.rows).toEqual([{ actor_kind: "system", after: { attempt: 1 } }]);
+    expect((await call("get", `/ai/jobs/${jobId}`, DESIGNER).expect(200)).body.status).toBe("running");
+  });
+
+  it("refuses a report that names a model outside the approved list, and keeps nothing of it", async () => {
+    const report = {
+      tenantId: tenants.get("blacker"),
+      outcome: "ok",
+      result: { text: "A calm living room" },
+      provider: "groq",
+      model: first,
+      calls: [
+        {
+          provider: "groq",
+          model: "some/other-model",
+          outcome: "ok",
+          inputTokens: 10,
+          outputTokens: 5,
+          latencyMs: 300,
+        },
+      ],
+    };
+    const res = await worker(`/jobs/${jobId}/finish`).send(report).expect(422);
+    expect(res.body.error).toMatchObject({
+      code: "unapproved_model",
+      details: { unapproved: ["groq:some/other-model"] },
+    });
+    await worker(`/jobs/${jobId}/finish`)
+      .send({ ...report, model: "some/other-model", calls: [] })
+      .expect(422);
+    // A model of one provider under the other's name is not approved either.
+    await worker(`/jobs/${jobId}/finish`)
+      .send({ ...report, provider: "google-ai-studio", calls: [] })
+      .expect(422);
+    await worker(`/jobs/${jobId}/finish`)
+      .send({ ...report, calls: [], result: undefined })
+      .expect(400);
+    expect((await call("get", `/ai/jobs/${jobId}`, DESIGNER).expect(200)).body.status).toBe("running");
+    const usage = await h.pool.query("SELECT count(*)::int AS n FROM app.ai_usage WHERE job_id = $1", [
+      jobId,
+    ]);
+    expect(usage.rows[0].n).toBe(0);
+  });
+
+  it("keeps the answer and every call the worker made, once", async () => {
+    const report = {
+      tenantId: tenants.get("blacker"),
+      outcome: "fallback",
+      result: { text: "A calm living room" },
+      provider: "groq",
+      model: second,
+      calls: [
+        { provider: "groq", model: first, outcome: "rate_limited", latencyMs: 40 },
+        {
+          provider: "groq",
+          model: second,
+          outcome: "ok",
+          inputTokens: 120,
+          outputTokens: 30,
+          latencyMs: 900,
+        },
+      ],
+    };
+    // Another workspace's name on the report finds no such job there.
+    const elsewhere = await worker(`/jobs/${jobId}/finish`)
+      .send({ ...report, tenantId: tenants.get("test-interiors") })
+      .expect(200);
+    expect(elsewhere.body).toEqual({ recorded: false });
+    expect((await worker(`/jobs/${jobId}/finish`).send(report).expect(200)).body).toEqual({ recorded: true });
+    expect((await worker(`/jobs/${jobId}/finish`).send(report).expect(200)).body).toEqual({
+      recorded: false,
+    });
+
+    const seen = await call("get", `/ai/jobs/${jobId}`, DESIGNER).expect(200);
+    expect(seen.body).toMatchObject({
+      status: "done",
+      outcome: "fallback",
+      result: { text: "A calm living room" },
+      provider: "groq",
+      model: second,
+      finalPath: null,
+      reason: null,
+    });
+    expect(seen.body.finishedAt).toEqual(expect.any(String));
+    const usage = await h.pool.query(
+      "SELECT model, outcome, input_tokens, output_tokens FROM app.ai_usage WHERE job_id = $1 ORDER BY latency_ms",
+      [jobId],
+    );
+    expect(usage.rows).toEqual([
+      { model: first, outcome: "rate_limited", input_tokens: 0, output_tokens: 0 },
+      { model: second, outcome: "ok", input_tokens: 120, output_tokens: 30 },
+    ]);
+    // The audit trail says what happened, never what was asked or answered.
+    const audit = await h.pool.query(
+      "SELECT after FROM app.audit_events WHERE action = 'system.ai.job_finished' AND entity_id = $1",
+      [jobId],
+    );
+    expect(audit.rows).toEqual([
+      {
+        after: {
+          status: "done",
+          outcome: "fallback",
+          finalPath: null,
+          reason: null,
+          provider: "groq",
+          model: second,
+          calls: 2,
+        },
+      },
+    ]);
+  });
+
+  it("answers the same question from the answer it has, without a call", async () => {
+    queued.length = 0;
+    await consent(OTHER, "granted");
+    // The same words in another order, asked by a colleague: still the same question.
+    const again = await ask(OTHER, { input: { style: "modern", room: `Living ${RUN}` } });
+    expect(again).toMatchObject({
+      status: "done",
+      outcome: "cached",
+      result: { text: "A calm living room" },
+      provider: "groq",
+      model: second,
+    });
+    expect(queued).toEqual([]);
+    expect((await worker("/claim").expect(200)).body.job).toBeNull();
+    // Another prompt, another task or other words are other questions.
+    for (const other of [
+      { promptVersion: "deck-wording.v2" },
+      { task: "moderation.check" as const },
+      { input: { room: `Living ${RUN}`, style: "classic" } },
+    ])
+      expect((await ask(OTHER, other)).status).toBe("waiting");
+    expect(queued).toHaveLength(3);
+    // What marks a question as the same may be something else than its words: a picture's own hash.
+    const picture = { task: "floorplan.read" as const, promptVersion: "floorplan-read.v1" };
+    const one = await ask(OTHER, {
+      ...picture,
+      input: { attachmentId: "a" },
+      sameAs: { sha256: `f-${RUN}` },
+    });
+    expect(one.status).toBe("waiting");
+    await drain();
+    await worker(`/jobs/${one.id}/finish`)
+      .send({
+        tenantId: tenants.get("blacker"),
+        outcome: "ok",
+        result: { rooms: [] },
+        provider: "groq",
+        model: second,
+      })
+      .expect(200);
+    const two = await ask(DESIGNER, {
+      ...picture,
+      input: { attachmentId: "b" },
+      sameAs: { sha256: `f-${RUN}` },
+    });
+    expect(two).toMatchObject({ status: "done", outcome: "cached", result: { rooms: [] } });
+  });
+
+  it("offers the manual path where AI is not switched on for the workspace, or its policy is off", async () => {
+    queued.length = 0;
+    const admin = "admin@test-interiors.example";
+    const status = await call("get", "/ai/status", admin, "test-interiors").expect(200);
+    expect(status.body).toMatchObject({ available: false, enabled: false, policy: "off", canManage: true });
+    await call("post", "/consents", admin, "test-interiors")
+      .send({
+        purpose: "ai_free_tier_data_use",
+        decision: "granted",
+        textVersion: CONSENT_TEXT_VERSIONS.ai_free_tier_data_use,
+        locale: "en",
+      })
+      .expect(201);
+    const off = await ask(
+      admin,
+      { task: "floorplan.read", promptVersion: "floorplan-read.v1" },
+      "test-interiors",
+    );
+    expect(off).toMatchObject({ status: "final", finalPath: "manual", reason: "ai_not_enabled" });
+
+    await h.pool.query("UPDATE platform.tenants SET ai_policy = 'off' WHERE slug = 'blacker'");
+    try {
+      expect((await call("get", "/ai/status", DESIGNER).expect(200)).body).toMatchObject({
+        available: false,
+        enabled: true,
+        policy: "off",
+      });
+      const policy = await ask(DESIGNER, { task: "moderation.check", promptVersion: "moderation.v1" });
+      expect(policy).toMatchObject({ status: "final", finalPath: "staff_review", reason: "policy_off" });
+    } finally {
+      await h.pool.query("UPDATE platform.tenants SET ai_policy = 'on' WHERE slug = 'blacker'");
+    }
+    expect(queued).toEqual([]);
+  });
+
+  it("lets a job wait when the worker cannot be woken, and hands it out again when it broke", async () => {
+    await drain();
+    queueDown = true;
+    const made = await ask(DESIGNER, { input: { room: `Kitchen ${RUN}` } }).finally(() => {
+      queueDown = false;
+    });
+    expect(made.status).toBe("waiting");
+    const body = { tenantId: tenants.get("blacker"), error: "the worker fell over" };
+    expect((await worker(`/jobs/${made.id}/release`).send(body).expect(200)).body).toEqual({ status: null });
+    for (const [attempt, after] of [
+      [1, "waiting"],
+      [2, "waiting"],
+      [3, "failed"],
+    ] as const) {
+      expect((await worker("/claim").expect(200)).body.job).toMatchObject({ id: made.id, attempt });
+      expect((await worker(`/jobs/${made.id}/release`).send(body).expect(200)).body).toEqual({
+        status: after,
+      });
+    }
+    // Given up: the person is offered what the task falls back to.
+    const seen = await call("get", `/ai/jobs/${made.id}`, DESIGNER).expect(200);
+    expect(seen.body).toMatchObject({
+      status: "failed",
+      finalPath: "feature_hidden",
+      reason: "failed",
+      result: null,
+    });
+    const audit = await h.pool.query(
+      "SELECT after FROM app.audit_events WHERE action = 'system.ai.job_released' AND entity_id = $1 ORDER BY created_at",
+      [made.id],
+    );
+    expect(audit.rows.map((r) => (r.after as { status: string }).status)).toEqual([
+      "waiting",
+      "waiting",
+      "failed",
+    ]);
+  });
+
+  it("shows what was used to whoever looks after AI in the workspace", async () => {
+    await call("get", "/ai/usage", DESIGNER).expect(403);
+    await call("get", "/ai/usage?days=0", ADMIN).expect(400);
+    const usage = await call("get", "/ai/usage?days=1", ADMIN).expect(200);
+    expect(usage.body.days).toBe(1);
+    const calls = usage.body.calls as {
+      model: string;
+      outcome: string;
+      calls: number;
+      inputTokens: number;
+    }[];
+    expect(
+      calls.find((c) => c.model === first && c.outcome === "rate_limited")?.calls,
+    ).toBeGreaterThanOrEqual(1);
+    expect(calls.find((c) => c.model === second && c.outcome === "ok")?.inputTokens).toBeGreaterThanOrEqual(
+      120,
+    );
+    const jobs = usage.body.jobs as {
+      status: string;
+      outcome: string | null;
+      reason: string | null;
+      jobs: number;
+    }[];
+    // One answered from an earlier answer for each of the two tasks that were asked twice.
+    const cached = jobs.filter((j) => j.outcome === "cached").reduce((n, j) => n + j.jobs, 0);
+    expect(cached).toBeGreaterThanOrEqual(2);
+    expect(jobs.find((j) => j.reason === "consent_declined")?.jobs).toBeGreaterThanOrEqual(2);
+    const recent = usage.body.recent as Record<string, unknown>[];
+    expect(recent.length).toBeGreaterThan(0);
+    // The list says what happened, not what was answered.
+    for (const row of recent) expect(row).not.toHaveProperty("result");
+    // The other workspace sees only its own.
+    const theirs = await call("get", "/ai/usage", "admin@test-interiors.example", "test-interiors").expect(
+      200,
+    );
+    expect(theirs.body.calls).toEqual([]);
+    expect((theirs.body.jobs as { reason: string | null }[]).map((j) => j.reason)).toEqual([
+      "ai_not_enabled",
+    ]);
+  });
+});

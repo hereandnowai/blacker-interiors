@@ -185,3 +185,13 @@ Nothing paid, no account, no outside service at run time: the files are fetched 
   budget, timeline and terms pages (S8). Checked on the development machine: unit, API, database and worker
   tests with a real print (page size, page count, a picture of 3,200 pixels made 2,400), the production build,
   and the Pictures card driven in a real browser; the browser test steps are written and have not run in CI.
+- 2026-10-10, V2 part 1, one scene (done in code; nothing on screen yet): `packages/floorplan/src/scene.ts`.
+  `SHAPE_KINDS` (wardrobe, loft, base unit, wall unit, tall unit, TV unit, shoe rack, crockery unit, study
+  table, cot, panel, plain box) with what is usual for each (`SHAPE_USUAL`: height, how far its foot is from the
+  floor, depth). `partsOf(kind, size)` builds a module from its parts in whole micrometres: a wardrobe from a
+  skirting, a carcass, doors of about half a metre and a handle on each; a base unit with a countertop; a table
+  as a top on two sides; a cot with a mattress and a headboard. `sceneOf(plan, lines)` gives the walls, a floor
+  for every room, each placed line as its parts where they stand, and places to look from (a room's door, each
+  corner, above), in metres; the same plan and lines give the same scene value for value. Not yet: loose pieces,
+  finishes as materials and lights (V4). Open in V2: the catalogue item's usual sizes and shape kind, and a
+  design line's kind, height from the floor and finish (database, API and form).

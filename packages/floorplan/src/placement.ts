@@ -102,6 +102,44 @@ export function placeOnWall(
   };
 }
 
+/** Where a piece stands free on the floor: its middle on the plan, and how far it is turned. */
+export interface FloorSpot {
+  xUm: number;
+  yUm: number;
+  /** 0 has its back to the top of the plan and faces down it; it turns the way a clock does on the plan. */
+  turnDeg: number;
+}
+
+/**
+ * The outline of a piece that stands free on the floor (a sofa, a table): so wide and deep about its middle,
+ * turned. The two corners at its back come first, then the two at its front, as for a module at a wall.
+ */
+export function placeOnFloor(spot: FloorSpot, size: ModuleSize): { polygon: Pt[]; angleDeg: number } {
+  const turn = (spot.turnDeg * Math.PI) / 180;
+  const along = { x: Math.cos(turn), y: Math.sin(turn) };
+  const into = { x: 0 - Math.sin(turn), y: Math.cos(turn) };
+  const corner = (a: number, b: number): Pt =>
+    round({ x: spot.xUm + along.x * a + into.x * b, y: spot.yUm + along.y * a + into.y * b });
+  const w = size.widthUm / 2;
+  const d = size.depthUm / 2;
+  return { polygon: [corner(-w, -d), corner(w, -d), corner(w, d), corner(-w, d)], angleDeg: spot.turnDeg };
+}
+
+/**
+ * What is wrong with where a piece stands on the floor: part of it is outside the room (`outside_room`), or it
+ * lies over something else (`overlaps_module`). A rug lies under things and is asked about neither here.
+ */
+export function floorProblems(
+  room: Room,
+  polygon: readonly Pt[],
+  others: readonly { polygon: readonly Pt[] }[] = [],
+): PlacementProblem[] {
+  const problems: PlacementProblem[] = [];
+  if (!convexInside(polygon, room.polygon)) problems.push("outside_room");
+  if (others.some((other) => convexOverlap(polygon, other.polygon))) problems.push("overlaps_module");
+  return problems;
+}
+
 export type PlacementProblem =
   | "not_on_a_wall"
   | "wider_than_wall"

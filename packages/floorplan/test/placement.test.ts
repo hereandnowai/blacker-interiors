@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  floorProblems,
+  placeOnFloor,
   placeOnWall,
   placementProblems,
   planFromRoomList,
@@ -266,5 +268,44 @@ describe("a module where a person says it stands", () => {
       "outside_room",
       "no_clearance",
     ]);
+  });
+});
+
+describe("a piece that stands free on the floor", () => {
+  const sofa = { widthUm: 2_000_000, depthUm: 900_000 };
+
+  it("has its outline about its middle, back first, and turns the way a clock does on the plan", () => {
+    expect(placeOnFloor({ xUm: 2_000_000, yUm: 1_500_000, turnDeg: 0 }, sofa)).toEqual({
+      polygon: [
+        { x: 1_000_000, y: 1_050_000 },
+        { x: 3_000_000, y: 1_050_000 },
+        { x: 3_000_000, y: 1_950_000 },
+        { x: 1_000_000, y: 1_950_000 },
+      ],
+      angleDeg: 0,
+    });
+    // A quarter turn: its back is now to the right of the plan, and it is as wide down the plan as it was across.
+    expect(placeOnFloor({ xUm: 2_000_000, yUm: 1_500_000, turnDeg: 90 }, sofa).polygon).toEqual([
+      { x: 2_450_000, y: 500_000 },
+      { x: 2_450_000, y: 2_500_000 },
+      { x: 1_550_000, y: 2_500_000 },
+      { x: 1_550_000, y: 500_000 },
+    ]);
+  });
+
+  it("is told when it is partly outside its room or lies over something else", () => {
+    const { room } = roomPlan();
+    const inside = placeOnFloor({ xUm: 2_150_000, yUm: 1_650_000, turnDeg: 0 }, sofa).polygon;
+    expect(floorProblems(room, inside)).toEqual([]);
+    // Against the room's inside edge it still fits; a hair farther it does not.
+    expect(
+      floorProblems(room, placeOnFloor({ xUm: 1_150_000, yUm: 600_000, turnDeg: 0 }, sofa).polygon),
+    ).toEqual([]);
+    expect(
+      floorProblems(room, placeOnFloor({ xUm: 1_100_000, yUm: 600_000, turnDeg: 0 }, sofa).polygon),
+    ).toEqual(["outside_room"]);
+    expect(floorProblems(room, inside, [{ polygon: inside }])).toEqual(["overlaps_module"]);
+    const beside = placeOnFloor({ xUm: 2_150_000, yUm: 2_600_000, turnDeg: 0 }, sofa).polygon;
+    expect(floorProblems(room, inside, [{ polygon: beside }])).toEqual([]);
   });
 });

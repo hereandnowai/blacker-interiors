@@ -1,7 +1,7 @@
 import { extrudeLevel, type ExtrudeOptions, type WallBox } from "./extrude.js";
 import type { FloorPlan, Level, Pt, Room } from "./generated/floorplan.js";
 import { centre } from "./geometry.js";
-import { placeOnWall } from "./placement.js";
+import { placeOnFloor, placeOnWall, type FloorSpot } from "./placement.js";
 import { pointAlong, wallsOfRoom } from "./walls.js";
 
 /**
@@ -27,6 +27,10 @@ export const SHAPE_KINDS = [
   "study_table",
   "cot",
   "panel",
+  "sofa",
+  "table",
+  "chair",
+  "rug",
 ] as const;
 export type ShapeKind = (typeof SHAPE_KINDS)[number];
 
@@ -49,11 +53,26 @@ export const SHAPE_USUAL: Readonly<
   study_table: { heightUm: 750_000, floorUm: 0, depthUm: 600_000 },
   cot: { heightUm: 450_000, floorUm: 0, depthUm: 1_980_000 },
   panel: { heightUm: 2_400_000, floorUm: 0, depthUm: 18_000 },
+  sofa: { heightUm: 800_000, floorUm: 0, depthUm: 900_000 },
+  table: { heightUm: 750_000, floorUm: 0, depthUm: 900_000 },
+  chair: { heightUm: 900_000, floorUm: 0, depthUm: 450_000 },
+  rug: { heightUm: 10_000, floorUm: 0, depthUm: 1_500_000 },
 };
 
 /** What a part of a module is, so that each painter can give it its material. */
 export type PartRole =
-  "carcass" | "shutter" | "handle" | "skirting" | "countertop" | "top" | "side" | "mattress" | "headboard";
+  | "carcass"
+  | "shutter"
+  | "handle"
+  | "skirting"
+  | "countertop"
+  | "top"
+  | "side"
+  | "mattress"
+  | "headboard"
+  | "cushion"
+  | "leg"
+  | "rug";
 
 /**
  * A part in its module's own frame, whole micrometres: `x` runs along the wall from the module's start, `y` from
@@ -207,6 +226,83 @@ export function partsOf(kind: ShapeKind, size: { w: number; d: number; h: number
         },
       ];
     }
+    case "sofa": {
+      // Its back is at y = 0: a base, a back, an arm at each end, and seat cushions between the arms.
+      const arm = 150_000;
+      const back = 200_000;
+      const base = Math.min(300_000, Math.floor(h / 2));
+      const seat = 120_000;
+      if (w <= arm * 2 + 200_000 || d <= back + 200_000 || h <= base + seat) return whole;
+      const between = w - arm * 2;
+      const count = Math.max(1, Math.round(between / 650_000));
+      const each = Math.floor(between / count);
+      return [
+        { role: "carcass", x: 0, y: 0, z: 0, w, d, h: base },
+        { role: "carcass", x: 0, y: 0, z: base, w, d: back, h: h - base },
+        { role: "side", x: 0, y: back, z: base, w: arm, d: d - back, h: Math.min(h - base, 300_000) },
+        { role: "side", x: w - arm, y: back, z: base, w: arm, d: d - back, h: Math.min(h - base, 300_000) },
+        ...Array.from({ length: count }, (_, i): ModulePart => {
+          const x = arm + i * each;
+          return {
+            role: "cushion",
+            x,
+            y: back,
+            z: base,
+            w: (i === count - 1 ? w - arm - x : each) - GAP,
+            d: d - back,
+            h: seat,
+          };
+        }),
+      ];
+    }
+    case "table": {
+      const top = 30_000;
+      const leg = 50_000;
+      const inset = 30_000;
+      if (w <= (leg + inset) * 2 || d <= (leg + inset) * 2 || h <= top + 10_000) return whole;
+      const legAt = (x: number, y: number): ModulePart => ({
+        role: "leg",
+        x,
+        y,
+        z: 0,
+        w: leg,
+        d: leg,
+        h: h - top,
+      });
+      return [
+        legAt(inset, inset),
+        legAt(w - inset - leg, inset),
+        legAt(w - inset - leg, d - inset - leg),
+        legAt(inset, d - inset - leg),
+        { role: "top", x: 0, y: 0, z: h - top, w, d, h: top },
+      ];
+    }
+    case "chair": {
+      const leg = 35_000;
+      const seatTop = Math.min(450_000, Math.floor(h / 2));
+      const seat = 40_000;
+      if (w <= leg * 3 || d <= leg * 3 || seatTop <= seat || h <= seatTop) return whole;
+      const legAt = (x: number, y: number): ModulePart => ({
+        role: "leg",
+        x,
+        y,
+        z: 0,
+        w: leg,
+        d: leg,
+        h: seatTop - seat,
+      });
+      return [
+        legAt(0, 0),
+        legAt(w - leg, 0),
+        legAt(w - leg, d - leg),
+        legAt(0, d - leg),
+        { role: "cushion", x: 0, y: 0, z: seatTop - seat, w, d, h: seat },
+        // The back rises from the seat at the chair's back edge.
+        { role: "carcass", x: 0, y: 0, z: seatTop, w, d: leg, h: h - seatTop },
+      ];
+    }
+    case "rug":
+      return [{ role: "rug", x: 0, y: 0, z: 0, w, d, h }];
     case "panel":
     case "box":
       return whole;
@@ -220,14 +316,18 @@ export interface SceneBox {
   angleDeg: number;
 }
 
-/** A line of a design that has a place: against which wall of which room, how far along, how large, and what it is. */
+/**
+ * A line of a design that has a place: in which room, how large, what it is, and where: against a wall (which
+ * one, and how far from the room's corner along it it starts) or free on the floor (`floor`, which wins when
+ * both are said; its middle is measured from the top left corner of the room's own box on the plan).
+ */
 export interface SceneLine {
   /** What the line is called in the scene: stable for the same line of the same design. */
   key: string;
   roomId: string;
-  wallId: string;
-  /** How far from the room's corner along that wall it starts. */
-  fromCornerUm: number;
+  wallId?: string | undefined;
+  fromCornerUm?: number | undefined;
+  floor?: FloorSpot | undefined;
   widthUm: number;
   depthUm: number;
   /** Its height, and how far its foot is from the floor; null takes what is usual for its kind. */
@@ -264,6 +364,14 @@ export interface Scene {
   walls: (SceneBox & { wallId: string; part: WallBox["part"] })[];
   modules: SceneModule[];
   cameras: SceneCamera[];
+}
+
+/** The top left corner of a room's own box on the plan: what a piece on its floor is measured from. */
+export function roomCorner(room: Room): Pt {
+  return {
+    x: Math.min(...room.polygon.map((p) => p.x)),
+    y: Math.min(...room.polygon.map((p) => p.y)),
+  };
 }
 
 /** Micrometres as metres, to the micrometre. */
@@ -335,10 +443,16 @@ export function sceneOf(plan: FloorPlan, lines: readonly SceneLine[], options: E
   for (const line of lines) {
     const room = level.rooms.find((r) => r.id === line.roomId);
     if (!room || line.widthUm <= 0 || line.depthUm <= 0) continue;
-    const at = placeOnWall(level, room, line.wallId, line.fromCornerUm, {
-      widthUm: line.widthUm,
-      depthUm: line.depthUm,
-    });
+    const size = { widthUm: line.widthUm, depthUm: line.depthUm };
+    const corner = roomCorner(room);
+    const at = line.floor
+      ? placeOnFloor(
+          { xUm: corner.x + line.floor.xUm, yUm: corner.y + line.floor.yUm, turnDeg: line.floor.turnDeg },
+          size,
+        )
+      : line.wallId === undefined
+        ? null
+        : placeOnWall(level, room, line.wallId, line.fromCornerUm ?? 0, size);
     const [p0, p1, , p3] = at?.polygon ?? [];
     if (!at || !p0 || !p1 || !p3) continue;
     const usual = SHAPE_USUAL[line.kind];

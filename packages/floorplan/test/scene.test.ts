@@ -7,6 +7,7 @@ import {
   sceneOf,
   SHAPE_KINDS,
   SHAPE_USUAL,
+  wallFacing,
   wallsOfRoom,
   type FloorPlan,
   type Opening,
@@ -143,6 +144,47 @@ describe("the parts of a module", () => {
     expect(handle).toMatchObject({ z: 60_000, h: 12_000, w: 160_000 });
   });
 
+  it("builds what stands free on the floor: a sofa, a table, a chair and a rug", () => {
+    const sofa = partsOf("sofa", { w: 2_100_000, d: 900_000, h: 800_000 });
+    // A base, a back, an arm at each end, and three seat cushions between the arms.
+    expect(sofa.map((part) => part.role)).toEqual([
+      "carcass",
+      "carcass",
+      "side",
+      "side",
+      "cushion",
+      "cushion",
+      "cushion",
+    ]);
+    expect(sofa[1]).toMatchObject({ y: 0, d: 200_000, z: 300_000, h: 500_000 });
+    const cushions = sofa.filter((part) => part.role === "cushion");
+    expect(cushions.reduce((sum, cushion) => sum + cushion.w + 3_000, 0)).toBe(2_100_000 - 300_000);
+    expect(cushions[0]).toMatchObject({ x: 150_000, y: 200_000, z: 300_000, h: 120_000 });
+    const table = partsOf("table", { w: 1_500_000, d: 900_000, h: 750_000 });
+    expect(table.map((part) => part.role)).toEqual(["leg", "leg", "leg", "leg", "top"]);
+    expect(table.at(-1)).toEqual({
+      role: "top",
+      x: 0,
+      y: 0,
+      z: 720_000,
+      w: 1_500_000,
+      d: 900_000,
+      h: 30_000,
+    });
+    expect(table[2]).toMatchObject({ x: 1_420_000, y: 820_000, h: 720_000 });
+    const chair = partsOf("chair", { w: 450_000, d: 450_000, h: 900_000 });
+    expect(chair.map((part) => part.role)).toEqual(["leg", "leg", "leg", "leg", "cushion", "carcass"]);
+    // The seat is 450 mm up; the back rises from it at the chair's back edge.
+    expect(chair[4]).toMatchObject({ z: 410_000, h: 40_000 });
+    expect(chair[5]).toMatchObject({ y: 0, z: 450_000, h: 450_000 });
+    expect(partsOf("rug", { w: 2_000_000, d: 1_500_000, h: 10_000 })).toEqual([
+      { role: "rug", x: 0, y: 0, z: 0, w: 2_000_000, d: 1_500_000, h: 10_000 },
+    ]);
+    // Too small to be built: a plain box.
+    expect(partsOf("sofa", { w: 400_000, d: 900_000, h: 800_000 })).toHaveLength(1);
+    expect(partsOf("table", { w: 100_000, d: 900_000, h: 750_000 })).toHaveLength(1);
+  });
+
   it("is a plain box for a plain box, a panel, and a size too small to build the kind from", () => {
     const whole = [{ role: "carcass", x: 0, y: 0, z: 0, w: 600_000, d: 400_000, h: 900_000 }];
     expect(partsOf("box", { w: 600_000, d: 400_000, h: 900_000 })).toEqual(whole);
@@ -150,6 +192,16 @@ describe("the parts of a module", () => {
     expect(partsOf("wardrobe", { w: 600_000, d: 15_000, h: 900_000 })).toHaveLength(1);
     expect(partsOf("base_unit", { w: 600_000, d: 600_000, h: 120_000 })).toHaveLength(1);
     expect(partsOf("wardrobe", { w: 0, d: 600_000, h: 900_000 })).toEqual([]);
+  });
+});
+
+describe("which side of its room a wall is on", () => {
+  it("is read from the direction into the room, and is nothing for a slanted wall", () => {
+    expect(wallFacing({ x: 0, y: 1 })).toBe("top");
+    expect(wallFacing({ x: 0, y: -1 })).toBe("bottom");
+    expect(wallFacing({ x: 1, y: 0 })).toBe("left");
+    expect(wallFacing({ x: -1, y: 0 })).toBe("right");
+    expect(wallFacing({ x: Math.SQRT1_2, y: Math.SQRT1_2 })).toBeNull();
   });
 });
 
@@ -211,12 +263,50 @@ describe("the scene of a furnished plan", () => {
     expect(loft?.parts[0]).toMatchObject({ centre: { z: 2.5 }, size: { height: 0.6 } });
   });
 
+  it("stands a piece free on the floor, measured from the room's own corner, and turns it", () => {
+    const of = plan();
+    const scene = sceneOf(of, [
+      // A table in the middle of the bedroom (its inside starts 150 mm in): 2 m across and 1.5 m down.
+      line(of, {
+        key: "table",
+        wallId: undefined,
+        fromCornerUm: undefined,
+        floor: { xUm: 2_000_000, yUm: 1_500_000, turnDeg: 0 },
+        kind: "table",
+        widthUm: 1_500_000,
+        depthUm: 900_000,
+        heightUm: 750_000,
+      }),
+      // The same table turned a quarter: its length now runs down the plan.
+      line(of, {
+        key: "turned",
+        floor: { xUm: 2_000_000, yUm: 1_500_000, turnDeg: 90 },
+        kind: "box",
+        widthUm: 1_500_000,
+        depthUm: 900_000,
+        heightUm: 400_000,
+      }),
+    ]);
+    const [table, turned] = scene.modules;
+    expect(table?.parts.at(-1)).toEqual({
+      role: "top",
+      centre: { x: 2.15, y: 1.65, z: 0.735 },
+      size: { length: 1.5, thickness: 0.9, height: 0.03 },
+      angleDeg: 0,
+    });
+    // Its first leg is 30 mm in from the back left corner.
+    expect(table?.parts[0]).toMatchObject({ role: "leg", centre: { x: 1.455, y: 1.255, z: 0.36 } });
+    // A place on the floor wins over a wall when a line says both.
+    expect(turned?.parts[0]).toMatchObject({ centre: { x: 2.15, y: 1.65, z: 0.2 }, angleDeg: 90 });
+  });
+
   it("leaves out a line whose room or wall is gone, or that has no size", () => {
     const of = plan();
     const scene = sceneOf(of, [
       line(of, { key: "gone room", roomId: "r9" }),
       line(of, { key: "gone wall", wallId: "w99" }),
       line(of, { key: "no width", widthUm: 0 }),
+      line(of, { key: "nowhere", wallId: undefined, fromCornerUm: undefined }),
       line(of, { key: "kept" }),
     ]);
     expect(scene.modules.map((module) => module.key)).toEqual(["kept"]);

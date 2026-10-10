@@ -7,7 +7,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/action-form";
 import { DesignForm } from "@/components/design-form";
 import { apiFetch, getMe, rawApi } from "@/lib/api";
-import { designStep } from "@/lib/design-actions";
+import { designStep, estimateDesign } from "@/lib/design-actions";
 import {
   DESIGN_STATUS_TONE,
   DESIGN_STEP_ERRORS,
@@ -46,6 +46,8 @@ export default async function DesignPage({
     returnTo: page,
   });
   const can = (step: DesignStep): boolean => design.steps.includes(step);
+  // Whoever writes quotes can have the first estimate made from what goes into the rooms.
+  const canEstimate = me.permissions.includes("quotes.write") && design.itemCount > 0;
   const roomTypes = can("save")
     ? (
         await apiFetch<PlanList>(`/projects/${encodeURIComponent(id)}/floor-plans`, {
@@ -194,11 +196,22 @@ export default async function DesignPage({
           </>
         )}
 
-        {design.steps.some((step) => step !== "save") ? (
+        {design.steps.some((step) => step !== "save") || canEstimate ? (
           <Card aria-labelledby="design-steps" className="flex flex-col gap-4">
             <h2 id="design-steps" className="text-lg font-bold text-ink">
               {t("steps.title")}
             </h2>
+            {canEstimate ? (
+              <ActionForm action={estimateDesign} messages={messages} className="flex flex-col gap-2">
+                {hidden("estimate")}
+                <p className="max-w-3xl text-ink-soft">{t("steps.estimateNote")}</p>
+                <div>
+                  <button type="submit" className={buttonClass("secondary")}>
+                    {t("steps.estimate")}
+                  </button>
+                </div>
+              </ActionForm>
+            ) : null}
             {design.status === "in_review" && design.submittedAt ? (
               <p className="text-ink-soft">
                 {t("steps.submittedBy", {

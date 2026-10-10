@@ -4087,7 +4087,9 @@
       "deleteNote": "The design, its rooms and what is in them are removed. This cannot be undone.",
       "deleteYes": "Yes, remove the design",
       "submittedBy": "Sent for review by {name} on {date}.",
-      "approvedBy": "Approved by {name} on {date}."
+      "approvedBy": "Approved by {name} on {date}.",
+      "estimate": "Make the first estimate",
+      "estimateNote": "A draft quote is made from what goes into the rooms, at today's rates from your catalogue. Lines without a rate are listed for you to price. Nothing goes to the client."
     },
     "errors": {
       "generic": "That did not work. Please try again.",
@@ -4111,7 +4113,9 @@
         "too_large": "is more than 100 m",
         "unknown_item": "is no longer in the catalogue",
         "other": "cannot be read"
-      }
+      },
+      "plan_not_verified": "The floor plan under this design has not been checked by a person yet. Check the plan first.",
+      "design_nothing_to_estimate": "Nothing goes into any room of the design yet."
     }
   }
 }

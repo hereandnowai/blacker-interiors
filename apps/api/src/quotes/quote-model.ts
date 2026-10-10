@@ -485,3 +485,101 @@ export function contentFromTemplate(
     materials: template.materials,
   };
 }
+
+/** A design as the first estimate reads it: its rooms and what goes into them, lengths in millimetres as text. */
+export interface DesignForEstimate {
+  rooms: {
+    name: string;
+    items: {
+      catalogItemId: string | null;
+      description: string;
+      widthMm: string | null;
+      heightMm: string | null;
+      depthMm: string | null;
+      quantity: string;
+    }[];
+  }[];
+}
+
+/** What the estimate needs to know of a catalogue item: how it is priced. */
+export interface CatalogueForEstimate {
+  pricing: "area" | "running_length" | "unit" | "lump_sum" | "formula";
+  unit: string;
+  measure: string | null;
+  formula: string | null;
+  taxCode: string | null;
+}
+
+const KIND_OF_PRICING = {
+  area: "measured",
+  running_length: "running_length",
+  unit: "count",
+  lump_sum: "lump_sum",
+  formula: "formula",
+} as const;
+/** A line that is priced by its size or as one sum is written once for each piece, up to this many. */
+const ESTIMATE_REPEAT_MAX = 20;
+
+/**
+ * The first estimate of a design (PRD M8 "build from floor plan + design selections"; Phase 3 S7) as the
+ * sections of a quote: a section for every room that has something in it, a line for everything that goes in.
+ * A line picked from the catalogue is priced the way its item is priced, at what the item sells for that day
+ * (`rates`, minor units by item), with the design's measurements in the quote's unit of length. A line the
+ * designer typed, or one whose item is gone or has no rate that day, comes without a price: a draft keeps it,
+ * lists it as not complete, and does not go out until a person has priced it. Nothing is worked out here: the
+ * figures are the quote engine's when the content is stored.
+ */
+export function contentFromDesign(
+  design: DesignForEstimate,
+  o: {
+    currency: string;
+    lengthUnit: LengthUnit;
+    rates: ReadonlyMap<string, number>;
+    items: ReadonlyMap<string, CatalogueForEstimate>;
+    limits: { sections: number; linesPerSection: number };
+  },
+): QuoteContent["sections"] {
+  const length = (mm: string | null): string | null =>
+    mm === null ? null : fromMicrometres(millimetresToMicrometres(mm), o.lengthUnit, 3);
+  const sections: QuoteContent["sections"] = [];
+  for (const room of design.rooms) {
+    const lines: QuoteLineContent[] = [];
+    for (const item of room.items) {
+      const from = item.catalogItemId ? o.items.get(item.catalogItemId) : undefined;
+      if (!item.catalogItemId || !from) {
+        // Typed by the designer: a count of something, for a person to price.
+        lines.push({ description: item.description, kind: "count", quantity: item.quantity, unit: "no" });
+        continue;
+      }
+      const kind = KIND_OF_PRICING[from.pricing];
+      const todays = plainAmount(o.rates.get(item.catalogItemId) ?? null, o.currency);
+      const sized = kind === "measured" || kind === "formula";
+      const whole = /^\d+(\.0+)?$/.test(item.quantity) ? Number(item.quantity) : 0;
+      const counted = kind === "count" || kind === "formula";
+      // What is priced by its size, or as one sum, is written once for each piece.
+      const pieces = counted ? 1 : whole >= 1 && whole <= ESTIMATE_REPEAT_MAX ? whole : 1;
+      const line: QuoteLineContent = {
+        description:
+          counted || pieces > 1 || whole === 1
+            ? item.description
+            : `${item.description} (x ${item.quantity})`,
+        kind,
+        ...(sized || kind === "running_length" ? { width: length(item.widthMm) } : {}),
+        ...(sized ? { height: length(item.heightMm), depth: length(item.depthMm) } : {}),
+        ...(kind === "measured" && from.measure
+          ? { measure: from.measure as NonNullable<QuoteLineContent["measure"]> }
+          : {}),
+        ...(counted ? { quantity: item.quantity } : {}),
+        ...(kind === "lump_sum" ? {} : { unit: from.unit as NonNullable<QuoteLineContent["unit"]> }),
+        ...(todays === null ? {} : kind === "lump_sum" ? { amount: todays } : { rate: todays }),
+        ...(kind === "formula" && from.formula ? { formula: from.formula } : {}),
+        ...(from.taxCode ? { taxCode: from.taxCode } : {}),
+        catalogItemId: item.catalogItemId,
+      };
+      for (let piece = 0; piece < pieces; piece += 1) lines.push({ ...line });
+    }
+    if (lines.length > 0)
+      sections.push({ title: room.name, lines: lines.slice(0, o.limits.linesPerSection) });
+  }
+  return sections.slice(0, o.limits.sections);
+}

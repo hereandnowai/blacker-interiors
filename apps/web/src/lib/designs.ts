@@ -91,4 +91,6 @@ export const DESIGN_STEP_ERRORS = [
   "no_such_plan",
   "design_empty",
   "design_wrong_state",
+  "plan_not_verified",
+  "design_nothing_to_estimate",
 ] as const;

@@ -45,6 +45,7 @@ import {
   REVISABLE_QUOTE_STATUSES,
   withinDiscountLimit,
   type QuoteAction,
+  QUOTE_LIMITS,
   type QuoteContent,
   type QuoteSettings,
 } from "@designos/config";
@@ -64,6 +65,7 @@ import {
   deleteQuote,
   deleteQuoteVersion,
   findContracts,
+  findDesigns,
   findProjects,
   findQuotes,
   getQuoteVersion,
@@ -101,6 +103,7 @@ import { documentInput, hashInput, pdfFileName } from "./quote-pdf.js";
 import {
   asLengthUnit,
   compute,
+  contentFromDesign,
   contentFromTemplate,
   isComplete,
   templateFromVersion,
@@ -109,6 +112,7 @@ import {
   toHeader,
   toStored,
   toView,
+  type CatalogueForEstimate,
   type WarningSettings,
 } from "./quote-model.js";
 
@@ -726,8 +730,85 @@ export class QuotesController {
         version = await getQuoteVersion(tx, { quoteId: made.quoteId });
         if (!version) throw new Error("Created quote is not readable");
       }
+      if (body.designId) {
+        // The first estimate of a design: its rooms as sections, what goes into them as lines at today's rates.
+        const sections = await this.estimate(tx, projectId, body.designId, today, version);
+        await this.store(tx, version, {
+          title: body.title ?? sections.title,
+          issueDate: version.issueDate,
+          validUntil: version.validUntil,
+          rounding: version.rounding,
+          schedule: [],
+          terms: [],
+          materials: [],
+          sections: sections.sections,
+        });
+        version = await getQuoteVersion(tx, { quoteId: made.quoteId });
+        if (!version) throw new Error("Created quote is not readable");
+      }
       return this.view(tx, await this.quote(tx, made.quoteId), version);
     });
+  }
+
+  /**
+   * A design of the project as the sections of its first estimate. The design must be one the caller may see; if
+   * it stands on a floor plan, a person must have checked that plan (ADR-0005: what nobody verified feeds no
+   * estimate); and something must go into at least one room.
+   */
+  private async estimate(
+    tx: TenantTx,
+    projectId: string,
+    designId: string,
+    on: string,
+    version: { currency: string; lengthUnit: string },
+  ): Promise<{ title: string; sections: QuoteContent["sections"] }> {
+    const ctx = requestContext.require();
+    const [design] = ctx.permissions?.has("designs.read") ? await findDesigns(tx, { id: designId }) : [];
+    if (design?.projectId !== projectId)
+      throw new BadRequestException({ code: "no_such_design", message: "That design is not this project's" });
+    if (design.floorPlanId && design.floorPlanStatus !== "verified")
+      throw new ConflictException({
+        code: "plan_not_verified",
+        message: "The design's floor plan has not been checked by a person yet",
+      });
+    const itemIds = [
+      ...new Set(
+        design.rooms.flatMap((r) => r.items.flatMap((i) => (i.catalogItemId ? [i.catalogItemId] : []))),
+      ),
+    ];
+    const items =
+      itemIds.length === 0
+        ? []
+        : await tx.catalog_items.findMany({
+            where: { id: { in: itemIds } },
+            select: { id: true, pricing: true, unit: true, measure: true, formula: true, tax_code: true },
+          });
+    const rates =
+      itemIds.length > 0 ? await ratesOn(tx, { currency: version.currency, on, withCost: false }) : [];
+    const sections = contentFromDesign(design, {
+      currency: version.currency,
+      lengthUnit: asLengthUnit(version.lengthUnit),
+      rates: new Map(rates.map((rate) => [rate.itemId, rate.sellMinor])),
+      items: new Map(
+        items.map((item) => [
+          item.id,
+          {
+            pricing: item.pricing as CatalogueForEstimate["pricing"],
+            unit: item.unit,
+            measure: item.measure,
+            formula: item.formula,
+            taxCode: item.tax_code,
+          },
+        ]),
+      ),
+      limits: QUOTE_LIMITS,
+    });
+    if (sections.length === 0)
+      throw new ConflictException({
+        code: "design_nothing_to_estimate",
+        message: "Nothing goes into any room of the design yet",
+      });
+    return { title: design.name, sections };
   }
 
   @RequirePermissions("quotes.read")

@@ -2,6 +2,7 @@ import { quoteContentSchema } from "@designos/config";
 import type { QuoteVersionRow } from "@designos/db";
 import { describe, expect, it } from "vitest";
 import {
+  contentFromDesign,
   compute,
   isComplete,
   QuoteContentError,
@@ -10,6 +11,7 @@ import {
   toHeader,
   toStored,
   toView,
+  type CatalogueForEstimate,
 } from "../src/quotes/quote-model.js";
 
 const content = (over: Record<string, unknown> = {}) =>
@@ -354,5 +356,179 @@ describe("working a stored version out", () => {
       where = err;
     }
     expect(where).toMatchObject({ code: "discount_too_large", at: { section: 0 } });
+  });
+});
+
+describe("the first estimate of a design", () => {
+  const WARDROBE = "9e8d7c6b-5a4f-4e3d-9c2b-1a0f9e8d7c6b";
+  const SKIRTING = "7a1d4c2e-5b6f-4d3a-8c9e-1f2a3b4c5d6e";
+  const HANDLE = "5b0c7f0e-8d1a-4c3b-9e2f-1a2b3c4d5e6f";
+  const CIVIL = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+  const SHUTTER = "1b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e";
+  const GONE = "2c3d4e5f-6a7b-4c8d-8e9f-0a1b2c3d4e5f";
+  const item = (
+    pricing: CatalogueForEstimate["pricing"],
+    unit: string,
+    more: Partial<CatalogueForEstimate> = {},
+  ) => ({
+    pricing,
+    unit,
+    measure: null,
+    formula: null,
+    taxCode: null,
+    ...more,
+  });
+  const items = new Map<string, CatalogueForEstimate>([
+    [WARDROBE, item("area", "sqft", { measure: "W*H", taxCode: "9403" })],
+    [SKIRTING, item("running_length", "rft")],
+    [HANDLE, item("unit", "no")],
+    [CIVIL, item("lump_sum", "ls")],
+    [SHUTTER, item("formula", "no", { formula: "(W*H + 2*H*D) * rate" })],
+  ]);
+  const rates = new Map([
+    [WARDROBE, 145000],
+    [HANDLE, 25050],
+    [CIVIL, 1500000],
+    [SHUTTER, 90000],
+  ]);
+  const line = (
+    catalogItemId: string | null,
+    description: string,
+    quantity = "1",
+    size: (string | null)[] = [],
+  ) => ({
+    catalogItemId,
+    description,
+    widthMm: size[0] ?? null,
+    heightMm: size[1] ?? null,
+    depthMm: size[2] ?? null,
+    quantity,
+  });
+  const o = {
+    currency: "INR",
+    lengthUnit: "ft" as const,
+    rates,
+    items,
+    limits: { sections: 60, linesPerSection: 200 },
+  };
+
+  it("makes a section of every room with something in it, each line priced the way its item is priced", () => {
+    const sections = contentFromDesign(
+      {
+        rooms: [
+          {
+            name: "Bed room",
+            items: [
+              // Seven feet by 2.1 m, 600 mm deep: priced by area, W x H.
+              line(WARDROBE, "Sliding wardrobe", "1", ["2133.600", "2100.000", "600.000"]),
+              line(SKIRTING, "Skirting", "1", ["3048.000", "100.000", null]),
+              line(HANDLE, "Brass handle", "6"),
+              line(CIVIL, "Loft opening"),
+              line(SHUTTER, "Glass shutter", "2", ["600.000", "2100.000", "20.000"]),
+              line(null, "Bedside table", "2"),
+              line(GONE, "Something that left the catalogue", "1.5"),
+            ],
+          },
+          { name: "Living", items: [] },
+        ],
+      },
+      o,
+    );
+    expect(sections).toEqual([
+      {
+        title: "Bed room",
+        lines: [
+          {
+            description: "Sliding wardrobe",
+            kind: "measured",
+            width: "7",
+            height: "6.89",
+            depth: "1.969",
+            measure: "W*H",
+            unit: "sqft",
+            rate: "1450",
+            taxCode: "9403",
+            catalogItemId: WARDROBE,
+          },
+          // By running length: the width alone; no rate that day, so a person prices it.
+          {
+            description: "Skirting",
+            kind: "running_length",
+            width: "10",
+            unit: "rft",
+            catalogItemId: SKIRTING,
+          },
+          {
+            description: "Brass handle",
+            kind: "count",
+            quantity: "6",
+            unit: "no",
+            rate: "250.50",
+            catalogItemId: HANDLE,
+          },
+          { description: "Loft opening", kind: "lump_sum", amount: "15000", catalogItemId: CIVIL },
+          {
+            description: "Glass shutter",
+            kind: "formula",
+            width: "1.969",
+            height: "6.89",
+            depth: "0.066",
+            quantity: "2",
+            unit: "no",
+            rate: "900",
+            formula: "(W*H + 2*H*D) * rate",
+            catalogItemId: SHUTTER,
+          },
+          // Typed by the designer, or gone from the catalogue: a count without a price.
+          { description: "Bedside table", kind: "count", quantity: "2", unit: "no" },
+          { description: "Something that left the catalogue", kind: "count", quantity: "1.5", unit: "no" },
+        ],
+      },
+    ]);
+    // It is content the quote takes as it is.
+    expect(quoteContentSchema.safeParse({ sections }).success).toBe(true);
+  });
+
+  it("writes a line that is priced by its size, or as one sum, once for each piece", () => {
+    const sections = contentFromDesign(
+      {
+        rooms: [
+          {
+            name: "Kids room",
+            items: [
+              line(WARDROBE, "Wardrobe", "2", ["1200.000", "2100.000", null]),
+              line(CIVIL, "Loft opening", "3.000"),
+              // Not a whole number of pieces, or too many: one line that says so, for a person to put right.
+              line(WARDROBE, "Panelling", "2.5", ["1200.000", "2100.000", null]),
+              line(CIVIL, "Core cut", "25"),
+            ],
+          },
+        ],
+      },
+      { ...o, lengthUnit: "mm" },
+    );
+    expect(sections[0]?.lines.map((l) => [l.description, l.kind, l.width ?? null])).toEqual([
+      ["Wardrobe", "measured", "1200"],
+      ["Wardrobe", "measured", "1200"],
+      ["Loft opening", "lump_sum", null],
+      ["Loft opening", "lump_sum", null],
+      ["Loft opening", "lump_sum", null],
+      ["Panelling (x 2.5)", "measured", "1200"],
+      ["Core cut (x 25)", "lump_sum", null],
+    ]);
+  });
+
+  it("is nothing when nothing goes into any room, and keeps to the quote's limits", () => {
+    expect(contentFromDesign({ rooms: [{ name: "Living", items: [] }] }, o)).toEqual([]);
+    const many = contentFromDesign(
+      {
+        rooms: Array.from({ length: 4 }, (_, i) => ({
+          name: `Room ${String(i)}`,
+          items: [line(null, "A"), line(null, "B"), line(null, "C")],
+        })),
+      },
+      { ...o, limits: { sections: 3, linesPerSection: 2 } },
+    );
+    expect(many.map((s) => s.lines.length)).toEqual([2, 2, 2]);
   });
 });

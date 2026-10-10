@@ -252,3 +252,14 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   the design as it stands; whoever reviews approves it or sends it back with what should change; an approved
   design is opened again as its next version. A plan a design stands on says so when someone tries to remove it.
   Still to come in S6: pictures per room and material boards, and earlier versions side by side.
+- 2026-10-10, S7, the first estimate (done in code): on a design's page, **Make the first estimate** (for
+  whoever writes quotes). A draft quote is started on the project with a section for every room that has
+  something in it and a line for everything that goes in. A line picked from the catalogue is priced the way
+  its item is priced (by area, by running length, per unit, as one sum, or by its formula), with the design's
+  measurements and today's rate from the rate card; what is priced by its size is written once for each piece.
+  A line the designer typed, or one without a rate that day, comes without a price: the draft lists it as not
+  complete and cannot go out until a person has priced it. A design that stands on a floor plan gives an
+  estimate only once a person has checked that plan (ADR-0005). Every figure is the quote engine's
+  (`packages/calc`), worked out when the quote is stored; no AI. `POST /projects/:id/quotes` takes `designId`;
+  the mapping is `contentFromDesign` in `apps/api/src/quotes/quote-model.ts`. Not yet: a link back from the
+  quote to its design, and the budget tier steering the estimate (it only records the client's level so far).

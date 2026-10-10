@@ -118,7 +118,27 @@ test("the owner designs on a floor plan, has the design reviewed, and opens it a
   await expect(page.getByText("Draft", { exact: true })).toBeVisible();
   await expect(bed.getByLabel("Bed room, line 1: what it is")).toHaveValue("Sliding wardrobe");
 
+  // The first estimate: not from a plan nobody has checked; once it is checked, a draft quote opens.
+  const designPage = page.url().split("?")[0] ?? "";
+  await steps.getByRole("button", { name: "Make the first estimate" }).click();
+  await expect(steps.getByRole("alert")).toContainText("has not been checked by a person yet");
+  await page.goto(planPage);
+  await page
+    .getByRole("region", { name: "What next" })
+    .getByRole("button", { name: "A person has checked this plan" })
+    .click();
+  await expect(page.getByText("Checked", { exact: true })).toBeVisible();
+  await page.goto(designPage);
+  await expect(page.getByText("(not checked by a person yet)")).toHaveCount(0);
+  await steps.getByRole("button", { name: "Make the first estimate" }).click();
+  await page.waitForURL(/\/t\/blacker\/quotes\/[0-9a-f-]{36}$/);
+  // A section for the room that has something in it, with the wardrobe as a line still to be priced.
+  const section = page.getByRole("region", { name: "Bed room", exact: true });
+  await expect(section.locator("ol > li").nth(0).getByLabel("Description")).toHaveValue("Sliding wardrobe");
+  await expect(page.getByRole("region", { name: "Living", exact: true })).toHaveCount(0);
+
   // The project lists it; and the plan it stands on cannot be removed.
+  await page.goto(designPage);
   await page.getByRole("link", { name: "Back to the project" }).click();
   await expect(card).toContainText("2 rooms, 1 item, version 2");
   await page.goto(planPage);

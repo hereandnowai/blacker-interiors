@@ -292,6 +292,65 @@ describe("a project's designs", () => {
     await call("delete", `/floor-plans/${otherPlanId}`, PM).expect(204);
   });
 
+  it("become a first estimate: a draft quote with a section for every room that has something in it", async () => {
+    const start = (email: string, body: Record<string, unknown>) =>
+      call("post", `/projects/${projectId}/quotes`, email).send(body);
+    // The plan under the design has not been checked by a person: it feeds no estimate yet.
+    expect((await start(MANAGER, { designId }).expect(409)).body.error.code).toBe("plan_not_verified");
+    await call("post", `/floor-plans/${planId}/verify`, PM).expect(200);
+    const quote = await start(MANAGER, { designId }).expect(201);
+    const version = quote.body.version as {
+      sections: { title: string; lines: Record<string, unknown>[] }[];
+    };
+    // The living room has nothing in it and is left out; the title is the design's.
+    expect(quote.body.title).toBe("Warm and plain");
+    expect(version.sections.map((s) => s.title)).toEqual(["Bed room"]);
+    expect(version.sections[0]?.lines).toMatchObject([
+      // Picked from the catalogue, priced per unit; no rate is set for it, so a person prices it.
+      {
+        description: "Sliding wardrobe",
+        kind: "count",
+        statedQuantity: "1",
+        unit: "no",
+        catalogItemId: wardrobeId,
+        missing: "rate",
+      },
+      {
+        description: "Bedside table",
+        kind: "count",
+        statedQuantity: "2",
+        unit: "no",
+        catalogItemId: null,
+        missing: "rate",
+      },
+    ]);
+    // A title of its own, when one is given.
+    expect((await start(MANAGER, { designId, title: "Estimate A" }).expect(201)).body.title).toBe(
+      "Estimate A",
+    );
+    // Not from a template and a design at once; not from another project's design; not from an empty one.
+    await start(MANAGER, { designId, templateId: designId }).expect(400);
+    const other = await call("post", `/projects/${otherProjectId}/designs`, PM)
+      .send({ name: "Elsewhere" })
+      .expect(201);
+    expect((await start(MANAGER, { designId: other.body.id as string }).expect(400)).body.error.code).toBe(
+      "no_such_design",
+    );
+    const bare = await call("post", `/projects/${projectId}/designs`, DESIGNER)
+      .send({ name: "Bare" })
+      .expect(201);
+    expect((await start(MANAGER, { designId: bare.body.id as string }).expect(409)).body.error.code).toBe(
+      "design_nothing_to_estimate",
+    );
+    await call("delete", `/designs/${bare.body.id as string}`, DESIGNER).expect(204);
+    await call("delete", `/designs/${other.body.id as string}`, PM).expect(204);
+    // What was refused left no quote behind: two were made, two are there.
+    const listed = await call("get", `/projects/${projectId}/quotes`, MANAGER).expect(200);
+    expect(listed.body.items).toHaveLength(2);
+    // Whoever does not write quotes does not start one from a design either.
+    await start(SITE, { designId }).expect(403);
+  });
+
   it("are seen by whoever sees the project, and changed only by those who may", async () => {
     expect((await call("get", `/designs/${designId}`, SITE).expect(200)).body.steps).toEqual([]);
     await call("post", `/projects/${projectId}/designs`, SITE).send({ name: "x" }).expect(403);

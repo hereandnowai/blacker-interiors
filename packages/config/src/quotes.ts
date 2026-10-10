@@ -133,10 +133,17 @@ export const quoteContentSchema = z
     path: ["validUntil"],
   });
 
-/** Starting a quote: an empty one, or one filled in from a template of the workspace. */
+/**
+ * Starting a quote: an empty one, one filled in from a template of the workspace, or the first estimate of a
+ * design of the project (its rooms as sections, what goes into them as lines at today's rates).
+ */
 export const createQuoteSchema = z
-  .object({ title: nullable(text(200)), templateId: nullable(z.uuid()) })
-  .strict();
+  .object({ title: nullable(text(200)), templateId: nullable(z.uuid()), designId: nullable(z.uuid()) })
+  .strict()
+  .refine((q) => !(q.templateId && q.designId), {
+    message: "A quote starts from a template or from a design, not from both",
+    path: ["designId"],
+  });
 
 /**
  * A quote template (Phase 2 S6b): the parts of a quote a workspace reuses. Rooms with their usual items, without

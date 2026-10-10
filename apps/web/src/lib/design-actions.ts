@@ -105,3 +105,27 @@ export async function designStep(_previous: DesignFormState, formData: FormData)
   revalidatePath(base);
   redirect(step === "delete" ? `${base}?design=removed` : page);
 }
+
+/**
+ * Makes the first estimate of a design: a draft quote on the project with a section for every room that has
+ * something in it. The quote opens next, for a person to check and price what has no price yet.
+ */
+export async function estimateDesign(
+  _previous: DesignFormState,
+  formData: FormData,
+): Promise<DesignFormState> {
+  const { slug, projectId, base } = place(formData);
+  const designId = read(formData, "designId");
+  if (!UUID.test(designId)) notFound();
+  const page = `${base}/designs/${designId}`;
+  const result = await rawApi<{ id: string }>(`/projects/${projectId}/quotes`, slug, {
+    method: "POST",
+    body: { designId },
+  });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
+  if (result.status === 403) forbidden();
+  if (result.status === 404) notFound();
+  if (result.status !== 201) return { error: (result.body as Refusal).error?.code ?? "generic" };
+  revalidatePath(base);
+  redirect(`/t/${slug}/quotes/${encodeURIComponent((result.body as { id: string }).id)}`);
+}

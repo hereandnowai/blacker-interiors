@@ -301,3 +301,11 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   layout of the firm's own decks. The log is kept there (section 9). This is the open part of S6 ("pictures per
   room from uploads") and of S8 (the deck's templates); material boards, versions side by side, sharing by link
   and lockable sections stay open.
+- 2026-10-10, S11 part 1, the first checks (done): the owner put a Groq key on the development Mac. `apps/ai-worker`
+  exists (Python 3.12, uv, the pinned LangChain packages; so far the reader of the allow-list, with tests, and
+  the two check scripts). Q39's four checks were run through LangChain against the two approved Groq models
+  only, with made-up prompts: results in `docs/evals/spikes.md`. In short: both models take reasoning settings
+  (different ones each), both give structured output, only `qwen/qwen3.8-27b` reads pictures (as the chains
+  assume), token counts come back for metering, and a job queued by the TypeScript BullMQ is taken and answered
+  by the Python BullMQ. Not checked: anything of Google AI Studio (no key; P3-Q1 is open), where the pinned
+  package has no `thinking_level` field. No model ID was added, removed or re-ordered.

@@ -1,0 +1,46 @@
+[project]
+name = "designos-ai-worker"
+version = "0.0.0"
+description = "The only place where DesignOS calls an AI model: LangChain, Groq and Google AI Studio free tiers (ADR-0011, ADR-0012)"
+requires-python = "==3.12.*"
+# Exact pins, recorded with their licences in docs/dependencies.md. Re-pin only through a reviewed change there.
+dependencies = [
+  "langchain-core==1.6.6",
+  "langchain-groq==1.1.3",
+  "langchain-google-genai==4.4.0",
+  "pydantic==2.13.5",
+  "bullmq==3.3.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/designos_ai_worker"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=designos_ai_worker --cov-report=term-missing --cov-fail-under=90"
+
+[tool.ruff]
+line-length = 115
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "TID"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+# Rule 4: every model call goes through LangChain. These may be installed (LangChain's own packages use them),
+# but our code never imports them.
+"groq".msg = "Use langchain_groq (Rule 4)."
+"google.genai".msg = "Use langchain_google_genai (Rule 4)."
+"google.generativeai".msg = "Use langchain_google_genai (Rule 4)."
+"openai".msg = "Not an approved provider (Rule 1)."
+"anthropic".msg = "Not an approved provider (Rule 1)."
+"langsmith".msg = "LangSmith is forbidden (Rule 4)."
+"langgraph".msg = "Not used in v1 without the owner's approval (ADR-0012)."
+"llama_index".msg = "LangChain is the only AI framework (Rule 4)."

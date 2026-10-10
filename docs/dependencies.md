@@ -212,7 +212,8 @@ Exact pins as of 2026-10-04 from PyPI; re-pin only through a reviewed lockfile c
 | langchain-google-genai | 4.4.0 | MIT | Yes | `ChatGoogleGenerativeAI`; requires `google-genai>=2.20,<3` (Apache-2.0) transitively; direct import banned |
 | langchain (meta-package) | not installed | MIT | n/a | only `langchain-core` plus integrations; add only if a spike shows a need |
 | pydantic | 2.13.5 | MIT | Yes | validation of generated models |
-| bullmq (Python client) | 3.3.0 | MIT (per repository; PyPI metadata field empty, verify at install) | Yes | consumes the `ai` queue from Valkey |
+| bullmq (Python client) | 3.3.0 | MIT (per repository and the package's classifier; its metadata licence field is empty; checked at install, 2026-10-10) | Yes | consumes the `ai` queue from Valkey; taking a job from the TypeScript producer was proved on 2026-10-10 (`docs/evals/spikes.md`) |
+| langsmith (library only, transitive) | 0.14.7 | MIT | Yes | comes with `langchain-core` and cannot be left out. The LangSmith service stays forbidden: tracing is forced off and any LangSmith key removed when `apps/ai-worker` is imported; our code never imports it (ruff rule) |
 | opentelemetry-sdk, opentelemetry-exporter-otlp | 1.45.0 | Apache-2.0 | Yes | custom callback handler exports spans |
 | httpx | latest at Phase 3 | BSD-3-Clause | Yes | calls to the internal API |
 | datamodel-code-generator | 0.83.0 | MIT | Yes | JSON Schema to Pydantic in CI |

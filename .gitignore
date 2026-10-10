@@ -39,3 +39,10 @@ apps/web/next-env.d.ts
 *.tfvars
 !*.tfvars.example
 crash.log
+
+# Python (apps/ai-worker): the environment and caches are built, not committed (uv.lock is)
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage

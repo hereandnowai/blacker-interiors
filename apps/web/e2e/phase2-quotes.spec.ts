@@ -1,9 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations, signIn, USERS } from "./helpers";
 
+// The later tests carry on with the quote the first one makes, so a retry must run them again together.
+test.describe.configure({ mode: "serial" });
+
 const RUN = String(Date.now()).slice(-6);
 const CLIENT = `Quote client ${RUN}`;
 const PROJECT = `Quote project ${RUN}`;
+let quoteUrl = "";
 
 /**
  * The quote builder (Phase 2 S6). A sales executive starts a quote on a project, adds a room, picks a line from the
@@ -31,7 +35,7 @@ test("sales builds a quote from the catalogue, sees it worked out while typing, 
   await expect(onProject).toContainText("No quotes yet.");
   await onProject.getByRole("button", { name: "Start a quote" }).click();
   await page.waitForURL(/\/t\/blacker\/quotes\/[0-9a-f-]{36}$/);
-  const quoteUrl = page.url();
+  quoteUrl = page.url();
   await expect(page.getByRole("heading", { level: 1, name: /^Q-\d{4}-\d{4}$/ })).toBeVisible();
   await expect(page.getByText("Draft", { exact: true })).toBeVisible();
   const check = page.getByRole("region", { name: "To check" });
@@ -151,4 +155,142 @@ test("sales builds a quote from the catalogue, sees it worked out while typing, 
   await expect(listed).toHaveCount(1);
   await expect(listed).toContainText("Interior works");
   await expect(listed).toContainText("Draft");
+});
+
+/**
+ * Versions and approval (Phase 2 S7). A discount above what a sales executive may give makes the quote wait for
+ * approval; the owner approves it; it is issued; a change afterwards is a new version that can be compared with the
+ * one before, and replaces it when issued.
+ */
+test("a discount above the limit sends the quote for approval instead of out", async ({ page }) => {
+  await signIn(page, USERS.sales);
+  await page.waitForURL(/\/t\/blacker$/);
+  await page.goto(quoteUrl);
+  const steps = page.getByRole("region", { name: "Next steps" });
+  await expect(steps.getByRole("button", { name: "Issue the quote" })).toBeEnabled();
+
+  await page.getByLabel("Discount on the quote").selectOption({ label: "Percent" });
+  await page.getByLabel("Discount value").fill("10");
+  await expect(page.getByRole("region", { name: "Totals" })).toContainText(
+    "The discounts add up to 10%, above the 5% you may give on your own. This quote needs approval before it is issued.",
+  );
+  // What is issued must be what is on the screen: the steps wait for the save.
+  await expect(steps.getByRole("button", { name: "Issue the quote" })).toBeDisabled();
+  await expect(steps).toContainText("Save your changes before taking the next step.");
+  await page.getByRole("button", { name: "Save the quote" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(steps.getByRole("button", { name: "Issue the quote" })).toHaveCount(0);
+
+  await steps.getByRole("button", { name: "Send for approval" }).click();
+  await expect(steps).toContainText("Send this quote to a manager for approval?");
+  await expectNoA11yViolations(page, "quote step question (en)");
+  await steps.getByRole("button", { name: "Cancel" }).click();
+  await steps.getByRole("button", { name: "Send for approval" }).click();
+  await steps.getByRole("button", { name: "Yes, go ahead" }).click();
+
+  await expect(page.getByText("Waiting for approval", { exact: true })).toBeVisible();
+  await expect(page.getByText("Waiting for approval. The discounts add up to 10%.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "History" })).toContainText(
+    /Sent for approval by .+ on .+\./,
+  );
+  // It is a document now, not a builder; its author can still take it back.
+  await expect(page.getByRole("button", { name: "Save the quote" })).toHaveCount(0);
+  await expect(page.getByRole("table", { name: "Bedroom" })).toBeVisible();
+  await expect(steps.getByRole("button")).toHaveText(["Send back to draft"]);
+});
+
+test("the owner approves it with a note", async ({ page }) => {
+  await signIn(page, USERS.admin);
+  await page.waitForURL(/\/t\/blacker$/);
+  await page.goto(quoteUrl);
+  const steps = page.getByRole("region", { name: "Next steps" });
+  await expect(steps.getByRole("button")).toHaveText(["Approve", "Send back to draft"]);
+  await steps.getByRole("button", { name: "Approve" }).click();
+  await steps.getByLabel("Note (optional)").fill("Fine for this client");
+  await steps.getByRole("button", { name: "Yes, go ahead" }).click();
+  await expect(page.getByText("Approved", { exact: true })).toBeVisible();
+  const history = page.getByRole("region", { name: "History" });
+  await expect(history).toContainText(/Approved by .+ on .+\./);
+  await expect(history).toContainText("Note: Fine for this client");
+  await expectNoA11yViolations(page, "approved quote (en)");
+});
+
+test("it is issued, changed in a new version that is compared with the first, and accepted", async ({
+  page,
+}) => {
+  await signIn(page, USERS.sales);
+  await page.waitForURL(/\/t\/blacker$/);
+  await page.goto(quoteUrl);
+  const steps = page.getByRole("region", { name: "Next steps" });
+  await expect(steps.getByRole("button")).toHaveText(["Send back to draft", "Issue the quote"]);
+  await steps.getByRole("button", { name: "Issue the quote" }).click();
+  await expect(steps).toContainText("It can no longer be changed afterwards");
+  await steps.getByRole("button", { name: "Yes, go ahead" }).click();
+  await expect(page.getByText("Issued", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "History" })).toContainText(/Issued by .+ on .+\./);
+  await expect(steps.getByRole("button")).toHaveText([
+    "Mark as accepted",
+    "Mark as declined",
+    "Start a new version",
+  ]);
+
+  // A change now is a new version: a draft copy, with the first still in force.
+  await steps.getByRole("button", { name: "Start a new version" }).click();
+  await steps.getByRole("button", { name: "Yes, go ahead" }).click();
+  await expect(page.getByText("Version 2", { exact: true })).toBeVisible();
+  const versions = page.getByRole("region", { name: "Versions" });
+  await expect(versions.getByRole("listitem")).toHaveCount(2);
+  await expect(versions.getByRole("listitem").nth(0)).toContainText("Version 2 (shown)");
+  await expect(versions.getByRole("listitem").nth(0)).toContainText("Draft");
+  await expect(versions.getByRole("listitem").nth(1)).toContainText("Issued");
+  const wardrobe = page.getByRole("region", { name: "Bedroom", exact: true }).locator("ol > li").nth(0);
+  await expect(wardrobe.getByLabel("Description")).toHaveValue("Wardrobe");
+  await wardrobe.getByLabel("Rate", { exact: true }).fill("1600");
+  await page.getByLabel("Discount on the quote").selectOption({ label: "None" });
+  await page.getByRole("button", { name: "Save the quote" }).click();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+
+  await versions.getByRole("link", { name: "Compare with version 1" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /: Version 1 and version 2$/ })).toBeVisible();
+  const about = page.getByRole("table", { name: "About the quote" });
+  await expect(about.getByRole("row").filter({ hasText: "Discount on the quote" })).toContainText("10%");
+  const room = page.getByRole("table", { name: "Bedroom" });
+  const changed = room.getByRole("row").filter({ hasText: "Wardrobe" });
+  await expect(changed).toContainText("Changed");
+  await expect(changed).toContainText("1600.00");
+  await expect(changed).toContainText("was 1500.00");
+  await expect(room.getByRole("row").filter({ hasText: "Transport" })).toHaveCount(0); // unchanged lines are left out
+  await expect(page.getByRole("region", { name: "Totals" })).toContainText("Payable, rounded");
+  await expectNoA11yViolations(page, "quote comparison (en)");
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expectNoA11yViolations(page, "quote comparison (ar)");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+  // Issuing the second replaces the first; the client then accepts it and the quote is closed.
+  await page.getByRole("link", { name: "Back to the quote" }).click();
+  await page
+    .getByRole("region", { name: "Next steps" })
+    .getByRole("button", { name: "Issue the quote" })
+    .click();
+  await page
+    .getByRole("region", { name: "Next steps" })
+    .getByRole("button", { name: "Yes, go ahead" })
+    .click();
+  await expect(versions.getByRole("listitem").nth(0)).toContainText("Issued");
+  await expect(versions.getByRole("listitem").nth(1)).toContainText("Replaced by a newer version");
+  await steps.getByRole("button", { name: "Mark as accepted" }).click();
+  await steps.getByLabel("Note (optional)").fill("Confirmed by phone");
+  await steps.getByRole("button", { name: "Yes, go ahead" }).click();
+  await expect(page.getByRole("region", { name: "History" })).toContainText("Note: Confirmed by phone");
+  await expect(versions.getByRole("listitem").nth(0)).toContainText("Accepted");
+  await expect(page.getByRole("region", { name: "Next steps" })).toHaveCount(0);
+
+  // The first version can still be read, and says what became of it.
+  await versions.getByRole("link", { name: "Version 1" }).click();
+  await expect(page.getByText("This is an older version. The newest is version 2.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "History" })).toContainText(
+    /Replaced by a newer version on .+\./,
+  );
 });

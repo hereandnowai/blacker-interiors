@@ -86,11 +86,27 @@ function version(typed = content(), over: Partial<QuoteVersionRow> = {}): QuoteV
     payableMinor: 0,
     warningCount: 0,
     updatedAt: new Date("2026-10-10T00:00:00Z"),
+    submittedBy: null,
+    submittedAt: null,
+    decidedBy: null,
+    decidedAt: null,
+    decisionNote: null,
+    issuedBy: null,
+    issuedAt: null,
+    closedBy: null,
+    closedAt: null,
+    closeNote: null,
     ...header,
+    // The database gives a key to whatever comes without one.
     sections: sections.map((s, i) => ({
       ...s,
       id: `s${String(i)}`,
-      lines: s.lines.map((l, j) => ({ ...l, id: `s${String(i)}l${String(j)}` })),
+      lineage: s.lineage ?? `key-s${String(i)}`,
+      lines: s.lines.map((l, j) => ({
+        ...l,
+        id: `s${String(i)}l${String(j)}`,
+        lineage: l.lineage ?? `key-s${String(i)}l${String(j)}`,
+      })),
     })),
     ...over,
   };

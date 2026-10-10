@@ -3,9 +3,17 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   createQuoteSchema,
+  DEFAULT_DISCOUNT_LIMITS,
   DEFAULT_ROLE_PERMISSIONS,
+  discountLimitFor,
+  discountLimitsSchema,
   EDITABLE_QUOTE_STATUSES,
   formatQuoteNumber,
+  QUOTE_ACTIONS,
+  QUOTE_TRANSITIONS,
+  quoteStepSchema,
+  REVISABLE_QUOTE_STATUSES,
+  withinDiscountLimit,
   QUOTE_LINE_KINDS,
   QUOTE_ROUNDINGS,
   QUOTE_STATUSES,
@@ -131,5 +139,79 @@ describe("quote content", () => {
     expect(ok({ sections: [{ title: "S", lines: Array.from({ length: 201 }, () => line) }] })).toBe(false);
     expect(ok({ sections: [{ title: "", lines: [] }] })).toBe(false);
     expect(ok({ total: "100" })).toBe(false); // totals are worked out, never sent
+  });
+});
+
+describe("the life of a quote version", () => {
+  it("moves only between known states, and only a draft can be changed", () => {
+    for (const action of QUOTE_ACTIONS) {
+      const move = QUOTE_TRANSITIONS[action];
+      expect(QUOTE_STATUSES).toContain(move.to);
+      for (const from of move.from) expect(QUOTE_STATUSES).toContain(from);
+      expect(move.from).not.toContain(move.to);
+    }
+    expect(EDITABLE_QUOTE_STATUSES).toEqual(["draft"]);
+    // Issued straight from draft, or after approval; never while it waits.
+    expect(QUOTE_TRANSITIONS.issue.from).toEqual(["draft", "approved"]);
+    expect(QUOTE_TRANSITIONS.approve.from).toEqual(["pending_approval"]);
+    // Sending back leaves a draft, whether it was waiting or already approved.
+    expect(QUOTE_TRANSITIONS.return).toEqual({ from: ["pending_approval", "approved"], to: "draft" });
+    // Only what has gone out, and is not accepted, gets a new version.
+    expect(REVISABLE_QUOTE_STATUSES).toEqual(["issued", "declined", "expired"]);
+  });
+
+  it("names the version a step is for, with an optional note", () => {
+    expect(quoteStepSchema.parse({ version: 2, note: "  Too generous  " })).toEqual({
+      version: 2,
+      note: "Too generous",
+    });
+    expect(quoteStepSchema.safeParse({}).success).toBe(false);
+    expect(quoteStepSchema.safeParse({ version: 0 }).success).toBe(false);
+    expect(quoteStepSchema.safeParse({ version: 1, note: "x".repeat(1001) }).success).toBe(false);
+    expect(quoteStepSchema.safeParse({ version: 1, extra: true }).success).toBe(false);
+  });
+});
+
+describe("discount limits (P2-Q4)", () => {
+  it("are 5% for whoever writes quotes, 15% for whoever approves, and none for the owner", () => {
+    expect(DEFAULT_DISCOUNT_LIMITS).toEqual({ writer: "5", approver: "15" });
+    const limits = DEFAULT_DISCOUNT_LIMITS;
+    expect(discountLimitFor({ roleKey: "sales_executive", canApprove: false }, limits)).toBe("5");
+    expect(discountLimitFor({ roleKey: "estimator", canApprove: false }, limits)).toBe("5");
+    expect(discountLimitFor({ roleKey: "sales_manager", canApprove: true }, limits)).toBe("15");
+    expect(discountLimitFor({ roleKey: "owner_admin", canApprove: true }, limits)).toBeNull();
+    // A role the workspace made itself goes by what it may do.
+    expect(discountLimitFor({ canApprove: true }, { writer: "2.5", approver: "12" })).toBe("12");
+    // The roles the limits are written for do hold the permissions they assume.
+    expect(DEFAULT_ROLE_PERMISSIONS.sales_manager).toContain("quotes.approve");
+    expect(DEFAULT_ROLE_PERMISSIONS.sales_executive).not.toContain("quotes.approve");
+  });
+
+  it("compare percentages exactly, to the hundredth", () => {
+    expect(withinDiscountLimit("5", "5")).toBe(true);
+    expect(withinDiscountLimit("5.00", "5")).toBe(true);
+    expect(withinDiscountLimit("5.01", "5")).toBe(false);
+    expect(withinDiscountLimit("4.99", "5")).toBe(true);
+    expect(withinDiscountLimit("0", "0")).toBe(true);
+    expect(withinDiscountLimit("0.1", "0")).toBe(false);
+    expect(withinDiscountLimit("14.5", "15")).toBe(true);
+    expect(withinDiscountLimit("100", "15")).toBe(false);
+    expect(withinDiscountLimit("99.99", null)).toBe(true);
+    expect(() => withinDiscountLimit("ten", "15")).toThrow(/percentage/);
+  });
+
+  it("are stored as two percentages between 0 and 100", () => {
+    expect(discountLimitsSchema.parse({ writer: " 7.5 ", approver: "100" })).toEqual({
+      writer: "7.5",
+      approver: "100",
+    });
+    for (const bad of [
+      { writer: "5" },
+      { writer: "101", approver: "15" },
+      { writer: "5.123", approver: "15" },
+      { writer: "-1", approver: "15" },
+      { writer: "5", approver: "15", owner: "50" },
+    ])
+      expect(discountLimitsSchema.safeParse(bad).success).toBe(false);
   });
 });

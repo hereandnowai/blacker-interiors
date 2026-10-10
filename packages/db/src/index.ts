@@ -35,16 +35,23 @@ export {
   type RateRow,
 } from "./catalogue.js";
 export {
+  copyQuoteVersion,
   createQuote,
   deleteQuote,
+  deleteQuoteVersion,
+  expireQuoteVersions,
   findQuotes,
   getQuoteVersion,
+  listQuoteVersions,
+  moveQuoteVersion,
   nextQuoteSequence,
   QUOTE_COUNTER_KEY,
   saveQuoteVersion,
+  supersedeIssuedVersions,
   type QuoteHeader,
   type QuoteRow,
   type QuoteVersionRow,
+  type QuoteVersionSummary,
   type StoredLine,
   type StoredSection,
 } from "./quotes.js";

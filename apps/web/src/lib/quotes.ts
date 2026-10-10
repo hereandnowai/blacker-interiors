@@ -29,6 +29,8 @@ export interface QuoteDiscount {
 
 export interface QuoteLineView {
   id: string;
+  /** Stays the same across saves and versions; sent back when saving. */
+  lineage: string;
   serial: number | null;
   description: string;
   kind: QuoteLineKind;
@@ -56,6 +58,7 @@ export interface QuoteLineView {
 
 export interface QuoteSectionView {
   id: string;
+  lineage: string;
   serial: number | null;
   title: string;
   discount: QuoteDiscount | null;
@@ -138,11 +141,92 @@ export interface Quote {
   number: string;
   title: string | null;
   projectId: string;
+  /** The workspace's time zone. */
+  timezone: string;
   editable: boolean;
   amountInWords: string;
   /** Extra words the term warnings look for (the catalogue's tags), for the editor's preview. */
   warningKeywords: string[];
+  /** Every version in short, newest first. */
+  versions: {
+    versionNo: number;
+    status: QuoteStatus;
+    issueDate: string | null;
+    validUntil: string | null;
+    payableMinor: number;
+    updatedAt: string;
+  }[];
+  /** What the person looking may do to the version shown, now. */
+  actions: QuoteStep[];
+  approval: { discountPercent: string; limitPercent: string | null; needed: boolean };
+  history: {
+    submittedAt: string | null;
+    submittedBy: string | null;
+    decidedAt: string | null;
+    decidedBy: string | null;
+    decisionNote: string | null;
+    issuedAt: string | null;
+    issuedBy: string | null;
+    closedAt: string | null;
+    closedBy: string | null;
+    closeNote: string | null;
+  };
   version: QuoteVersionView;
+}
+
+/** The steps of a version's life, plus starting the next version and discarding a draft one. */
+export const QUOTE_STEPS = [
+  "submit",
+  "approve",
+  "return",
+  "issue",
+  "accept",
+  "decline",
+  "revise",
+  "discard",
+] as const;
+export type QuoteStep = (typeof QUOTE_STEPS)[number];
+
+export type QuoteChange = "same" | "changed" | "added" | "removed";
+export interface Pair<T> {
+  before: T | null;
+  after: T | null;
+}
+
+/** Two versions side by side (`GET /quotes/:id/compare`). */
+export interface QuoteComparison {
+  id: string;
+  number: string;
+  title: string | null;
+  projectId: string;
+  currency: string;
+  from: { versionNo: number; status: QuoteStatus };
+  to: { versionNo: number; status: QuoteStatus };
+  header: { field: string; before: string | null; after: string | null }[];
+  sections: {
+    change: QuoteChange;
+    title: Pair<string>;
+    subtotalMinor: Pair<number>;
+    lines: {
+      change: QuoteChange;
+      description: Pair<string>;
+      quantity: Pair<string>;
+      unit: Pair<string>;
+      rate: Pair<string>;
+      amountMinor: Pair<number>;
+      fields: string[];
+    }[];
+  }[];
+  totals: {
+    grossMinor: Pair<number>;
+    discountMinor: Pair<number>;
+    totalMinor: Pair<number>;
+    taxMinor: Pair<number>;
+    payableMinor: Pair<number>;
+  };
+  schedule: boolean;
+  terms: boolean;
+  materials: boolean;
 }
 
 export interface QuoteSummary {

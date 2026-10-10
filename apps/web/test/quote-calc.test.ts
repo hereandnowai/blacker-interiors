@@ -50,6 +50,7 @@ const draft = (over: Partial<Draft> = {}): Draft => ({
   sections: [
     {
       key: "s1",
+      lineage: "",
       title: "Bedroom",
       serial: "1",
       discount: { kind: "", value: "" },
@@ -113,6 +114,7 @@ describe("the quote editor's preview", () => {
       ...draft().sections,
       {
         key: "s2",
+        lineage: "",
         title: "Kitchen",
         serial: "2",
         discount: { kind: "" as const, value: "" },
@@ -217,6 +219,7 @@ describe("a draft and what is saved", () => {
       discount: null,
       taxCode: null,
       catalogItemId: null,
+      lineage: null,
     });
   });
 
@@ -236,12 +239,14 @@ describe("a draft and what is saved", () => {
       sections: [
         {
           id: "sec",
+          lineage: "5b1d6f0e-2f6a-4c3b-9d57-0a1b2c3d4e5f",
           serial: 1,
           title: "Bedroom",
           discount: null,
           lines: [
             {
               id: "lin",
+              lineage: "6c2e7a1f-3a7b-4d4c-8e68-1b2c3d4e5f60",
               serial: 2,
               description: "Wardrobe",
               kind: "measured",
@@ -260,6 +265,7 @@ describe("a draft and what is saved", () => {
             },
             {
               id: "lum",
+              lineage: "7d3f8b20-4b8c-4e5d-9f79-2c3d4e5f6071",
               serial: null,
               description: "Transport",
               kind: "lump_sum",
@@ -289,11 +295,21 @@ describe("a draft and what is saved", () => {
       taxCode: "9403",
     });
     expect(opened.sections[0]?.lines[1]).toMatchObject({ kind: "lump_sum", amount: "2500.50", rate: "" });
-    // Saving it again sends the same thing back.
+    // Saving it again sends the same thing back, with the keys that let versions be compared.
     expect(draftToContent(opened)).toMatchObject({
       title: "Interior works",
       reference: "216/4",
-      sections: [{ title: "Bedroom", serial: 1, lines: [{ rate: "1350" }, { amount: "2500.50" }] }],
+      sections: [
+        {
+          title: "Bedroom",
+          serial: 1,
+          lineage: "5b1d6f0e-2f6a-4c3b-9d57-0a1b2c3d4e5f",
+          lines: [
+            { rate: "1350", lineage: "6c2e7a1f-3a7b-4d4c-8e68-1b2c3d4e5f60" },
+            { amount: "2500.50", lineage: "7d3f8b20-4b8c-4e5d-9f79-2c3d4e5f6071" },
+          ],
+        },
+      ],
     });
   });
 

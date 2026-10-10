@@ -101,10 +101,18 @@ export function toStored(
   content: QuoteContent,
   o: { currency: string; lengthUnit: LengthUnit; costs?: ReadonlyMap<string, number> },
 ): StoredSection[] {
+  // A key belongs to one room or line: a second use of it (a copied row) gets a key of its own.
+  const used = new Set<string>();
+  const own = (lineage: string | null | undefined): string | null => {
+    if (!lineage || used.has(lineage)) return null;
+    used.add(lineage);
+    return lineage;
+  };
   return content.sections.map((section, s) => ({
     serial: section.serial ?? null,
     title: section.title,
     discount: section.discount ?? null,
+    lineage: own(section.lineage),
     lines: section.lines.map((line: QuoteLineContent, l): StoredLine => {
       const mm = (value: string | null | undefined): string | null =>
         present(value) ? micrometresToMillimetres(toMicrometres(value, o.lengthUnit)) : null;
@@ -129,6 +137,7 @@ export function toStored(
         taxCode: line.taxCode ?? null,
         catalogItemId: line.catalogItemId ?? null,
         costMinor: line.catalogItemId ? (o.costs?.get(line.catalogItemId) ?? null) : null,
+        lineage: own(line.lineage),
       };
     }),
   }));
@@ -319,6 +328,8 @@ export function toView(version: QuoteVersionRow, computed: Computed) {
       const computedSection = result.sections[s];
       return {
         id: section.id,
+        /** Stays the same when the quote is saved again and in later versions; sent back when saving. */
+        lineage: section.lineage,
         serial: section.serial,
         title: section.title,
         discount: section.discount,
@@ -328,6 +339,7 @@ export function toView(version: QuoteVersionRow, computed: Computed) {
           const c = computedSection?.lines[l];
           return {
             id: line.id,
+            lineage: line.lineage,
             serial: line.serial,
             description: line.description,
             kind: line.kind,

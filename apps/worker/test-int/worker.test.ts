@@ -116,6 +116,7 @@ describe("recurring jobs", () => {
       ["crm-reminders", 60_000],
       ["notification-emails", 60_000],
       ["notification-pushes", 60_000],
+      ["quote-expiry", 900_000],
     ]);
     await q.obliterate({ force: true });
     await q.close();

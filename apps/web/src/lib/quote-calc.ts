@@ -43,10 +43,13 @@ export interface DraftLine {
   discount: DraftDiscount;
   taxCode: string;
   catalogItemId: string;
+  /** The key the API gave the line, sent back so that versions can be compared; empty for a new line. */
+  lineage: string;
 }
 
 export interface DraftSection {
   key: string;
+  lineage: string;
   title: string;
   serial: string;
   discount: DraftDiscount;
@@ -118,6 +121,7 @@ export function draftToContent(draft: Draft): Record<string, unknown> {
       title: section.title.trim(),
       serial: serialOf(section.serial),
       discount: discountOf(section.discount),
+      lineage: orNull(section.lineage),
       lines: section.lines.map((line) => ({
         description: line.description.trim(),
         kind: line.kind,
@@ -134,6 +138,7 @@ export function draftToContent(draft: Draft): Record<string, unknown> {
         discount: discountOf(line.discount),
         taxCode: orNull(line.taxCode),
         catalogItemId: orNull(line.catalogItemId),
+        lineage: orNull(line.lineage),
       })),
     })),
   };
@@ -282,6 +287,7 @@ export function emptyLine(key: string, description = ""): DraftLine {
     discount: noDiscount(),
     taxCode: "",
     catalogItemId: "",
+    lineage: "",
   };
 }
 
@@ -345,11 +351,13 @@ export function draftFromVersion(
     materials: { label: string; value: string }[];
     sections: {
       id: string;
+      lineage: string;
       serial: number | null;
       title: string;
       discount: { kind: "percent" | "amount"; value: string } | null;
       lines: {
         id: string;
+        lineage: string;
         serial: number | null;
         description: string;
         kind: DraftLine["kind"];
@@ -384,6 +392,7 @@ export function draftFromVersion(
     materials: v.materials.map((m, i) => ({ key: `s${String(i)}`, label: m.label, value: m.value })),
     sections: v.sections.map((section) => ({
       key: section.id,
+      lineage: section.lineage,
       title: section.title,
       serial: section.serial === null ? "" : String(section.serial),
       discount: draftDiscount(section.discount),
@@ -404,6 +413,7 @@ export function draftFromVersion(
         discount: draftDiscount(line.discount),
         taxCode: line.taxCode ?? "",
         catalogItemId: line.catalogItemId ?? "",
+        lineage: line.lineage,
       })),
     })),
   };

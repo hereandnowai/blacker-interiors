@@ -1339,6 +1339,94 @@
       "where": "{section}, line {line}: {message}",
       "amount_too_large": "An amount is too large."
     },
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "steps": {
+      "title": "Next steps",
+      "submit": "Send for approval",
+      "approve": "Approve",
+      "return": "Send back to draft",
+      "issue": "Issue the quote",
+      "accept": "Mark as accepted",
+      "decline": "Mark as declined",
+      "revise": "Start a new version",
+      "discard": "Discard this draft version",
+      "confirm": {
+        "submit": "Send this quote to a manager for approval?",
+        "approve": "Approve this quote as it stands?",
+        "return": "Send this quote back to draft? An approval already given is lost.",
+        "issue": "Issue this quote? It can no longer be changed afterwards; a change then means a new version.",
+        "accept": "Mark this quote as accepted by the client?",
+        "decline": "Mark this quote as declined by the client?",
+        "revise": "Start a new version as a copy of this one? This version stays in force until the new one is issued.",
+        "discard": "Discard this draft version? The version before it is shown again."
+      },
+      "note": "Note (optional)",
+      "yes": "Yes, go ahead",
+      "cancel": "Cancel",
+      "working": "Working…",
+      "saveFirst": "Save your changes before taking the next step.",
+      "errors": {
+        "quote_wrong_state": "This quote has moved on since the page was loaded. Look at it again.",
+        "approval_needed": "The discount is above what you may give. Send the quote for approval.",
+        "approval_not_needed": "The discount is within what you may give: the quote can be issued.",
+        "discount_above_limit": "The discount is above what you may approve.",
+        "quote_empty": "The quote has no lines yet.",
+        "validity_passed": "The validity of the quote has already ended. Change its dates first.",
+        "forbidden": "You may not take this step.",
+        "generic": "That did not work. Try again."
+      }
+    },
+    "approval": {
+      "needed": "The discounts add up to {percent}%, above the {limit}% you may give on your own. This quote needs approval before it is issued.",
+      "waiting": "Waiting for approval. The discounts add up to {percent}%.",
+      "aboveYours": "The discounts add up to {percent}%, above the {limit}% you may approve."
+    },
+    "history": {
+      "title": "History",
+      "submitted": "Sent for approval by {name} on {date}.",
+      "approved": "Approved by {name} on {date}.",
+      "returned": "Sent back to draft by {name} on {date}.",
+      "issued": "Issued by {name} on {date}.",
+      "accepted": "Marked as accepted by {name} on {date}.",
+      "declined": "Marked as declined by {name} on {date}.",
+      "expired": "Expired on {date}.",
+      "superseded": "Replaced by a newer version on {date}.",
+      "note": "Note: {note}",
+      "someone": "someone"
+    },
+    "versions": {
+      "title": "Versions",
+      "shown": "shown",
+      "compare": "Compare with version {n}",
+      "older": "This is an older version. The newest is version {n}.",
+      "openNewest": "Open the newest version"
+    },
+    "compare": {
+      "title": "Version {from} and version {to}",
+      "heading": "What changed",
+      "back": "Back to the quote",
+      "nothing": "Nothing differs between these two versions.",
+      "header": "About the quote",
+      "field": "What",
+      "sections": "Rooms and lines",
+      "line": "Line",
+      "change": "Change",
+      "changes": {
+        "same": "Unchanged",
+        "changed": "Changed",
+        "added": "Added",
+        "removed": "Removed"
+      },
+      "was": "was {value}",
+      "wasCalled": "was called {title}",
+      "totals": "Totals",
+      "discounts": "Discounts",
+      "tax": "Tax",
+      "scheduleChanged": "The payment schedule changed.",
+      "termsChanged": "The terms changed.",
+      "materialsChanged": "The materials table changed.",
+      "roomAdded": "New room",
+      "roomRemoved": "Room removed"
+    }
   }
 }

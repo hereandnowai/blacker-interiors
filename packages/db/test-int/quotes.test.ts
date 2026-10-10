@@ -3,12 +3,18 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb } from "../src/client.js";
 import {
+  copyQuoteVersion,
   createQuote,
   deleteQuote,
+  deleteQuoteVersion,
+  expireQuoteVersions,
   findQuotes,
   getQuoteVersion,
+  listQuoteVersions,
+  moveQuoteVersion,
   nextQuoteSequence,
   saveQuoteVersion,
+  supersedeIssuedVersions,
   type QuoteHeader,
   type StoredLine,
   type StoredSection,
@@ -346,5 +352,238 @@ describe("quotes", () => {
       [T1],
     );
     expect(left.rows).toEqual([{ versions: 0, lines: 0 }]);
+  });
+});
+
+describe("the life of a quote", () => {
+  const USER = randomUUID();
+  const APPROVER = randomUUID();
+  let quoteId = "";
+  let first = "";
+  const totals = { totalMinor: 6792500, payableMinor: 6792500, warningCount: 0 };
+  const read = (versionNo?: number) =>
+    db.withTenant(T1, (tx) =>
+      getQuoteVersion(tx, { quoteId, ...(versionNo === undefined ? {} : { versionNo }) }),
+    );
+
+  it("gives every room and line a key that survives saving", async () => {
+    const made = await start(T1, project, "Q-2026-0100");
+    quoteId = made.quoteId;
+    first = made.versionId;
+    const save = (sections: StoredSection[]) =>
+      db.withTenant(T1, (tx) =>
+        saveQuoteVersion(tx, {
+          tenantId: T1,
+          userId: null,
+          versionId: first,
+          header: header(),
+          sections,
+          totals,
+        }),
+      );
+    await save([
+      { serial: 1, title: "Kitchen", discount: null, lines: [line(), line({ description: "Wall unit" })] },
+    ]);
+    const before = await read();
+    const room = before?.sections[0];
+    const [loft, wall] = room?.lines ?? [];
+    expect(room?.lineage).toMatch(/^[0-9a-f-]{36}$/);
+    expect(loft?.lineage).toMatch(/^[0-9a-f-]{36}$/);
+    expect(loft?.lineage).not.toBe(wall?.lineage);
+
+    // Saved again with the keys it was read with, a line renamed and one added: the old keys stay.
+    await save([
+      {
+        serial: 1,
+        title: "Kitchen and dining",
+        discount: null,
+        lineage: room?.lineage ?? null,
+        lines: [
+          line({ description: "Wall unit, tall", lineage: wall?.lineage ?? null }),
+          line({ description: "Loft", lineage: loft?.lineage ?? null }),
+          line({ description: "Base unit" }),
+        ],
+      },
+    ]);
+    const after = await read();
+    expect(after?.sections[0]?.lineage).toBe(room?.lineage);
+    expect(after?.sections[0]?.lines.map((l) => [l.description, l.lineage === wall?.lineage])).toEqual([
+      ["Wall unit, tall", true],
+      ["Loft", false],
+      ["Base unit", false],
+    ]);
+    expect(after?.sections[0]?.lines[1]?.lineage).toBe(loft?.lineage);
+  });
+
+  it("moves a version along only from the states the move starts from, and notes who did it", async () => {
+    const move = (tenant: string, o: Omit<Parameters<typeof moveQuoteVersion>[1], "versionId">) =>
+      db.withTenant(tenant, (tx) => moveQuoteVersion(tx, { versionId: first, ...o }));
+    // Not from draft straight to approved, and not from another workspace.
+    expect(await move(T1, { from: ["pending_approval"], to: "approved", userId: APPROVER })).toBe(false);
+    expect(await move(T2, { from: ["draft"], to: "pending_approval", userId: USER })).toBe(false);
+
+    expect(await move(T1, { from: ["draft"], to: "pending_approval", userId: USER })).toBe(true);
+    expect(await read()).toMatchObject({ status: "pending_approval", submittedBy: USER, decidedBy: null });
+    expect(await move(T1, { from: ["draft"], to: "pending_approval", userId: USER })).toBe(false);
+
+    expect(
+      await move(T1, { from: ["pending_approval"], to: "draft", userId: APPROVER, note: "Too generous" }),
+    ).toBe(true);
+    expect(await read()).toMatchObject({
+      status: "draft",
+      decidedBy: APPROVER,
+      decisionNote: "Too generous",
+    });
+
+    // Sent again: the earlier decision is cleared.
+    await move(T1, { from: ["draft"], to: "pending_approval", userId: USER });
+    expect(await read()).toMatchObject({ decidedBy: null, decisionNote: null });
+    expect(
+      await move(T1, { from: ["pending_approval"], to: "approved", userId: APPROVER, note: "Fine" }),
+    ).toBe(true);
+    const approved = await read();
+    expect(approved).toMatchObject({ status: "approved", decidedBy: APPROVER, decisionNote: "Fine" });
+    expect(approved?.decidedAt).toBeInstanceOf(Date);
+
+    await expect(move(T1, { from: ["approved"], to: "issued", userId: USER })).rejects.toThrow(/dates/);
+    expect(
+      await move(T1, {
+        from: ["draft", "approved"],
+        to: "issued",
+        userId: USER,
+        issueDate: "2026-10-10",
+        validUntil: "2026-10-25",
+      }),
+    ).toBe(true);
+    const issued = await read();
+    expect(issued).toMatchObject({
+      status: "issued",
+      issuedBy: USER,
+      issueDate: "2026-10-10",
+      validUntil: "2026-10-25",
+      closedAt: null,
+    });
+    expect(issued?.issuedAt).toBeInstanceOf(Date);
+  });
+
+  it("copies a version into the next one as a draft, with the same rooms, lines and keys", async () => {
+    const copy = (from: string) =>
+      db.withTenant(T1, (tx) =>
+        copyQuoteVersion(tx, {
+          userId: USER,
+          fromVersionId: from,
+          issueDate: "2026-10-20",
+          validUntil: "2026-11-04",
+        }),
+      );
+    const one_ = await read(1);
+    const next = await copy(first);
+    expect(next?.versionNo).toBe(2);
+    const two = await read();
+    expect(two).toMatchObject({
+      id: next?.versionId,
+      versionNo: 2,
+      status: "draft",
+      issueDate: "2026-10-20",
+      validUntil: "2026-11-04",
+      currency: "INR",
+      rounding: one_?.rounding,
+      tax: one_?.tax,
+      totalMinor: one_?.totalMinor,
+      submittedBy: null,
+      issuedBy: null,
+    });
+    const shape = (v: typeof two) =>
+      v?.sections.map((s) => [
+        s.title,
+        s.lineage,
+        s.lines.map((l) => [l.description, l.rateMinor, l.lineage]),
+      ]);
+    expect(shape(two)).toEqual(shape(one_));
+    expect(two?.sections[0]?.id).not.toBe(one_?.sections[0]?.id);
+    // The first version is untouched, and the quote now shows the second.
+    expect((await read(1))?.status).toBe("issued");
+    const [row] = await db.withTenant(T1, (tx) => findQuotes(tx, { id: quoteId }));
+    expect(row?.latest).toMatchObject({ versionNo: 2, status: "draft" });
+    expect(
+      (await db.withTenant(T1, (tx) => listQuoteVersions(tx, quoteId))).map((v) => [v.versionNo, v.status]),
+    ).toEqual([
+      [2, "draft"],
+      [1, "issued"],
+    ]);
+    // A second copy of the first version would be a second "version 2": refused. Nothing from another workspace.
+    await expect(copy(first)).rejects.toThrow();
+    expect(
+      await db.withTenant(T2, (tx) =>
+        copyQuoteVersion(tx, {
+          userId: null,
+          fromVersionId: first,
+          issueDate: "2026-10-20",
+          validUntil: "2026-11-04",
+        }),
+      ),
+    ).toBeNull();
+
+    // Issuing the second replaces the first.
+    await db.withTenant(T1, (tx) =>
+      moveQuoteVersion(tx, {
+        versionId: next?.versionId ?? "",
+        from: ["draft"],
+        to: "issued",
+        userId: USER,
+        issueDate: "2026-10-20",
+        validUntil: "2026-11-04",
+      }),
+    );
+    expect(
+      await db.withTenant(T1, (tx) =>
+        supersedeIssuedVersions(tx, { quoteId, exceptVersionId: next?.versionId ?? "" }),
+      ),
+    ).toBe(1);
+    expect((await db.withTenant(T1, (tx) => listQuoteVersions(tx, quoteId))).map((v) => v.status)).toEqual([
+      "issued",
+      "superseded",
+    ]);
+
+    // A draft that is not wanted after all is discarded; the quote shows the version before it again.
+    const third = await copy(next?.versionId ?? "");
+    expect(third?.versionNo).toBe(3);
+    expect(await db.withTenant(T2, (tx) => deleteQuoteVersion(tx, third?.versionId ?? ""))).toBe(false);
+    expect(await db.withTenant(T1, (tx) => deleteQuoteVersion(tx, third?.versionId ?? ""))).toBe(true);
+    expect((await read())?.versionNo).toBe(2);
+    const lines = await pool.query(
+      "SELECT count(*)::int AS n FROM app.quote_sections WHERE version_id = $1",
+      [third?.versionId],
+    );
+    expect(lines.rows).toEqual([{ n: 0 }]);
+  });
+
+  it("expires issued versions the day after their validity ends, in their own workspace only", async () => {
+    const other = await start(T2, otherProject, "Q-2026-0101");
+    await db.withTenant(T2, (tx) =>
+      moveQuoteVersion(tx, {
+        versionId: other.versionId,
+        from: ["draft"],
+        to: "issued",
+        userId: null,
+        issueDate: "2026-09-01",
+        validUntil: "2026-09-16",
+      }),
+    );
+    const expire = (tenant: string, today: string) =>
+      db.withTenant(tenant, (tx) => expireQuoteVersions(tx, today));
+    // Still valid on its last day.
+    expect(await expire(T1, "2026-11-04")).toEqual([]);
+    const gone = await expire(T1, "2026-11-05");
+    expect(gone).toEqual([
+      { versionId: expect.any(String), quoteId, versionNo: 2, validUntil: "2026-11-04" },
+    ]);
+    expect(await read()).toMatchObject({ status: "expired", closedBy: null });
+    expect((await read())?.closedAt).toBeInstanceOf(Date);
+    expect(await expire(T1, "2026-11-06")).toEqual([]); // once
+    // The other workspace's quote was not touched by this sweep.
+    const theirs = await db.withTenant(T2, (tx) => getQuoteVersion(tx, { quoteId: other.quoteId }));
+    expect(theirs?.status).toBe("issued");
+    await expect(expire(T1, "tomorrow")).rejects.toThrow(/date/);
   });
 });

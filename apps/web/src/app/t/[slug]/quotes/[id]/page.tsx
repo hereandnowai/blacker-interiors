@@ -1,9 +1,11 @@
-import { Badge, buttonClass, focusRing, PageHeader } from "@designos/ui";
+import { formatMoney, INTL_TAG, type Locale } from "@designos/i18n";
+import { Badge, buttonClass, Card, focusRing, PageHeader } from "@designos/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { QuoteDocument } from "@/components/quote-document";
 import { QuoteEditor } from "@/components/quote-editor";
+import { QuoteSteps } from "@/components/quote-steps";
 import { apiFetch, getMe } from "@/lib/api";
 import { deleteQuote } from "@/lib/quote-actions";
 import { STATUS_TONE, type Quote } from "@/lib/quotes";
@@ -14,8 +16,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * One quote (PRD M8). Whoever may see its project and read quotes sees it as a document, with every figure worked
- * out by the engine and the things to check listed first. While the version can still be changed, someone who may
- * change quotes gets the builder instead, and can look at the document with `?view=document`.
+ * out by the engine and the things to check listed first. While the version is a draft, someone who may change
+ * quotes gets the builder instead, and can look at the document with `?view=document`. The page shows the newest
+ * version unless `?version=` names another; what can be done next (approval, issuing, a new version) is offered
+ * as the API allows it.
  */
 export default async function QuotePage({
   params,
@@ -25,16 +29,56 @@ export default async function QuotePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { slug, id } = await params;
-  const asDocument = (await searchParams).view === "document";
-  const returnTo = `/t/${slug}/quotes/${id}`;
+  const query = await searchParams;
+  const asDocument = query.view === "document";
+  const wanted =
+    typeof query.version === "string" && /^[1-9]\d{0,3}$/.test(query.version) ? query.version : null;
+  const base = `/t/${slug}/quotes/${id}`;
+  const returnTo = wanted ? `${base}?version=${wanted}` : base;
   const t = await getTranslations("quotes");
+  const locale = (await getLocale()) as Locale;
   const me = await getMe(slug, returnTo);
-  const quote = await apiFetch<Quote>(`/quotes/${encodeURIComponent(id)}`, { tenant: slug, returnTo });
+  const quote = await apiFetch<Quote>(
+    `/quotes/${encodeURIComponent(id)}${wanted ? `?version=${wanted}` : ""}`,
+    { tenant: slug, returnTo },
+  );
   const project = await apiFetch<{ id: string; name: string; client: { name: string } }>(
     `/projects/${quote.projectId}`,
     { tenant: slug, returnTo },
   );
   const v = quote.version;
+  const newest = quote.versions[0]?.versionNo ?? v.versionNo;
+  const previous = quote.versions.find((x) => x.versionNo < v.versionNo);
+  const building = quote.editable && !asDocument;
+  const when = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium", timeZone: quote.timezone });
+  const on = (iso: string | null): string => (iso ? when.format(new Date(iso)) : "");
+  const by = (name: string | null): string => name ?? t("history.someone");
+  const h = quote.history;
+  const closing = (["accepted", "declined", "expired", "superseded"] as const).find((s) => s === v.status);
+  const history: { text: string; note: string | null }[] = [
+    h.submittedAt
+      ? { text: t("history.submitted", { name: by(h.submittedBy), date: on(h.submittedAt) }), note: null }
+      : null,
+    h.decidedAt
+      ? {
+          // A decision on a version that is a draft again was "send back"; any other was an approval.
+          text: t(v.status === "draft" ? "history.returned" : "history.approved", {
+            name: by(h.decidedBy),
+            date: on(h.decidedAt),
+          }),
+          note: h.decisionNote,
+        }
+      : null,
+    h.issuedAt
+      ? { text: t("history.issued", { name: by(h.issuedBy), date: on(h.issuedAt) }), note: null }
+      : null,
+    h.closedAt && closing
+      ? {
+          text: t(`history.${closing}`, { name: by(h.closedBy), date: on(h.closedAt) }),
+          note: h.closeNote,
+        }
+      : null,
+  ].filter((entry) => entry !== null);
 
   return (
     <>
@@ -44,10 +88,7 @@ export default async function QuotePage({
         actions={
           <>
             {quote.editable ? (
-              <Link
-                href={asDocument ? returnTo : `${returnTo}?view=document`}
-                className={buttonClass("secondary")}
-              >
+              <Link href={asDocument ? base : `${base}?view=document`} className={buttonClass("secondary")}>
                 {asDocument ? t("edit") : t("view")}
               </Link>
             ) : null}
@@ -64,7 +105,88 @@ export default async function QuotePage({
           <Badge tone="warn">{t("toCheck", { count: v.warnings.length })}</Badge>
         ) : null}
       </p>
-      {quote.editable && !asDocument ? (
+      <div className="mb-6 flex flex-col gap-6">
+        {v.versionNo !== newest ? (
+          <p className="rounded-lg border border-warn bg-surface p-4 text-ink">
+            {t("versions.older", { n: newest })}{" "}
+            <Link href={base} className={`rounded font-semibold underline underline-offset-4 ${focusRing}`}>
+              {t("versions.openNewest")}
+            </Link>
+          </p>
+        ) : null}
+        {v.status === "pending_approval" ? (
+          <p className="rounded-lg border border-warn bg-surface p-4 text-ink">
+            {quote.approval.needed &&
+            quote.approval.limitPercent !== null &&
+            me.permissions.includes("quotes.approve")
+              ? t("approval.aboveYours", {
+                  percent: quote.approval.discountPercent,
+                  limit: quote.approval.limitPercent,
+                })
+              : t("approval.waiting", { percent: quote.approval.discountPercent })}
+          </p>
+        ) : null}
+        {quote.versions.length > 1 ? (
+          <Card aria-labelledby="quote-versions">
+            <h2 id="quote-versions" className="mb-2 text-lg font-bold text-ink">
+              {t("versions.title")}
+            </h2>
+            <ul className="flex flex-col">
+              {quote.versions.map((x) => (
+                <li
+                  key={x.versionNo}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line py-2 first:border-t-0"
+                >
+                  {x.versionNo === v.versionNo ? (
+                    <span aria-current="true" className="font-semibold text-ink">
+                      {t("version", { n: x.versionNo })} ({t("versions.shown")})
+                    </span>
+                  ) : (
+                    <Link
+                      href={x.versionNo === newest ? base : `${base}?version=${String(x.versionNo)}`}
+                      className={`rounded font-semibold text-ink underline underline-offset-4 ${focusRing}`}
+                    >
+                      {t("version", { n: x.versionNo })}
+                    </Link>
+                  )}
+                  <Badge tone={STATUS_TONE[x.status]}>{t(`statuses.${x.status}`)}</Badge>
+                  <span className="ms-auto text-ink">{formatMoney(x.payableMinor, v.currency, locale)}</span>
+                </li>
+              ))}
+            </ul>
+            {previous ? (
+              <p className="mt-3">
+                <Link
+                  href={`${base}/compare?from=${String(previous.versionNo)}&to=${String(v.versionNo)}`}
+                  className={buttonClass("secondary")}
+                >
+                  {t("versions.compare", { n: previous.versionNo })}
+                </Link>
+              </p>
+            ) : null}
+          </Card>
+        ) : null}
+        {history.length > 0 ? (
+          <Card aria-labelledby="quote-history">
+            <h2 id="quote-history" className="mb-2 text-lg font-bold text-ink">
+              {t("history.title")}
+            </h2>
+            <ul className="flex flex-col gap-1 text-ink">
+              {history.map((entry, i) => (
+                <li key={i}>
+                  {entry.text}
+                  {entry.note ? (
+                    <span className="block text-sm text-ink-soft">
+                      {t("history.note", { note: entry.note })}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
+      </div>
+      {building ? (
         <QuoteEditor
           key={v.versionId}
           slug={slug}
@@ -72,7 +194,10 @@ export default async function QuotePage({
           catalogue={me.permissions.includes("catalog.read")}
         />
       ) : (
-        <QuoteDocument quote={quote} />
+        <div className="flex flex-col gap-6">
+          <QuoteDocument quote={quote} />
+          <QuoteSteps slug={slug} quoteId={quote.id} versionNo={v.versionNo} actions={quote.actions} />
+        </div>
       )}
       {me.permissions.includes("quotes.delete") ? (
         <details className="mt-7 max-w-3xl rounded-xl border border-line bg-surface p-5">

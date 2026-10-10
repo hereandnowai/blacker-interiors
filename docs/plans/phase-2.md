@@ -225,3 +225,46 @@ addendum to ADR-0004); Playwright's Chromium
     come later without changing what is stored.
 - Known and left for later: the builder does not yet offer "Save as a new version" or approval (S7), and there is
   no PDF yet (S8). The builder is one long page; a room cannot be collapsed yet.
+- Still owed from the S6 row of the table, to be built after S7 as "S6b": starting a quote from a template of
+  rooms and items, terms templates by section, and a workspace's own payment schedule templates (today there is
+  the one "60 / 30 / 10" button, P2-Q10). Discount approval thresholds are part of S7.
+- 2026-10-10, S7 plan (versions and approval). Defaults, each one easy to change later:
+  - The life of a version: draft, then issued; with a stop at "waiting for approval" and "approved" when the
+    discount is above what the person may give. An issued version ends as accepted, declined, expired or replaced.
+  - Discount limits (P2-Q4) are checked against all discounts of the quote together, as a percentage of the total
+    before discounts: 5% for anyone who writes quotes, 15% for anyone who may approve, no limit for the owner.
+    Above one's limit "Issue" is refused and "Send for approval" is offered. An approver can only approve up to
+    their own limit. Kept in the setting `quotes.discount_limits`.
+  - "Send back" returns a waiting or approved version to draft with a note; the approval is then lost, because the
+    figures may change.
+  - Only a draft can be changed. "New version" copies the newest version (issued, declined or expired) into a new
+    draft with today's date. The older issued version stays valid until the new one is issued, and is then marked
+    replaced. An accepted quote gets no new version: a change after acceptance is a change order (M9).
+  - A draft version after the first can be discarded; the quote then shows the version before it again.
+  - Issuing needs at least one line. A missing date becomes today and a missing validity 15 days (P2-Q7).
+  - Expiry: a worker job marks an issued version expired the day after its "valid until" date, on the workspace's
+    calendar, and writes an audit event.
+  - Comparing versions: rooms and lines carry a hidden key that survives saving and copying, so a renamed or
+    re-priced line shows as changed, not as removed and added. A line moved to another room shows as removed
+    there and added here.
+  - Who is told: approvers when a quote waits for them, and the person who asked when it is approved or sent back
+    (in-app, e-mail and push by the person's own choices, like the other notifications).
+  - Not in S7: the exchange rate "stored on the quote at issue" (PRD 3) matters only when a quote is in a currency
+    other than the workspace's, which quotes cannot be yet; "convert to contract" belongs to M9.
+- 2026-10-10: S6 is green: CI and the end-to-end run pass at `7995e68`.
+- 2026-10-10, S7 part 1 (done in code): versions, approval and comparison.
+  - Migration `0023_quote_lifecycle.sql`: who moved a version along and when, and a key on every room and line
+    that survives saving and copying.
+  - Rules in `packages/config/src/quotes.ts` (`QUOTE_TRANSITIONS`, discount limits); storage in
+    `packages/db/src/quotes.ts` (move, copy, discard, expire); API in `QuotesController`: `POST /quotes/:id/submit`,
+    `/approve`, `/return`, `/issue`, `/accept`, `/decline`, `POST /quotes/:id/versions`,
+    `DELETE /quotes/:id/versions/:no`, `GET /quotes/:id/compare?from=&to=`. A quote's response now lists its
+    versions, the steps the person may take now, the approval check and who did what.
+  - A step names the version it is for, so a page that is out of date cannot move a newer version; two people
+    cannot both take the same step.
+  - Worker job `quote-expiry` (every 15 minutes) with an audit event per expired quote.
+  - Screens: "Next steps" with a question before each step, the approval notice, the history, the list of
+    versions, and the comparison page. In the builder the steps wait until changes are saved.
+- Still to do in S7: telling approvers and authors (notifications), and a settings screen for the discount and
+  margin limits, the number prefix and the validity (they have defaults and are read from settings already).
+

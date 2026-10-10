@@ -3,6 +3,7 @@
 import type { Locale } from "@designos/i18n/locales";
 import { formatMoney, parseMoneyToMinor } from "@designos/i18n/money";
 import { buttonClass, Card, Field, inputClass } from "@designos/ui";
+import { dec } from "@designos/calc";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -14,6 +15,7 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode,
 } from "react";
+import { QuoteSteps } from "@/components/quote-steps";
 import { saveQuote, searchCatalogue } from "@/lib/quote-actions";
 import {
   draftFromVersion,
@@ -657,559 +659,584 @@ export function QuoteEditor({
     </h2>
   );
 
-  return (
-    <form
-      className="flex flex-col gap-6"
-      aria-busy={pending}
-      onSubmit={(e) => {
-        e.preventDefault();
-        save();
-      }}
-    >
-      <Card aria-labelledby="quote-check" className={warnings.length > 0 ? "border-warn" : undefined}>
-        {heading("quote-check", t("warnings.title"))}
-        {!preview.ok ? (
-          <p className="font-semibold text-bad">
-            {t("totals.cannot")} {problemText(preview.problem, preview.section, preview.line)}
-          </p>
-        ) : warnings.length === 0 ? (
-          <p className="text-muted">{t("warnings.none")}</p>
-        ) : (
-          <ul className="flex list-disc flex-col gap-1 ps-5 text-ink">
-            {warnings.map((w, i) => {
-              const place = warningPlace(t, w, draft.sections);
-              return (
-                <li key={i}>
-                  {place ? <span className="font-semibold">{place}: </span> : null}
-                  {warningText(t, w)}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <p className="mt-3 text-sm text-muted">{t("preview")}</p>
-      </Card>
+  // Above what the person may give alone, the quote will have to be approved: say so while they type.
+  const limit = quote.approval.limitPercent;
+  const aboveLimit = result !== null && limit !== null && dec(result.discountPercent).cmp(dec(limit)) > 0;
 
-      <Card aria-labelledby="quote-about">
-        {heading("quote-about", t("header.heading"))}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Box
-            id="quote-title"
-            label={t("header.title")}
-            value={draft.title}
-            onChange={(title) => {
-              patch({ title });
-            }}
-            maxLength={200}
-            wide="col-span-2"
-          />
-          <Box
-            id="quote-reference"
-            label={t("header.reference")}
-            value={draft.reference}
-            onChange={(reference) => {
-              patch({ reference });
-            }}
-            maxLength={60}
-          />
-          <Box
-            id="quote-plan-reference"
-            label={t("header.planReference")}
-            value={draft.planReference}
-            onChange={(planReference) => {
-              patch({ planReference });
-            }}
-            maxLength={60}
-          />
-          <Box
-            id="quote-issue-date"
-            label={t("header.issueDate")}
-            value={draft.issueDate}
-            onChange={(issueDate) => {
-              patch({ issueDate });
-            }}
-            type="date"
-          />
-          <Box
-            id="quote-valid-until"
-            label={t("header.validUntil")}
-            value={draft.validUntil}
-            onChange={(validUntil) => {
-              patch({ validUntil });
-            }}
-            type="date"
-          />
-          <Choice<Draft["rounding"]>
-            id="quote-rounding"
-            label={t("header.rounding")}
-            value={draft.rounding}
-            onChange={(rounding) => {
-              patch({ rounding });
-            }}
-            options={[
-              ["none", t("header.roundingNone")],
-              ["unit", t("header.roundingUnit")],
-            ]}
-          />
-          <DiscountFields
-            id="quote-discount"
-            label={t("discount.onQuote")}
-            value={draft.discount}
-            onChange={(discount) => {
-              patch({ discount });
-            }}
-          />
-          {typeof v.taxContext.supplierState === "string" ? (
+  return (
+    <div className="flex flex-col gap-6">
+      <form
+        className="flex flex-col gap-6"
+        aria-busy={pending}
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        <Card aria-labelledby="quote-check" className={warnings.length > 0 ? "border-warn" : undefined}>
+          {heading("quote-check", t("warnings.title"))}
+          {!preview.ok ? (
+            <p className="font-semibold text-bad">
+              {t("totals.cannot")} {problemText(preview.problem, preview.section, preview.line)}
+            </p>
+          ) : warnings.length === 0 ? (
+            <p className="text-muted">{t("warnings.none")}</p>
+          ) : (
+            <ul className="flex list-disc flex-col gap-1 ps-5 text-ink">
+              {warnings.map((w, i) => {
+                const place = warningPlace(t, w, draft.sections);
+                return (
+                  <li key={i}>
+                    {place ? <span className="font-semibold">{place}: </span> : null}
+                    {warningText(t, w)}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="mt-3 text-sm text-muted">{t("preview")}</p>
+        </Card>
+
+        <Card aria-labelledby="quote-about">
+          {heading("quote-about", t("header.heading"))}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Box
-              id="quote-place"
-              label={t("header.placeOfSupply")}
-              value={draft.placeOfSupply}
-              onChange={(placeOfSupply) => {
-                patch({ placeOfSupply });
+              id="quote-title"
+              label={t("header.title")}
+              value={draft.title}
+              onChange={(title) => {
+                patch({ title });
               }}
-              maxLength={40}
-              aria-describedby="quote-place-hint"
+              maxLength={200}
               wide="col-span-2"
             />
-          ) : null}
-        </div>
-        {typeof v.taxContext.supplierState === "string" ? (
-          <p id="quote-place-hint" className="mt-2 text-sm text-muted">
-            {t("header.placeOfSupplyHint")}
-          </p>
-        ) : null}
-        <div className="mt-3">
-          <Field label={t("header.notes")} htmlFor="quote-notes">
-            <textarea
-              id="quote-notes"
-              value={draft.notes}
-              onChange={(e) => {
-                patch({ notes: e.target.value });
+            <Box
+              id="quote-reference"
+              label={t("header.reference")}
+              value={draft.reference}
+              onChange={(reference) => {
+                patch({ reference });
               }}
-              rows={3}
-              maxLength={5000}
-              className={`${inputClass} py-2`}
+              maxLength={60}
             />
-          </Field>
-        </div>
-      </Card>
-
-      {draft.sections.map((section, s) => {
-        const name = section.title.trim() || t("sections.newTitle");
-        const worked = result?.sections[s];
-        const headingId = `qs-${section.key}`;
-        return (
-          <Card key={section.key} aria-labelledby={headingId}>
-            <h2 id={headingId} className="sr-only">
-              {name}
-            </h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Box
+              id="quote-plan-reference"
+              label={t("header.planReference")}
+              value={draft.planReference}
+              onChange={(planReference) => {
+                patch({ planReference });
+              }}
+              maxLength={60}
+            />
+            <Box
+              id="quote-issue-date"
+              label={t("header.issueDate")}
+              value={draft.issueDate}
+              onChange={(issueDate) => {
+                patch({ issueDate });
+              }}
+              type="date"
+            />
+            <Box
+              id="quote-valid-until"
+              label={t("header.validUntil")}
+              value={draft.validUntil}
+              onChange={(validUntil) => {
+                patch({ validUntil });
+              }}
+              type="date"
+            />
+            <Choice<Draft["rounding"]>
+              id="quote-rounding"
+              label={t("header.rounding")}
+              value={draft.rounding}
+              onChange={(rounding) => {
+                patch({ rounding });
+              }}
+              options={[
+                ["none", t("header.roundingNone")],
+                ["unit", t("header.roundingUnit")],
+              ]}
+            />
+            <DiscountFields
+              id="quote-discount"
+              label={t("discount.onQuote")}
+              value={draft.discount}
+              onChange={(discount) => {
+                patch({ discount });
+              }}
+            />
+            {typeof v.taxContext.supplierState === "string" ? (
               <Box
-                id={`${headingId}-title`}
-                label={t("sections.title")}
-                value={section.title}
-                onChange={(title) => {
-                  patchSection(s, (x) => ({ ...x, title }));
+                id="quote-place"
+                label={t("header.placeOfSupply")}
+                value={draft.placeOfSupply}
+                onChange={(placeOfSupply) => {
+                  patch({ placeOfSupply });
                 }}
-                maxLength={200}
+                maxLength={40}
+                aria-describedby="quote-place-hint"
                 wide="col-span-2"
               />
-              <Box
-                id={`${headingId}-serial`}
-                label={t("sections.serial")}
-                value={section.serial}
-                onChange={(serial) => {
-                  patchSection(s, (x) => ({ ...x, serial }));
+            ) : null}
+          </div>
+          {typeof v.taxContext.supplierState === "string" ? (
+            <p id="quote-place-hint" className="mt-2 text-sm text-muted">
+              {t("header.placeOfSupplyHint")}
+            </p>
+          ) : null}
+          <div className="mt-3">
+            <Field label={t("header.notes")} htmlFor="quote-notes">
+              <textarea
+                id="quote-notes"
+                value={draft.notes}
+                onChange={(e) => {
+                  patch({ notes: e.target.value });
                 }}
-                inputMode="numeric"
-                dir="ltr"
-                maxLength={5}
+                rows={3}
+                maxLength={5000}
+                className={`${inputClass} py-2`}
               />
-              <DiscountFields
-                id={`${headingId}-discount`}
-                label={t("discount.onSection")}
-                value={section.discount}
-                onChange={(discount) => {
-                  patchSection(s, (x) => ({ ...x, discount }));
-                }}
-              />
-            </div>
-            {section.lines.length === 0 ? (
-              <p className="mt-4 text-muted">{t("sections.empty")}</p>
-            ) : (
-              <ol className="mt-4 flex flex-col gap-3">
-                {section.lines.map((line, l) => {
-                  const lineResult = worked?.lines[l];
-                  return (
-                    <LineFields
-                      key={line.key}
-                      line={line}
-                      place={l + 1}
-                      first={l === 0}
-                      last={l === section.lines.length - 1}
-                      worked={
-                        lineResult
-                          ? { measured: lineResult.measuredQuantity, amount: money(lineResult.amount) }
-                          : null
-                      }
-                      warnings={warnings
-                        .filter((w) => w.at?.section === s && w.at.line === l)
-                        .map((w) => warningText(t, w))}
-                      onChange={(next) => {
-                        patchSection(s, (x) => ({
-                          ...x,
-                          lines: x.lines.map((y, i) => (i === l ? next : y)),
-                        }));
-                      }}
-                      onMove={(by) => {
-                        patchSection(s, (x) => ({ ...x, lines: moved(x.lines, l, by) }));
-                      }}
-                      onRemove={() => {
-                        patchSection(s, (x) => ({ ...x, lines: x.lines.filter((_, i) => i !== l) }));
-                      }}
-                    />
-                  );
-                })}
-              </ol>
-            )}
-            {picker === section.key ? (
-              <div className="mt-4">
-                <CataloguePicker
-                  slug={slug}
-                  on={draft.issueDate}
-                  currency={v.currency}
-                  headingId={`${headingId}-pick`}
-                  onPick={(item) => {
-                    addLine(s, lineFromItem(newKey(), item));
+            </Field>
+          </div>
+        </Card>
+
+        {draft.sections.map((section, s) => {
+          const name = section.title.trim() || t("sections.newTitle");
+          const worked = result?.sections[s];
+          const headingId = `qs-${section.key}`;
+          return (
+            <Card key={section.key} aria-labelledby={headingId}>
+              <h2 id={headingId} className="sr-only">
+                {name}
+              </h2>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <Box
+                  id={`${headingId}-title`}
+                  label={t("sections.title")}
+                  value={section.title}
+                  onChange={(title) => {
+                    patchSection(s, (x) => ({ ...x, title }));
                   }}
-                  onClose={() => {
-                    setPicker(null);
+                  maxLength={200}
+                  wide="col-span-2"
+                />
+                <Box
+                  id={`${headingId}-serial`}
+                  label={t("sections.serial")}
+                  value={section.serial}
+                  onChange={(serial) => {
+                    patchSection(s, (x) => ({ ...x, serial }));
+                  }}
+                  inputMode="numeric"
+                  dir="ltr"
+                  maxLength={5}
+                />
+                <DiscountFields
+                  id={`${headingId}-discount`}
+                  label={t("discount.onSection")}
+                  value={section.discount}
+                  onChange={(discount) => {
+                    patchSection(s, (x) => ({ ...x, discount }));
                   }}
                 />
               </div>
-            ) : null}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className={buttonClass("secondary")}
-                  onClick={() => {
-                    addLine(s, emptyLine(newKey()));
-                  }}
-                >
-                  {t("lines.add")}
-                </button>
-                {catalogue && picker !== section.key ? (
+              {section.lines.length === 0 ? (
+                <p className="mt-4 text-muted">{t("sections.empty")}</p>
+              ) : (
+                <ol className="mt-4 flex flex-col gap-3">
+                  {section.lines.map((line, l) => {
+                    const lineResult = worked?.lines[l];
+                    return (
+                      <LineFields
+                        key={line.key}
+                        line={line}
+                        place={l + 1}
+                        first={l === 0}
+                        last={l === section.lines.length - 1}
+                        worked={
+                          lineResult
+                            ? { measured: lineResult.measuredQuantity, amount: money(lineResult.amount) }
+                            : null
+                        }
+                        warnings={warnings
+                          .filter((w) => w.at?.section === s && w.at.line === l)
+                          .map((w) => warningText(t, w))}
+                        onChange={(next) => {
+                          patchSection(s, (x) => ({
+                            ...x,
+                            lines: x.lines.map((y, i) => (i === l ? next : y)),
+                          }));
+                        }}
+                        onMove={(by) => {
+                          patchSection(s, (x) => ({ ...x, lines: moved(x.lines, l, by) }));
+                        }}
+                        onRemove={() => {
+                          patchSection(s, (x) => ({ ...x, lines: x.lines.filter((_, i) => i !== l) }));
+                        }}
+                      />
+                    );
+                  })}
+                </ol>
+              )}
+              {picker === section.key ? (
+                <div className="mt-4">
+                  <CataloguePicker
+                    slug={slug}
+                    on={draft.issueDate}
+                    currency={v.currency}
+                    headingId={`${headingId}-pick`}
+                    onPick={(item) => {
+                      addLine(s, lineFromItem(newKey(), item));
+                    }}
+                    onClose={() => {
+                      setPicker(null);
+                    }}
+                  />
+                </div>
+              ) : null}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     className={buttonClass("secondary")}
                     onClick={() => {
-                      setPicker(section.key);
+                      addLine(s, emptyLine(newKey()));
                     }}
                   >
-                    {t("lines.addFromCatalogue")}
+                    {t("lines.add")}
                   </button>
-                ) : null}
-              </div>
-              <p className="flex gap-3">
-                <span className="text-ink-soft">{t("sections.subtotal")}</span>
-                <span className="font-semibold text-ink">{worked ? money(worked.subtotal) : "–"}</span>
-              </p>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-1 border-t border-line pt-3">
-              <button
-                type="button"
-                className={small}
-                disabled={s === 0}
-                aria-label={t("sections.moveUpLabel", { name })}
-                onClick={() => {
-                  change((d) => ({ ...d, sections: moved(d.sections, s, -1) }));
-                }}
-              >
-                {t("lines.moveUp")}
-              </button>
-              <button
-                type="button"
-                className={small}
-                disabled={s === draft.sections.length - 1}
-                aria-label={t("sections.moveDownLabel", { name })}
-                onClick={() => {
-                  change((d) => ({ ...d, sections: moved(d.sections, s, 1) }));
-                }}
-              >
-                {t("lines.moveDown")}
-              </button>
-              <button
-                type="button"
-                className={`${small} text-bad`}
-                aria-label={t("sections.removeLabel", { name })}
-                onClick={() => {
-                  change((d) => ({ ...d, sections: d.sections.filter((_, i) => i !== s) }));
-                }}
-              >
-                {t("sections.remove")}
-              </button>
-            </div>
-          </Card>
-        );
-      })}
-      <div>
-        <button
-          type="button"
-          className={buttonClass("secondary")}
-          onClick={() => {
-            change((d) => ({
-              ...d,
-              sections: [
-                ...d.sections,
-                { key: newKey(), title: "", serial: "", discount: { kind: "", value: "" }, lines: [] },
-              ],
-            }));
-          }}
-        >
-          {t("sections.add")}
-        </button>
-      </div>
-
-      <Card aria-labelledby="quote-totals" className="max-w-xl">
-        {heading("quote-totals", t("totals.title"))}
-        {result ? (
-          <dl className="flex flex-col gap-1.5">
-            {(
-              [
-                hasDiscount ? [t("totals.gross"), money(result.gross)] : null,
-                hasDiscount
-                  ? [
-                      t("totals.discount", { percent: result.discountPercent }),
-                      money({ minor: -result.discount.minor }),
-                    ]
-                  : null,
-                [taxOnTop ? t("totals.totalBeforeTax") : t("totals.total"), money(result.total)],
-                ...(taxOnTop
-                  ? (result.tax?.groups ?? []).flatMap((g) =>
-                      g.components.map((c) => [
-                        `${t.has(`taxNames.${c.name}`) ? t(`taxNames.${c.name}`) : c.name} ${c.rate}%`,
-                        money(c.amount),
-                      ]),
-                    )
-                  : []),
-                taxOnTop ? [t("totals.payable"), money(result.payable)] : null,
-                result.payableRoundingDifference.minor !== 0n
-                  ? [t("totals.rounding"), money(result.payableRoundingDifference)]
-                  : null,
-              ] as ([string, string] | null)[]
-            )
-              .filter((row): row is [string, string] => row !== null)
-              .map(([label, value], i) => (
-                <div key={i} className="flex justify-between gap-6">
-                  <dt className="text-ink-soft">{label}</dt>
-                  <dd className="text-ink">{value}</dd>
+                  {catalogue && picker !== section.key ? (
+                    <button
+                      type="button"
+                      className={buttonClass("secondary")}
+                      onClick={() => {
+                        setPicker(section.key);
+                      }}
+                    >
+                      {t("lines.addFromCatalogue")}
+                    </button>
+                  ) : null}
                 </div>
-              ))}
-            <div className="mt-1 flex justify-between gap-6 border-t border-line pt-2">
-              <dt className="font-bold text-ink">{t("totals.payableRounded")}</dt>
-              <dd className="font-bold text-ink">{money(result.payableRounded)}</dd>
-            </div>
-          </dl>
-        ) : (
-          <p className="text-muted">{t("totals.cannot")}</p>
-        )}
-        {result?.tax?.pricesIncludeTax ? (
-          <p className="mt-2 text-sm text-muted">{t("totals.inclusive")}</p>
-        ) : null}
-        {result?.tax?.beta ? (
-          <p className="mt-2 text-sm font-semibold text-warn">{t("totals.beta")}</p>
-        ) : null}
-      </Card>
-
-      <Card aria-labelledby="quote-schedule">
-        {heading("quote-schedule", t("schedule.title"))}
-        {draft.schedule.length === 0 ? <p className="text-muted">{t("schedule.none")}</p> : null}
-        <ol className="flex flex-col gap-3">
-          {draft.schedule.map((m, i) => (
-            <li key={m.key} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-6">
-              <Box
-                id={`qm-${m.key}-label`}
-                label={t("schedule.label")}
-                value={m.label}
-                onChange={(label) => {
-                  patch({ schedule: draft.schedule.map((x, j) => (j === i ? { ...x, label } : x)) });
-                }}
-                maxLength={200}
-                wide="col-span-2 sm:col-span-3"
-              />
-              <Box
-                id={`qm-${m.key}-percent`}
-                label={t("schedule.percent")}
-                value={m.percent}
-                onChange={(percent) => {
-                  patch({ schedule: draft.schedule.map((x, j) => (j === i ? { ...x, percent } : x)) });
-                }}
-                {...NUMBER}
-              />
-              <p className="flex min-h-11 items-center text-ink">{milestone(i) ?? "–"}</p>
-              <button
-                type="button"
-                className={`${small} text-bad`}
-                aria-label={t("schedule.removeLabel", { name: m.label.trim() || t("schedule.newLabel") })}
-                onClick={() => {
-                  patch({ schedule: draft.schedule.filter((_, j) => j !== i) });
-                }}
-              >
-                {t("schedule.remove")}
-              </button>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button
-            type="button"
-            className={buttonClass("secondary")}
-            onClick={() => {
-              patch({ schedule: [...draft.schedule, { key: newKey(), label: "", percent: "" }] });
-            }}
-          >
-            {t("schedule.add")}
-          </button>
-          <button
-            type="button"
-            className={buttonClass("ghost")}
-            onClick={() => {
-              patch({
-                schedule: [
-                  { key: newKey(), label: t("schedule.advance"), percent: "60" },
-                  { key: newKey(), label: t("schedule.dispatch"), percent: "30" },
-                  { key: newKey(), label: t("schedule.completion"), percent: "10" },
-                ],
-              });
-            }}
-          >
-            {t("schedule.template")}
-          </button>
-        </div>
-      </Card>
-
-      <Card aria-labelledby="quote-materials">
-        {heading("quote-materials", t("materials.title"))}
-        {draft.materials.length === 0 ? <p className="text-muted">{t("materials.none")}</p> : null}
-        <ol className="flex flex-col gap-3">
-          {draft.materials.map((m, i) => (
-            <li key={m.key} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-6">
-              <Box
-                id={`qx-${m.key}-label`}
-                label={t("materials.label")}
-                value={m.label}
-                onChange={(label) => {
-                  patch({ materials: draft.materials.map((x, j) => (j === i ? { ...x, label } : x)) });
-                }}
-                maxLength={200}
-                wide="col-span-2"
-              />
-              <Box
-                id={`qx-${m.key}-value`}
-                label={t("materials.value")}
-                value={m.value}
-                onChange={(value) => {
-                  patch({ materials: draft.materials.map((x, j) => (j === i ? { ...x, value } : x)) });
-                }}
-                maxLength={300}
-                wide="col-span-2 sm:col-span-3"
-              />
-              <button
-                type="button"
-                className={`${small} text-bad`}
-                aria-label={t("materials.removeLabel", { name: m.label.trim() || t("materials.label") })}
-                onClick={() => {
-                  patch({ materials: draft.materials.filter((_, j) => j !== i) });
-                }}
-              >
-                {t("materials.remove")}
-              </button>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-4">
-          <button
-            type="button"
-            className={buttonClass("secondary")}
-            onClick={() => {
-              patch({ materials: [...draft.materials, { key: newKey(), label: "", value: "" }] });
-            }}
-          >
-            {t("materials.add")}
-          </button>
-        </div>
-      </Card>
-
-      <Card aria-labelledby="quote-terms">
-        {heading("quote-terms", t("terms.title"))}
-        {draft.terms.length === 0 ? <p className="text-muted">{t("terms.none")}</p> : null}
-        <ol className="flex flex-col gap-4">
-          {draft.terms.map((g, i) => (
-            <li key={g.key} className="flex flex-col gap-3">
-              <Box
-                id={`qt-${g.key}-heading`}
-                label={t("terms.heading")}
-                value={g.heading}
-                onChange={(text) => {
-                  patch({ terms: draft.terms.map((x, j) => (j === i ? { ...x, heading: text } : x)) });
-                }}
-                maxLength={120}
-              />
-              <Field label={t("terms.items")} htmlFor={`qt-${g.key}-items`}>
-                <textarea
-                  id={`qt-${g.key}-items`}
-                  value={g.items}
-                  onChange={(e) => {
-                    const items = e.target.value;
-                    patch({ terms: draft.terms.map((x, j) => (j === i ? { ...x, items } : x)) });
+                <p className="flex gap-3">
+                  <span className="text-ink-soft">{t("sections.subtotal")}</span>
+                  <span className="font-semibold text-ink">{worked ? money(worked.subtotal) : "–"}</span>
+                </p>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-1 border-t border-line pt-3">
+                <button
+                  type="button"
+                  className={small}
+                  disabled={s === 0}
+                  aria-label={t("sections.moveUpLabel", { name })}
+                  onClick={() => {
+                    change((d) => ({ ...d, sections: moved(d.sections, s, -1) }));
                   }}
-                  rows={5}
-                  className={`${inputClass} py-2`}
-                />
-              </Field>
-              <div>
+                >
+                  {t("lines.moveUp")}
+                </button>
+                <button
+                  type="button"
+                  className={small}
+                  disabled={s === draft.sections.length - 1}
+                  aria-label={t("sections.moveDownLabel", { name })}
+                  onClick={() => {
+                    change((d) => ({ ...d, sections: moved(d.sections, s, 1) }));
+                  }}
+                >
+                  {t("lines.moveDown")}
+                </button>
                 <button
                   type="button"
                   className={`${small} text-bad`}
-                  aria-label={t("terms.removeLabel", { name: g.heading.trim() || t("terms.newHeading") })}
+                  aria-label={t("sections.removeLabel", { name })}
                   onClick={() => {
-                    patch({ terms: draft.terms.filter((_, j) => j !== i) });
+                    change((d) => ({ ...d, sections: d.sections.filter((_, i) => i !== s) }));
                   }}
                 >
-                  {t("terms.remove")}
+                  {t("sections.remove")}
                 </button>
               </div>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-4">
+            </Card>
+          );
+        })}
+        <div>
           <button
             type="button"
             className={buttonClass("secondary")}
             onClick={() => {
-              patch({ terms: [...draft.terms, { key: newKey(), heading: "", items: "" }] });
+              change((d) => ({
+                ...d,
+                sections: [
+                  ...d.sections,
+                  {
+                    key: newKey(),
+                    lineage: "",
+                    title: "",
+                    serial: "",
+                    discount: { kind: "", value: "" },
+                    lines: [],
+                  },
+                ],
+              }));
             }}
           >
-            {t("terms.add")}
+            {t("sections.add")}
           </button>
         </div>
-      </Card>
 
-      <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" className={buttonClass("primary")} disabled={pending}>
-          {pending ? t("saving") : t("save")}
-        </button>
-        {note?.kind === "error" ? (
-          <p role="alert" className="rounded-lg bg-bad-tint p-3 text-sm font-semibold text-bad">
-            {problemText(note.problem, note.section, note.line)}
-          </p>
-        ) : (
-          <p role="status" className="text-sm text-muted">
-            {note?.kind === "saved" && !dirty ? t("saved") : dirty ? t("unsaved") : ""}
-          </p>
-        )}
-      </div>
-    </form>
+        <Card aria-labelledby="quote-totals" className="max-w-xl">
+          {heading("quote-totals", t("totals.title"))}
+          {result ? (
+            <dl className="flex flex-col gap-1.5">
+              {(
+                [
+                  hasDiscount ? [t("totals.gross"), money(result.gross)] : null,
+                  hasDiscount
+                    ? [
+                        t("totals.discount", { percent: result.discountPercent }),
+                        money({ minor: -result.discount.minor }),
+                      ]
+                    : null,
+                  [taxOnTop ? t("totals.totalBeforeTax") : t("totals.total"), money(result.total)],
+                  ...(taxOnTop
+                    ? (result.tax?.groups ?? []).flatMap((g) =>
+                        g.components.map((c) => [
+                          `${t.has(`taxNames.${c.name}`) ? t(`taxNames.${c.name}`) : c.name} ${c.rate}%`,
+                          money(c.amount),
+                        ]),
+                      )
+                    : []),
+                  taxOnTop ? [t("totals.payable"), money(result.payable)] : null,
+                  result.payableRoundingDifference.minor !== 0n
+                    ? [t("totals.rounding"), money(result.payableRoundingDifference)]
+                    : null,
+                ] as ([string, string] | null)[]
+              )
+                .filter((row): row is [string, string] => row !== null)
+                .map(([label, value], i) => (
+                  <div key={i} className="flex justify-between gap-6">
+                    <dt className="text-ink-soft">{label}</dt>
+                    <dd className="text-ink">{value}</dd>
+                  </div>
+                ))}
+              <div className="mt-1 flex justify-between gap-6 border-t border-line pt-2">
+                <dt className="font-bold text-ink">{t("totals.payableRounded")}</dt>
+                <dd className="font-bold text-ink">{money(result.payableRounded)}</dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="text-muted">{t("totals.cannot")}</p>
+          )}
+          {result?.tax?.pricesIncludeTax ? (
+            <p className="mt-2 text-sm text-muted">{t("totals.inclusive")}</p>
+          ) : null}
+          {result?.tax?.beta ? (
+            <p className="mt-2 text-sm font-semibold text-warn">{t("totals.beta")}</p>
+          ) : null}
+          {aboveLimit ? (
+            <p className="mt-2 text-sm font-semibold text-warn">
+              {t("approval.needed", { percent: result.discountPercent, limit })}
+            </p>
+          ) : null}
+        </Card>
+
+        <Card aria-labelledby="quote-schedule">
+          {heading("quote-schedule", t("schedule.title"))}
+          {draft.schedule.length === 0 ? <p className="text-muted">{t("schedule.none")}</p> : null}
+          <ol className="flex flex-col gap-3">
+            {draft.schedule.map((m, i) => (
+              <li key={m.key} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-6">
+                <Box
+                  id={`qm-${m.key}-label`}
+                  label={t("schedule.label")}
+                  value={m.label}
+                  onChange={(label) => {
+                    patch({ schedule: draft.schedule.map((x, j) => (j === i ? { ...x, label } : x)) });
+                  }}
+                  maxLength={200}
+                  wide="col-span-2 sm:col-span-3"
+                />
+                <Box
+                  id={`qm-${m.key}-percent`}
+                  label={t("schedule.percent")}
+                  value={m.percent}
+                  onChange={(percent) => {
+                    patch({ schedule: draft.schedule.map((x, j) => (j === i ? { ...x, percent } : x)) });
+                  }}
+                  {...NUMBER}
+                />
+                <p className="flex min-h-11 items-center text-ink">{milestone(i) ?? "–"}</p>
+                <button
+                  type="button"
+                  className={`${small} text-bad`}
+                  aria-label={t("schedule.removeLabel", { name: m.label.trim() || t("schedule.newLabel") })}
+                  onClick={() => {
+                    patch({ schedule: draft.schedule.filter((_, j) => j !== i) });
+                  }}
+                >
+                  {t("schedule.remove")}
+                </button>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={buttonClass("secondary")}
+              onClick={() => {
+                patch({ schedule: [...draft.schedule, { key: newKey(), label: "", percent: "" }] });
+              }}
+            >
+              {t("schedule.add")}
+            </button>
+            <button
+              type="button"
+              className={buttonClass("ghost")}
+              onClick={() => {
+                patch({
+                  schedule: [
+                    { key: newKey(), label: t("schedule.advance"), percent: "60" },
+                    { key: newKey(), label: t("schedule.dispatch"), percent: "30" },
+                    { key: newKey(), label: t("schedule.completion"), percent: "10" },
+                  ],
+                });
+              }}
+            >
+              {t("schedule.template")}
+            </button>
+          </div>
+        </Card>
+
+        <Card aria-labelledby="quote-materials">
+          {heading("quote-materials", t("materials.title"))}
+          {draft.materials.length === 0 ? <p className="text-muted">{t("materials.none")}</p> : null}
+          <ol className="flex flex-col gap-3">
+            {draft.materials.map((m, i) => (
+              <li key={m.key} className="grid grid-cols-2 items-end gap-3 sm:grid-cols-6">
+                <Box
+                  id={`qx-${m.key}-label`}
+                  label={t("materials.label")}
+                  value={m.label}
+                  onChange={(label) => {
+                    patch({ materials: draft.materials.map((x, j) => (j === i ? { ...x, label } : x)) });
+                  }}
+                  maxLength={200}
+                  wide="col-span-2"
+                />
+                <Box
+                  id={`qx-${m.key}-value`}
+                  label={t("materials.value")}
+                  value={m.value}
+                  onChange={(value) => {
+                    patch({ materials: draft.materials.map((x, j) => (j === i ? { ...x, value } : x)) });
+                  }}
+                  maxLength={300}
+                  wide="col-span-2 sm:col-span-3"
+                />
+                <button
+                  type="button"
+                  className={`${small} text-bad`}
+                  aria-label={t("materials.removeLabel", { name: m.label.trim() || t("materials.label") })}
+                  onClick={() => {
+                    patch({ materials: draft.materials.filter((_, j) => j !== i) });
+                  }}
+                >
+                  {t("materials.remove")}
+                </button>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-4">
+            <button
+              type="button"
+              className={buttonClass("secondary")}
+              onClick={() => {
+                patch({ materials: [...draft.materials, { key: newKey(), label: "", value: "" }] });
+              }}
+            >
+              {t("materials.add")}
+            </button>
+          </div>
+        </Card>
+
+        <Card aria-labelledby="quote-terms">
+          {heading("quote-terms", t("terms.title"))}
+          {draft.terms.length === 0 ? <p className="text-muted">{t("terms.none")}</p> : null}
+          <ol className="flex flex-col gap-4">
+            {draft.terms.map((g, i) => (
+              <li key={g.key} className="flex flex-col gap-3">
+                <Box
+                  id={`qt-${g.key}-heading`}
+                  label={t("terms.heading")}
+                  value={g.heading}
+                  onChange={(text) => {
+                    patch({ terms: draft.terms.map((x, j) => (j === i ? { ...x, heading: text } : x)) });
+                  }}
+                  maxLength={120}
+                />
+                <Field label={t("terms.items")} htmlFor={`qt-${g.key}-items`}>
+                  <textarea
+                    id={`qt-${g.key}-items`}
+                    value={g.items}
+                    onChange={(e) => {
+                      const items = e.target.value;
+                      patch({ terms: draft.terms.map((x, j) => (j === i ? { ...x, items } : x)) });
+                    }}
+                    rows={5}
+                    className={`${inputClass} py-2`}
+                  />
+                </Field>
+                <div>
+                  <button
+                    type="button"
+                    className={`${small} text-bad`}
+                    aria-label={t("terms.removeLabel", { name: g.heading.trim() || t("terms.newHeading") })}
+                    onClick={() => {
+                      patch({ terms: draft.terms.filter((_, j) => j !== i) });
+                    }}
+                  >
+                    {t("terms.remove")}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-4">
+            <button
+              type="button"
+              className={buttonClass("secondary")}
+              onClick={() => {
+                patch({ terms: [...draft.terms, { key: newKey(), heading: "", items: "" }] });
+              }}
+            >
+              {t("terms.add")}
+            </button>
+          </div>
+        </Card>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <button type="submit" className={buttonClass("primary")} disabled={pending}>
+            {pending ? t("saving") : t("save")}
+          </button>
+          {note?.kind === "error" ? (
+            <p role="alert" className="rounded-lg bg-bad-tint p-3 text-sm font-semibold text-bad">
+              {problemText(note.problem, note.section, note.line)}
+            </p>
+          ) : (
+            <p role="status" className="text-sm text-muted">
+              {note?.kind === "saved" && !dirty ? t("saved") : dirty ? t("unsaved") : ""}
+            </p>
+          )}
+        </div>
+      </form>
+      <QuoteSteps
+        slug={slug}
+        quoteId={quote.id}
+        versionNo={v.versionNo}
+        actions={quote.actions}
+        blocked={dirty || pending}
+      />
+    </div>
   );
 }

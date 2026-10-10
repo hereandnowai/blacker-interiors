@@ -4,6 +4,7 @@ import {
   claimNotificationPushes,
   consumePoolQuota,
   consumeQuota,
+  expireQuoteVersions,
   finishNotificationEmail,
   finishNotificationPush,
   notifyQuotaWarning,
@@ -346,5 +347,51 @@ export async function notificationPushes(
   }
   if (broken.length > 0)
     throw new Error(`notification-pushes failed for ${String(broken.length)} workspace(s)`);
+  return result;
+}
+
+export interface QuoteExpiryResult {
+  tenants: number;
+  expired: number;
+}
+
+/**
+ * Marks issued quotes as expired the day after their validity ends (Phase 2 S7). "Today" is each workspace's own
+ * day. Every expiry is written to the workspace's audit log as the system's doing. Like the reminders, a failure in
+ * one workspace does not stop the others; the job then fails and the retry finds only what is left.
+ */
+export async function quoteExpiry(deps: Deps): Promise<QuoteExpiryResult> {
+  const tenants = await deps.db.asPlatform("quote expiry: list live workspaces", (tx) =>
+    tx.tenants.findMany({
+      where: { status: { in: ["trial", "active"] } },
+      select: { id: true, timezone: true },
+    }),
+  );
+  const result: QuoteExpiryResult = { tenants: tenants.length, expired: 0 };
+  const failed: string[] = [];
+  for (const tenant of tenants) {
+    try {
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: tenant.timezone }).format(new Date());
+      result.expired += await deps.db.withTenant(tenant.id, async (tx) => {
+        const gone = await expireQuoteVersions(tx, today);
+        for (const version of gone) {
+          await tx.audit_events.create({
+            data: {
+              tenant_id: tenant.id,
+              actor_kind: "system",
+              action: "system.quote.expired",
+              entity_type: "quote",
+              entity_id: version.quoteId,
+              after: { versionNo: version.versionNo, validUntil: version.validUntil },
+            },
+          });
+        }
+        return gone.length;
+      });
+    } catch {
+      failed.push(tenant.id);
+    }
+  }
+  if (failed.length > 0) throw new Error(`quote-expiry failed for ${String(failed.length)} workspace(s)`);
   return result;
 }

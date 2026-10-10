@@ -30,6 +30,11 @@ export const jobSchemas = {
    * Runs on a schedule and carries no tenant; with web push switched off it does nothing.
    */
   "notification-pushes": z.object({ batch: z.number().int().min(1).max(200).default(50) }),
+  /**
+   * Marks issued quotes whose validity has ended as expired, in every workspace (Phase 2 S7). Runs on a schedule and
+   * carries no tenant; each workspace's "today" is its own.
+   */
+  "quote-expiry": z.object({}),
   /** Creates the leads of a CSV import that the API has checked and queued (Phase 1 S6). */
   "lead-import": tenantEnvelope.extend({ importId: uuid }),
 } as const;
@@ -39,6 +44,7 @@ export const RECURRING_JOBS = [
   { name: "crm-reminders", everyMs: 60_000, data: {} },
   { name: "notification-emails", everyMs: 60_000, data: {} },
   { name: "notification-pushes", everyMs: 60_000, data: {} },
+  { name: "quote-expiry", everyMs: 900_000, data: {} },
 ] as const satisfies readonly {
   name: keyof typeof jobSchemas;
   everyMs: number;

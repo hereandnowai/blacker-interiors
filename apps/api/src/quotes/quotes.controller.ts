@@ -3,6 +3,7 @@ import {
   ConflictException,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   Inject,
@@ -15,27 +16,43 @@ import {
 import { ApiTags } from "@nestjs/swagger";
 import {
   createQuoteSchema,
+  DEFAULT_DISCOUNT_LIMITS,
+  discountLimitFor,
+  discountLimitsSchema,
   EDITABLE_QUOTE_STATUSES,
   formatQuoteNumber,
   MEASURES,
+  QUOTE_ACTIONS,
   QUOTE_LINE_KINDS,
   QUOTE_ROUNDINGS,
   QUOTE_STATUSES,
+  QUOTE_TRANSITIONS,
   quoteContentSchema,
   quoteDiscountSchema,
+  quoteStepSchema,
+  REVISABLE_QUOTE_STATUSES,
+  withinDiscountLimit,
+  type DiscountLimits,
+  type QuoteAction,
   type QuoteContent,
 } from "@designos/config";
 import {
+  copyQuoteVersion,
   createQuote,
   deleteQuote,
+  deleteQuoteVersion,
   findProjects,
   findQuotes,
   getQuoteVersion,
+  listQuoteVersions,
+  moveQuoteVersion,
   nextQuoteSequence,
   ratesOn,
   saveQuoteVersion,
+  supersedeIssuedVersions,
   type QuoteRow,
   type QuoteVersionRow,
+  type QuoteVersionSummary,
   type TenantTx,
 } from "@designos/db";
 import type { TaxContext } from "@designos/calc";
@@ -47,6 +64,7 @@ import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
 import { ZodValidationPipe } from "../common/zod.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
+import { diffVersions } from "./quote-diff.js";
 import {
   asLengthUnit,
   compute,
@@ -62,17 +80,23 @@ const idParam = new ZodValidationPipe(z.uuid());
 
 export const NUMBER_PREFIX_KEY = "quotes.number_prefix";
 export const MARGIN_LIMITS_KEY = "quotes.margin_limits";
+export const DISCOUNT_LIMITS_KEY = "quotes.discount_limits";
 /** P2-Q5: a line under 15% or a quote under 20% is worth a second look, where costs are known. */
 const DEFAULT_MARGIN_LIMITS = { line: "15", quote: "20" };
 /** P2-Q7: a quote is valid for 15 days unless it says otherwise. */
 const DEFAULT_VALIDITY_DAYS = 15;
 
 const minor = z.number().int();
+/** The steps of a version's life, plus starting the next version and discarding a draft one. */
+const STEPS = [...QUOTE_ACTIONS, "revise", "discard"] as const;
+type Step = (typeof STEPS)[number];
 const discount = quoteDiscountSchema.nullable();
 const at = z.object({ section: z.number().int(), line: z.number().int() }).nullable();
 
 const lineView = z.object({
   id: z.uuid(),
+  /** Stays the same when the quote is saved again and in later versions; sent back when saving. */
+  lineage: z.uuid(),
   serial: z.number().int().nullable(),
   description: z.string(),
   kind: z.enum(QUOTE_LINE_KINDS),
@@ -123,6 +147,7 @@ const versionView = z.object({
   sections: z.array(
     z.object({
       id: z.uuid(),
+      lineage: z.uuid(),
       serial: z.number().int().nullable(),
       title: z.string(),
       discount,
@@ -170,12 +195,47 @@ const quoteView = z.object({
   number: z.string(),
   title: z.string().nullable(),
   projectId: z.uuid(),
+  /** The workspace's time zone, for showing when things happened. */
+  timezone: z.string(),
   /** True while the version shown may still be changed, and the caller may change quotes. */
   editable: z.boolean(),
   /** What is payable, in words, the way the workspace writes amounts (lakh and crore, million, or Arabic). */
   amountInWords: z.string(),
   /** The words the term warnings look for on top of the engine's own, so that the editor's preview finds the same. */
   warningKeywords: z.array(z.string()),
+  /** Every version of the quote in short, newest first. */
+  versions: z.array(
+    z.object({
+      versionNo: z.number().int(),
+      status: z.enum(QUOTE_STATUSES),
+      issueDate: z.iso.date().nullable(),
+      validUntil: z.iso.date().nullable(),
+      payableMinor: minor,
+      updatedAt: z.iso.datetime(),
+    }),
+  ),
+  /** What the caller may do to the version shown, now. */
+  actions: z.array(z.enum(STEPS)),
+  /** All discounts of the version in percent of the quote before discounts, against what the caller may give. */
+  approval: z.object({
+    discountPercent: z.string(),
+    /** Null: no limit. */
+    limitPercent: z.string().nullable(),
+    needed: z.boolean(),
+  }),
+  /** Who moved the version along and when; names as the workspace knows them. */
+  history: z.object({
+    submittedAt: z.iso.datetime().nullable(),
+    submittedBy: z.string().nullable(),
+    decidedAt: z.iso.datetime().nullable(),
+    decidedBy: z.string().nullable(),
+    decisionNote: z.string().nullable(),
+    issuedAt: z.iso.datetime().nullable(),
+    issuedBy: z.string().nullable(),
+    closedAt: z.iso.datetime().nullable(),
+    closedBy: z.string().nullable(),
+    closeNote: z.string().nullable(),
+  }),
   version: versionView,
 });
 
@@ -199,6 +259,53 @@ const quoteSummary = z.object({
 });
 const quoteList = z.object({ items: z.array(quoteSummary) });
 const versionQuery = z.object({ version: z.coerce.number().int().min(1).max(9999).optional() });
+const versionNumber = z.coerce.number().int().min(1).max(9999);
+const compareQuery = z.object({ from: versionNumber, to: versionNumber });
+const pairOf = <T extends z.ZodType>(value: T) =>
+  z.object({ before: value.nullable(), after: value.nullable() });
+const change = z.enum(["same", "changed", "added", "removed"]);
+const comparison = z.object({
+  id: z.uuid(),
+  number: z.string(),
+  title: z.string().nullable(),
+  projectId: z.uuid(),
+  currency: z.string().length(3),
+  from: z.object({ versionNo: z.number().int(), status: z.enum(QUOTE_STATUSES) }),
+  to: z.object({ versionNo: z.number().int(), status: z.enum(QUOTE_STATUSES) }),
+  /** The header fields that differ, by name. */
+  header: z.array(
+    z.object({ field: z.string(), before: z.string().nullable(), after: z.string().nullable() }),
+  ),
+  sections: z.array(
+    z.object({
+      change,
+      title: pairOf(z.string()),
+      subtotalMinor: pairOf(minor),
+      lines: z.array(
+        z.object({
+          change,
+          description: pairOf(z.string()),
+          quantity: pairOf(z.string()),
+          unit: pairOf(z.string()),
+          rate: pairOf(z.string()),
+          amountMinor: pairOf(minor),
+          /** The typed fields that differ, by name. */
+          fields: z.array(z.string()),
+        }),
+      ),
+    }),
+  ),
+  totals: z.object({
+    grossMinor: pairOf(minor),
+    discountMinor: pairOf(minor),
+    totalMinor: pairOf(minor),
+    taxMinor: pairOf(minor),
+    payableMinor: pairOf(minor),
+  }),
+  schedule: z.boolean(),
+  terms: z.boolean(),
+  materials: z.boolean(),
+});
 
 type QuoteView = z.infer<typeof quoteView>;
 
@@ -246,6 +353,8 @@ export class QuotesController {
       userId: ctx.principal?.userId ?? "",
       seesAllProjects: has("projects.read_all"),
       canWrite: has("quotes.write"),
+      canApprove: has("quotes.approve"),
+      roleKey: ctx.roleKey,
       seesCosts: has("catalog.manage") || has("quotes.approve"),
     };
   }
@@ -273,9 +382,9 @@ export class QuotesController {
 
   private async settings(
     tx: TenantTx,
-  ): Promise<{ prefix: string; margins: { line: string; quote: string } }> {
+  ): Promise<{ prefix: string; margins: { line: string; quote: string }; discounts: DiscountLimits }> {
     const rows = await tx.tenant_settings.findMany({
-      where: { key: { in: [NUMBER_PREFIX_KEY, MARGIN_LIMITS_KEY] } },
+      where: { key: { in: [NUMBER_PREFIX_KEY, MARGIN_LIMITS_KEY, DISCOUNT_LIMITS_KEY] } },
       select: { key: true, value: true },
     });
     const value = (key: string): unknown => rows.find((r) => r.key === key)?.value;
@@ -289,9 +398,11 @@ export class QuotesController {
         quote: z.string().regex(/^\d{1,2}(\.\d{1,2})?$/),
       })
       .safeParse(value(MARGIN_LIMITS_KEY));
+    const discounts = discountLimitsSchema.safeParse(value(DISCOUNT_LIMITS_KEY));
     return {
       prefix: prefix.success ? prefix.data : "Q",
       margins: margins.success ? margins.data : DEFAULT_MARGIN_LIMITS,
+      discounts: discounts.success ? discounts.data : DEFAULT_DISCOUNT_LIMITS,
     };
   }
 
@@ -312,13 +423,58 @@ export class QuotesController {
     const computed = compute(version, settings);
     const tenant = await tx.tenants.findUnique({
       where: { id: v.tenantId },
-      select: { default_locale: true, region: true },
+      select: { default_locale: true, region: true, timezone: true },
     });
+    const versions = await listQuoteVersions(tx, quote.id);
+    const limit = discountLimitFor(v, (await this.settings(tx)).discounts);
+    const discountPercent = computed.result.discountPercent;
+    const people = [version.submittedBy, version.decidedBy, version.issuedBy, version.closedBy].filter(
+      (id): id is string => id !== null,
+    );
+    const names = new Map(
+      people.length === 0
+        ? []
+        : (
+            await tx.memberships.findMany({
+              where: { user_id: { in: people } },
+              select: { user_id: true, users: { select: { display_name: true, email: true } } },
+            })
+          ).map((m) => [m.user_id, m.users.display_name ?? m.users.email]),
+    );
+    const name = (id: string | null): string | null => (id === null ? null : (names.get(id) ?? null));
+    const iso = (at: Date | null): string | null => at?.toISOString() ?? null;
     return {
       id: quote.id,
       number: quote.number,
       title: quote.title,
       projectId: quote.projectId,
+      timezone: tenant?.timezone ?? "UTC",
+      versions: versions.map((x) => ({
+        versionNo: x.versionNo,
+        status: x.status,
+        issueDate: x.issueDate,
+        validUntil: x.validUntil,
+        payableMinor: x.payableMinor,
+        updatedAt: x.updatedAt.toISOString(),
+      })),
+      actions: this.steps(version, versions, discountPercent, limit),
+      approval: {
+        discountPercent,
+        limitPercent: limit,
+        needed: !withinDiscountLimit(discountPercent, limit),
+      },
+      history: {
+        submittedAt: iso(version.submittedAt),
+        submittedBy: name(version.submittedBy),
+        decidedAt: iso(version.decidedAt),
+        decidedBy: name(version.decidedBy),
+        decisionNote: version.decisionNote,
+        issuedAt: iso(version.issuedAt),
+        issuedBy: name(version.issuedBy),
+        closedAt: iso(version.closedAt),
+        closedBy: name(version.closedBy),
+        closeNote: version.closeNote,
+      },
       editable: v.canWrite && EDITABLE_QUOTE_STATUSES.includes(version.status),
       amountInWords: amountInWords(
         computed.result.payableRounded.minor,
@@ -328,6 +484,45 @@ export class QuotesController {
       warningKeywords: [...(settings.keywords ?? [])],
       version: toView(version, computed),
     };
+  }
+
+  /**
+   * What the caller may do to a version now. Only the newest version is issued, sent for approval or copied; an
+   * issued one can be accepted or declined even while a newer draft is being written.
+   */
+  private steps(
+    version: Pick<QuoteVersionRow, "versionNo" | "status" | "sections">,
+    versions: QuoteVersionSummary[],
+    discountPercent: string,
+    /** The caller's own discount limit; null is no limit. */
+    limit: string | null,
+  ): Step[] {
+    const v = this.viewer();
+    const newest = versions[0]?.versionNo === version.versionNo;
+    const hasLines = version.sections.some((s) => s.lines.length > 0);
+    const within = withinDiscountLimit(discountPercent, limit);
+    const steps = new Set<Step>();
+    if (v.canWrite) {
+      if (version.status === "draft" && newest) {
+        if (hasLines) steps.add(within ? "issue" : "submit");
+        if (version.versionNo > 1) steps.add("discard");
+      }
+      if (version.status === "pending_approval") steps.add("return");
+      if (version.status === "approved") {
+        steps.add("issue");
+        steps.add("return");
+      }
+      if (version.status === "issued") {
+        steps.add("accept");
+        steps.add("decline");
+      }
+      if (newest && REVISABLE_QUOTE_STATUSES.includes(version.status)) steps.add("revise");
+    }
+    if (v.canApprove && version.status === "pending_approval") {
+      if (within) steps.add("approve");
+      steps.add("return");
+    }
+    return STEPS.filter((step) => steps.has(step));
   }
 
   private refuse(err: QuoteContentError): never {
@@ -522,6 +717,277 @@ export class QuotesController {
       const saved = await getQuoteVersion(tx, { quoteId: id });
       if (!saved) throw new Error("Saved quote is not readable");
       return this.view(tx, await this.quote(tx, quote.id), saved);
+    });
+  }
+
+  /** "Today" on the workspace's calendar, not the server's. */
+  private async today(tx: TenantTx): Promise<string> {
+    const tenant = await tx.tenants.findUnique({
+      where: { id: this.viewer().tenantId },
+      select: { timezone: true },
+    });
+    return new Intl.DateTimeFormat("en-CA", { timeZone: tenant?.timezone ?? "UTC" }).format(new Date());
+  }
+
+  /**
+   * Takes one step in a version's life. The version is named in the request, so that a page that is out of date
+   * cannot move a newer version; a step that does not exist from the version's state, or that the caller's
+   * discount limit does not cover, is refused with the reason.
+   */
+  private async take(
+    id: string,
+    body: z.infer<typeof quoteStepSchema>,
+    action: QuoteAction,
+  ): Promise<QuoteView> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      await this.quote(tx, id);
+      const version = await getQuoteVersion(tx, { quoteId: id, versionNo: body.version });
+      if (!version) throw new NotFoundException({ code: "not_found", message: "Version not found" });
+      const move = QUOTE_TRANSITIONS[action];
+      const versions = await listQuoteVersions(tx, id);
+      const { result } = compute(version, await this.warningSettings(tx, false));
+      const limit = discountLimitFor(v, (await this.settings(tx)).discounts);
+      if (!this.steps(version, versions, result.discountPercent, limit).includes(action)) {
+        const within = withinDiscountLimit(result.discountPercent, limit);
+        if (!move.from.includes(version.status)) {
+          throw new ConflictException({
+            code: "quote_wrong_state",
+            message: `A quote that is ${version.status} cannot take this step`,
+          });
+        }
+        if ((action === "issue" || action === "submit") && !version.sections.some((s) => s.lines.length > 0))
+          throw new ConflictException({ code: "quote_empty", message: "The quote has no lines yet" });
+        if (action === "issue" && !within) {
+          throw new ConflictException({
+            code: "approval_needed",
+            message: "The discount is above what you may give: send the quote for approval",
+          });
+        }
+        if (action === "submit" && within) {
+          throw new ConflictException({
+            code: "approval_not_needed",
+            message: "The discount is within what you may give: the quote can be issued",
+          });
+        }
+        if (action === "approve" && !within) {
+          throw new ForbiddenException({
+            code: "discount_above_limit",
+            message: "The discount is above what you may approve",
+          });
+        }
+        throw new ForbiddenException({ code: "forbidden", message: "You may not take this step" });
+      }
+
+      let dates: { issueDate?: string; validUntil?: string } = {};
+      if (action === "issue") {
+        const today = await this.today(tx);
+        const issueDate = version.issueDate ?? today;
+        const validUntil = version.validUntil ?? addDays(issueDate, DEFAULT_VALIDITY_DAYS);
+        if (validUntil < today) {
+          throw new ConflictException({
+            code: "validity_passed",
+            message: "The quote's validity has already ended: change its dates first",
+          });
+        }
+        dates = { issueDate, validUntil };
+      }
+      const moved = await moveQuoteVersion(tx, {
+        versionId: version.id,
+        from: move.from,
+        to: move.to,
+        userId: v.userId || null,
+        note: body.note ?? null,
+        ...dates,
+      });
+      if (!moved) {
+        throw new ConflictException({
+          code: "quote_wrong_state",
+          message: "Someone else has just moved this quote: look at it again",
+        });
+      }
+      // One quote in force at a time: issuing a version replaces the one issued before it.
+      if (action === "issue") await supersedeIssuedVersions(tx, { quoteId: id, exceptVersionId: version.id });
+      const after = await getQuoteVersion(tx, { quoteId: id, versionNo: body.version });
+      if (!after) throw new Error("Moved quote is not readable");
+      return this.view(tx, await this.quote(tx, id), after);
+    });
+  }
+
+  /** Sends a draft whose discount is above the caller's limit to those who may approve it. */
+  @RequirePermissions("quotes.write")
+  @AuditEntity({ type: "quote" })
+  @Post("quotes/:id/submit")
+  @HttpCode(200)
+  @ApiZodBody(quoteStepSchema)
+  @ApiZodResponse(200, quoteView)
+  submit(
+    @Param("id", idParam) id: string,
+    @ZodBody(quoteStepSchema) body: z.infer<typeof quoteStepSchema>,
+  ): Promise<QuoteView> {
+    return this.take(id, body, "submit");
+  }
+
+  /** Approves a waiting version; only up to the approver's own discount limit. */
+  @RequirePermissions("quotes.approve")
+  @AuditEntity({ type: "quote" })
+  @Post("quotes/:id/approve")
+  @HttpCode(200)
+  @ApiZodBody(quoteStepSchema)
+  @ApiZodResponse(200, quoteView)
+  approve(
+    @Param("id", idParam) id: string,
+    @ZodBody(quoteStepSchema) body: z.infer<typeof quoteStepSchema>,
+  ): Promise<QuoteView> {
+    return this.take(id, body, "approve");
+  }
+
+  /**
+   * Returns a waiting or approved version to draft, so that it can be changed: by an approver who does not agree,
+   * or by its author who thought again. An approval already given is lost, because the figures may change.
+   */
+  @RequirePermissions("quotes.read")
+  @AuditEntity({ type: "quote" })
+  @Post("quotes/:id/return")
+  @HttpCode(200)
+  @ApiZodBody(quoteStepSchema)
+  @ApiZodResponse(200, quoteView)
+  sendBack(
+    @Param("id", idParam) id: string,
+    @ZodBody(quoteStepSchema) body: z.infer<typeof quoteStepSchema>,
+  ): Promise<QuoteView> {
+    return this.take(id, body, "return");
+  }
+
+  /** Issues a version: from draft when its discount is within the caller's limit, else only once approved. */
+  @RequirePermissions("quotes.write")
+  @AuditEntity({ type: "quote" })
+  @Post("quotes/:id/issue")
+  @HttpCode(200)
+  @ApiZodBody(quoteStepSchema)
+  @ApiZodResponse(200, quoteView)
+  issue(
+    @Param("id", idParam) id: string,
+    @ZodBody(quoteStepSchema) body: z.infer<typeof quoteStepSchema>,
+  ): Promise<QuoteView> {
+    return this.take(id, body, "issue");
+  }
+
+  @RequirePermissions("quotes.write")
+  @AuditEntity({ type: "quote" })
+  @Post("quotes/:id/accept")
+  @HttpCode(200)
+  @ApiZodBody(quoteStepSchema)
+  @ApiZodResponse(200, quoteView)
+  accept(
+    @Param("id", idParam) id: string,
+    @ZodBody(quoteStepSchema) body: z.infer<typeof quoteStepSchema>,
+  ): Promise<QuoteView> {
+    return this.take(id, body, "accept");
+  }
+
+  @RequirePermissions("quotes.write")
+  @AuditEntity({ type: "quote" })
+  @Post("quotes/:id/decline")
+  @HttpCode(200)
+  @ApiZodBody(quoteStepSchema)
+  @ApiZodResponse(200, quoteView)
+  decline(
+    @Param("id", idParam) id: string,
+    @ZodBody(quoteStepSchema) body: z.infer<typeof quoteStepSchema>,
+  ): Promise<QuoteView> {
+    return this.take(id, body, "decline");
+  }
+
+  /**
+   * Starts the next version as a draft copy of the newest one, which must be issued, declined or expired. The
+   * issued version stays in force until the new one is issued.
+   */
+  @RequirePermissions("quotes.write")
+  @AuditEntity({ type: "quote" })
+  @Post("quotes/:id/versions")
+  @ApiZodResponse(201, quoteView, "Created")
+  async revise(@Param("id", idParam) id: string): Promise<QuoteView> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      await this.quote(tx, id);
+      const newest = await getQuoteVersion(tx, { quoteId: id });
+      if (!newest) throw new Error("A quote without a version");
+      if (!REVISABLE_QUOTE_STATUSES.includes(newest.status)) {
+        throw new ConflictException({
+          code: "quote_wrong_state",
+          message: `A quote that is ${newest.status} cannot get a new version`,
+        });
+      }
+      const today = await this.today(tx);
+      const made = await copyQuoteVersion(tx, {
+        userId: v.userId || null,
+        fromVersionId: newest.id,
+        issueDate: today,
+        validUntil: addDays(today, DEFAULT_VALIDITY_DAYS),
+      });
+      const draft = made ? await getQuoteVersion(tx, { quoteId: id, versionNo: made.versionNo }) : null;
+      if (!draft) throw new Error("New version is not readable");
+      return this.view(tx, await this.quote(tx, id), draft);
+    });
+  }
+
+  /** Discards a draft version that is not the first; the quote then shows the version before it again. */
+  @RequirePermissions("quotes.write")
+  @AuditEntity({ type: "quote" })
+  @Delete("quotes/:id/versions/:no")
+  @HttpCode(200)
+  @ApiZodResponse(200, quoteView)
+  async discard(
+    @Param("id", idParam) id: string,
+    @Param("no", new ZodValidationPipe(z.coerce.number().int().min(1).max(9999))) no: number,
+  ): Promise<QuoteView> {
+    return this.tdb.run(async (tx) => {
+      await this.quote(tx, id);
+      const newest = await getQuoteVersion(tx, { quoteId: id });
+      if (newest?.versionNo !== no)
+        throw new NotFoundException({ code: "not_found", message: "Version not found" });
+      if (newest.status !== "draft" || newest.versionNo === 1) {
+        throw new ConflictException({
+          code: "quote_wrong_state",
+          message: "Only a draft version after the first can be discarded",
+        });
+      }
+      await deleteQuoteVersion(tx, newest.id);
+      const before = await getQuoteVersion(tx, { quoteId: id });
+      if (!before) throw new Error("A quote without a version");
+      return this.view(tx, await this.quote(tx, id), before);
+    });
+  }
+
+  /** What changed from one version to another, with every figure of both worked out by the engine. */
+  @RequirePermissions("quotes.read")
+  @Get("quotes/:id/compare")
+  @ApiZodResponse(200, comparison)
+  async compare(
+    @Param("id", idParam) id: string,
+    @Query(new ZodValidationPipe(compareQuery)) q: z.infer<typeof compareQuery>,
+  ): Promise<z.infer<typeof comparison>> {
+    return this.tdb.run(async (tx) => {
+      const quote = await this.quote(tx, id);
+      const settings = await this.warningSettings(tx, false);
+      const read = async (versionNo: number) => {
+        const version = await getQuoteVersion(tx, { quoteId: id, versionNo });
+        if (!version) throw new NotFoundException({ code: "not_found", message: "Version not found" });
+        return toView(version, compute(version, settings));
+      };
+      const from = await read(q.from);
+      const to = await read(q.to);
+      return {
+        id: quote.id,
+        number: quote.number,
+        title: quote.title,
+        projectId: quote.projectId,
+        currency: to.currency,
+        from: { versionNo: from.versionNo, status: from.status },
+        to: { versionNo: to.versionNo, status: to.status },
+        ...diffVersions(from, to),
+      };
     });
   }
 

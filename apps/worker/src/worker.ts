@@ -9,6 +9,7 @@ import {
   noop,
   notificationEmails,
   notificationPushes,
+  quoteExpiry,
   type Deps,
 } from "./processors.js";
 
@@ -45,6 +46,8 @@ export async function dispatch(
       return notificationEmails(deps, parsed.data as never);
     case "notification-pushes":
       return notificationPushes(deps, parsed.data as never);
+    case "quote-expiry":
+      return quoteExpiry(deps);
   }
 }
 

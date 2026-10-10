@@ -621,6 +621,7 @@ model quote_lines {
   created_at      DateTime       @default(now()) @db.Timestamptz(6)
   updated_at      DateTime       @default(now()) @db.Timestamptz(6)
   created_by      String?        @db.Uuid
+  lineage         String         @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   catalog_items   catalog_items? @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   tenants         tenants        @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   quote_sections  quote_sections @relation(fields: [tenant_id, section_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
@@ -645,6 +646,7 @@ model quote_sections {
   created_at     DateTime       @default(now()) @db.Timestamptz(6)
   updated_at     DateTime       @default(now()) @db.Timestamptz(6)
   created_by     String?        @db.Uuid
+  lineage        String         @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   quote_lines    quote_lines[]
   tenants        tenants        @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   quote_versions quote_versions @relation(fields: [tenant_id, version_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
@@ -684,6 +686,16 @@ model quote_versions {
   created_at                              DateTime         @default(now()) @db.Timestamptz(6)
   updated_at                              DateTime         @default(now()) @db.Timestamptz(6)
   created_by                              String?          @db.Uuid
+  submitted_by                            String?          @db.Uuid
+  submitted_at                            DateTime?        @db.Timestamptz(6)
+  decided_by                              String?          @db.Uuid
+  decided_at                              DateTime?        @db.Timestamptz(6)
+  decision_note                           String?
+  issued_by                               String?          @db.Uuid
+  issued_at                               DateTime?        @db.Timestamptz(6)
+  closed_by                               String?          @db.Uuid
+  closed_at                               DateTime?        @db.Timestamptz(6)
+  close_note                              String?
   quote_sections                          quote_sections[]
   units_quote_versions_area_unitTounits   units            @relation("quote_versions_area_unitTounits", fields: [area_unit], references: [code], onDelete: NoAction, onUpdate: NoAction)
   currencies                              currencies       @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
@@ -693,6 +705,7 @@ model quote_versions {
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, quote_id, version_no])
+  @@index([valid_until], map: "quote_versions_expiry_idx", where: raw("(status = 'issued'::text)"))
   @@schema("app")
 }
 

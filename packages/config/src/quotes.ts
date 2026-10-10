@@ -73,6 +73,8 @@ export const quoteLineSchema = z
     taxCode: nullable(text(20)),
     /** The catalogue item the line was picked from. */
     catalogItemId: nullable(z.uuid()),
+    /** The line's key as the API gave it; it lets two versions be compared. Left out for a new line. */
+    lineage: nullable(z.uuid()),
   })
   .strict();
 
@@ -81,6 +83,8 @@ export const quoteSectionSchema = z
     title: text(200),
     serial: nullable(serial),
     discount: nullable(quoteDiscountSchema),
+    /** The section's key as the API gave it; left out for a new section. */
+    lineage: nullable(z.uuid()),
     lines: z.array(quoteLineSchema).max(QUOTE_LIMITS.linesPerSection),
   })
   .strict();
@@ -128,6 +132,61 @@ export const quoteContentSchema = z
   });
 
 export const createQuoteSchema = z.object({ title: nullable(text(200)) }).strict();
+
+/**
+ * The life of a version (Phase 2 S7): what can be done to it, from which states, and where that leaves it. A
+ * version is issued straight from draft when its discount is within what its author may give; otherwise it waits
+ * for approval first. Sending it back returns it to draft, where it can be changed again.
+ */
+export const QUOTE_ACTIONS = ["submit", "approve", "return", "issue", "accept", "decline"] as const;
+export type QuoteAction = (typeof QUOTE_ACTIONS)[number];
+
+export const QUOTE_TRANSITIONS: Record<QuoteAction, { from: readonly QuoteStatus[]; to: QuoteStatus }> = {
+  submit: { from: ["draft"], to: "pending_approval" },
+  approve: { from: ["pending_approval"], to: "approved" },
+  return: { from: ["pending_approval", "approved"], to: "draft" },
+  issue: { from: ["draft", "approved"], to: "issued" },
+  accept: { from: ["issued"], to: "accepted" },
+  decline: { from: ["issued"], to: "declined" },
+};
+
+/** A new version can be started when the newest one is in one of these states. Accepted is a change order (M9). */
+export const REVISABLE_QUOTE_STATUSES: readonly QuoteStatus[] = ["issued", "declined", "expired"];
+
+/** Which version a step is taken on (so that a stale page cannot move a newer one), and the note that goes with it. */
+export const quoteStepSchema = z
+  .object({ version: z.number().int().min(1).max(9999), note: nullable(text(1000)) })
+  .strict();
+
+const percentLimit = z
+  .string()
+  .trim()
+  .regex(/^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/);
+
+/** P2-Q4: how much discount a person may give alone, in percent of the quote before discounts. */
+export const discountLimitsSchema = z.object({ writer: percentLimit, approver: percentLimit }).strict();
+export type DiscountLimits = z.infer<typeof discountLimitsSchema>;
+export const DEFAULT_DISCOUNT_LIMITS: DiscountLimits = { writer: "5", approver: "15" };
+
+/** The limit of a person: none for the owner (null), the approvers' for whoever may approve, else the writers'. */
+export function discountLimitFor(
+  who: { roleKey?: string | undefined; canApprove: boolean },
+  limits: DiscountLimits,
+): string | null {
+  if (who.roleKey === "owner_admin") return null;
+  return who.canApprove ? limits.approver : limits.writer;
+}
+
+/** A percentage with up to two decimals as whole hundredths, so that two are compared exactly. */
+function hundredths(percent: string): bigint {
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(percent.trim());
+  if (!match) throw new Error(`Not a percentage: "${percent}"`);
+  return BigInt(match[1] ?? "0") * 100n + BigInt((match[2] ?? "").padEnd(2, "0") || "0");
+}
+
+/** True when a discount of `percent` is within `limit` (null: no limit). */
+export const withinDiscountLimit = (percent: string, limit: string | null): boolean =>
+  limit === null || hundredths(percent) <= hundredths(limit);
 
 export type QuoteDiscount = z.infer<typeof quoteDiscountSchema>;
 export type QuoteLineContent = z.infer<typeof quoteLineSchema>;

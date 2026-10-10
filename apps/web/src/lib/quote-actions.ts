@@ -5,6 +5,7 @@ import { forbidden, notFound, redirect } from "next/navigation";
 import { minorToInput } from "@designos/i18n";
 import { rawApi } from "@/lib/api";
 import type { CatalogueChoice } from "@/lib/quote-calc";
+import { QUOTE_STEPS } from "@/lib/quotes";
 
 const SLUG = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -164,4 +165,50 @@ export async function searchCatalogue(input: {
       };
     }),
   };
+}
+
+export interface QuoteStepResult {
+  ok: boolean;
+  /** A key under `quotes.steps.errors`. */
+  problem?: string;
+  signIn?: boolean;
+}
+
+/**
+ * Takes a step in a quote's life: send for approval, approve, send back, issue, accept, decline, start the next
+ * version, or discard a draft version. The API decides whether the person may, and whether the version is still
+ * where the page thinks it is.
+ */
+export async function takeQuoteStep(input: {
+  slug: unknown;
+  id: unknown;
+  version: unknown;
+  step: unknown;
+  note?: unknown;
+}): Promise<QuoteStepResult> {
+  const slug = text(input.slug);
+  const id = text(input.id);
+  const step = QUOTE_STEPS.find((s) => s === input.step);
+  const version = typeof input.version === "number" ? input.version : NaN;
+  if (!SLUG.test(slug) || !UUID.test(id) || !step || !Number.isInteger(version) || version < 1)
+    return { ok: false, problem: "generic" };
+  const note = text(input.note).trim().slice(0, 1000);
+  const result =
+    step === "revise"
+      ? await rawApi<{ id: string }>(`/quotes/${id}/versions`, slug, { method: "POST", body: {} })
+      : step === "discard"
+        ? await rawApi<{ id: string }>(`/quotes/${id}/versions/${String(version)}`, slug, {
+            method: "DELETE",
+          })
+        : await rawApi<{ id: string }>(`/quotes/${id}/${step}`, slug, {
+            method: "POST",
+            body: { version, ...(note ? { note } : {}) },
+          });
+  if (!result || result.status === 401) return { ok: false, signIn: true };
+  if (result.status === 200 || result.status === 201) {
+    revalidatePath(`/t/${slug}/quotes/${id}`);
+    return { ok: true };
+  }
+  const code = (result.body as { error?: { code?: string } }).error?.code;
+  return { ok: false, problem: result.status === 403 && !code ? "forbidden" : (code ?? "generic") };
 }

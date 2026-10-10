@@ -39,6 +39,7 @@ import {
   type TenantTx,
 } from "@designos/db";
 import type { TaxContext } from "@designos/calc";
+import { amountInWords, wordsSystemFor } from "@designos/i18n/words";
 import { z } from "zod";
 import { RequirePermissions } from "../auth/access.js";
 import { AuditEntity } from "../audit/audit.decorators.js";
@@ -112,6 +113,8 @@ const versionView = z.object({
   planReference: z.string().nullable(),
   notes: z.string().nullable(),
   rounding: z.enum(QUOTE_ROUNDINGS),
+  quantityPrecision: z.number().int(),
+  taxContext: z.record(z.string(), z.unknown()),
   discount,
   placeOfSupply: z.string().nullable(),
   schedule: z.array(z.object({ label: z.string(), percent: z.string(), amountMinor: minor })),
@@ -169,6 +172,10 @@ const quoteView = z.object({
   projectId: z.uuid(),
   /** True while the version shown may still be changed, and the caller may change quotes. */
   editable: z.boolean(),
+  /** What is payable, in words, the way the workspace writes amounts (lakh and crore, million, or Arabic). */
+  amountInWords: z.string(),
+  /** The words the term warnings look for on top of the engine's own, so that the editor's preview finds the same. */
+  warningKeywords: z.array(z.string()),
   version: versionView,
 });
 
@@ -301,13 +308,24 @@ export class QuotesController {
 
   private async view(tx: TenantTx, quote: QuoteRow, version: QuoteVersionRow): Promise<QuoteView> {
     const v = this.viewer();
-    const computed = compute(version, await this.warningSettings(tx, v.seesCosts));
+    const settings = await this.warningSettings(tx, v.seesCosts);
+    const computed = compute(version, settings);
+    const tenant = await tx.tenants.findUnique({
+      where: { id: v.tenantId },
+      select: { default_locale: true, region: true },
+    });
     return {
       id: quote.id,
       number: quote.number,
       title: quote.title,
       projectId: quote.projectId,
       editable: v.canWrite && EDITABLE_QUOTE_STATUSES.includes(version.status),
+      amountInWords: amountInWords(
+        computed.result.payableRounded.minor,
+        version.currency,
+        wordsSystemFor(tenant?.default_locale ?? "en", tenant?.region ?? ""),
+      ),
+      warningKeywords: [...(settings.keywords ?? [])],
       version: toView(version, computed),
     };
   }

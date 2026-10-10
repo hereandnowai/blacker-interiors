@@ -326,6 +326,9 @@ importers:
       '@designos/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@designos/calc':
+        specifier: workspace:*
+        version: link:../../packages/calc
       '@designos/config':
         specifier: workspace:*
         version: link:../../packages/config

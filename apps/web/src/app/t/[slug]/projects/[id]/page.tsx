@@ -1,4 +1,4 @@
-import { INTL_TAG, type Locale } from "@designos/i18n";
+import { formatMoney, INTL_TAG, type Locale } from "@designos/i18n";
 import {
   Badge,
   buttonClass,
@@ -21,6 +21,8 @@ import { apiFetch, getMe, rawApi } from "@/lib/api";
 import { memberLabel, type Member, type StageEvent } from "@/lib/leads";
 import { deleteProject, makeProjectLead, removeProjectMember, setProjectMember } from "@/lib/project-actions";
 import { PROJECT_STATUS_TONE, projectBudget, propertyAddress, type ProjectDetail } from "@/lib/projects";
+import { startQuote } from "@/lib/quote-actions";
+import { STATUS_TONE, type QuoteSummary } from "@/lib/quotes";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("projects"))("title") };
@@ -50,6 +52,16 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
     returnTo,
   });
   const canWrite = me.permissions.includes("projects.write");
+  const seesQuotes = me.permissions.includes("quotes.read");
+  const tq = await getTranslations("quotes");
+  const quotes = seesQuotes
+    ? (
+        await apiFetch<{ items: QuoteSummary[] }>(`/projects/${project.id}/quotes`, {
+          tenant: slug,
+          returnTo,
+        })
+      ).items
+    : [];
   const [timeline, mapConfig, members] = await Promise.all([
     apiFetch<Timeline>(`/projects/${project.id}/activities`, { tenant: slug, returnTo }),
     apiFetch<MapConfig>("/map/config", { tenant: slug, returnTo }),
@@ -204,6 +216,49 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
               <p>{notSet}</p>
             )}
           </Card>
+          {seesQuotes ? (
+            <Card aria-labelledby="project-quotes">
+              <h2 id="project-quotes" className="mb-2 text-lg font-bold text-ink">
+                {tq("title")}
+              </h2>
+              {quotes.length === 0 ? (
+                <p className="text-muted">{tq("none")}</p>
+              ) : (
+                <ul className="flex flex-col">
+                  {quotes.map((q) => (
+                    <li
+                      key={q.id}
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line py-3 first:border-t-0"
+                    >
+                      <Link
+                        href={`/t/${slug}/quotes/${q.id}`}
+                        className={`rounded font-semibold text-ink underline-offset-4 hover:underline ${focusRing}`}
+                      >
+                        {q.number}
+                      </Link>
+                      <Badge tone={STATUS_TONE[q.latest.status]}>{tq(`statuses.${q.latest.status}`)}</Badge>
+                      {q.latest.warningCount > 0 ? (
+                        <Badge tone="warn">{tq("toCheck", { count: q.latest.warningCount })}</Badge>
+                      ) : null}
+                      <span className="ms-auto text-ink">
+                        {formatMoney(q.latest.payableMinor, q.latest.currency, locale)}
+                      </span>
+                      {q.title ? <span className="basis-full text-sm text-muted">{q.title}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {me.permissions.includes("quotes.write") ? (
+                <form action={startQuote} className="mt-3">
+                  <input type="hidden" name="slug" value={slug} />
+                  <input type="hidden" name="projectId" value={project.id} />
+                  <button type="submit" className={buttonClass("secondary")}>
+                    {tq("start")}
+                  </button>
+                </form>
+              ) : null}
+            </Card>
+          ) : null}
           <Card aria-labelledby="project-team">
             <h2 id="project-team" className="mb-2 text-lg font-bold text-ink">
               {t("team")}

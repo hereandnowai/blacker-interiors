@@ -206,6 +206,12 @@ describe("quotes", () => {
         ],
       },
     ]);
+    // What is payable, 4,90,305.00, in words the Indian way.
+    expect(saved.body.amountInWords).toBe("Four lakh ninety thousand three hundred and five rupees only");
+    // What the editor needs to work a preview out the same way: the tax context, the precision and the extra words.
+    expect(v.taxContext).toMatchObject({ regime: "in-gst", defaultRate: "18" });
+    expect(v.quantityPrecision).toBe(2);
+    expect(Array.isArray(saved.body.warningKeywords)).toBe(true);
     expect((v.schedule as { label: string; amountMinor: number }[]).map((m) => m.amountMinor)).toEqual([
       29418300, 14709150, 4903050,
     ]);

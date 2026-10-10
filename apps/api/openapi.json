@@ -16765,6 +16765,15 @@
                     "editable": {
                       "type": "boolean"
                     },
+                    "amountInWords": {
+                      "type": "string"
+                    },
+                    "warningKeywords": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "version": {
                       "type": "object",
                       "properties": {
@@ -16850,6 +16859,18 @@
                             "none",
                             "unit"
                           ]
+                        },
+                        "quantityPrecision": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "taxContext": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
                         },
                         "discount": {
                           "anyOf": [
@@ -17443,6 +17464,8 @@
                         "planReference",
                         "notes",
                         "rounding",
+                        "quantityPrecision",
+                        "taxContext",
                         "discount",
                         "placeOfSupply",
                         "schedule",
@@ -17462,6 +17485,8 @@
                     "title",
                     "projectId",
                     "editable",
+                    "amountInWords",
+                    "warningKeywords",
                     "version"
                   ],
                   "additionalProperties": false
@@ -17510,6 +17535,15 @@
                     "editable": {
                       "type": "boolean"
                     },
+                    "amountInWords": {
+                      "type": "string"
+                    },
+                    "warningKeywords": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "version": {
                       "type": "object",
                       "properties": {
@@ -17595,6 +17629,18 @@
                             "none",
                             "unit"
                           ]
+                        },
+                        "quantityPrecision": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "taxContext": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
                         },
                         "discount": {
                           "anyOf": [
@@ -18188,6 +18234,8 @@
                         "planReference",
                         "notes",
                         "rounding",
+                        "quantityPrecision",
+                        "taxContext",
                         "discount",
                         "placeOfSupply",
                         "schedule",
@@ -18207,6 +18255,8 @@
                     "title",
                     "projectId",
                     "editable",
+                    "amountInWords",
+                    "warningKeywords",
                     "version"
                   ],
                   "additionalProperties": false
@@ -18740,6 +18790,15 @@
                     "editable": {
                       "type": "boolean"
                     },
+                    "amountInWords": {
+                      "type": "string"
+                    },
+                    "warningKeywords": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "version": {
                       "type": "object",
                       "properties": {
@@ -18825,6 +18884,18 @@
                             "none",
                             "unit"
                           ]
+                        },
+                        "quantityPrecision": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "taxContext": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
                         },
                         "discount": {
                           "anyOf": [
@@ -19418,6 +19489,8 @@
                         "planReference",
                         "notes",
                         "rounding",
+                        "quantityPrecision",
+                        "taxContext",
                         "discount",
                         "placeOfSupply",
                         "schedule",
@@ -19437,6 +19510,8 @@
                     "title",
                     "projectId",
                     "editable",
+                    "amountInWords",
+                    "warningKeywords",
                     "version"
                   ],
                   "additionalProperties": false

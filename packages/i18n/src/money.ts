@@ -1,4 +1,4 @@
-import { INTL_TAG, type Locale } from "./index.js";
+import { INTL_TAG, type Locale } from "./locales.js";
 
 /**
  * Money is stored as integer minor units plus an ISO 4217 code (CLAUDE.md). These helpers convert between that and what

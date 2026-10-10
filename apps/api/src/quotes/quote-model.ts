@@ -303,6 +303,9 @@ export function toView(version: QuoteVersionRow, computed: Computed) {
     planReference: version.planReference,
     notes: version.notes,
     rounding: version.rounding,
+    quantityPrecision: version.quantityPrecision,
+    /** The tax context the figures were worked out with, so that the editor can work a preview out the same way. */
+    taxContext: version.tax,
     discount: version.discount,
     placeOfSupply: typeof version.tax.placeOfSupply === "string" ? version.tax.placeOfSupply : null,
     schedule: version.schedule.map((m, i) => ({

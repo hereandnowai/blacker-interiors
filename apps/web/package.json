@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@designos/auth": "workspace:*",
+    "@designos/calc": "workspace:*",
     "@designos/config": "workspace:*",
     "@designos/i18n": "workspace:*",
     "@designos/ui": "workspace:*",

@@ -7,6 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./words": "./src/words.ts",
+    "./money": "./src/money.ts",
+    "./locales": "./src/locales.ts",
     "./messages/*": "./messages/*"
   },
   "scripts": {

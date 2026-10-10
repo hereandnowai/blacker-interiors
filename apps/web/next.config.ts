@@ -13,7 +13,13 @@ const config: NextConfig = {
   output: "standalone",
   // Monorepo: trace dependencies from the repository root so workspace packages end up in the standalone bundle.
   outputFileTracingRoot: join(dirname(fileURLToPath(import.meta.url)), "../.."),
-  transpilePackages: ["@designos/auth", "@designos/i18n", "@designos/ui", "@designos/config"],
+  transpilePackages: [
+    "@designos/auth",
+    "@designos/calc",
+    "@designos/i18n",
+    "@designos/ui",
+    "@designos/config",
+  ],
   // A CSV import is sent through a server action; the file may be 1 MB, which is the default limit for the whole request.
   experimental: { authInterrupts: true, serverActions: { bodySizeLimit: "2mb" } },
   // Shared workspace packages are plain TypeScript with NodeNext-style `.js` import specifiers. Webpack maps them to the

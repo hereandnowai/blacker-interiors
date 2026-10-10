@@ -192,3 +192,36 @@ addendum to ADR-0004); Playwright's Chromium
   - A line picked from the catalogue remembers the item and what one unit cost on the quote's date; deleting the
     item later leaves the line as it is.
   - Live totals while typing (S6) will use the same engine in the browser; there is no "preview" endpoint.
+- 2026-10-10: the S5 push (`d8c823b`) failed CI in the lint step only: the second pass, `eslint .` over the whole
+  repository in one process, ran out of memory (2 GB). Every package already lints itself, so the root pass now
+  covers only the files outside `apps/` and `packages/`. Nothing in S5 itself was red.
+- 2026-10-10, S6 quote builder (done in code):
+  - A Quotes card on the project page ("Start a quote", each quote with its status, what is payable and how many
+    things there are to check) and the quote page `/t/<slug>/quotes/<id>`.
+  - While the version is a draft, whoever may change quotes gets the builder (`quote-editor.tsx`): the heading
+    (title, references, dates, place of supply in India, rounding, discount, notes), rooms with lines of the five
+    kinds, line and section discounts, tax code, moving and removing lines and rooms, the payment schedule with a
+    "60 / 30 / 10" button, materials and terms. Everyone else, and later versions, get the document
+    (`quote-document.tsx`); a draft can be read as a document too ("View as a document").
+  - "Add from the catalogue" searches the catalogue by name and adds the item as a line with its unit, its way of
+    measuring, its tax code and what it sells for on the quote's date (`searchCatalogue`, which reads
+    `GET /catalog/items` and `GET /catalog/rates`). An item without a rate on that day is added without one.
+  - Totals, tax, milestones and the things to check follow every keystroke: `apps/web/src/lib/quote-calc.ts` turns
+    the draft into the engine's input exactly as the API does (measurements to millimetres first) and runs
+    `@designos/calc` in the browser. For that the quote response now also carries the tax context, the quantity
+    precision and the extra warning words. A line that cannot be worked out is named ("Bedroom, line 1: A line
+    has no rate") and the totals wait for it.
+  - Saving sends the whole quote (`PUT /quotes/:id`); the server works it out again and its figures are the ones
+    kept and shown in the document. A refused save says which line. Leaving the page with unsaved changes asks
+    first.
+  - `@designos/i18n` gained two small entry points, `/money` and `/locales`, so that the browser formats money
+    without carrying every translation.
+- Decisions taken in S6:
+  - The preview never shows margins: costs do not go to the browser. Low-margin warnings appear after saving, for
+    those who may see costs.
+  - Changing a line's type empties the fields the new type has no use for, so nothing stale is saved.
+  - The catalogue picker shows 20 items at a time and narrows as you type, rather than loading the catalogue.
+  - Rooms are not dragged; "Move up" and "Move down" work with a keyboard and a screen reader. Drag and drop can
+    come later without changing what is stored.
+- Known and left for later: the builder does not yet offer "Save as a new version" or approval (S7), and there is
+  no PDF yet (S8). The builder is one long page; a room cannot be collapsed yet.

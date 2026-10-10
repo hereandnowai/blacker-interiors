@@ -3,8 +3,9 @@ import en from "../messages/en.json" with { type: "json" };
 import hi from "../messages/hi.json" with { type: "json" };
 import ta from "../messages/ta.json" with { type: "json" };
 
-export const LOCALES = ["en", "ta", "ar", "hi"] as const;
-export type Locale = (typeof LOCALES)[number];
+import { LOCALES as LOCALE_LIST, type Locale } from "./locales.js";
+
+export { INTL_TAG, LOCALES, type Locale } from "./locales.js";
 export const DEFAULT_LOCALE: Locale = "en";
 
 /** en, ta and ar are complete in Phase 0; hi is scaffolded and falls back to English key by key (Q12). */
@@ -18,11 +19,8 @@ export interface MessageTree {
 const RTL = new Set<Locale>(["ar"]);
 
 export const isLocale = (value: unknown): value is Locale =>
-  typeof value === "string" && (LOCALES as readonly string[]).includes(value);
+  typeof value === "string" && (LOCALE_LIST as readonly string[]).includes(value);
 export const directionOf = (locale: Locale): "ltr" | "rtl" => (RTL.has(locale) ? "rtl" : "ltr");
-
-/** BCP 47 tags for Intl formatting. The territory follows the launch markets (India, UAE). */
-export const INTL_TAG: Record<Locale, string> = { en: "en-IN", ta: "ta-IN", ar: "ar-AE", hi: "hi-IN" };
 
 const catalogs: Record<Locale, MessageTree> = { en, ta, ar, hi };
 

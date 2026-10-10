@@ -82,3 +82,13 @@ The few nodemailer calls used are declared in `packages/integrations/email/src/n
 
 ## 2026-10-10: Tailscale SSH to Node A re-asks for a sign-in now and then
 `ssh hn@ai` prints "Tailscale SSH requires an additional check" with a link and waits. Only the owner can approve it. A background ssh then hangs: kill it and tell the owner.
+
+## 2026-10-10: the root `eslint .` ran out of memory in CI
+Symptom: the `quality` job fails in `pnpm run lint` with "JavaScript heap out of memory" after all 26 turbo lint tasks passed. Cause: the root script linted the whole repository a second time in one type-aware process. Fix: the root pass ignores `apps/**` and `packages/**` (each package lints itself). A new package must have its own `lint` script or it is not linted.
+
+## 2026-10-10: do not source `dev-env.sh` for the API integration tests
+It switches the mock map, e-mail and push providers on, and the suites that test "not set up" (`notifications.test.ts`, `map.test.ts`) then fail. Export only the three `DATABASE_URL_*` values, as CI does. Config file: `vitest.int.config.ts`.
+
+## 2026-10-10: client components must not import `@designos/i18n` itself
+The package index imports every message catalogue. In the browser use `@designos/i18n/money` and `@designos/i18n/locales`; `apps/web/src/lib/catalog.ts` is `server-only`, so lists a client component needs live in `apps/web/src/lib/quotes.ts`.
+

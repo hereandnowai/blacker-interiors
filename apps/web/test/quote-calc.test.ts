@@ -1,0 +1,371 @@
+import { describe, expect, it } from "vitest";
+import {
+  draftFromVersion,
+  draftToContent,
+  draftToInput,
+  emptyLine,
+  lineFromItem,
+  previewDraft,
+  withKind,
+  type CatalogueChoice,
+  type Draft,
+  type DraftLine,
+  type QuoteFrame,
+} from "../src/lib/quote-calc";
+
+const FRAME: QuoteFrame = {
+  currency: "INR",
+  lengthUnit: "ft",
+  areaUnit: "sqft",
+  quantityPrecision: 2,
+  taxContext: {
+    regime: "in-gst",
+    pricesIncludeTax: false,
+    defaultRate: "18",
+    supplierState: "TN",
+    placeOfSupply: "TN",
+  },
+  keywords: ["chimney"],
+};
+
+const line = (over: Partial<DraftLine>): DraftLine => ({
+  ...emptyLine("k"),
+  description: "Wardrobe",
+  ...over,
+});
+
+const draft = (over: Partial<Draft> = {}): Draft => ({
+  title: "Interior works",
+  reference: "",
+  planReference: "",
+  issueDate: "2026-10-10",
+  validUntil: "",
+  placeOfSupply: "",
+  rounding: "unit",
+  notes: "",
+  discount: { kind: "", value: "" },
+  schedule: [],
+  terms: [],
+  materials: [],
+  sections: [
+    {
+      key: "s1",
+      title: "Bedroom",
+      serial: "1",
+      discount: { kind: "", value: "" },
+      lines: [line({ width: "10", height: "8", unit: "sqft", rate: "1350" })],
+    },
+  ],
+  ...over,
+});
+
+const minor = (m: { minor: bigint }): number => Number(m.minor);
+const bedroom = (): Draft["sections"][number] => {
+  const [first] = draft().sections;
+  if (!first) throw new Error("the draft has a section");
+  return first;
+};
+
+describe("the quote editor's preview", () => {
+  it("works a measured line out as the server does: measurements in millimetres, tax on top", () => {
+    const input = draftToInput(draft(), FRAME);
+    expect(input.lengthUnit).toBe("mm");
+    expect(input.formulaLengthUnit).toBe("ft");
+    expect(input.sections[0]?.lines[0]).toMatchObject({ id: "0:0", width: "3048.000", height: "2438.400" });
+
+    const preview = previewDraft(draft(), FRAME);
+    if (!preview.ok) throw new Error(preview.problem);
+    const worked = preview.result.sections[0]?.lines[0];
+    expect(worked?.measuredQuantity).toBe("80");
+    expect(minor(preview.result.total)).toBe(108_000_00);
+    expect(preview.result.tax?.groups[0]?.components.map((c) => [c.name, minor(c.amount)])).toEqual([
+      ["CGST", 9_720_00],
+      ["SGST", 9_720_00],
+    ]);
+    expect(minor(preview.result.payableRounded)).toBe(127_440_00);
+    expect(preview.warnings).toEqual([]);
+  });
+
+  it("charges IGST when the work is supplied in another state", () => {
+    const preview = previewDraft(draft({ placeOfSupply: "KA" }), FRAME);
+    if (!preview.ok) throw new Error(preview.problem);
+    expect(preview.result.tax?.groups[0]?.components.map((c) => c.name)).toEqual(["IGST"]);
+  });
+
+  it("splits the payment schedule over the milestones that are filled in", () => {
+    const preview = previewDraft(
+      draft({
+        schedule: [
+          { key: "a", label: "Advance", percent: "60" },
+          { key: "b", label: "", percent: "" },
+          { key: "c", label: "On dispatch", percent: "30" },
+          { key: "d", label: "On completion", percent: "10" },
+        ],
+      }),
+      FRAME,
+    );
+    if (!preview.ok) throw new Error(preview.problem);
+    expect(preview.result.schedule.map((m) => minor(m.amount))).toEqual([76_464_00, 38_232_00, 12_744_00]);
+  });
+
+  it("says which line cannot be worked out, counted from zero", () => {
+    const sections = [
+      ...draft().sections,
+      {
+        key: "s2",
+        title: "Kitchen",
+        serial: "2",
+        discount: { kind: "" as const, value: "" },
+        lines: [line({ width: "10", height: "8" }), line({ kind: "count", quantity: "", rate: "500" })],
+      },
+    ];
+    expect(previewDraft(draft({ sections }), FRAME)).toEqual({
+      ok: false,
+      problem: "missing_rate",
+      section: 1,
+      line: 0,
+    });
+    const typed = [{ ...bedroom(), lines: [line({ width: "ten", height: "8", rate: "1350" })] }];
+    expect(previewDraft(draft({ sections: typed }), FRAME)).toMatchObject({
+      ok: false,
+      problem: "invalid_number",
+      section: 0,
+      line: 0,
+    });
+  });
+
+  it("places a problem with the schedule or a section discount where it is", () => {
+    expect(previewDraft(draft({ schedule: [{ key: "a", label: "Advance", percent: "60" }] }), FRAME)).toEqual(
+      { ok: false, problem: "invalid_schedule", section: null, line: null },
+    );
+    const sections = [{ ...bedroom(), discount: { kind: "percent" as const, value: "120" } }];
+    expect(previewDraft(draft({ sections }), FRAME)).toMatchObject({ ok: false, section: 0, line: null });
+  });
+
+  it("lists what to check, with the place of each warning", () => {
+    const sections = [
+      {
+        ...bedroom(),
+        lines: [
+          line({ width: "10", height: "8", quantity: "90", unit: "sqft", rate: "1350" }),
+          line({ description: "Chimney", kind: "count", quantity: "1", unit: "no", rate: "18000" }),
+        ],
+      },
+    ];
+    const preview = previewDraft(
+      draft({
+        sections,
+        reference: "216/4",
+        planReference: "217/4",
+        terms: [
+          { key: "t", heading: "Scope", items: "Chimney and hob are not included\nPayment by transfer" },
+        ],
+      }),
+      FRAME,
+    );
+    if (!preview.ok) throw new Error(preview.problem);
+    expect(preview.warnings).toEqual(
+      expect.arrayContaining([
+        { code: "area_mismatch", at: { section: 0, line: 0 }, measured: "80", stated: "90" },
+        { code: "term_conflict", at: { section: 0, line: 1 }, term: "Chimney and hob are not included" },
+        { code: "reference_mismatch", at: null, quote: "216/4", plan: "217/4" },
+      ]),
+    );
+  });
+});
+
+describe("a draft and what is saved", () => {
+  it("sends what was typed, with empty fields as nothing and terms one per line", () => {
+    const content = draftToContent(
+      draft({
+        title: "  ",
+        discount: { kind: "percent", value: " 5 " },
+        terms: [
+          { key: "t", heading: " Scope ", items: "One\n\n  Two  \n" },
+          { key: "u", heading: "", items: "" },
+        ],
+        materials: [
+          { key: "m", label: "Plywood", value: "BWP 710" },
+          { key: "n", label: "", value: "" },
+        ],
+        schedule: [{ key: "a", label: "Advance", percent: "100" }],
+      }),
+    );
+    expect(content).toMatchObject({
+      title: null,
+      rounding: "unit",
+      discount: { kind: "percent", value: "5" },
+      terms: [{ heading: "Scope", items: ["One", "Two"] }],
+      materials: [{ label: "Plywood", value: "BWP 710" }],
+      schedule: [{ label: "Advance", percent: "100" }],
+    });
+    const sections = content.sections as { serial: number | null; lines: Record<string, unknown>[] }[];
+    expect(sections[0]?.serial).toBe(1);
+    expect(sections[0]?.lines[0]).toEqual({
+      description: "Wardrobe",
+      kind: "measured",
+      serial: null,
+      width: "10",
+      height: "8",
+      depth: null,
+      measure: null,
+      quantity: null,
+      unit: "sqft",
+      rate: "1350",
+      amount: null,
+      formula: null,
+      discount: null,
+      taxCode: null,
+      catalogItemId: null,
+    });
+  });
+
+  it("opens a saved version as it was typed", () => {
+    const opened = draftFromVersion("Interior works", {
+      reference: "216/4",
+      planReference: null,
+      issueDate: "2026-10-10",
+      validUntil: null,
+      placeOfSupply: null,
+      rounding: "unit",
+      notes: null,
+      discount: { kind: "amount", value: "500" },
+      schedule: [{ label: "Advance", percent: "100" }],
+      terms: [{ heading: "Scope", items: ["One", "Two"] }],
+      materials: [{ label: "Plywood", value: "BWP 710" }],
+      sections: [
+        {
+          id: "sec",
+          serial: 1,
+          title: "Bedroom",
+          discount: null,
+          lines: [
+            {
+              id: "lin",
+              serial: 2,
+              description: "Wardrobe",
+              kind: "measured",
+              width: "10",
+              height: "8",
+              depth: null,
+              measure: null,
+              statedQuantity: null,
+              unit: "sqft",
+              rate: "1350.00",
+              lumpSum: null,
+              formula: null,
+              discount: null,
+              taxCode: "9403",
+              catalogItemId: null,
+            },
+            {
+              id: "lum",
+              serial: null,
+              description: "Transport",
+              kind: "lump_sum",
+              width: null,
+              height: null,
+              depth: null,
+              measure: null,
+              statedQuantity: null,
+              unit: null,
+              rate: null,
+              lumpSum: "2500.50",
+              formula: null,
+              discount: null,
+              taxCode: null,
+              catalogItemId: null,
+            },
+          ],
+        },
+      ],
+    });
+    expect(opened.discount).toEqual({ kind: "amount", value: "500" });
+    expect(opened.terms[0]?.items).toBe("One\nTwo");
+    expect(opened.sections[0]?.lines[0]).toMatchObject({
+      key: "lin",
+      serial: "2",
+      rate: "1350",
+      taxCode: "9403",
+    });
+    expect(opened.sections[0]?.lines[1]).toMatchObject({ kind: "lump_sum", amount: "2500.50", rate: "" });
+    // Saving it again sends the same thing back.
+    expect(draftToContent(opened)).toMatchObject({
+      title: "Interior works",
+      reference: "216/4",
+      sections: [{ title: "Bedroom", serial: 1, lines: [{ rate: "1350" }, { amount: "2500.50" }] }],
+    });
+  });
+
+  it("starts a line from a catalogue item the way the item is priced", () => {
+    const item = (over: Partial<CatalogueChoice>): CatalogueChoice => ({
+      id: "5f0c2c5e-8f1e-4d57-9a55-2f1f3c1b7a10",
+      code: "WR",
+      name: "Wardrobe",
+      pricing: "area",
+      unit: "sqft",
+      measure: "W*H",
+      formula: null,
+      taxCode: "9403",
+      rate: "1350",
+      ...over,
+    });
+    expect(lineFromItem("n", item({}))).toMatchObject({
+      description: "Wardrobe",
+      kind: "measured",
+      measure: "W*H",
+      unit: "sqft",
+      rate: "1350",
+      taxCode: "9403",
+      catalogItemId: "5f0c2c5e-8f1e-4d57-9a55-2f1f3c1b7a10",
+    });
+    expect(lineFromItem("n", item({ pricing: "unit", unit: "no", measure: null }))).toMatchObject({
+      kind: "count",
+      quantity: "1",
+      rate: "1350",
+    });
+    expect(lineFromItem("n", item({ pricing: "lump_sum", unit: "ls", rate: "5000" }))).toMatchObject({
+      kind: "lump_sum",
+      amount: "5000",
+      rate: "",
+    });
+    expect(
+      lineFromItem("n", item({ pricing: "formula", formula: "W * H * rate", rate: null })),
+    ).toMatchObject({ kind: "formula", formula: "W * H * rate", rate: "" });
+    expect(lineFromItem("n", item({ pricing: "running_length", unit: "rft" })).kind).toBe("running_length");
+  });
+
+  it("empties what a line's new kind has no use for", () => {
+    const full = line({
+      width: "10",
+      height: "8",
+      depth: "2",
+      measure: "W*H",
+      quantity: "3",
+      unit: "sqft",
+      rate: "100",
+      formula: "W * H",
+    });
+    expect(withKind(full, "count")).toMatchObject({
+      width: "",
+      height: "",
+      measure: "",
+      quantity: "3",
+      rate: "100",
+    });
+    expect(withKind(full, "running_length")).toMatchObject({ width: "10", height: "", depth: "" });
+    expect(withKind(full, "lump_sum")).toMatchObject({
+      width: "",
+      quantity: "",
+      unit: "",
+      rate: "",
+      formula: "",
+    });
+    expect(withKind(full, "formula")).toMatchObject({
+      width: "10",
+      depth: "2",
+      measure: "",
+      formula: "W * H",
+    });
+  });
+});

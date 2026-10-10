@@ -1,0 +1,123 @@
+import { z } from "zod";
+
+/**
+ * Buying (PRD M11, Phase 5 S4). Pure data and validation shared by the database module, the API and the web app.
+ * The lists must match the CHECK constraints of `app.purchase_orders`.
+ */
+export const PURCHASE_ORDER_STATUSES = [
+  "draft",
+  "awaiting_approval",
+  "ordered",
+  "part_received",
+  "received",
+  "cancelled",
+] as const;
+export type PurchaseOrderStatus = (typeof PURCHASE_ORDER_STATUSES)[number];
+
+/**
+ * Which tax a purchase carries. In India: the vendor is in the buyer's own state (central and state tax), or in
+ * another (integrated tax). `none`: the vendor charges no tax. Elsewhere only "some" or "none" matters.
+ */
+export const PURCHASE_TAX_TREATMENTS = ["same_state", "other_state", "none"] as const;
+export type PurchaseTaxTreatment = (typeof PURCHASE_TAX_TREATMENTS)[number];
+
+export const PURCHASE_ORDER_LINES_MAX = 100;
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+const clearable = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), schema.nullable()).optional();
+/** A quantity of more than nothing with up to three decimals, as text ("12", "2.5"). */
+const quantity = z
+  .string()
+  .trim()
+  .regex(/^\d{1,9}(\.\d{1,3})?$/)
+  .refine((v) => Number(v) > 0, { message: "More than nothing" });
+const prefix = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9]{1,6}$/);
+
+/** The workspace's settings for buying, kept under this key in its settings. */
+export const PURCHASING_SETTINGS_KEY = "purchasing";
+
+/**
+ * How purchase orders and goods received are numbered, and the amount (in the workspace's own currency, in major
+ * units) up to which an order goes out without approval (P5-Q3). Null: by the workspace's country.
+ */
+export const purchasingSettingsSchema = z
+  .object({
+    prefixes: z.object({ purchase_order: prefix, goods_receipt: prefix }).strict(),
+    approvalLimit: z
+      .string()
+      .trim()
+      .regex(/^\d{1,12}(\.\d{1,3})?$/)
+      .nullable(),
+  })
+  .strict();
+export type PurchasingSettings = z.infer<typeof purchasingSettingsSchema>;
+
+export const DEFAULT_PURCHASING_SETTINGS: PurchasingSettings = {
+  prefixes: { purchase_order: "PO", goods_receipt: "GRN" },
+  approvalLimit: null,
+};
+
+/** The settings as they are kept, with the defaults where nothing (or something that no longer fits) is kept. */
+export function purchasingSettingsFrom(value: unknown): PurchasingSettings {
+  const whole = purchasingSettingsSchema.safeParse(value);
+  if (whole.success) return whole.data;
+  const kept = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+  const merged = purchasingSettingsSchema.safeParse({ ...DEFAULT_PURCHASING_SETTINGS, ...kept });
+  return merged.success ? merged.data : DEFAULT_PURCHASING_SETTINGS;
+}
+
+/** The limit when the workspace has set none: 50,000 in India, 2,500 elsewhere (P5-Q3). */
+export const defaultApprovalLimit = (region: string): string => (region === "IN" ? "50000" : "2500");
+
+/** One line of an order: so many packs of a catalogue item at the price of a pack. */
+export const purchaseOrderLineSchema = z
+  .object({
+    catalogItemId: z.uuid(),
+    packs: quantity,
+    /** How many of the item's own unit one pack holds; 1 when it is bought by that unit. */
+    packSize: quantity.default("1"),
+    packLabel: clearable(text(60)),
+    /** Of one pack, before tax, in minor units. */
+    priceMinor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    /** Percent, when the line's rate is not the workspace's default. */
+    taxRate: clearable(
+      z
+        .string()
+        .trim()
+        .regex(/^\d{1,3}(\.\d{1,2})?$/)
+        .refine((v) => Number(v) <= 100, { message: "At most 100" }),
+    ),
+    vendorCode: clearable(text(60)),
+  })
+  .strict();
+export type PurchaseOrderLineInput = z.infer<typeof purchaseOrderLineSchema>;
+
+/**
+ * A purchase order as it is written: who it is ordered from, what for and where it goes, and its lines. The
+ * goods go to a place by its id, or to the site of a project (made when it is first used), or nowhere yet.
+ */
+export const purchaseOrderSchema = z
+  .object({
+    vendorId: z.uuid(),
+    projectId: z.uuid().nullable().optional(),
+    deliverToLocationId: z.uuid().nullable().optional(),
+    deliverToSiteOfProjectId: z.uuid().nullable().optional(),
+    taxTreatment: z.enum(PURCHASE_TAX_TREATMENTS).default("same_state"),
+    expectedOn: z.iso.date().nullable().optional(),
+    notes: clearable(text(2000)),
+    lines: z.array(purchaseOrderLineSchema).min(1).max(PURCHASE_ORDER_LINES_MAX),
+  })
+  .strict()
+  .refine((b) => !(b.deliverToLocationId && b.deliverToSiteOfProjectId), {
+    message: "Name one place to deliver to",
+    path: ["deliverToLocationId"],
+  });
+export type PurchaseOrderInput = z.infer<typeof purchaseOrderSchema>;
+
+/** Why an order waiting for approval is sent back, and why an order is cancelled. */
+export const returnPurchaseOrderSchema = z.object({ note: text(1000) }).strict();
+export const cancelPurchaseOrderSchema = z.object({ reason: text(1000) }).strict();

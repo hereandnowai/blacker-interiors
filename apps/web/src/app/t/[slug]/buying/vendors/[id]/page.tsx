@@ -50,7 +50,7 @@ export default async function VendorPage({
   searchParams,
 }: {
   params: Promise<{ slug: string; id: string }>;
-  searchParams: Promise<{ saved?: string; priced?: string }>;
+  searchParams: Promise<{ saved?: string; priced?: string; inUse?: string }>;
 }) {
   const { slug, id } = await params;
   const said = await searchParams;
@@ -105,12 +105,29 @@ export default async function VendorPage({
       >
         {t("back")}
       </Link>
-      <PageHeader title={vendor.name} />
+      <PageHeader
+        title={vendor.name}
+        actions={
+          vendor.active && me.permissions.includes("purchases.write") ? (
+            <Link
+              href={`/t/${slug}/buying/orders/new?vendor=${vendor.id}`}
+              className={buttonClass("secondary")}
+            >
+              {t("startOrder")}
+            </Link>
+          ) : undefined
+        }
+      />
       {vendor.active ? null : (
         <p className="mb-4">
           <Badge>{t("off")}</Badge>
         </p>
       )}
+      {said.inUse ? (
+        <p role="alert" className="mb-6 max-w-3xl rounded-lg bg-bad-tint p-3 font-semibold text-bad">
+          {t("inUse")}
+        </p>
+      ) : null}
       {said.saved || said.priced ? (
         <p role="status" className="mb-6 max-w-3xl rounded-lg bg-good-tint p-3 font-semibold text-good">
           {t("saved")}

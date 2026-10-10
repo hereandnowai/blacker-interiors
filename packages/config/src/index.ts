@@ -279,3 +279,22 @@ export {
   type StockMovementKind,
   type StockTransferInput,
 } from "./stock.js";
+export {
+  cancelPurchaseOrderSchema,
+  DEFAULT_PURCHASING_SETTINGS,
+  defaultApprovalLimit,
+  PURCHASE_ORDER_LINES_MAX,
+  PURCHASE_ORDER_STATUSES,
+  PURCHASE_TAX_TREATMENTS,
+  purchaseOrderLineSchema,
+  purchaseOrderSchema,
+  PURCHASING_SETTINGS_KEY,
+  purchasingSettingsFrom,
+  purchasingSettingsSchema,
+  returnPurchaseOrderSchema,
+  type PurchaseOrderInput,
+  type PurchaseOrderLineInput,
+  type PurchaseOrderStatus,
+  type PurchaseTaxTreatment,
+  type PurchasingSettings,
+} from "./purchasing.js";

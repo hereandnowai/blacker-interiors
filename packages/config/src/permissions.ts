@@ -66,6 +66,11 @@ export const PERMISSIONS = [
   // between places, corrections (P5-Q11: procurement, the project manager and the owner).
   "stock.read",
   "stock.manage",
+  // Purchase orders (Phase 5). `purchases.write` prepares an order and sends it out when it is within the
+  // workspace's limit; `purchases.approve` approves an order above it, and cancels one that went out (P5-Q3).
+  "purchases.read",
+  "purchases.write",
+  "purchases.approve",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -172,6 +177,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "vendors.read",
     "stock.read",
     "stock.manage",
+    "purchases.read",
+    "purchases.approve",
   ],
   // The site supervisor sees what is in stock, to know what can be sent to the site, but not the catalogue's prices.
   site_supervisor: [...read, "projects.read", "stock.read"],
@@ -184,6 +191,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "vendors.manage",
     "stock.read",
     "stock.manage",
+    "purchases.read",
+    "purchases.write",
   ],
   // Accounts bill every client, so they see all of them; they do not edit them.
   accounts: [
@@ -200,6 +209,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "invoices.write",
     "vendors.read",
     "stock.read",
+    "purchases.read",
   ],
 };
 

@@ -5,6 +5,7 @@ import type {
   ChangeOrderDocumentInput,
   ContractDocumentInput,
   InvoiceDocumentInput,
+  PurchaseOrderDocumentInput,
   ReceiptDocumentInput,
 } from "@designos/pdf-templates";
 import pg from "pg";
@@ -449,5 +450,68 @@ describe("document-pdf", () => {
     expect(withChanges).toContain("A swing, and no loft");
     expect(withChanges).toContain("Contract value now");
     expect(withChanges).toContain("₹21,33,868");
+  });
+
+  it("prints a purchase order for the vendor, with Draft across one that is not placed", async () => {
+    const order: PurchaseOrderDocumentInput = {
+      locale: "en",
+      letterhead: contract().letterhead,
+      vendor: {
+        name: "Sharon Ply Mart",
+        lines: ["12, Timber Street, Chennai"],
+        taxNumber: "33AAACS1234A1Z5",
+      },
+      number: "PO/26-27/0001",
+      date: "2026-10-10",
+      expectedOn: "2026-10-17",
+      deliverTo: "Main store",
+      projectName: "216/4, Golden opulence",
+      buyerTaxNumber: "33AABCU9603R1ZM",
+      currency: "INR",
+      lines: [
+        {
+          description: "Plywood 18 mm",
+          vendorCode: "SP-18",
+          packLabel: "8 x 4 sheet",
+          packSize: "32",
+          unit: "sqft",
+          packs: "12",
+          priceMinor: 240000,
+          amountMinor: 2880000,
+        },
+      ],
+      amounts: {
+        taxableMinor: 2880000,
+        components: [
+          { name: "CGST", rate: "9", amountMinor: 259200 },
+          { name: "SGST", rate: "9", amountMinor: 259200 },
+        ],
+        totalMinor: 3398400,
+      },
+      amountInWords: "Thirty-three thousand nine hundred and eighty-four rupees only",
+      notes: "Deliver before noon.",
+    };
+    const printed = async (document: PurchaseOrderDocumentInput): Promise<string> => {
+      const made = await pool.query(
+        "INSERT INTO app.documents(tenant_id,kind,entity_id,locale,input,input_hash) VALUES ($1,'purchase_order',$2,'en',$3::jsonb,$4) RETURNING id",
+        [tenantId, CONTRACT, JSON.stringify({ document, logo: null }), sha(Buffer.from(randomUUID()))],
+      );
+      const id = made.rows[0].id as string;
+      expect(await print(id)).toMatchObject({ status: "printed", pages: 1 });
+      const file = await store.get(`tenants/${tenantId}/purchase_orders/${CONTRACT}/${id}.pdf`);
+      return textOf(file?.body ?? new Uint8Array());
+    };
+    const placed = await printed(order);
+    expect(placed).toContain("PURCHASE ORDER");
+    expect(placed).toContain("Order no.: PO/26-27/0001");
+    expect(placed).toContain("Sharon Ply Mart");
+    expect(placed).toContain("Plywood 18 mm");
+    expect(placed).toContain("8 x 4 sheet");
+    expect(placed).toContain("₹33,984");
+    expect(placed).toContain("Deliver to: Main store");
+    expect(placed).not.toContain("Draft");
+    const draft = await printed({ ...order, number: null });
+    expect(draft).toContain("Draft");
+    expect(draft).not.toContain("Order no.");
   });
 });

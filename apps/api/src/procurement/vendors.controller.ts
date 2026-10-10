@@ -205,14 +205,21 @@ export class VendorsController {
     return toVendor(changed);
   }
 
-  /** Removes a vendor with the prices kept for it. */
+  /** Removes a vendor with the prices kept for it. One that purchase orders name stays, and is switched off. */
   @RequirePermissions("vendors.manage")
   @AuditEntity({ type: "vendor" })
   @Delete("vendors/:id")
   @HttpCode(200)
   @ApiZodResponse(200, removed)
   async remove(@Param("id", idParam) id: string): Promise<{ id: string }> {
-    if (!(await this.tdb.run((tx) => deleteVendor(tx, id)))) throw notFound("Vendor");
+    const gone = await this.tdb.run((tx) => deleteVendor(tx, id));
+    if (gone === "in_use") {
+      throw new ConflictException({
+        code: "vendor_in_use",
+        message: "Purchase orders name this vendor: switch it off instead of removing it",
+      });
+    }
+    if (!gone) throw notFound("Vendor");
     return { id };
   }
 

@@ -81,6 +81,8 @@ export async function removeVendor(formData: FormData): Promise<void> {
   if (!result || result.status === 401)
     redirect(`/auth/login?returnTo=${encodeURIComponent(`${base}/${id}`)}`);
   if (result.status === 403) forbidden();
+  // Purchase orders name it, so it stays: its page says to switch it off instead.
+  if (result.status === 409) redirect(`${base}/${id}?inUse=1`);
   revalidatePath(base);
   redirect(base);
 }

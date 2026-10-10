@@ -9,10 +9,15 @@ const POLL_MS = 1_500;
 const GIVE_UP_MS = 90_000;
 
 /** The part of the download address that names each kind. */
-const SEGMENT = { receipt: "receipt", credit_note: "credit-note", change_order: "change-order" } as const;
+const SEGMENT = {
+  receipt: "receipt",
+  credit_note: "credit-note",
+  change_order: "change-order",
+  purchase_order: "purchase-order",
+} as const;
 
 /**
- * Downloads a receipt, a credit note or a change order as a PDF, in the language the page is read in: asks for
+ * Downloads a receipt, a credit note, a change order or a purchase order as a PDF, in the language the page is read in: asks for
  * it, waits while the worker prints it, and then saves it. One button per document, so that a list stays a list.
  */
 export function BillingPdfButton({

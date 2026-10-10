@@ -167,3 +167,16 @@ code on what is already there. No outside service is called by anything in this 
   a unit that is not the item's), and lines typed by hand are counted and said. Blacker has no recipes until you
   fill them in (P5-Q1). Change orders do not add to the list: their lines are typed, not picked from the
   catalogue. What is on order joins the page with purchase orders (S4).
+- 2026-10-10, S4 part 1, purchase orders (done in code): **Purchase orders** under Buying. An order is started
+  from a vendor (or from the list): the vendor, optionally the project and where the goods go, and lines by the
+  pack. A line whose price is left empty takes the vendor's own price and pack. Every amount is the engine's
+  (`purchaseOrderValue`: packs times the price of a pack, tax as on a quote; in India the order says whether the
+  vendor is in your state, in another, or charges no tax, P5-Q5). Up to the limit (50,000 INR or 2,500 AED unless
+  you set another, P5-Q3) whoever buys places the order; above it, it is sent for approval and someone who
+  approves places it or sends it back with a reason. Placing gives the order its number (`PO/26-27/0001`) and
+  fixes it; it can be downloaded as a PDF in three languages (a draft says "Draft"). Cancelling keeps it on
+  record. A vendor or a catalogue item that an order names can no longer be removed, only switched off. The
+  prefixes and the limit are set on the purchase orders page by whoever looks after the workspace's settings.
+  Migration `0043_purchase_orders.sql`; new permissions `purchases.read`, `.write` (procurement, the owner) and
+  `.approve` (the owner, the project manager). Not in this part: asking several vendors for prices (RFQ), which
+  follows as S4 part 2, and what is on order on the Materials page, which comes with goods received (S5).

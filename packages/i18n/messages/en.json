@@ -2280,6 +2280,10 @@
     "stock": {
       "title": "Stock",
       "about": "What is on hand of each material, where it is, and what is running low."
+    },
+    "orders": {
+      "title": "Purchase orders",
+      "about": "What has been ordered from whom, what waits for approval, and what is still to come."
     }
   },
   "vendors": {
@@ -2375,7 +2379,9 @@
         "no_such_currency": "There is no such currency.",
         "generic": "That did not work. Please try again."
       }
-    }
+    },
+    "inUse": "Purchase orders name this vendor, so it cannot be removed. Switch it off instead: it then stays on record and is no longer offered.",
+    "startOrder": "Start an order"
   },
   "stock": {
     "title": "Stock",
@@ -2530,6 +2536,170 @@
       "no_recipe": "Its catalogue item has no recipe yet.",
       "no_quantity": "It is a lump sum, with no quantity.",
       "unit_differs": "Its unit is not the unit of its catalogue item."
+    }
+  },
+  "purchaseOrderPdf": {
+    "docTitle": "Purchase order {number}",
+    "draftTitle": "Purchase order (draft)",
+    "heading": "PURCHASE ORDER",
+    "to": "To",
+    "vendorTaxNumber": "Tax number",
+    "number": "Order no.",
+    "date": "Date",
+    "expected": "Wanted by",
+    "ourTaxNumber": "Our tax number",
+    "deliverTo": "Deliver to",
+    "project": "For project",
+    "no": "No.",
+    "item": "Item",
+    "pack": "Pack",
+    "packs": "Packs",
+    "price": "Price of a pack",
+    "amount": "Amount",
+    "taxable": "Total before tax",
+    "total": "Order total",
+    "amountInWords": "Amount in words",
+    "forCompany": "For {name}",
+    "draft": "Draft"
+  },
+  "orders": {
+    "title": "Purchase orders",
+    "subtitle": "What has been ordered from whom. Open an order to see its lines and what it comes to.",
+    "backToBuying": "Back to Buying",
+    "back": "Back to purchase orders",
+    "addOne": "New order",
+    "newTitle": "New purchase order",
+    "newIntro": "Nothing is ordered until the order is placed.",
+    "noVendors": "There is no vendor that is switched on yet. Add a vendor first.",
+    "create": "Save the order",
+    "save": "Save",
+    "change": "Change the order",
+    "delete": "Remove the order",
+    "deleteIntro": "The order has not gone out yet, so it can be removed.",
+    "deleteYes": "Yes, remove",
+    "search": "Search",
+    "status": "State",
+    "anyStatus": "Every state",
+    "apply": "Apply filters",
+    "reset": "Reset",
+    "empty": "No order has been written yet.",
+    "noMatch": "No order matches.",
+    "order": "Order",
+    "total": "Order total",
+    "ordered": "Ordered on",
+    "draftOrder": "Draft order",
+    "details": "Details",
+    "totals": "What it comes to",
+    "taxable": "Total before tax",
+    "openVendor": "Open the vendor",
+    "pdf": "Download as PDF",
+    "aboveLimit": "Above the limit of {amount}: needs approval",
+    "returned": "Sent back: {note}",
+    "statuses": {
+      "draft": "Draft",
+      "awaiting_approval": "Waiting for approval",
+      "ordered": "Ordered",
+      "part_received": "Partly received",
+      "received": "Received",
+      "cancelled": "Cancelled"
+    },
+    "tax": {
+      "same_state": "Vendor in our state (CGST and SGST)",
+      "other_state": "Vendor in another state (IGST)",
+      "charged": "Tax is charged",
+      "none": "No tax is charged"
+    },
+    "fields": {
+      "vendor": "Vendor",
+      "chooseVendor": "Choose a vendor",
+      "project": "Project",
+      "noProject": "Not for one project",
+      "deliverTo": "Deliver to",
+      "noPlace": "Not decided yet",
+      "expectedOn": "Wanted by",
+      "tax": "Tax",
+      "lines": "Lines",
+      "linesNote": "Choose an item and say how many packs. Leave the price empty to take the vendor's own price and pack for that item; type it ({currency}, before tax) when the vendor has none. Leave a line without an item to leave it out; for more lines, save and change the order.",
+      "item": "Line {n}: item",
+      "noItem": "No item",
+      "packs": "Line {n}: packs",
+      "packsHint": "Packs",
+      "price": "Line {n}: price of a pack ({currency})",
+      "priceHint": "Price",
+      "packSize": "Line {n}: a pack holds",
+      "packSizeHint": "Pack holds",
+      "packLabel": "Line {n}: what the pack is called",
+      "packLabelHint": "Pack name",
+      "taxRate": "Line {n}: tax rate in percent, if not the usual",
+      "taxRateHint": "Tax %",
+      "notes": "Notes for the vendor"
+    },
+    "line": {
+      "item": "Item",
+      "pack": "Pack",
+      "packs": "Packs",
+      "price": "Price of a pack",
+      "amount": "Amount",
+      "taxRate": "Tax {rate}%"
+    },
+    "history": {
+      "title": "History",
+      "someone": "someone",
+      "created": "Written by {name} on {date}.",
+      "requested": "Sent for approval by {name} on {date}.",
+      "approved": "Approved by {name} on {date}.",
+      "ordered": "Placed by {name} on {date}.",
+      "cancelled": "Cancelled by {name} on {date}: {reason}"
+    },
+    "steps": {
+      "title": "Next steps",
+      "order": "Place the order",
+      "orderNote": "Placing it gives the order its number. After that it does not change.",
+      "approve": "Approve and place the order",
+      "approveNote": "Your approval places the order: it gets its number and does not change any more.",
+      "request": "Send for approval",
+      "requestNote": "This order is above {amount}, so someone who approves purchases places it.",
+      "return": "Send back",
+      "returnNote": "Why it is sent back",
+      "cancelTitle": "Cancel the order",
+      "cancelIntro": "A cancelled order stays on record.",
+      "reason": "Reason",
+      "cancel": "Cancel the order"
+    },
+    "settings": {
+      "title": "Buying settings",
+      "saved": "Saved.",
+      "prefixOrder": "Prefix of purchase orders",
+      "prefixReceipt": "Prefix of goods received",
+      "limit": "Approval needed above ({currency})",
+      "limitHint": "Leave it empty for the usual limit of your country. The limit that applies now: {amount}.",
+      "save": "Save the settings",
+      "errors": {
+        "prefix": "A prefix is 1 to 6 letters and digits.",
+        "limit": "The limit is a number."
+      }
+    },
+    "errors": {
+      "vendor": "Choose a vendor.",
+      "date": "That is not a date.",
+      "packs": "Say how many packs: a number of more than nothing.",
+      "price": "A price is a number, like 2400 or 2400.50.",
+      "price_needed": "The vendor has no price for one of the items: type the price of a pack.",
+      "packSize": "What a pack holds is a number of more than nothing.",
+      "taxRate": "A tax rate is a percentage from 0 to 100.",
+      "lines_none": "An order needs at least one line.",
+      "vendor_off": "This vendor is switched off.",
+      "no_such_vendor": "That vendor is not there any more.",
+      "no_such_item": "One of the items is not in the catalogue any more.",
+      "no_such_project": "That project is not there any more.",
+      "no_such_place": "That place is not there any more.",
+      "purchase_order_invalid": "One of the lines cannot be worked out. Check its packs and price.",
+      "purchase_order_wrong_state": "This order has moved on since the page was loaded. Look at it again.",
+      "note": "Say why it is sent back.",
+      "reason": "Say why it is cancelled.",
+      "needs_approval": "This order is above the limit: it is placed by someone who approves purchases.",
+      "not_allowed": "An order that went out is cancelled by someone who approves purchases.",
+      "generic": "That did not work. Please try again."
     }
   }
 }

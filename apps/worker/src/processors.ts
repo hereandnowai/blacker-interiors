@@ -37,11 +37,13 @@ import {
   renderChangeOrderHtml,
   renderContractHtml,
   renderInvoiceHtml,
+  renderPurchaseOrderHtml,
   renderQuoteHtml,
   renderReceiptHtml,
   type ChangeOrderDocumentInput,
   type ContractDocumentInput,
   type InvoiceDocumentInput,
+  type PurchaseOrderDocumentInput,
   type QuoteDocumentInput,
   type ReceiptDocumentInput,
 } from "@designos/pdf-templates";
@@ -548,6 +550,13 @@ const PAGES: Record<DocumentKind, (input: unknown, logo: string | null) => { htm
       const { document } = input as { document: ChangeOrderDocumentInput };
       return {
         html: renderChangeOrderHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
+        locale: document.locale,
+      };
+    },
+    purchase_order: (input, logo) => {
+      const { document } = input as { document: PurchaseOrderDocumentInput };
+      return {
+        html: renderPurchaseOrderHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
         locale: document.locale,
       };
     },

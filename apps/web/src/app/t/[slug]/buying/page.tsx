@@ -22,6 +22,9 @@ export default async function BuyingPage({ params }: { params: Promise<{ slug: s
     ...(me.permissions.includes("vendors.read")
       ? [{ href: `${base}/vendors`, title: t("vendors.title"), about: t("vendors.about") }]
       : []),
+    ...(me.permissions.includes("purchases.read")
+      ? [{ href: `${base}/orders`, title: t("orders.title"), about: t("orders.about") }]
+      : []),
     ...(me.permissions.includes("stock.read")
       ? [{ href: `${base}/stock`, title: t("stock.title"), about: t("stock.about") }]
       : []),

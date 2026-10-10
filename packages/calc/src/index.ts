@@ -87,7 +87,14 @@ export {
   type ChangeLine,
   type OpenShares,
 } from "./change-order.js";
-export { PurchaseError, unitPriceOfPack } from "./purchase.js";
+export {
+  PurchaseError,
+  purchaseOrderValue,
+  unitPriceOfPack,
+  type PurchaseLine,
+  type PurchaseOrderValue,
+  type PurchaseTax,
+} from "./purchase.js";
 export {
   materialRequirement,
   RequirementError,

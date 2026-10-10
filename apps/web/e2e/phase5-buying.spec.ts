@@ -336,3 +336,101 @@ test("a recipe turns an accepted quote into the list of materials the project ne
   await page.getByRole("button", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
+
+/**
+ * Purchase orders (Phase 5 S4). An order is started from a vendor; a line whose price is left empty takes the
+ * vendor's own price and pack. The order shows what it comes to with tax, is downloaded as a PDF, and once placed
+ * has its number and does not change. Its vendor can then no longer be removed, only switched off.
+ */
+test("the owner orders from a vendor's price list, downloads the order and places it", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(180_000); // printing the order may start the worker's browser
+  const NAME = `Order vendor ${RUN}-${String(testInfo.retry)}`;
+  await signIn(page, USERS.admin);
+  await page.waitForURL(/\/t\/blacker$/);
+
+  // A vendor that sells edge banding by the 8 x 4 sheet's worth: 2,400 for a pack that holds 32.
+  await page.goto("/t/blacker/buying/vendors/new");
+  await page.getByLabel("Name", { exact: true }).fill(NAME);
+  await page.getByRole("button", { name: "Add the vendor" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
+  const vendorUrlHere = page.url().split("?")[0] ?? "";
+  const add = page.getByRole("region", { name: "Add or change a price" });
+  const edge = await add
+    .getByLabel("Item")
+    .getByRole("option", { name: /^Edge banding/ })
+    .getAttribute("value");
+  await add.getByLabel("Item").selectOption(edge ?? "");
+  await add.getByLabel("Price of a pack (INR, before tax)").fill("2400");
+  await add.getByLabel("A pack holds").fill("32");
+  await add.getByLabel("What the pack is called (optional)").fill("Roll of 32");
+  await add.getByRole("button", { name: "Save the price" }).click();
+  await expect(page.getByRole("region", { name: "What they charge" })).toContainText("Roll of 32");
+
+  // Twelve packs, with the price left to the vendor's list.
+  await page.getByRole("link", { name: "Start an order" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "New purchase order" })).toBeVisible();
+  await page.getByRole("button", { name: "Save the order" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "An order needs at least one line." }),
+  ).toBeVisible();
+  await page.getByLabel("Line 1: item").selectOption(edge ?? "");
+  await page.getByLabel("Line 1: packs").fill("12");
+  await page.getByLabel("Notes for the vendor").fill("Deliver before noon.");
+  await page.getByRole("button", { name: "Save the order" }).click();
+  await page.waitForURL(/\/t\/blacker\/buying\/orders\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Draft order" })).toBeVisible();
+  await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+  const line = page
+    .getByRole("region", { name: "Lines" })
+    .getByRole("row")
+    .filter({ hasText: "Edge banding" });
+  await expect(line).toContainText("Roll of 32");
+  await expect(line).toContainText("₹2,400");
+  await expect(line).toContainText("₹28,800");
+  // 28,800 and 18% on top, half central and half state.
+  const totals = page.getByRole("region", { name: "What it comes to" });
+  await expect(totals).toContainText("CGST 9%");
+  await expect(totals).toContainText("₹2,592");
+  await expect(totals).toContainText("₹33,984");
+  await expectNoA11yViolations(page, "draft purchase order (en)");
+
+  const waiting = page.waitForEvent("download", { timeout: 120_000 });
+  await page.getByRole("button", { name: "Download as PDF" }).click();
+  expect((await waiting).suggestedFilename()).toBe("purchase-order-en.pdf");
+
+  // Placed: it has its number, and offers no more changes.
+  await page
+    .getByRole("region", { name: "Next steps" })
+    .getByRole("button", { name: "Place the order" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: /^PO\/\d\d-\d\d\/\d{4}$/ })).toBeVisible();
+  await expect(page.getByText("Ordered", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "History" })).toContainText(/Placed by .+ on .+\./);
+  await expect(page.getByText("Change the order", { exact: true })).toHaveCount(0);
+  const number = (await page.getByRole("heading", { level: 1 }).innerText()).trim();
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expectNoA11yViolations(page, "purchase order that was placed (ar)");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+  // Found again in the list by its number.
+  await page.getByRole("link", { name: "Back to purchase orders" }).click();
+  await page.getByLabel("Search").fill(number);
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  const listed = page
+    .getByRole("table", { name: "Purchase orders" })
+    .getByRole("row")
+    .filter({ hasText: number });
+  await expect(listed).toContainText(NAME);
+  await expect(listed).toContainText("₹33,984");
+  await expectNoA11yViolations(page, "purchase orders (en)");
+
+  // A vendor that an order names is not removed: its page says to switch it off instead.
+  await page.goto(vendorUrlHere);
+  await page.getByText("Remove the vendor", { exact: true }).click();
+  await page.getByRole("button", { name: "Yes, remove" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Purchase orders name this vendor" })).toBeVisible();
+});

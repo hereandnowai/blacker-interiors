@@ -304,6 +304,7 @@ const BILLING_PDF: Readonly<Record<string, string>> = {
   receipt: "payments",
   credit_note: "credit-notes",
   change_order: "change-orders",
+  purchase_order: "purchase-orders",
 };
 
 /** Asks for a receipt (of a payment), a credit note or a change order as a PDF in a language. */

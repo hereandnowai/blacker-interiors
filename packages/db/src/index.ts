@@ -326,3 +326,19 @@ export {
   type StockTotalRow,
 } from "./stock.js";
 export { findRecipes, projectMaterials, setRecipe, type RecipeLineRow } from "./recipes.js";
+export {
+  cancelPurchaseOrder,
+  createPurchaseOrder,
+  deletePurchaseOrder,
+  findPurchaseOrders,
+  placePurchaseOrder,
+  PURCHASE_ORDER_COUNTER_KEY,
+  requestPurchaseApproval,
+  returnPurchaseOrder,
+  updatePurchaseOrder,
+  type PurchaseOrderDetails,
+  type PurchaseOrderLineRow,
+  type PurchaseOrderLineWrite,
+  type PurchaseOrderRow,
+  type PurchaseOrderWrite,
+} from "./purchase-orders.js";

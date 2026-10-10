@@ -310,6 +310,39 @@ export const FIXTURES: Record<string, Builder> = {
       [t, item, material],
     );
   },
+  purchase_orders: async (ctx, t, tag) => {
+    const vendor = await one(ctx, "INSERT INTO app.vendors(tenant_id,name) VALUES ($1,$2)", [
+      t,
+      `PO vendor ${tag}`,
+    ]);
+    return one(
+      ctx,
+      "INSERT INTO app.purchase_orders(tenant_id,vendor_id,currency,amounts,total_minor) VALUES ($1,$2,'INR','{}'::jsonb,0)",
+      [t, vendor],
+    );
+  },
+  purchase_order_lines: async (ctx, t, tag) => {
+    const vendor = await one(ctx, "INSERT INTO app.vendors(tenant_id,name) VALUES ($1,$2)", [
+      t,
+      `PO line vendor ${tag}`,
+    ]);
+    const order = await one(
+      ctx,
+      "INSERT INTO app.purchase_orders(tenant_id,vendor_id,currency,amounts,total_minor) VALUES ($1,$2,'INR','{}'::jsonb,0)",
+      [t, vendor],
+    );
+    const item = await one(
+      ctx,
+      "INSERT INTO app.catalog_items(tenant_id,name,category,pricing,unit) VALUES ($1,$2,'material','unit','sheet')",
+      [t, `PO board ${tag}`],
+    );
+    return one(
+      ctx,
+      `INSERT INTO app.purchase_order_lines(tenant_id,purchase_order_id,position,catalog_item_id,description,unit,packs,price_minor,amount_minor)
+       VALUES ($1,$2,0,$3,'Board','sheet',12,240000,2880000)`,
+      [t, order, item],
+    );
+  },
   change_orders: async (ctx, t, tag) => {
     const { project, quote, version } = await quoteChain(ctx, t, tag);
     const contract = await one(

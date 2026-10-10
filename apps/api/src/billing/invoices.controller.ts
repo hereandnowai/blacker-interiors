@@ -9,8 +9,11 @@ import {
   NotFoundException,
   Param,
   Post,
+  Res,
+  ServiceUnavailableException,
+  StreamableFile,
 } from "@nestjs/common";
-import { ApiTags } from "@nestjs/swagger";
+import { ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { InvoiceError, money, splitValue, upiPaymentUri } from "@designos/calc";
 import {
   cancelInvoiceSchema,
@@ -27,23 +30,35 @@ import {
 import {
   cancelInvoice,
   createInvoice,
+  deleteDocuments,
   deleteInvoice,
   findContracts,
   findInvoices,
   findProjects,
+  getDocument,
   getQuoteVersion,
   issueInvoice,
+  requestDocument,
   type ContractRow,
+  type DocumentRow,
   type InvoiceRow,
   type TenantTx,
 } from "@designos/db";
+import { LOCALES, type Locale } from "@designos/i18n/locales";
 import { amountInWords, wordsSystemFor } from "@designos/i18n/words";
+import type { ObjectStore } from "@designos/integrations-storage";
+import type { InvoiceDocumentInput } from "@designos/pdf-templates";
+import { createHash } from "node:crypto";
+import type { Response } from "express";
 import { z } from "zod";
 import { RequirePermissions } from "../auth/access.js";
 import { AuditEntity } from "../audit/audit.decorators.js";
 import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
 import { ZodValidationPipe } from "../common/zod.js";
+import type { JobQueue } from "../imports/job-queue.js";
 import { readLetterhead } from "../letterhead/letterhead.controller.js";
+import { hashStable } from "../quotes/quote-pdf.js";
+import { JOB_QUEUE, STORAGE } from "../tokens.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 import { storedAmounts, toAmounts } from "./amounts.js";
@@ -97,6 +112,25 @@ const invoiceView = invoiceSummary.extend({
 });
 type InvoiceView = z.infer<typeof invoiceView>;
 
+/** In which language to print (the workspace's own unless given). */
+const pdfRequest = z.object({ locale: z.enum(LOCALES).optional() }).strict();
+const documentView = z.object({
+  id: z.uuid(),
+  /** `pending` while the worker is printing it, `ready` when the file can be fetched, `failed` when it could not be made. */
+  status: z.enum(["pending", "ready", "failed"]),
+  locale: z.enum(LOCALES),
+  /** The name the downloaded file gets. */
+  fileName: z.string(),
+  bytes: z.number().int().nullable(),
+  pages: z.number().int().nullable(),
+  sha256: z.string().nullable(),
+});
+type DocumentView = z.infer<typeof documentView>;
+
+/** "INV-26-27-0001-en.pdf": the name a downloaded file gets. Only plain characters, whatever the number holds. */
+const pdfFileName = (number: string | null, locale: string): string =>
+  `${(number ?? "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "invoice"}-${locale}.pdf`;
+
 const toSummary = (i: InvoiceRow): z.infer<typeof invoiceSummary> => ({
   id: i.id,
   kind: i.kind,
@@ -129,7 +163,11 @@ const addDays = (date: string, days: number): string => {
 @ApiTags("billing")
 @Controller()
 export class InvoicesController {
-  constructor(@Inject(TenantDb) private readonly tdb: TenantDb) {}
+  constructor(
+    @Inject(TenantDb) private readonly tdb: TenantDb,
+    @Inject(JOB_QUEUE) private readonly queue: JobQueue,
+    @Inject(STORAGE) private readonly storage: ObjectStore,
+  ) {}
 
   private viewer() {
     const ctx = requestContext.require();
@@ -174,6 +212,23 @@ export class InvoicesController {
     return [];
   }
 
+  /** The text of a UPI payment request for an issued invoice in rupees, when the firm had a UPI ID that day. */
+  private upiUri(invoice: InvoiceRow, details: InvoiceDetails): string | null {
+    if (!details.upi || !invoice.number || invoice.currency !== "INR") return null;
+    try {
+      return upiPaymentUri({
+        payeeAddress: details.upi.address,
+        payeeName: details.upi.payeeName,
+        amount: money(BigInt(invoice.totalMinor), invoice.currency),
+        reference: invoice.number,
+      });
+    } catch (err) {
+      // Something the UPI text cannot carry (an amount of nothing): the invoice simply has no QR code.
+      if (!(err instanceof InvoiceError)) throw err;
+      return null;
+    }
+  }
+
   private async view(tx: TenantTx, invoice: InvoiceRow): Promise<InvoiceView> {
     const tenant = await tx.tenants.findUnique({
       where: { id: this.viewer().tenantId },
@@ -194,20 +249,7 @@ export class InvoicesController {
     );
     const name = (id: string | null): string | null => (id === null ? null : (names.get(id) ?? null));
     const details = invoiceDetailsSchema.safeParse(invoice.details);
-    let upiUri: string | null = null;
-    if (details.success && details.data.upi && invoice.number && invoice.currency === "INR") {
-      try {
-        upiUri = upiPaymentUri({
-          payeeAddress: details.data.upi.address,
-          payeeName: details.data.upi.payeeName,
-          amount: money(BigInt(invoice.totalMinor), invoice.currency),
-          reference: invoice.number,
-        });
-      } catch (err) {
-        // Something the UPI text cannot carry (an amount of nothing): the invoice simply has no QR code.
-        if (!(err instanceof InvoiceError)) throw err;
-      }
-    }
+    const upiUri = details.success ? this.upiUri(invoice, details.data) : null;
     return {
       ...toSummary(invoice),
       timezone: tenant?.timezone ?? "UTC",
@@ -482,5 +524,179 @@ export class InvoicesController {
       }
       return { id };
     });
+  }
+
+  private documentView(invoice: InvoiceRow, document: DocumentRow): DocumentView {
+    return {
+      id: document.id,
+      status: document.status,
+      locale: document.locale as Locale,
+      fileName: pdfFileName(invoice.number, document.locale),
+      bytes: document.bytes,
+      pages: document.pages,
+      sha256: document.sha256,
+    };
+  }
+
+  /** The document of this invoice with this id, if the caller can see the invoice. */
+  private async document(
+    tx: TenantTx,
+    id: string,
+    documentId: string,
+  ): Promise<{ invoice: InvoiceRow; document: DocumentRow }> {
+    const invoice = await this.invoice(tx, id);
+    const document = await getDocument(tx, documentId);
+    if (document?.kind !== "invoice" || document.entityId !== id)
+      throw new NotFoundException({ code: "not_found", message: "Document not found" });
+    return { invoice, document };
+  }
+
+  /**
+   * Asks for an issued invoice as a PDF, in a language. The worker prints it; this answers at once with where it
+   * stands. What the PDF says is what was fixed when the invoice was issued, on the workspace's letterhead as it
+   * is today; in rupees with a UPI ID it carries the QR code of the payment request.
+   */
+  @RequirePermissions("invoices.read")
+  @AuditEntity({ type: "invoice_document" })
+  @Post("invoices/:id/pdf")
+  @HttpCode(202)
+  @ApiZodBody(pdfRequest)
+  @ApiZodResponse(202, documentView, "Accepted")
+  async requestPdf(
+    @Param("id", idParam) id: string,
+    @ZodBody(pdfRequest) body: z.infer<typeof pdfRequest>,
+  ): Promise<DocumentView> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      const invoice = await this.invoice(tx, id);
+      const details = invoiceDetailsSchema.safeParse(invoice.details);
+      if (invoice.status === "draft" || !details.success || !invoice.number || !invoice.issueDate) {
+        throw new ConflictException({
+          code: "invoice_not_issued",
+          message: "An invoice is printed once it is issued",
+        });
+      }
+      if (invoice.status === "cancelled") {
+        throw new ConflictException({
+          code: "invoice_cancelled",
+          message: "A cancelled invoice is not printed",
+        });
+      }
+      const tenant = await tx.tenants.findUnique({
+        where: { id: v.tenantId },
+        select: { default_locale: true, region: true },
+      });
+      const locale = body.locale ?? LOCALES.find((l) => l === tenant?.default_locale) ?? "en";
+      const { letterhead, logo } = await readLetterhead(tx);
+      const d = details.data;
+      const uri = this.upiUri(invoice, d);
+      const document: InvoiceDocumentInput = {
+        locale,
+        letterhead: { name: d.seller.name, logo: null, ...letterhead },
+        kind: invoice.kind,
+        number: invoice.number,
+        issueDate: invoice.issueDate,
+        dueDate: invoice.dueDate,
+        currency: invoice.currency,
+        seller: { taxNumber: d.seller.taxNumber },
+        buyer: d.buyer,
+        placeOfSupply: d.placeOfSupply,
+        contractNumber: d.contractNumber,
+        label: invoice.label,
+        serviceCode: d.serviceCode,
+        amounts: {
+          groups: invoice.amounts.groups,
+          taxableMinor: invoice.amounts.taxableMinor,
+          roundingMinor: invoice.amounts.roundingMinor,
+          totalMinor: invoice.amounts.totalMinor,
+        },
+        amountInWords: amountInWords(
+          BigInt(invoice.totalMinor),
+          invoice.currency,
+          wordsSystemFor(locale, tenant?.region ?? ""),
+        ),
+        upi: uri && d.upi ? { uri, address: d.upi.address } : null,
+        bank: d.bank,
+        notes: invoice.notes,
+      };
+      const input = {
+        document,
+        logo: logo ? { key: logo.key, sha256: logo.sha256, contentType: logo.contentType } : null,
+      };
+      const { document: row, queued } = await requestDocument(tx, {
+        tenantId: v.tenantId,
+        userId: v.userId || null,
+        kind: "invoice",
+        entityId: id,
+        locale,
+        input: input,
+        inputHash: hashStable(input),
+      });
+      if (queued) {
+        try {
+          // Inside the transaction: if the queue cannot take the job, nothing was asked for and it can be tried again.
+          await this.queue.enqueue("document-pdf", { tenantId: v.tenantId, documentId: row.id });
+        } catch {
+          throw new ServiceUnavailableException({
+            code: "queue_unavailable",
+            message: "The PDF could not be started right now. Please try again in a moment.",
+          });
+        }
+      }
+      return this.documentView(invoice, row);
+    });
+  }
+
+  @RequirePermissions("invoices.read")
+  @Get("invoices/:id/pdf/:documentId")
+  @ApiZodResponse(200, documentView)
+  async pdfState(
+    @Param("id", idParam) id: string,
+    @Param("documentId", idParam) documentId: string,
+  ): Promise<DocumentView> {
+    return this.tdb.run(async (tx) => {
+      const { invoice, document } = await this.document(tx, id, documentId);
+      return this.documentView(invoice, document);
+    });
+  }
+
+  /** The PDF itself, checked against the checksum that was recorded when it was stored. */
+  @RequirePermissions("invoices.read")
+  @Get("invoices/:id/pdf/:documentId/file")
+  @ApiProduces("application/pdf")
+  @ApiResponse({ status: 200, description: "The PDF" })
+  async pdfFile(
+    @Param("id", idParam) id: string,
+    @Param("documentId", idParam) documentId: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const { invoice, document } = await this.tdb.run((tx) => this.document(tx, id, documentId));
+    if (document.status !== "ready" || !document.objectKey) {
+      throw new ConflictException({ code: "not_ready", message: "The PDF is not ready yet" });
+    }
+    const file = await this.storage.get(document.objectKey).catch(() => {
+      throw new ServiceUnavailableException({
+        code: "storage_unavailable",
+        message: "The PDF cannot be read right now. Please try again in a moment.",
+      });
+    });
+    const intact = file && createHash("sha256").update(file.body).digest("hex") === document.sha256;
+    if (!file || !intact) {
+      // The file is gone or is not what was stored: forget the document, so that asking again prints it afresh.
+      const stale = await this.tdb.run((tx) =>
+        deleteDocuments(tx, { kind: "invoice", entityId: id, id: document.id }),
+      );
+      await Promise.all(stale.map((key) => this.storage.delete(key).catch(() => undefined)));
+      throw new NotFoundException({ code: "file_missing", message: "The PDF has to be made again" });
+    }
+    // Set only on success so that error responses keep the JSON content type of the common error shape.
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${this.documentView(invoice, document).fileName}"`,
+    );
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return new StreamableFile(file.body);
   }
 }

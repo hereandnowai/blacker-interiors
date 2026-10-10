@@ -1965,5 +1965,36 @@
       "reason": "Say why the proforma is cancelled.",
       "generic": "That did not work. Please try again."
     }
+  },
+  "invoicePdf": {
+    "docTitle": "Invoice {number}",
+    "heading": {
+      "tax_invoice": "TAX INVOICE",
+      "proforma": "PROFORMA INVOICE"
+    },
+    "to": "To",
+    "taxNumber": "Tax number",
+    "ourTaxNumber": "Our tax number",
+    "number": "Invoice no.",
+    "date": "Date",
+    "due": "Due",
+    "contractNo": "Contract no.",
+    "placeOfSupply": "Place of supply",
+    "description": "Description",
+    "serviceCode": "HSN / SAC",
+    "rate": "Tax rate",
+    "taxable": "Taxable amount",
+    "rounding": "Rounding",
+    "total": "Total",
+    "amountInWords": "Amount in words",
+    "scan": "Scan to pay by UPI",
+    "qrAlt": "UPI QR code",
+    "bank": "Bank transfer",
+    "accountName": "Account name",
+    "accountNumber": "Account number",
+    "bankName": "Bank",
+    "bankCode": "Bank code",
+    "notes": "Notes",
+    "forCompany": "For {name}"
   }
 }

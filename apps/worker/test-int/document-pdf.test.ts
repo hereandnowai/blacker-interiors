@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createDb, seed } from "@designos/db";
 import { createMemoryStore } from "@designos/integrations-storage";
-import type { ContractDocumentInput } from "@designos/pdf-templates";
+import type { ContractDocumentInput, InvoiceDocumentInput } from "@designos/pdf-templates";
 import pg from "pg";
 import { extractText, getDocumentProxy } from "unpdf";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -15,6 +15,7 @@ const db = createDb({ appUrl: urls.app, platformUrl: urls.platform });
 const store = createMemoryStore();
 const printer = createChromiumPrinter();
 const CONTRACT = randomUUID();
+const INVOICE = randomUUID();
 let tenantId = "";
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
@@ -117,7 +118,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await printer.close();
-  await pool.query("DELETE FROM app.documents WHERE entity_id=$1", [CONTRACT]);
+  await pool.query("DELETE FROM app.documents WHERE entity_id IN ($1,$2)", [CONTRACT, INVOICE]);
   await db.close();
   await pool.end();
 });
@@ -214,5 +215,85 @@ describe("document-pdf", () => {
       await dispatch({ db, storage: store, pdf: printer }, "document-pdf", { tenantId: uae, documentId: id }),
     ).toEqual({ status: "skipped" });
     expect((await row(id))?.status).toBe("pending");
+  });
+
+  it("prints an invoice with its amounts, how to pay and a UPI QR code", async () => {
+    const letterhead = contract().letterhead;
+    const invoice: InvoiceDocumentInput = {
+      locale: "en",
+      letterhead,
+      kind: "tax_invoice",
+      number: "INV/26-27/0001",
+      issueDate: "2026-10-10",
+      dueDate: "2026-10-17",
+      currency: "INR",
+      seller: { taxNumber: "33AABCU9603R1ZM" },
+      buyer: { name: "Mrs. Sangeetha", lines: ["216/4, Golden opulence", "Chennai"], taxNumber: null },
+      placeOfSupply: "TN",
+      contractNumber: "C-2026-0001",
+      label: "Main advance",
+      serviceCode: "995473",
+      amounts: {
+        groups: [
+          {
+            rate: "18",
+            taxableMinor: 108201750,
+            components: [
+              { name: "CGST", rate: "9", amountMinor: 9738158 },
+              { name: "SGST", rate: "9", amountMinor: 9738157 },
+            ],
+          },
+        ],
+        taxableMinor: 108201750,
+        roundingMinor: 15,
+        totalMinor: 127678080,
+      },
+      amountInWords: "Twelve lakh seventy-six thousand seven hundred and eighty rupees and eighty paise only",
+      upi: {
+        uri: "upi://pay?pa=blacker%40okbank&pn=Blacker%20Interiors&am=1276780.80&cu=INR&tr=INV/26-27/0001",
+        address: "blacker@okbank",
+      },
+      bank: {
+        accountName: "Blacker Interiors",
+        accountNumber: "0123 4567 8901",
+        bankName: "State Bank of India",
+        branch: null,
+        code: "SBIN0001234",
+      },
+      notes: null,
+    };
+    const made = await pool.query(
+      "INSERT INTO app.documents(tenant_id,kind,entity_id,locale,input,input_hash) VALUES ($1,'invoice',$2,'en',$3::jsonb,$4) RETURNING id",
+      [tenantId, INVOICE, JSON.stringify({ document: invoice, logo: null }), sha(Buffer.from(randomUUID()))],
+    );
+    const id = made.rows[0].id as string;
+    expect(await print(id)).toMatchObject({ status: "printed", pages: 1 });
+    const key = `tenants/${tenantId}/invoices/${INVOICE}/${id}.pdf`;
+    expect(await row(id)).toMatchObject({ status: "ready", object_key: key });
+    const file = await store.get(key);
+    const text = await textOf(file?.body ?? new Uint8Array());
+    expect(text).toContain("TAX INVOICE");
+    expect(text).toContain("Invoice no.: INV/26-27/0001");
+    expect(text).toContain("Our tax number: 33AABCU9603R1ZM");
+    expect(text).toMatch(/Main advance 995473 18% ₹10,82,017\.50/);
+    expect(text).toContain("₹12,76,780.80");
+    expect(text).toContain("Scan to pay by UPI");
+    expect(text).toContain("blacker@okbank");
+    expect(text).toContain("SBIN0001234");
+    // The QR code is a drawing inside the page: with it the file is clearly larger than without.
+    const plain = await pool.query(
+      "INSERT INTO app.documents(tenant_id,kind,entity_id,locale,input,input_hash) VALUES ($1,'invoice',$2,'ta',$3::jsonb,$4) RETURNING id",
+      [
+        tenantId,
+        INVOICE,
+        JSON.stringify({ document: { ...invoice, upi: null }, logo: null }),
+        sha(Buffer.from(randomUUID())),
+      ],
+    );
+    await print(plain.rows[0].id as string);
+    const without = await store.get(
+      `tenants/${tenantId}/invoices/${INVOICE}/${plain.rows[0].id as string}.pdf`,
+    );
+    expect(file?.body.length ?? 0).toBeGreaterThan((without?.body.length ?? 0) + 1000);
   });
 });

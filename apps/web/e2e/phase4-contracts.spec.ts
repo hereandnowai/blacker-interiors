@@ -323,6 +323,7 @@ test("an accepted quote becomes a contract, which is sent and signed", async ({ 
 test("the signed contract is invoiced by milestone, and the invoice is issued with a number", async ({
   page,
 }) => {
+  test.setTimeout(180_000); // printing the invoice may start the worker's browser
   await signIn(page, USERS.sales);
   await page.waitForURL(/\/t\/blacker$/);
   await page.goto(contractUrl);
@@ -370,6 +371,23 @@ test("the signed contract is invoiced by milestone, and the invoice is issued wi
   await expect(issue).toHaveCount(0);
   await expect(page.locator("details > summary")).toHaveCount(0);
   await expectNoA11yViolations(page, "issued invoice (en)");
+
+  // As a PDF, named after its number.
+  const pdf = page.getByRole("region", { name: "PDF" });
+  const waiting = page.waitForEvent("download", { timeout: 120_000 });
+  await pdf.getByRole("button", { name: "Download PDF" }).click();
+  const refused = pdf
+    .getByRole("alert")
+    .waitFor({ timeout: 120_000 })
+    .then(async () => {
+      throw new Error(`The page says: ${await pdf.getByRole("alert").innerText()}`);
+    });
+  refused.catch(() => undefined);
+  const download = await Promise.race([waiting, refused]);
+  expect(download.suggestedFilename()).toBe(`${number.replace(/\//g, "-")}-en.pdf`);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer);
+  expect(Buffer.concat(chunks).subarray(0, 5).toString("latin1")).toBe("%PDF-");
 
   // The contract shows the number against the milestone; the project lists the invoice.
   await page.getByRole("link", { name: /^Contract C-/ }).click();

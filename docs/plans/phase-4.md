@@ -199,4 +199,14 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   what it would lack if issued now (with a link to Settings > Billing); it issues a draft (date, due date, the
   client's tax number, a note), cancels an issued proforma and removes a draft. The project lists its invoices.
   English, Tamil and Arabic. End-to-end tests for raising and issuing an invoice and for the billing settings.
+- 2026-10-10, S5 part 4, the invoice PDF (done in code): `InvoiceDocument` in `packages/pdf-templates` (letterhead,
+  who it is for with their tax number, invoice number, date, due date, contract number, place of supply, the
+  firm's tax number, the milestone with its HSN or SAC code and tax rate, taxable amount, each tax, rounding,
+  total in figures and words, a **UPI QR code** with the UPI ID, the bank account, a note, who signs). The QR code
+  is drawn inside the page by `uqr` (MIT, no dependencies, recorded in `docs/dependencies.md`) from the engine's
+  UPI text: amount and invoice number are in it, so the payer's app shows both. An issued invoice is printed
+  through the same job as a contract (`document-pdf`, kind `invoice`, migration `0032`); a draft or a cancelled
+  one is not printed. The invoice page has a "Download PDF" panel. A full invoice was printed and looked at: one
+  page in English, Tamil and Arabic. S5 is complete; what an Indian tax invoice must show (P4-Q7) is on the page
+  as far as the workspace has filled it in. **An accountant should check the first real invoice.**
 

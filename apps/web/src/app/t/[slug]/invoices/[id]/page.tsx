@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/action-form";
+import { InvoicePdf } from "@/components/invoice-pdf";
 import { apiFetch, getMe } from "@/lib/api";
 import { cancelInvoice, deleteInvoice, issueInvoice } from "@/lib/invoice-actions";
 import { INVOICE_STATUS_TONE, type Invoice } from "@/lib/invoices";
@@ -211,6 +212,12 @@ export default async function InvoicePage({ params }: { params: Promise<{ slug: 
             ) : null}
           </ul>
         </Card>
+
+        {d && invoice.status !== "cancelled" ? (
+          <div className="max-w-3xl">
+            <InvoicePdf slug={slug} invoiceId={invoice.id} />
+          </div>
+        ) : null}
 
         {can("issue") ? (
           <Card aria-labelledby="invoice-issue" className="max-w-3xl">

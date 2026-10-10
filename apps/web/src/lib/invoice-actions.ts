@@ -107,3 +107,51 @@ export async function deleteInvoice(formData: FormData): Promise<void> {
   revalidatePath(`/t/${slug}/contracts/${contractId}`);
   redirect(`/t/${slug}/contracts/${contractId}`);
 }
+
+/** Where an invoice's PDF stands. `problem` is a key under `quotes.pdf`, which every PDF panel shares. */
+export interface InvoicePdfState {
+  ok: boolean;
+  id?: string;
+  status?: "pending" | "ready" | "failed";
+  problem?: string;
+  signIn?: boolean;
+}
+
+const pdfState = (result: Awaited<ReturnType<typeof rawApi>>, started: boolean): InvoicePdfState => {
+  if (!result || result.status === 401) return { ok: false, signIn: true };
+  if (result.status !== 200 && result.status !== 202)
+    return { ok: false, problem: started && result.status === 503 ? "busy" : "failed" };
+  const body = result.body as { id: string; status: "pending" | "ready" | "failed" };
+  return { ok: true, id: body.id, status: body.status };
+};
+/** A server action is called from the browser: what arrives is checked, whatever the types say. */
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+
+/** Asks for an issued invoice as a PDF in a language. The worker prints it; `invoicePdfState` says when it is there. */
+export async function requestInvoicePdf(input: {
+  slug: unknown;
+  id: unknown;
+  locale: unknown;
+}): Promise<InvoicePdfState> {
+  const slug = text(input.slug);
+  const id = text(input.id);
+  const locale = text(input.locale);
+  if (!SLUG.test(slug) || !UUID.test(id) || !/^(en|ta|hi|ar)$/.test(locale))
+    return { ok: false, problem: "failed" };
+  return pdfState(
+    await rawApi<{ id: string }>(`/invoices/${id}/pdf`, slug, { method: "POST", body: { locale } }),
+    true,
+  );
+}
+
+export async function invoicePdfState(input: {
+  slug: unknown;
+  id: unknown;
+  documentId: unknown;
+}): Promise<InvoicePdfState> {
+  const slug = text(input.slug);
+  const id = text(input.id);
+  const documentId = text(input.documentId);
+  if (!SLUG.test(slug) || !UUID.test(id) || !UUID.test(documentId)) return { ok: false, problem: "failed" };
+  return pdfState(await rawApi<{ id: string }>(`/invoices/${id}/pdf/${documentId}`, slug), false);
+}

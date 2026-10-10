@@ -6,7 +6,7 @@ import { assertUuid, type TenantTx } from "./client.js";
  * only keeps the rows; the API decides what goes into a document, the worker prints it, and the object store holds
  * the file. Row-level security scopes every query to the tenant.
  */
-export const DOCUMENT_KINDS = ["contract"] as const;
+export const DOCUMENT_KINDS = ["contract", "invoice"] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 export type DocumentStatus = "pending" | "ready" | "failed";
 

@@ -21,6 +21,7 @@ import {
   raiseReminders,
   runLeadImport,
   type Db,
+  type DocumentKind,
   type LeadImportRun,
   type NotificationEmailJob,
   type NotificationPushJob,
@@ -33,8 +34,10 @@ import type { Locale } from "@designos/i18n/locales";
 import {
   pageFooterHtml,
   renderContractHtml,
+  renderInvoiceHtml,
   renderQuoteHtml,
   type ContractDocumentInput,
+  type InvoiceDocumentInput,
   type QuoteDocumentInput,
 } from "@designos/pdf-templates";
 import type { JobData } from "./jobs.js";
@@ -468,11 +471,34 @@ interface StoredDocumentInput {
   logo: LogoRef | null;
 }
 
-/** The same for a contract's document. */
+/** The same for a contract's document, and for an invoice's. */
 interface StoredContractInput {
   document: ContractDocumentInput;
   logo: LogoRef | null;
 }
+interface StoredInvoiceInput {
+  document: InvoiceDocumentInput;
+  logo: LogoRef | null;
+}
+
+/** How each kind of document is laid out, once the logo is known. */
+const PAGES: Record<DocumentKind, (input: unknown, logo: string | null) => { html: string; locale: Locale }> =
+  {
+    contract: (input, logo) => {
+      const { document } = input as StoredContractInput;
+      return {
+        html: renderContractHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
+        locale: document.locale,
+      };
+    },
+    invoice: (input, logo) => {
+      const { document } = input as StoredInvoiceInput;
+      return {
+        html: renderInvoiceHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
+        locale: document.locale,
+      };
+    },
+  };
 
 /**
  * Prints a page that the API has put together, stores the file and records its checksum, size and page count.
@@ -580,7 +606,7 @@ export async function quotePdf(
 }
 
 /**
- * Prints a document other than a quote (Phase 4 S3: a contract) in the same way: what it says was put together
+ * Prints a document other than a quote (a contract, an invoice) in the same way: what it says was put together
  * by the API and kept with the row; its kind says which page it is laid out as.
  */
 export async function documentPdf(
@@ -599,17 +625,13 @@ export async function documentPdf(
     { lastAttempt: meta.lastAttempt, what: "The document to print" },
   );
   if (!waiting) return { status: "skipped" };
-  const input = waiting.input as unknown as StoredContractInput;
   return printStored(deps, {
     tenantId: data.tenantId,
     documentId: waiting.id,
     lastAttempt: meta.lastAttempt,
     what: `${waiting.kind} pdf`,
-    logo: input.logo,
-    page: (logo) => ({
-      html: renderContractHtml({ ...input.document, letterhead: { ...input.document.letterhead, logo } }),
-      locale: input.document.locale,
-    }),
+    logo: (waiting.input as { logo?: LogoRef | null }).logo ?? null,
+    page: (logo) => PAGES[waiting.kind](waiting.input, logo),
     key: documentKey(data.tenantId, waiting.kind, waiting.entityId, waiting.id),
     finish: (tx, file) => finishDocument(tx, { id: waiting.id, ...file }),
     fail: (tx, error) => failDocument(tx, { id: waiting.id, error }),

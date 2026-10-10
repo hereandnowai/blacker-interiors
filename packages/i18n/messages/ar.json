@@ -1965,5 +1965,36 @@
       "reason": "اذكر سبب إلغاء الفاتورة المبدئية.",
       "generic": "لم ينجح ذلك. حاول مرة أخرى."
     }
+  },
+  "invoicePdf": {
+    "docTitle": "الفاتورة {number}",
+    "heading": {
+      "tax_invoice": "فاتورة ضريبية",
+      "proforma": "فاتورة مبدئية"
+    },
+    "to": "إلى",
+    "taxNumber": "الرقم الضريبي",
+    "ourTaxNumber": "رقمنا الضريبي",
+    "number": "رقم الفاتورة",
+    "date": "التاريخ",
+    "due": "الاستحقاق",
+    "contractNo": "رقم العقد",
+    "placeOfSupply": "مكان التوريد",
+    "description": "الوصف",
+    "serviceCode": "رمز HSN / SAC",
+    "rate": "نسبة الضريبة",
+    "taxable": "المبلغ الخاضع للضريبة",
+    "rounding": "التقريب",
+    "total": "الإجمالي",
+    "amountInWords": "المبلغ كتابةً",
+    "scan": "امسح للدفع عبر UPI",
+    "qrAlt": "رمز QR لـ UPI",
+    "bank": "تحويل مصرفي",
+    "accountName": "اسم الحساب",
+    "accountNumber": "رقم الحساب",
+    "bankName": "المصرف",
+    "bankCode": "رمز المصرف",
+    "notes": "ملاحظات",
+    "forCompany": "عن {name}"
   }
 }

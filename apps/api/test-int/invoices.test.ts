@@ -1,7 +1,22 @@
+import { createHash } from "node:crypto";
 import { DEFAULT_BILLING_SETTINGS, financialYearOf } from "@designos/config";
 import { BLACKER_REFERENCE_QUOTE, BLACKER_REFERENCE_TOTALS } from "@designos/db";
+import { createMemoryStore } from "@designos/integrations-storage";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { JobQueue } from "../src/imports/job-queue.js";
+import { JOB_QUEUE, STORAGE } from "../src/tokens.js";
 import { PLATFORM, startApp, type Harness } from "./harness.js";
+
+/** Stands in for the worker's queue and the object store. */
+const queued: { name: string; data: Record<string, unknown> }[] = [];
+const queue: JobQueue = {
+  enqueue: (name, data) => {
+    queued.push({ name, data });
+    return Promise.resolve();
+  },
+  close: () => Promise.resolve(),
+};
+const store = createMemoryStore();
 
 let h: Harness;
 const OWNER = "inv-owner@blacker.example";
@@ -67,7 +82,9 @@ const raise = (contractId: string, milestone: number, kind = "tax_invoice", emai
   call("post", `/contracts/${contractId}/invoices`, email).send({ milestone, kind });
 
 beforeAll(async () => {
-  h = await startApp();
+  h = await startApp({
+    configure: (b) => b.overrideProvider(JOB_QUEUE).useValue(queue).overrideProvider(STORAGE).useValue(store),
+  });
   await h.addUser(OWNER, "Olga Owner", "blacker", "owner_admin");
   await h.addUser(MANAGER, "Mani Manager", "blacker", "sales_manager");
   await h.addUser(ACCOUNTS, "Anil Accounts", "blacker", "accounts");
@@ -235,6 +252,70 @@ describe("the invoices of the reference estimate (exit criterion 1)", () => {
     expect(audit.rows.map((r) => (r.action as string).split(" ")[0])).toEqual(["POST", "POST"]);
   });
 
+  it("are printed once issued: the PDF holds what was fixed that day, and the UPI text for its QR code", async () => {
+    const id = ids[0] ?? "";
+    const asked = await call("post", `/invoices/${id}/pdf`, EXEC).send({}).expect(202);
+    const documentId = asked.body.id as string;
+    expect(asked.body).toMatchObject({ status: "pending", locale: "en" });
+    expect(asked.body.fileName).toMatch(/^INV-\d\d-\d\d-\d{4}-en\.pdf$/);
+    expect(queued.at(-1)).toEqual({
+      name: "document-pdf",
+      data: { tenantId: expect.any(String), documentId },
+    });
+    // Asked again: the same document, and no second job.
+    const jobs = queued.length;
+    expect((await call("post", `/invoices/${id}/pdf`, ACCOUNTS).send({}).expect(202)).body.id).toBe(
+      documentId,
+    );
+    expect(queued).toHaveLength(jobs);
+    const kept = (await h.pool.query("SELECT kind, input FROM app.documents WHERE id=$1", [documentId]))
+      .rows[0] as {
+      kind: string;
+      input: { document: Record<string, unknown> };
+    };
+    expect(kept.kind).toBe("invoice");
+    expect(kept.input.document).toMatchObject({
+      kind: "tax_invoice",
+      issueDate: today(),
+      currency: "INR",
+      seller: { taxNumber: "33AABCU9603R1ZM" },
+      buyer: { name: "Invoice Sangeetha", taxNumber: null },
+      placeOfSupply: "TN",
+      serviceCode: "995473",
+      amounts: { totalMinor: 127678080 },
+      amountInWords: "Twelve lakh seventy-six thousand seven hundred and eighty rupees and eighty paise only",
+      upi: { address: "blacker@okbank" },
+      bank: null,
+    });
+    expect((kept.input.document.upi as { uri: string }).uri).toContain("am=1276780.80");
+    expect((kept.input.document.letterhead as { name: string }).name).toBe("Blacker Interiors");
+
+    // What the worker does: store the file and say so. Then it is downloaded, checked against its checksum.
+    const bytes = Buffer.from("%PDF-1.7 an invoice");
+    const row = (await h.pool.query("SELECT tenant_id FROM app.documents WHERE id=$1", [documentId]))
+      .rows[0] as {
+      tenant_id: string;
+    };
+    const key = `tenants/${row.tenant_id}/invoices/${id}/${documentId}.pdf`;
+    await store.put(key, bytes, "application/pdf");
+    await h.pool.query(
+      "UPDATE app.documents SET status='ready', object_key=$2, sha256=$3, bytes=$4, pages=1 WHERE id=$1",
+      [documentId, key, createHash("sha256").update(bytes).digest("hex"), bytes.length],
+    );
+    expect((await call("get", `/invoices/${id}/pdf/${documentId}`, EXEC).expect(200)).body.status).toBe(
+      "ready",
+    );
+    const file = await call("get", `/invoices/${id}/pdf/${documentId}/file`, EXEC).buffer(true).expect(200);
+    expect(file.headers["content-type"]).toBe("application/pdf");
+    expect(Buffer.compare(file.body as Buffer, bytes)).toBe(0);
+    await call("get", `/invoices/${ids[1] ?? ""}/pdf/${documentId}/file`, EXEC).expect(404);
+    await call("get", `/invoices/${id}/pdf/${documentId}/file`, OUTSIDER).expect(404);
+    await call("get", `/invoices/${id}/pdf/${documentId}/file`, DESIGNER).expect(403);
+    // Another language is another document, with the amount in that language's words.
+    const tamil = await call("post", `/invoices/${id}/pdf`, EXEC).send({ locale: "ta" }).expect(202);
+    expect(tamil.body.id).not.toBe(documentId);
+  });
+
   it("are listed for the contract and the project, for those who may see them", async () => {
     const ofContract = await call("get", `/contracts/${contractId}/invoices`, EXEC).expect(200);
     expect((ofContract.body.items as { status: string }[]).map((i) => i.status)).toEqual([
@@ -278,6 +359,11 @@ describe("raising invoices", () => {
     await raise(contractId, 0, "receipt").expect(400);
     const first = await raise(contractId, 0, "tax_invoice", MANAGER).expect(201);
     expect(first.body).toMatchObject({ label: "Advance", totalMinor: 70800 });
+    // A draft is not printed.
+    const early = await call("post", `/invoices/${first.body.id as string}/pdf`, ACCOUNTS)
+      .send({})
+      .expect(409);
+    expect(early.body.error.code).toBe("invoice_not_issued");
     expect((await raise(contractId, 0).expect(409)).body.error.code).toBe("invoice_exists");
     // A draft is removed without a trace; the milestone can be invoiced again.
     await call("delete", `/invoices/${first.body.id as string}`, EXEC).expect(403);
@@ -309,6 +395,10 @@ describe("raising invoices", () => {
       actions: [],
       history: { cancelledBy: "Anil Accounts", cancelReason: "The client pays the whole amount at once" },
     });
+    // Nor is a cancelled one.
+    expect((await call("post", `/invoices/${id}/pdf`, ACCOUNTS).send({}).expect(409)).body.error.code).toBe(
+      "invoice_cancelled",
+    );
     // Its number stays used; the milestone can get another proforma.
     const again = await raise(contractId, 0, "proforma").expect(201);
     const next = await call("post", `/invoices/${again.body.id as string}/issue`, ACCOUNTS)

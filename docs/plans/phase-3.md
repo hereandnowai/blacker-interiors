@@ -409,3 +409,20 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   with almost nothing given, a majlis in Arabic): each answered by the first approved model, using only what
   was given. Not yet: words for the deck's other pages (about the firm, the brief), a summary of a lead
   (P3-Q11).
+- 2026-10-11, S12 part 1, finding and covering personal text (done in code; a package, no screen yet): the new
+  package `packages/integrations/redact`. `rules.ts` are pure rules on the words that were read: a phone
+  number however it is written, an e-mail address, identity numbers (Aadhaar, PAN, GSTIN, Emirates ID,
+  passport-like), a name after a title (Mr., Dr., M/s) or a label (Owner:, Client:) and any name the job was
+  told of, an address by its street word or its postal code. The plan's own text is never taken for any of
+  these: the unit's label, its configuration, areas, room labels and every dimension stay. A line that runs
+  from the drawing into the title block is looked at in pieces. `assess` says whether the reading can be
+  trusted: hardly any text read, an unsure reading over all, a badly read number or address, or much text that
+  is neither the plan's nor covered, and the picture goes to a person and is not sent (PRD 12.4). `ocr.ts`
+  reads with Tesseract through `tesseract.js` 7.0.0, with the data of four scripts installed beside it
+  (English, Tamil, Hindi, Arabic) and nothing fetched at run time; `picture.ts` turns, crops and sizes the
+  picture with sharp and covers boxes with flat grey (covered, not blurred, so that nothing can be brought
+  back). 21 tests, among them a made-up plan with a title block that is read for real, covered, and read
+  again: the name, phone, e-mail and address can no longer be read, and 213/4, the room labels and their
+  sizes still can. The rules lean towards covering. Not yet: the worker's job and the record of the boxes,
+  the screens to crop and to adjust the boxes, the notice's new text. Until those exist no picture is sent to
+  AI at all.

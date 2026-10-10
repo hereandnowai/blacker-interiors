@@ -95,9 +95,12 @@ pages.
    tested in Chromium only; try it once on the phones your site team uses (Chrome on Android, Safari on an
    iPhone) before relying on it. Safari may empty what a site keeps after about a week without a visit (a
    page added to the home screen is spared), so entries should not be left unsent for long.
-7. **Actions minutes for the rest of October.** About 230 minutes are left: roughly ten pushes with an
-   end-to-end run each, for all of Phase 3 and Phase 6 if they are built this month. The lasting fix is still the self-hosted
-   runner on Node A (`NODE_A_RUNNER`).
+7. **Actions minutes for October are used up (since 2026-10-10, 14:00 UTC).** GitHub starts no more jobs on
+   this repository until 1 November: every run ends at once with a billing note, which says nothing about the
+   code. The last commit that passed CI and the browser tests is `90cf659`. The estimate above (about 230 minutes
+   left) was about 30 minutes too generous: GitHub's own count runs ahead of one made from job times. Nothing
+   needs paying. The free ways on: wait for 1 November; switch on the self-hosted runner on Node A
+   (`NODE_A_RUNNER`); or run the browser tests on the Mac with Docker Desktop (`bash infra/scripts/e2e.sh`).
 8. **Defaults to confirm**, all in `docs/plans/phase-5.md` section 5: P5-Q1 to P5-Q38. The ones that change
    what people see most: who may approve an order and above what amount (P5-Q3), the factory's role (P5-Q24),
    the starter schedule (P5-Q27), what the handover pack holds (P5-Q35), and what the phone keeps (P5-Q36).

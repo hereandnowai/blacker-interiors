@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./words": "./src/words.ts",
     "./messages/*": "./messages/*"
   },
   "scripts": {
@@ -17,5 +18,8 @@
   "devDependencies": {
     "typescript": "6.0.3",
     "vitest": "5.0.3"
+  },
+  "dependencies": {
+    "n2words": "6.3.0"
   }
 }

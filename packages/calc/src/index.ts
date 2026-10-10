@@ -32,6 +32,7 @@ export {
   CalcError,
   computeQuote,
   type CalcErrorCode,
+  type Discount,
   type LineInput,
   type LineKind,
   type LineResult,
@@ -41,3 +42,14 @@ export {
   type SectionInput,
   type SectionResult,
 } from "./quote.js";
+export { computeSchedule, type MilestoneInput, type MilestoneResult } from "./schedule.js";
+export {
+  BETA_REGIMES,
+  computeTax,
+  taxRateFor,
+  type TaxComponent,
+  type TaxContext,
+  type TaxGroup,
+  type TaxRegime,
+  type TaxResult,
+} from "./tax.js";

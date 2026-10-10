@@ -110,3 +110,19 @@ addendum to ADR-0004); Playwright's Chromium
   computation with its five line kinds (`quote.ts`). The fixture `test/fixtures/blacker-216-4.ts` is the reference
   estimate typed in as printed; the engine gives all seven section totals, 18,03,362.50 and 18,03,363. 33 tests,
   coverage 98% of lines and 94% of branches. No runtime dependency.
+- 2026-10-10, S2 (done): discounts per line, section and quote (off before tax, shared over the lines by largest
+  remainder so that tax is taken on what is charged); tax per rate over the whole document (`tax.ts`: GST as CGST
+  and SGST or IGST by place of supply, UAE VAT, the other regimes marked beta, tax-exclusive and tax-inclusive);
+  what is payable and its rounding; payment schedules that always add up (`schedule.ts`); amount in words in
+  `@designos/i18n/words` (Indian and international English of our own, Arabic number words from `n2words`). The
+  reference total reads "Eighteen lakh three thousand three hundred and sixty-three rupees only" and splits
+  10,82,017.80 / 5,41,008.90 / 1,80,336.30.
+- Decisions taken in S2:
+  - A quote has two pairs of figures: the total as typed and its rounding (the pair the reference prints, before
+    tax), and what is payable (with tax when tax is added on top) and its rounding. The payment schedule is on
+    what is payable. For the reference, which carries no tax, the two pairs are the same.
+  - Tax is totalled per rate over the document and rounded once, as on a tax invoice, not line by line.
+  - Central and state tax are each half of the tax to the paisa; when the tax is an odd number of paise the extra
+    one goes to the central half.
+  - Arabic amounts choose the noun's form from the number (درهم واحد, درهمان, خمسة دراهم, خمسة عشر درهمًا). The
+    number word itself is not yet made to agree with feminine nouns (روبية, هللة): part of the native review (Q42).

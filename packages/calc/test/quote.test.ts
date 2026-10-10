@@ -36,6 +36,51 @@ describe("the reference estimate (PRD 12.1)", () => {
     expect(result.currency).toBe("INR");
   });
 
+  it("splits the rounded total 60 / 30 / 10, and carries no tax (the estimate says GST is extra)", () => {
+    expect(Object.fromEntries(result.schedule.map((m) => [m.id, moneyToFixed(m.amount)]))).toEqual(
+      BLACKER_216_4_EXPECTED.schedule,
+    );
+    expect(result.tax).toBeNull();
+    expect(moneyToFixed(result.payable)).toBe(BLACKER_216_4_EXPECTED.grandTotal);
+    expect(moneyToFixed(result.payableRounded)).toBe(BLACKER_216_4_EXPECTED.rounded);
+    expect([moneyToFixed(result.gross), moneyToFixed(result.discount), result.discountPercent]).toEqual([
+      BLACKER_216_4_EXPECTED.grandTotal,
+      "0.00",
+      "0",
+    ]);
+  });
+
+  it("adds 18% GST as central and state tax when asked to, on the same figures", () => {
+    const taxed = computeQuote({
+      ...BLACKER_216_4,
+      tax: {
+        regime: "in-gst",
+        pricesIncludeTax: false,
+        defaultRate: "18",
+        supplierState: "TN",
+        placeOfSupply: "TN",
+      },
+    });
+    expect(moneyToFixed(taxed.total)).toBe("1803362.50");
+    expect(moneyToFixed(taxed.rounded)).toBe("1803363.00"); // the pair printed on the estimate is unchanged
+    expect(
+      taxed.tax?.groups.map((g) => g.components.map((c) => [c.name, c.rate, moneyToFixed(c.amount)])),
+    ).toEqual([
+      [
+        ["CGST", "9", "162302.63"],
+        ["SGST", "9", "162302.62"],
+      ],
+    ]);
+    expect(moneyToFixed(taxed.payable)).toBe("2127967.75");
+    expect(moneyToFixed(taxed.payableRounded)).toBe("2127968.00");
+    expect(moneyToFixed(taxed.payableRoundingDifference)).toBe("0.25");
+    expect(taxed.schedule.map((m) => moneyToFixed(m.amount))).toEqual([
+      "1276780.80",
+      "638390.40",
+      "212796.80",
+    ]);
+  });
+
   it("works the printed areas out from the measurements, and keeps a stated area that differs", () => {
     const byName = (section: string, description: string) => {
       const s = BLACKER_216_4.sections.find((x) => x.id === section);
@@ -203,5 +248,191 @@ describe("totals", () => {
     expect(result.roundingDifference.minor).toBe(0n);
     const empty = computeQuote({ currency: "INR", lengthUnit: "ft", areaUnit: "sqft", sections: [] });
     expect([empty.total.minor, empty.rounded.minor, empty.sections.length]).toEqual([0n, 0n, 0]);
+  });
+});
+
+describe("discounts", () => {
+  const input = (over: Partial<QuoteInput> = {}): QuoteInput => ({
+    currency: "INR",
+    lengthUnit: "ft",
+    areaUnit: "sqft",
+    sections: [
+      {
+        id: "s1",
+        title: "Kitchen",
+        discount: { kind: "amount", value: "50" },
+        lines: [
+          line({
+            id: "a",
+            kind: "count",
+            quantity: "1",
+            rate: "1000",
+            discount: { kind: "percent", value: "10" },
+          }),
+          line({ id: "b", kind: "lump_sum", amount: "100" }),
+        ],
+      },
+    ],
+    discount: { kind: "percent", value: "5" },
+    ...over,
+  });
+  const fixed = (q: ReturnType<typeof computeQuote>) => ({
+    lines: q.sections[0]?.lines.map((l) => [l.gross, l.discount, l.amount, l.taxable].map(moneyToFixed)),
+    section: [q.sections[0]?.discount, q.sections[0]?.subtotal].map((m) => (m ? moneyToFixed(m) : "")),
+    gross: moneyToFixed(q.gross),
+    discount: moneyToFixed(q.discount),
+    percent: q.discountPercent,
+    total: moneyToFixed(q.total),
+  });
+
+  it("come off in order (line, section, quote) and are shared over the lines for tax", () => {
+    expect(fixed(computeQuote(input()))).toEqual({
+      // gross, own discount, quoted amount, taxable after the shares of 50.00 and of 47.50
+      lines: [
+        ["1000.00", "100.00", "900.00", "812.25"],
+        ["100.00", "0.00", "100.00", "90.25"],
+      ],
+      section: ["50.00", "950.00"],
+      gross: "1100.00",
+      discount: "197.50",
+      percent: "17.95",
+      total: "902.50",
+    });
+  });
+
+  it("are taken off before tax, and what is payable is rounded with the tax in it", () => {
+    const q = computeQuote(
+      input({
+        tax: {
+          regime: "in-gst",
+          pricesIncludeTax: false,
+          defaultRate: "18",
+          supplierState: "TN",
+          placeOfSupply: "TN",
+        },
+        rounding: { to: "unit" },
+        schedule: [
+          { id: "start", percent: "60" },
+          { id: "end", percent: "40" },
+        ],
+      }),
+    );
+    expect([moneyToFixed(q.total), moneyToFixed(q.rounded), moneyToFixed(q.roundingDifference)]).toEqual([
+      "902.50",
+      "903.00",
+      "0.50",
+    ]);
+    expect(moneyToFixed(q.tax?.taxable ?? q.total)).toBe("902.50");
+    expect(q.tax?.groups[0]?.components.map((c) => moneyToFixed(c.amount))).toEqual(["81.23", "81.22"]);
+    expect([
+      moneyToFixed(q.payable),
+      moneyToFixed(q.payableRounded),
+      moneyToFixed(q.payableRoundingDifference),
+    ]).toEqual(["1064.95", "1065.00", "0.05"]);
+    expect(q.schedule.map((m) => moneyToFixed(m.amount))).toEqual(["639.00", "426.00"]);
+    expect(q.sections[0]?.lines.map((l) => l.taxRate)).toEqual(["18", "18"]);
+  });
+
+  it("tax each line at its own code's rate", () => {
+    const q = computeQuote({
+      currency: "INR",
+      lengthUnit: "ft",
+      areaUnit: "sqft",
+      sections: [
+        {
+          id: "s",
+          title: "S",
+          lines: [
+            line({ id: "furniture", kind: "lump_sum", amount: "1000", taxCode: "9403" }),
+            line({ id: "works", kind: "lump_sum", amount: "500", taxCode: "9954" }),
+            line({ id: "other", kind: "lump_sum", amount: "100" }),
+          ],
+        },
+      ],
+      tax: {
+        regime: "in-gst",
+        pricesIncludeTax: false,
+        defaultRate: "18",
+        rates: { "9954": "12" },
+        supplierState: "TN",
+        placeOfSupply: "KA",
+      },
+    });
+    expect(q.sections[0]?.lines.map((l) => l.taxRate)).toEqual(["18", "12", "18"]);
+    expect(
+      q.tax?.groups.map((g) => [g.rate, moneyToFixed(g.taxable), moneyToFixed(g.tax), g.components[0]?.name]),
+    ).toEqual([
+      ["12", "500.00", "60.00", "IGST"],
+      ["18", "1100.00", "198.00", "IGST"],
+    ]);
+    expect(moneyToFixed(q.payable)).toBe("1858.00");
+  });
+
+  it("with prices that include tax, the total is what is payable and the tax is shown inside it", () => {
+    const q = computeQuote(
+      quote([line({ kind: "lump_sum", amount: "1050" })], {
+        currency: "AED",
+        tax: { regime: "ae-vat", pricesIncludeTax: true, defaultRate: "5" },
+      }),
+    );
+    expect([moneyToFixed(q.total), moneyToFixed(q.payable)]).toEqual(["1050.00", "1050.00"]);
+    expect([moneyToFixed(q.tax?.taxable ?? q.total), moneyToFixed(q.tax?.tax ?? q.total)]).toEqual([
+      "1000.00",
+      "50.00",
+    ]);
+  });
+
+  it("a regime of none is no tax, and a quote of nothing has no discount percentage", () => {
+    const q = computeQuote(quote([], { tax: { regime: "none", pricesIncludeTax: false, defaultRate: "0" } }));
+    expect([q.tax, q.discountPercent, q.payable.minor]).toEqual([null, "0", 0n]);
+    const free = computeQuote(
+      quote([line({ kind: "lump_sum", amount: "0" })], { discount: { kind: "percent", value: "50" } }),
+    );
+    expect(free.sections[0]?.lines[0]?.taxable.minor).toBe(0n);
+    const all = computeQuote(
+      quote([line({ kind: "lump_sum", amount: "100" })], { discount: { kind: "percent", value: "100" } }),
+    );
+    expect([moneyToFixed(all.total), all.discountPercent]).toEqual(["0.00", "100"]);
+  });
+
+  it("are refused when they are not a sensible discount, saying where", () => {
+    const fails = (over: Partial<QuoteInput>, code: string, where: string): void => {
+      let caught: unknown;
+      try {
+        computeQuote(input(over));
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(CalcError);
+      expect(caught).toMatchObject({ code, lineId: where });
+    };
+    fails({ discount: { kind: "percent", value: "101" } }, "invalid_discount", "quote");
+    fails({ discount: { kind: "percent", value: "-1" } }, "invalid_discount", "quote");
+    fails({ discount: { kind: "amount", value: "five" } }, "invalid_discount", "quote");
+    fails({ discount: { kind: "amount", value: "950.01" } }, "discount_too_large", "quote");
+    const section = (
+      discount: QuoteInput["discount"],
+      lineDiscount?: QuoteInput["discount"],
+    ): Partial<QuoteInput> => ({
+      discount: undefined as never,
+      sections: [
+        {
+          id: "s1",
+          title: "Kitchen",
+          ...(discount ? { discount } : {}),
+          lines: [
+            line({
+              id: "a",
+              kind: "lump_sum",
+              amount: "100",
+              ...(lineDiscount ? { discount: lineDiscount } : {}),
+            }),
+          ],
+        },
+      ],
+    });
+    fails(section({ kind: "amount", value: "100.01" }), "discount_too_large", "s1");
+    fails(section(undefined, { kind: "amount", value: "100.01" }), "discount_too_large", "a");
+    fails(section(undefined, { kind: "percent", value: "abc" }), "invalid_discount", "a");
   });
 });

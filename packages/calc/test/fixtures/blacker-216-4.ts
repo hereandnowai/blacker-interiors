@@ -163,6 +163,13 @@ export const BLACKER_216_4: QuoteInput = {
   quantityPrecision: 2,
   sections,
   rounding: { to: "unit" },
+  // "60% main advance, 30% after dispatch of materials from the factory and balance 10% within 2 days from the
+  // date of completion."
+  schedule: [
+    { id: "advance", percent: "60" },
+    { id: "dispatch", percent: "30" },
+    { id: "completion", percent: "10" },
+  ],
 };
 
 /** PRD 12.1, in rupees with two decimals. */
@@ -179,4 +186,6 @@ export const BLACKER_216_4_EXPECTED = {
   grandTotal: "1803362.50",
   rounded: "1803363.00",
   roundingDifference: "0.50",
+  /** 60 / 30 / 10 of the rounded total. */
+  schedule: { advance: "1082017.80", dispatch: "541008.90", completion: "180336.30" },
 } as const;

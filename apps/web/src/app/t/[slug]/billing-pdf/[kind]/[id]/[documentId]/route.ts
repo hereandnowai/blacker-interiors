@@ -10,6 +10,7 @@ const PATHS: Readonly<Record<string, string>> = {
   "credit-note": "credit-notes",
   "change-order": "change-orders",
   "purchase-order": "purchase-orders",
+  "handover-pack": "handovers",
 };
 
 /**

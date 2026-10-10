@@ -4,6 +4,7 @@ import { createMemoryStore } from "@designos/integrations-storage";
 import type {
   ChangeOrderDocumentInput,
   ContractDocumentInput,
+  HandoverDocumentInput,
   InvoiceDocumentInput,
   PurchaseOrderDocumentInput,
   ReceiptDocumentInput,
@@ -513,5 +514,43 @@ describe("document-pdf", () => {
     const draft = await printed({ ...order, number: null });
     expect(draft).toContain("Draft");
     expect(draft).not.toContain("Order no.");
+  });
+
+  it("prints a handover pack with what was built, the contract's value and what is left to close", async () => {
+    const pack: HandoverDocumentInput = {
+      locale: "en",
+      letterhead: contract().letterhead,
+      project: "216/4, Golden opulence",
+      client: "Mrs. Sangeetha",
+      handedOverOn: "2026-11-20",
+      work: [{ title: "Bedroom 1", lines: ["Wardrobe, 3 doors", "Loft"] }],
+      contract: {
+        number: "C-2026-0001",
+        currency: "INR",
+        signedMinor: 11800000,
+        changes: [{ number: "CO-1", title: "A swing in the balcony", totalMinor: 590000 }],
+        valueMinor: 12390000,
+      },
+      snags: { raised: 2, closed: 1, open: [{ number: 2, title: "Skirting gap", fixed: false }] },
+      inspections: [{ title: "Before handover", date: "2026-11-18", pass: 10, fail: 0, na: 0, done: true }],
+      warrantyNotes: "Hardware: 5 years from the maker.",
+      notes: null,
+    };
+    const made = await pool.query(
+      "INSERT INTO app.documents(tenant_id,kind,entity_id,locale,input,input_hash) VALUES ($1,'handover_pack',$2,'en',$3::jsonb,$4) RETURNING id",
+      [tenantId, CONTRACT, JSON.stringify({ document: pack, logo: null }), sha(Buffer.from(randomUUID()))],
+    );
+    const id = made.rows[0].id as string;
+    expect(await print(id)).toMatchObject({ status: "printed", pages: 1 });
+    const file = await store.get(`tenants/${tenantId}/handover_packs/${CONTRACT}/${id}.pdf`);
+    const text = await textOf(file?.body ?? new Uint8Array());
+    expect(text).toContain("HANDOVER");
+    expect(text).toContain("216/4, Golden opulence");
+    expect(text).toContain("Wardrobe, 3 doors");
+    expect(text).toContain("₹1,18,000");
+    expect(text).toContain("+₹5,900");
+    expect(text).toContain("₹1,23,900");
+    expect(text).toContain("Skirting gap");
+    expect(text).toContain("Hardware: 5 years from the maker.");
   });
 });

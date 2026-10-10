@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ChangeOrderDocument, type ChangeOrderDocumentInput } from "./change-order.js";
 import { ContractDocument, type ContractDocumentInput } from "./contract.js";
 import { InvoiceDocument, type InvoiceDocumentInput } from "./invoice.js";
+import { HandoverDocument, type HandoverDocumentInput } from "./handover.js";
 import { PurchaseOrderDocument, type PurchaseOrderDocumentInput } from "./purchase-order.js";
 import { QuoteDocument, type QuoteDocumentInput } from "./quote.js";
 import { ReceiptDocument, type ReceiptDocumentInput } from "./receipt.js";
@@ -12,6 +13,7 @@ export { ChangeOrderDocument, type ChangeOrderDocumentInput } from "./change-ord
 export { safeColour, textOn } from "./colour.js";
 export { ContractDocument, type ContractDocumentInput } from "./contract.js";
 export { InvoiceDocument, type InvoiceDocumentInput } from "./invoice.js";
+export { HandoverDocument, type HandoverDocumentInput } from "./handover.js";
 export { PurchaseOrderDocument, type PurchaseOrderDocumentInput } from "./purchase-order.js";
 export { ReceiptDocument, type ReceiptDocumentInput } from "./receipt.js";
 export {
@@ -53,6 +55,11 @@ export function renderChangeOrderHtml(input: ChangeOrderDocumentInput): string {
 /** The purchase order as one self-contained HTML page. */
 export function renderPurchaseOrderHtml(input: PurchaseOrderDocumentInput): string {
   return `<!doctype html>${renderToStaticMarkup(createElement(PurchaseOrderDocument, { input }))}`;
+}
+
+/** The handover pack as one self-contained HTML page. */
+export function renderHandoverHtml(input: HandoverDocumentInput): string {
+  return `<!doctype html>${renderToStaticMarkup(createElement(HandoverDocument, { input }))}`;
 }
 
 /** "Page 2 of 3" for the foot of each printed page, with the two numbers left for the printer to fill in. */

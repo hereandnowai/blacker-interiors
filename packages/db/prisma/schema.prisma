@@ -1034,6 +1034,26 @@ model production_stage_events {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model project_handovers {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id      String    @db.Uuid
+  project_id     String    @db.Uuid
+  handed_over_on DateTime? @db.Date
+  warranty_notes String?
+  notes          String?
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime  @default(now()) @db.Timestamptz(6)
+  created_by     String?   @db.Uuid
+  tenants        tenants   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects       projects  @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, project_id])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model project_members {
   id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id   String      @db.Uuid
@@ -1102,6 +1122,7 @@ model projects {
   notifications     notifications[]
   payments          payments[]
   production_orders production_orders[]
+  project_handovers project_handovers?
   project_members   project_members[]
   project_schedules project_schedules?
   currencies        currencies?              @relation(fields: [budget_currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
@@ -2062,6 +2083,7 @@ model tenants {
   production_order_items           production_order_items[]
   production_orders                production_orders[]
   production_stage_events          production_stage_events[]
+  project_handovers                project_handovers[]
   project_members                  project_members[]
   project_schedules                project_schedules[]
   projects                         projects[]

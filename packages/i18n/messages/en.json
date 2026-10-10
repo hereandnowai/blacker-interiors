@@ -3591,5 +3591,70 @@
       "visit_not_planned": "This visit has taken place or was called off.",
       "generic": "That did not work. Try again."
     }
+  },
+  "handoverPdf": {
+    "docTitle": "Handover: {project}",
+    "heading": "HANDOVER",
+    "forClient": "For {name}",
+    "handedOverOn": "Handed over on {date}",
+    "work": "What was built",
+    "contract": "Contract",
+    "asSigned": "Contract value as signed",
+    "finalValue": "Final contract value",
+    "snags": "Snags",
+    "snagsNone": "No snags were raised.",
+    "snagsCount": "{raised} raised, {closed} closed.",
+    "snagsOpen": "Still to be closed:",
+    "snag": "Snag {number}",
+    "snagFixed": "fixed, to be checked",
+    "inspections": "Inspections",
+    "inspectionCounts": "{pass} passed, {fail} failed, {na} not applicable",
+    "inspectionOpen": "not finished",
+    "warranty": "Warranty",
+    "notes": "Notes",
+    "handedBy": "Handed over by, for {name}",
+    "receivedBy": "Received by, for the client"
+  },
+  "handover": {
+    "title": "Handover",
+    "backToSite": "Back to the site days",
+    "openFromSite": "Handover",
+    "warnings": {
+      "title": "Before the handover",
+      "snags_open": "Some snags are not closed yet.",
+      "inspections_open": "An inspection is still being filled in.",
+      "no_contract": "The project has no signed contract, so the pack says nothing about its value.",
+      "no_date": "The day of the handover is not set."
+    },
+    "facts": {
+      "title": "How things stand",
+      "client": "Client",
+      "contract": "Contract, and what it is worth now",
+      "changeOrders": "Change orders the client agreed to",
+      "snags": "Snags",
+      "snagsCount": "{raised} raised, {closed} closed, {open} still open",
+      "inspections": "Inspections",
+      "inspectionsCount": "{done} done, {open} being filled in",
+      "files": "In the zip",
+      "filesCount": "{documents} printed documents, {signed} signed copies, {photos} photos"
+    },
+    "said": {
+      "title": "What is said at handover",
+      "saved": "Saved.",
+      "day": "Day of the handover",
+      "warranty": "Warranty",
+      "notes": "Anything else to note",
+      "save": "Save"
+    },
+    "pack": {
+      "title": "The handover pack",
+      "intro": "The PDF says what was built, what the contract came to with its change orders, the snags and inspections, and the warranty. The zip holds the project's printed documents, the signed copies and the photos of the site.",
+      "pdf": "Download the handover PDF",
+      "zip": "Download the documents and photos (zip)"
+    },
+    "errors": {
+      "date": "That is not a date.",
+      "generic": "That did not work. Try again."
+    }
   }
 }

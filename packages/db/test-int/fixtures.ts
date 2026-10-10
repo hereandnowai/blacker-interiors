@@ -515,6 +515,11 @@ export const FIXTURES: Record<string, Builder> = {
        VALUES ($1,$2,current_date,'Mrs. Sangeetha','To see the kitchen')`,
       [t, await siteProject(ctx, t, tag)],
     ),
+  project_handovers: async (ctx, t, tag) =>
+    one(ctx, "INSERT INTO app.project_handovers(tenant_id,project_id) VALUES ($1,$2)", [
+      t,
+      await siteProject(ctx, t, tag),
+    ]),
   site_items: async (ctx, t, tag) =>
     one(
       ctx,

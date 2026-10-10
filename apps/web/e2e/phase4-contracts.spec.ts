@@ -752,3 +752,39 @@ test("a change asked for on site is written down and taken up by a change order"
   await expect(request).toContainText(/Taken up in change order CO-\d+/);
   await expect(request.getByRole("link", { name: /^Write a change order/ })).toHaveCount(0);
 });
+
+/**
+ * The handover pack (Phase 5 S8; P5-Q16). The page says how things stand; whoever inspects notes the day and
+ * the warranty; the pack is a PDF and a zip of the project's documents and photos.
+ */
+test("the owner notes the handover and downloads the pack: a PDF and a zip of the documents", async ({
+  page,
+}) => {
+  test.setTimeout(180_000); // printing the pack may start the worker's browser
+  await signIn(page, USERS.admin);
+  await page.waitForURL(/\/t\/blacker$/);
+  const projectId = projectUrl.split("?")[0]?.split("/").pop() ?? "";
+  await page.goto(`/t/blacker/projects/${projectId}/site`);
+  await page.getByRole("link", { name: "Handover", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Handover" })).toBeVisible();
+  await expect(page.getByRole("note")).toContainText("The day of the handover is not set.");
+  const facts = page.getByRole("region", { name: "How things stand" });
+  await expect(facts).toContainText(/C-\d{4}-\d{4}: ₹/);
+
+  const said = page.getByRole("region", { name: "What is said at handover" });
+  await said.getByLabel("Day of the handover").fill("2026-11-20");
+  await said.getByLabel("Warranty").fill("Hardware: 5 years from the maker.\nWoodwork: 1 year.");
+  await said.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(said.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(said.getByLabel("Day of the handover")).toHaveValue("2026-11-20");
+  await expect(page.getByText("The day of the handover is not set.")).toHaveCount(0);
+  await expectNoA11yViolations(page, "handover (en)");
+
+  const pack = page.getByRole("region", { name: "The handover pack" });
+  const pdf = page.waitForEvent("download", { timeout: 120_000 });
+  await pack.getByRole("button", { name: "Download the handover PDF" }).click();
+  expect((await pdf).suggestedFilename()).toBe("handover-en.pdf");
+  const zipped = page.waitForEvent("download");
+  await pack.getByRole("link", { name: "Download the documents and photos (zip)" }).click();
+  expect((await zipped).suggestedFilename()).toBe("handover-documents.zip");
+});

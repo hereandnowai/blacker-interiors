@@ -215,3 +215,13 @@ export type SiteVisitInput = z.infer<typeof siteVisitSchema>;
 
 /** What came of a visit, and why one was called off. */
 export const siteVisitOutcomeSchema = z.object({ outcome: text(2000) }).strict();
+
+/** What is said at handover: the day, the warranty, and anything else to note (P5-Q16). */
+export const handoverSchema = z
+  .object({
+    handedOverOn: z.iso.date().nullable().optional(),
+    warrantyNotes: clearable(text(4000)),
+    notes: clearable(text(4000)),
+  })
+  .strict();
+export type HandoverInput = z.infer<typeof handoverSchema>;

@@ -4,6 +4,7 @@ import {
   changeRequestSchema,
   createChangeOrderSchema,
   declineChangeRequestSchema,
+  handoverSchema,
   inspectionAnswersSchema,
   inspectionTemplateSchema,
   raiseSiteItemSchema,
@@ -232,5 +233,17 @@ describe("a visit to the site", () => {
       expect(ok(siteVisitSchema, bad), JSON.stringify(bad)).toBe(false);
     expect(siteVisitOutcomeSchema.parse({ outcome: " Happy " })).toEqual({ outcome: "Happy" });
     expect(ok(siteVisitOutcomeSchema, {})).toBe(false);
+  });
+});
+
+describe("what is said at handover", () => {
+  it("is a day, the warranty and notes, each of which may be left out", () => {
+    expect(handoverSchema.parse({})).toEqual({});
+    expect(
+      handoverSchema.parse({ handedOverOn: "2026-11-20", warrantyNotes: " Five years ", notes: " " }),
+    ).toEqual({ handedOverOn: "2026-11-20", warrantyNotes: "Five years", notes: null });
+    expect(handoverSchema.parse({ handedOverOn: null }).handedOverOn).toBeNull();
+    for (const bad of [{ handedOverOn: "soon" }, { warrantyNotes: "x".repeat(4001) }, { signedBy: "x" }])
+      expect(ok(handoverSchema, bad), JSON.stringify(bad).slice(0, 60)).toBe(false);
   });
 });

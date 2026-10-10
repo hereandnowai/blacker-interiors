@@ -37,12 +37,14 @@ import {
   renderChangeOrderHtml,
   renderContractHtml,
   renderInvoiceHtml,
+  renderHandoverHtml,
   renderPurchaseOrderHtml,
   renderQuoteHtml,
   renderReceiptHtml,
   type ChangeOrderDocumentInput,
   type ContractDocumentInput,
   type InvoiceDocumentInput,
+  type HandoverDocumentInput,
   type PurchaseOrderDocumentInput,
   type QuoteDocumentInput,
   type ReceiptDocumentInput,
@@ -550,6 +552,13 @@ const PAGES: Record<DocumentKind, (input: unknown, logo: string | null) => { htm
       const { document } = input as { document: ChangeOrderDocumentInput };
       return {
         html: renderChangeOrderHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
+        locale: document.locale,
+      };
+    },
+    handover_pack: (input, logo) => {
+      const { document } = input as { document: HandoverDocumentInput };
+      return {
+        html: renderHandoverHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
         locale: document.locale,
       };
     },

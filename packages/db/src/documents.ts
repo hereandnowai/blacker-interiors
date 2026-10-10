@@ -13,6 +13,7 @@ export const DOCUMENT_KINDS = [
   "credit_note",
   "change_order",
   "purchase_order",
+  "handover_pack",
 ] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 export type DocumentStatus = "pending" | "ready" | "failed";

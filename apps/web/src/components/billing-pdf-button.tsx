@@ -14,6 +14,7 @@ const SEGMENT = {
   credit_note: "credit-note",
   change_order: "change-order",
   purchase_order: "purchase-order",
+  handover_pack: "handover-pack",
 } as const;
 
 /**

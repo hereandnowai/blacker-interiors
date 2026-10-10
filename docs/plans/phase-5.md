@@ -127,6 +127,7 @@ code on what is already there. No outside service is called by anything in this 
 | P5-Q32 | Inspections. | The project manager (or the owner) keeps the checklists; a starter "Before handover" list of ten points comes with the program. Whoever is on site starts an inspection from a checklist and marks each point: passes, fails, does not apply, with a note. A point that fails becomes a snag with one click, and the snag is what carries the photos and is followed until it is put right (so a point has no photo of its own). The project manager says when the inspection is done, once every point was looked at. |
 | P5-Q33 | How does a change request become a change order? | Anyone on the project writes the request down (what is asked for, and whether the client, the site or the design asks). Whoever writes contracts opens it, chooses "Write a change order" on the signed contract, prices it there as any change order, and saving it marks the request as taken up; or declines the request with the reason. Deleting the draft change order opens the request again. A request is not priced on the site pages: money stays on the contract. |
 | P5-Q34 | Who sees the site pages? | Everyone who sees the project (so also sales and the estimator, when they are on it). Writing stays with the site supervisor and the project manager. |
+| P5-Q35 | What is in the handover pack? | A PDF on your letterhead: what was built (the rooms and lines of the contract's quote), the contract value as signed, each change order the client agreed to and the final value, how many snags were raised and closed and which are still open, the inspections, the warranty as you type it, and two lines to sign. And a zip: the newest printed copy of each contract, change order, invoice, credit note and receipt, the signed copies, and the photos of the site days and snags. Photos go into the zip, not into the PDF. The pack can be taken at any time; the page says what a careful handover would still wait for (open snags, an unfinished inspection, no date). |
 
 ## 6. What I need from you during the phase
 
@@ -282,3 +283,12 @@ code on what is already there. No outside service is called by anything in this 
   (P5-Q17, P5-Q33). A visit is entered with its day, time, who comes and what for; afterwards what came of it
   is recorded, or that it was called off (P5-Q15). Migration `0051_change_requests_visits.sql`; `site.read` now
   goes to everyone who sees projects (P5-Q34); no new dependency.
+- 2026-10-10, S8 part 5, the handover pack (done in code): from a project's Site page, **Handover**. The page
+  says how things stand (contract value, change orders, snags, inspections, what the zip would hold) and what a
+  careful handover would still wait for. Whoever inspects notes the day, the warranty and anything else.
+  **Download the handover PDF** prints the pack on the letterhead, in three languages, through the same path as
+  every other document; the contract's value as signed is the engine's (`valueAsSigned`). **Download the
+  documents and photos (zip)** puts the project's printed documents, signed copies and photos into one file; a
+  file that is missing or is not what was stored is left out. The zip is written by our own code (stored, not
+  compressed: PDFs and photos are compressed already), so there is no new dependency (P5-Q35). Migration
+  `0052_handover.sql`. **S8 is complete.** Not built: video on the site log (P5-Q13: photos only so far).

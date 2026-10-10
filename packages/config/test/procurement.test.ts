@@ -1,8 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  cancelPurchaseOrderSchema,
+  closePurchaseOrderSchema,
   createStockLocationSchema,
   createVendorSchema,
+  DEFAULT_PURCHASING_SETTINGS,
+  defaultApprovalLimit,
+  goodsReceiptSchema,
+  goodsReturnSchema,
+  purchaseOrderSchema,
+  purchasingSettingsFrom,
+  purchasingSettingsSchema,
+  recipeSchema,
   reorderLevelSchema,
+  returnPurchaseOrderSchema,
   stockMovementSchema,
   stockTransferSchema,
   updateStockLocationSchema,
@@ -147,5 +158,143 @@ describe("stock", () => {
     expect(ok(reorderLevelSchema, { level: "-1" })).toBe(false);
     expect(ok(reorderLevelSchema, { level: "many" })).toBe(false);
     expect(ok(reorderLevelSchema, {})).toBe(false);
+  });
+});
+
+describe("recipes", () => {
+  it("say how much of each material one unit uses, once per material", () => {
+    expect(recipeSchema.parse({ materials: [{ materialId: ITEM, perUnit: " 0.045 " }] })).toEqual({
+      materials: [{ materialId: ITEM, perUnit: "0.045", wastagePercent: "0" }],
+    });
+    expect(ok(recipeSchema, { materials: [] })).toBe(true);
+    expect(ok(recipeSchema, { materials: [{ materialId: ITEM, perUnit: "1", wastagePercent: "100" }] })).toBe(
+      true,
+    );
+    for (const bad of [
+      { materials: [{ materialId: ITEM, perUnit: "0" }] },
+      { materials: [{ materialId: ITEM, perUnit: "0.00001" }] },
+      { materials: [{ materialId: ITEM, perUnit: "1", wastagePercent: "100.01" }] },
+      {
+        materials: [
+          { materialId: ITEM, perUnit: "1" },
+          { materialId: ITEM, perUnit: "2" },
+        ],
+      },
+      { materials: [{ materialId: "plywood", perUnit: "1" }] },
+      {},
+    ])
+      expect(ok(recipeSchema, bad), JSON.stringify(bad)).toBe(false);
+  });
+});
+
+describe("buying settings", () => {
+  it("have prefixes and a limit, with the country's limit when none is set", () => {
+    expect(ok(purchasingSettingsSchema, DEFAULT_PURCHASING_SETTINGS)).toBe(true);
+    expect(
+      ok(purchasingSettingsSchema, {
+        prefixes: { purchase_order: "BPO", goods_receipt: "GRN" },
+        approvalLimit: "40000.50",
+      }),
+    ).toBe(true);
+    expect(
+      ok(purchasingSettingsSchema, {
+        prefixes: { purchase_order: "TOO-LONG", goods_receipt: "GRN" },
+        approvalLimit: null,
+      }),
+    ).toBe(false);
+    expect(
+      ok(purchasingSettingsSchema, {
+        prefixes: { purchase_order: "PO", goods_receipt: "GRN" },
+        approvalLimit: "a lot",
+      }),
+    ).toBe(false);
+    expect(defaultApprovalLimit("IN")).toBe("50000");
+    expect(defaultApprovalLimit("AE")).toBe("2500");
+  });
+
+  it("are read with the defaults where nothing, or something that no longer fits, is kept", () => {
+    expect(purchasingSettingsFrom(undefined)).toEqual(DEFAULT_PURCHASING_SETTINGS);
+    expect(purchasingSettingsFrom("nonsense")).toEqual(DEFAULT_PURCHASING_SETTINGS);
+    expect(purchasingSettingsFrom({ approvalLimit: "40000" })).toEqual({
+      ...DEFAULT_PURCHASING_SETTINGS,
+      approvalLimit: "40000",
+    });
+    expect(purchasingSettingsFrom({ approvalLimit: -1 })).toEqual(DEFAULT_PURCHASING_SETTINGS);
+    const kept = { prefixes: { purchase_order: "BPO", goods_receipt: "G" }, approvalLimit: null };
+    expect(purchasingSettingsFrom(kept)).toEqual(kept);
+  });
+});
+
+describe("purchase orders", () => {
+  const line = { catalogItemId: ITEM, packs: "12", priceMinor: 240000 };
+
+  it("name a vendor and have lines of packs at a price", () => {
+    expect(purchaseOrderSchema.parse({ vendorId: PLACE, lines: [line] })).toEqual({
+      vendorId: PLACE,
+      taxTreatment: "same_state",
+      lines: [{ ...line, packSize: "1" }],
+    });
+    expect(
+      purchaseOrderSchema.parse({
+        vendorId: PLACE,
+        projectId: PROJECT,
+        deliverToSiteOfProjectId: PROJECT,
+        taxTreatment: "other_state",
+        expectedOn: "2026-10-17",
+        notes: " ",
+        lines: [{ ...line, packSize: "32", packLabel: "", taxRate: "12", vendorCode: " SP-18 " }],
+      }),
+    ).toMatchObject({ notes: null, lines: [{ packLabel: null, taxRate: "12", vendorCode: "SP-18" }] });
+    for (const bad of [
+      { vendorId: PLACE, lines: [] },
+      { lines: [line] },
+      { vendorId: PLACE, lines: [{ ...line, packs: "0" }] },
+      { vendorId: PLACE, lines: [{ ...line, priceMinor: -1 }] },
+      { vendorId: PLACE, lines: [{ ...line, taxRate: "101" }] },
+      { vendorId: PLACE, lines: [{ ...line, packSize: "0" }] },
+      { vendorId: PLACE, lines: [line], taxTreatment: "half" },
+      { vendorId: PLACE, lines: [line], expectedOn: "soon" },
+      // Two places to deliver to.
+      { vendorId: PLACE, lines: [line], deliverToLocationId: PLACE, deliverToSiteOfProjectId: PROJECT },
+    ])
+      expect(ok(purchaseOrderSchema, bad), JSON.stringify(bad)).toBe(false);
+  });
+
+  it("are sent back, cancelled and closed with a reason", () => {
+    expect(ok(returnPurchaseOrderSchema, { note: "Ask for a better price" })).toBe(true);
+    expect(ok(returnPurchaseOrderSchema, { note: " " })).toBe(false);
+    expect(ok(cancelPurchaseOrderSchema, { reason: "Ordered by phone" })).toBe(true);
+    expect(ok(cancelPurchaseOrderSchema, {})).toBe(false);
+    expect(ok(closePurchaseOrderSchema, { reason: "No more of this batch" })).toBe(true);
+    expect(ok(closePurchaseOrderSchema, { reason: "" })).toBe(false);
+  });
+
+  it("are received and returned by the packs of their lines, each line once, in one place", () => {
+    const lines = [{ lineId: ITEM, packs: "5" }];
+    expect(ok(goodsReceiptSchema, { lines })).toBe(true);
+    expect(
+      goodsReceiptSchema.parse({
+        lines,
+        locationId: PLACE,
+        receivedOn: "2026-10-10",
+        vendorBillNumber: " SB/101 ",
+        note: "",
+      }),
+    ).toMatchObject({ vendorBillNumber: "SB/101", note: null });
+    expect(ok(goodsReceiptSchema, { lines, siteOfProjectId: PROJECT, vendorBillDate: null })).toBe(true);
+    for (const bad of [
+      { lines: [] },
+      { lines: [{ lineId: ITEM, packs: "0" }] },
+      { lines: [...lines, ...lines] },
+      { lines, locationId: PLACE, siteOfProjectId: PROJECT },
+      { lines, receivedOn: "today" },
+    ])
+      expect(ok(goodsReceiptSchema, bad), JSON.stringify(bad)).toBe(false);
+    expect(ok(goodsReturnSchema, { lines, locationId: PLACE, reason: "Damaged" })).toBe(true);
+    expect(ok(goodsReturnSchema, { lines, locationId: PLACE })).toBe(false);
+    expect(ok(goodsReturnSchema, { lines, reason: "Damaged" })).toBe(false);
+    expect(ok(goodsReturnSchema, { lines: [...lines, ...lines], locationId: PLACE, reason: "Damaged" })).toBe(
+      false,
+    );
   });
 });

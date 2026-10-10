@@ -248,7 +248,12 @@ describe("purchase orders", () => {
 
   it("within the limit are placed by whoever buys, and then have a number and do not change", async () => {
     const placed = await step(first, "order", BUYER).expect(200);
-    expect(placed.body).toMatchObject({ status: "ordered", orderDate: today(), actions: [] });
+    // Placed, it waits for its goods: whoever keeps the stock receives them, or gives up what does not come.
+    expect(placed.body).toMatchObject({
+      status: "ordered",
+      orderDate: today(),
+      actions: ["receive", "close"],
+    });
     expect(placed.body.number).toMatch(/^BPO\/\d\d-\d\d\/\d{4}$/);
     expect(placed.body.history).toMatchObject({ orderedBy: "Banu Buyer", approvedBy: null });
     for (const refused of [
@@ -303,7 +308,7 @@ describe("purchase orders", () => {
       "cancel",
     ]);
     const approved = await step(big, "order", PM).expect(200);
-    expect(approved.body).toMatchObject({ status: "ordered", actions: ["cancel"] });
+    expect(approved.body).toMatchObject({ status: "ordered", actions: ["cancel", "receive", "close"] });
     expect(approved.body.history).toMatchObject({ approvedBy: "Prem Manager", orderedBy: "Prem Manager" });
     // The next number of the same year.
     const [a, b] = [

@@ -21,13 +21,17 @@ import { OrderForm } from "@/components/order-form";
 import { apiFetch, getMe } from "@/lib/api";
 import {
   cancelOrder,
+  closeOrder,
   placeOrder,
+  receiveGoods,
   removeOrder,
   requestOrderApproval,
+  returnGoods,
   sendOrderBack,
 } from "@/lib/order-actions";
 import { orderFormData } from "@/lib/order-form-data";
-import { ORDER_STATUS_TONE, type Order } from "@/lib/orders";
+import { ORDER_STATUS_TONE, type GoodsReceipt, type Order } from "@/lib/orders";
+import type { StockLocation } from "@/lib/stock";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("orders"))("title") };
@@ -39,6 +43,16 @@ const ERRORS = [
   "needs_approval",
   "not_allowed",
   "purchase_order_wrong_state",
+  "packs",
+  "goods_none",
+  "place",
+  "date",
+  "too_many",
+  "not_enough",
+  "location_off",
+  "received_in_future",
+  "no_place",
+  "no_such_place",
   "generic",
 ] as const;
 
@@ -66,6 +80,26 @@ export default async function OrderPage({ params }: { params: Promise<{ slug: st
   const form = can("edit")
     ? await orderFormData({ slug, returnTo, locale, permissions: me.permissions })
     : null;
+  // What has arrived and what went back, once the order was placed.
+  const placed = order.orderDate !== null;
+  const receipts = placed
+    ? (
+        await apiFetch<{ items: GoodsReceipt[] }>(`/purchase-orders/${order.id}/receipts`, {
+          tenant: slug,
+          returnTo,
+        })
+      ).items
+    : [];
+  const places =
+    can("receive") || can("return_goods")
+      ? (
+          await apiFetch<{ items: StockLocation[] }>("/stock/locations", { tenant: slug, returnTo })
+        ).items.filter((p) => p.active)
+      : [];
+  const ts = await getTranslations("stock");
+  const placeName = (p: StockLocation): string =>
+    p.kind === "site" ? ts("siteOf", { name: p.name }) : p.name;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: order.timezone }).format(new Date());
   const messages: Record<string, string> = {};
   for (const key of ERRORS) messages[key] = t(`errors.${key}`);
   const money = (minor: number): string => formatMoney(minor, order.currency, locale);
@@ -90,7 +124,8 @@ export default async function OrderPage({ params }: { params: Promise<{ slug: st
     ...(order.orderDate ? ([[t("ordered"), date(order.orderDate)]] as [string, string][]) : []),
     ...(order.notes ? ([[t("fields.notes"), order.notes]] as [string, string][]) : []),
   ];
-  const steps = can("order") || can("approve") || can("request") || can("return") || can("cancel");
+  const steps =
+    can("order") || can("approve") || can("request") || can("return") || can("cancel") || can("close");
 
   return (
     <>
@@ -147,6 +182,7 @@ export default async function OrderPage({ params }: { params: Promise<{ slug: st
                 <Th>{t("line.packs")}</Th>
                 <Th>{t("line.price")}</Th>
                 <Th>{t("line.amount")}</Th>
+                {placed ? <Th>{t("line.arrived")}</Th> : null}
               </tr>
             </thead>
             <tbody>
@@ -180,6 +216,16 @@ export default async function OrderPage({ params }: { params: Promise<{ slug: st
                     ) : null}
                   </Td>
                   <Td>{money(line.amountMinor)}</Td>
+                  {placed ? (
+                    <Td>
+                      <bdi dir="ltr">{line.receivedPacks}</bdi>
+                      {line.toComePacks !== "0" ? (
+                        <span className="block text-sm text-muted">
+                          {t("line.toCome", { packs: line.toComePacks })}
+                        </span>
+                      ) : null}
+                    </Td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
@@ -228,6 +274,232 @@ export default async function OrderPage({ params }: { params: Promise<{ slug: st
           </div>
         )}
 
+        {placed ? (
+          <section aria-labelledby="order-goods" className="max-w-5xl">
+            <h2 id="order-goods" className="mb-2 text-lg font-bold text-ink">
+              {t("goods.title")}
+            </h2>
+            {receipts.length === 0 ? (
+              <p className="text-muted">{t("goods.none")}</p>
+            ) : (
+              <ul className="flex flex-col">
+                {receipts.map((r) => (
+                  <li key={r.id} className="border-t border-line py-3 first:border-t-0">
+                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ink">
+                      <span className="font-semibold">
+                        <bdi dir="ltr">{r.number}</bdi>
+                      </span>
+                      <Badge tone={r.kind === "receipt" ? "good" : "warn"}>
+                        {t(`goods.kinds.${r.kind}`)}
+                      </Badge>
+                      <span>{r.place.name}</span>
+                      <span>{date(r.receivedOn)}</span>
+                    </p>
+                    <ul className="mt-1 flex list-disc flex-col ps-5 text-ink">
+                      {r.lines.map((l) => (
+                        <li key={l.lineId}>
+                          {t("goods.line", {
+                            item: l.description,
+                            packs: l.packs,
+                            quantity: `${l.quantity} ${unit(l.unit)}`,
+                          })}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-1 text-sm text-muted">
+                      {[
+                        r.vendorBillNumber
+                          ? t("goods.bill", {
+                              number: r.vendorBillNumber,
+                              date: r.vendorBillDate ? date(r.vendorBillDate) : "",
+                            })
+                          : null,
+                        r.note,
+                        r.createdBy ? t("goods.by", { name: r.createdBy }) : null,
+                      ]
+                        .filter((part): part is string => !!part)
+                        .join(" · ")}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : null}
+
+        {can("receive") ? (
+          <Card aria-labelledby="order-receive" className="max-w-3xl">
+            <h2 id="order-receive" className="mb-2 text-lg font-bold text-ink">
+              {t("goods.receiveTitle")}
+            </h2>
+            {places.length === 0 ? (
+              <p className="text-muted">{t("goods.noPlace")}</p>
+            ) : (
+              <ActionForm
+                // Starts afresh once a delivery is written; keeps what was typed when it was refused.
+                key={`receive-${String(receipts.length)}`}
+                action={receiveGoods}
+                messages={messages}
+                className="flex flex-col gap-3"
+              >
+                {hidden}
+                <p className="text-ink-soft">{t("goods.receiveIntro")}</p>
+                {order.lines
+                  .filter((line) => line.toComePacks !== "0")
+                  .map((line) => (
+                    <div key={line.id} className="flex flex-wrap items-center gap-3">
+                      <input type="hidden" name="lineId" value={line.id} />
+                      <label htmlFor={`receive-${line.id}`} className="min-w-48 flex-1 text-ink">
+                        {t("goods.packsOf", { item: line.description, packs: line.toComePacks })}
+                      </label>
+                      <input
+                        id={`receive-${line.id}`}
+                        name="packs"
+                        inputMode="decimal"
+                        maxLength={13}
+                        defaultValue={line.toComePacks}
+                        autoComplete="off"
+                        dir="ltr"
+                        className={`${inputClass} w-32`}
+                      />
+                    </div>
+                  ))}
+                <div className="flex flex-wrap gap-3">
+                  <Field label={t("goods.place")} htmlFor="receive-place">
+                    <select
+                      id="receive-place"
+                      name="place"
+                      required
+                      defaultValue={order.deliverTo ? `l:${order.deliverTo.id}` : ""}
+                      className={inputClass}
+                    >
+                      <option value="" disabled>
+                        {t("goods.choosePlace")}
+                      </option>
+                      {places.map((p) => (
+                        <option key={p.id} value={`l:${p.id}`}>
+                          {placeName(p)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label={t("goods.on")} htmlFor="receive-on">
+                    <input
+                      id="receive-on"
+                      name="receivedOn"
+                      type="date"
+                      required
+                      max={today}
+                      defaultValue={today}
+                      className={inputClass}
+                    />
+                  </Field>
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  <Field label={t("goods.billNumber")} htmlFor="receive-bill">
+                    <input
+                      id="receive-bill"
+                      name="vendorBillNumber"
+                      maxLength={60}
+                      autoComplete="off"
+                      dir="ltr"
+                      className={`${inputClass} w-44`}
+                    />
+                  </Field>
+                  <Field label={t("goods.billDate")} htmlFor="receive-bill-date">
+                    <input
+                      id="receive-bill-date"
+                      name="vendorBillDate"
+                      type="date"
+                      max={today}
+                      className={inputClass}
+                    />
+                  </Field>
+                </div>
+                <Field label={t("goods.note")} htmlFor="receive-note">
+                  <input
+                    id="receive-note"
+                    name="note"
+                    maxLength={1000}
+                    autoComplete="off"
+                    className={inputClass}
+                  />
+                </Field>
+                <div>
+                  <button type="submit" className={buttonClass("primary")}>
+                    {t("goods.receive")}
+                  </button>
+                </div>
+              </ActionForm>
+            )}
+          </Card>
+        ) : null}
+
+        {can("return_goods") ? (
+          <details className="max-w-3xl rounded-xl border border-line bg-surface p-5">
+            <summary className={`cursor-pointer rounded font-semibold text-ink ${focusRing}`}>
+              {t("goods.returnTitle")}
+            </summary>
+            <ActionForm
+              key={`return-${String(receipts.length)}`}
+              action={returnGoods}
+              messages={messages}
+              className="mt-3 flex flex-col gap-3"
+            >
+              {hidden}
+              <p className="text-ink-soft">{t("goods.returnIntro")}</p>
+              {order.lines
+                .filter((line) => line.receivedPacks !== "0")
+                .map((line) => (
+                  <div key={line.id} className="flex flex-wrap items-center gap-3">
+                    <input type="hidden" name="lineId" value={line.id} />
+                    <label htmlFor={`return-${line.id}`} className="min-w-48 flex-1 text-ink">
+                      {t("goods.backOf", { item: line.description, packs: line.receivedPacks })}
+                    </label>
+                    <input
+                      id={`return-${line.id}`}
+                      name="packs"
+                      inputMode="decimal"
+                      maxLength={13}
+                      autoComplete="off"
+                      dir="ltr"
+                      className={`${inputClass} w-32`}
+                    />
+                  </div>
+                ))}
+              <div className="flex flex-wrap gap-3">
+                <Field label={t("goods.from")} htmlFor="return-place">
+                  <select id="return-place" name="place" required defaultValue="" className={inputClass}>
+                    <option value="" disabled>
+                      {t("goods.choosePlace")}
+                    </option>
+                    {places.map((p) => (
+                      <option key={p.id} value={`l:${p.id}`}>
+                        {placeName(p)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label={t("steps.reason")} htmlFor="return-reason">
+                  <input
+                    id="return-reason"
+                    name="reason"
+                    required
+                    maxLength={1000}
+                    autoComplete="off"
+                    className={inputClass}
+                  />
+                </Field>
+              </div>
+              <div>
+                <button type="submit" className={buttonClass("secondary")}>
+                  {t("goods.return")}
+                </button>
+              </div>
+            </ActionForm>
+          </details>
+        ) : null}
+
         <Card aria-labelledby="order-history" className="max-w-3xl">
           <h2 id="order-history" className="mb-2 text-lg font-bold text-ink">
             {t("history.title")}
@@ -242,6 +514,15 @@ export default async function OrderPage({ params }: { params: Promise<{ slug: st
             ) : null}
             {h.orderedAt ? (
               <li>{t("history.ordered", { name: by(h.orderedBy), date: on(h.orderedAt) })}</li>
+            ) : null}
+            {h.closedAt ? (
+              <li>
+                {t("history.closed", {
+                  name: by(h.closedBy),
+                  date: on(h.closedAt),
+                  reason: h.closeReason ?? "",
+                })}
+              </li>
             ) : null}
             {h.cancelledAt ? (
               <li>
@@ -306,6 +587,32 @@ export default async function OrderPage({ params }: { params: Promise<{ slug: st
                     </button>
                   </div>
                 </ActionForm>
+              ) : null}
+              {can("close") ? (
+                <details>
+                  <summary className={`cursor-pointer rounded font-semibold text-ink ${focusRing}`}>
+                    {t("steps.closeTitle")}
+                  </summary>
+                  <ActionForm action={closeOrder} messages={messages} className="mt-3 flex flex-col gap-3">
+                    {hidden}
+                    <p className="text-ink-soft">{t("steps.closeIntro")}</p>
+                    <Field label={t("steps.reason")} htmlFor="order-close-reason">
+                      <input
+                        id="order-close-reason"
+                        name="reason"
+                        required
+                        maxLength={1000}
+                        autoComplete="off"
+                        className={inputClass}
+                      />
+                    </Field>
+                    <div>
+                      <button type="submit" className={buttonClass("secondary")}>
+                        {t("steps.close")}
+                      </button>
+                    </div>
+                  </ActionForm>
+                </details>
               ) : null}
               {can("cancel") ? (
                 <details>

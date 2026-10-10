@@ -18,6 +18,7 @@ import {
   findRecipes,
   getQuoteVersion,
   listQuoteVersions,
+  onOrderForProject,
   projectMaterials,
   setRecipe,
   stockTotals,
@@ -78,6 +79,9 @@ const requirementView = z.object({
       onHand: z.string(),
       /** What is still missing for this project: needed less issued and at the site, never less than nothing. */
       short: z.string(),
+      /** What the project's open purchase orders still have to deliver, and what is left to order after that. */
+      onOrder: z.string(),
+      toOrder: z.string(),
     }),
   ),
   /** Lines picked from the catalogue that add nothing to the list, and why. */
@@ -269,6 +273,9 @@ export class RequirementController {
       const worked = materialRequirement(lines, recipes);
 
       const gone = new Map((await projectMaterials(tx, projectId)).map((m) => [m.catalogItemId, m]));
+      const coming = new Map(
+        (await onOrderForProject(tx, projectId)).map((m) => [m.catalogItemId, m.quantity]),
+      );
       const names = new Map(recipeRows.map((r) => [r.materialId, toMaterial(r)]));
       const needs: RequirementView["needs"] = [];
       for (const need of worked.needs) {
@@ -286,6 +293,8 @@ export class RequirementController {
           // A total below nothing cannot be: the ledger refuses it. Shown as nothing if it ever were.
           onHand: total && !total.quantity.startsWith("-") ? total.quantity : "0",
           short: shortfall(need.quantity, [issued, atSite]),
+          onOrder: coming.get(need.materialId) ?? "0",
+          toOrder: shortfall(need.quantity, [issued, atSite, coming.get(need.materialId) ?? "0"]),
         });
       }
       needs.sort((a, b) => a.name.localeCompare(b.name));

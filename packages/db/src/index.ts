@@ -315,6 +315,7 @@ export {
   findStockMovements,
   recordStockMovement,
   setReorderLevel,
+  stockCostLedger,
   stockOnHand,
   stockTotals,
   transferStock,
@@ -342,3 +343,14 @@ export {
   type PurchaseOrderRow,
   type PurchaseOrderWrite,
 } from "./purchase-orders.js";
+export {
+  closePurchaseOrder,
+  findGoodsReceipts,
+  GOODS_RECEIPT_COUNTER_KEY,
+  onOrderForProject,
+  receivedPacks,
+  recordGoods,
+  type GoodsLineWrite,
+  type GoodsReceiptRow,
+  type GoodsRefusal,
+} from "./goods-receipts.js";

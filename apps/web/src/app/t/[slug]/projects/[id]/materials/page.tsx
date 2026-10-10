@@ -22,6 +22,8 @@ interface Requirement {
     atSite: string;
     onHand: string;
     short: string;
+    onOrder: string;
+    toOrder: string;
   }[];
   skipped: { quoteNumber: string; section: string; description: string; reason: string }[];
   unlinked: number;
@@ -80,6 +82,7 @@ export default async function ProjectMaterialsPage({
               <Th>{t("needed")}</Th>
               <Th>{t("issued")}</Th>
               <Th>{t("atSite")}</Th>
+              <Th>{t("onOrder")}</Th>
               <Th>{t("short")}</Th>
               <Th>{t("onHand")}</Th>
             </tr>
@@ -110,11 +113,12 @@ export default async function ProjectMaterialsPage({
                 </Td>
                 <Td>{amount(n.issued, n.unit)}</Td>
                 <Td>{amount(n.atSite, n.unit)}</Td>
+                <Td>{amount(n.onOrder, n.unit)}</Td>
                 <Td>
-                  {n.short === "0" ? (
-                    <Badge tone="good">{t("covered")}</Badge>
+                  {n.toOrder === "0" ? (
+                    <Badge tone="good">{t(n.short === "0" ? "covered" : "onItsWay")}</Badge>
                   ) : (
-                    <span className="font-semibold text-bad">{amount(n.short, n.unit)}</span>
+                    <span className="font-semibold text-bad">{amount(n.toOrder, n.unit)}</span>
                   )}
                 </Td>
                 <Td>{amount(n.onHand, n.unit)}</Td>

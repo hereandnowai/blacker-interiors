@@ -220,6 +220,8 @@ describe("what a project needs", () => {
         atSite: "0",
         onHand: "0",
         short: "4.643",
+        onOrder: "0",
+        toOrder: "4.643",
       },
       {
         materialId: hinge,
@@ -233,6 +235,8 @@ describe("what a project needs", () => {
         atSite: "0",
         onHand: "0",
         short: "49.125",
+        onOrder: "0",
+        toOrder: "49.125",
       },
     ]);
     // What adds nothing is said, with the reason; a line typed by hand is only counted.
@@ -284,9 +288,40 @@ describe("what a project needs", () => {
       short: "1.143",
     });
     expect(hinges).toMatchObject({ issued: "0", atSite: "0", onHand: "0", short: "49.125" });
+    // One more sheet is ordered for the project: it is on its way, and less is left to order.
+    const vendor = (
+      await call("post", "/vendors", BUYER)
+        .send({ name: `Requirement vendor ${RUN}` })
+        .expect(201)
+    ).body.id as string;
+    const po = await call("post", "/purchase-orders", BUYER)
+      .send({
+        vendorId: vendor,
+        projectId,
+        lines: [{ catalogItemId: plywood, packs: "1", priceMinor: 240000 }],
+      })
+      .expect(201);
+    expect((await needed()).needs[0]).toMatchObject({ onOrder: "0", toOrder: "1.143" }); // a draft orders nothing
+    await call("post", `/purchase-orders/${po.body.id as string}/order`, BUYER)
+      .send({})
+      .expect(200);
+    expect((await needed()).needs[0]).toMatchObject({ short: "1.143", onOrder: "1", toOrder: "0.143" });
+    // It arrives at the site: no longer on order, and now at the site.
+    await call("post", `/purchase-orders/${po.body.id as string}/receipts`, BUYER)
+      .send({
+        lines: [{ lineId: (po.body.lines as { id: string }[])[0]?.id, packs: "1" }],
+        siteOfProjectId: projectId,
+      })
+      .expect(201);
+    expect((await needed()).needs[0]).toMatchObject({
+      atSite: "3",
+      short: "0.143",
+      onOrder: "0",
+      toOrder: "0.143",
+    });
     // More than is needed is not a need below nothing.
     await move({ kind: "issue", quantity: "4", projectId }).expect(201);
-    expect((await needed()).needs[0]).toMatchObject({ issued: "5.5", short: "0" });
+    expect((await needed()).needs[0]).toMatchObject({ issued: "5.5", short: "0", toOrder: "0" });
   });
 
   it("is for those who see stock and can see the project", async () => {

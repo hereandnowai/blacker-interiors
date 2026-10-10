@@ -8,6 +8,7 @@ export const ORDER_STATUSES = [
   "ordered",
   "part_received",
   "received",
+  "closed",
   "cancelled",
 ] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
@@ -17,6 +18,7 @@ export const ORDER_STATUS_TONE: Record<OrderStatus, "neutral" | "good" | "warn" 
   ordered: "warn",
   part_received: "warn",
   received: "good",
+  closed: "neutral",
   cancelled: "bad",
 };
 export type TaxTreatment = "same_state" | "other_state" | "none";
@@ -47,6 +49,23 @@ export interface OrderLine {
   taxRate: string | null;
   amountMinor: number;
   vendorCode: string | null;
+  /** The packs that have arrived, with what went back taken off, and what is still to come. */
+  receivedPacks: string;
+  toComePacks: string;
+}
+
+/** A delivery against an order, or goods sent back to the vendor (`GET /purchase-orders/:id/receipts`). */
+export interface GoodsReceipt {
+  id: string;
+  number: string;
+  kind: "receipt" | "return";
+  place: { id: string; name: string };
+  receivedOn: string;
+  vendorBillNumber: string | null;
+  vendorBillDate: string | null;
+  note: string | null;
+  createdBy: string | null;
+  lines: { lineId: string; description: string; unit: string; packs: string; quantity: string }[];
 }
 
 export interface Order extends OrderSummary {
@@ -79,8 +98,22 @@ export interface Order extends OrderSummary {
     cancelledAt: string | null;
     cancelledBy: string | null;
     cancelReason: string | null;
+    closedAt: string | null;
+    closedBy: string | null;
+    closeReason: string | null;
   };
-  actions: ("edit" | "delete" | "request" | "order" | "approve" | "return" | "cancel")[];
+  actions: (
+    | "edit"
+    | "delete"
+    | "request"
+    | "order"
+    | "approve"
+    | "return"
+    | "cancel"
+    | "receive"
+    | "return_goods"
+    | "close"
+  )[];
 }
 
 export interface PurchasingSettings {

@@ -167,6 +167,80 @@ export async function cancelOrder(_previous: OrderState, formData: FormData): Pr
   return step(formData, "cancel", { reason });
 }
 
+export async function closeOrder(_previous: OrderState, formData: FormData): Promise<OrderState> {
+  const reason = read(formData, "reason").slice(0, 1000);
+  if (reason === "") return { error: "reason" };
+  return step(formData, "close", { reason });
+}
+
+/** The lines of a delivery or a return: the rows whose packs are filled in. */
+function goodsLines(formData: FormData): { lineId: string; packs: string }[] | string {
+  const ids = all(formData, "lineId");
+  const packs = all(formData, "packs");
+  const lines: { lineId: string; packs: string }[] = [];
+  for (const [i, lineId] of ids.entries()) {
+    const count = (packs[i] ?? "").replace(/,/g, "");
+    if (count === "" || Number(count) === 0) continue;
+    if (!UUID.test(lineId)) return "generic";
+    if (!QUANTITY.test(count)) return "packs";
+    lines.push({ lineId, packs: count });
+  }
+  return lines.length === 0 ? "goods_none" : lines;
+}
+
+/** Sends goods received or returned to the API and comes back to the order, or says why not. */
+async function goods(
+  formData: FormData,
+  what: "receipts" | "returns",
+  body: Record<string, unknown>,
+): Promise<OrderState> {
+  const slug = read(formData, "slug");
+  const id = read(formData, "id");
+  if (!SLUG.test(slug) || !UUID.test(id)) notFound();
+  const page = `/t/${slug}/buying/orders/${id}`;
+  const result = await rawApi<unknown>(`/purchase-orders/${id}/${what}`, slug, { method: "POST", body });
+  if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
+  if (result.status === 403) forbidden();
+  if (result.status === 404) notFound();
+  if (result.status !== 201) return { error: refusal(result.body) };
+  revalidatePath(`/t/${slug}/buying`);
+  redirect(page);
+}
+
+/** Records a delivery: the packs of each line that arrived, where they went, and the vendor's bill if there is one. */
+export async function receiveGoods(_previous: OrderState, formData: FormData): Promise<OrderState> {
+  const lines = goodsLines(formData);
+  if (typeof lines === "string") return { error: lines };
+  const place = read(formData, "place");
+  const placeId = place.slice(2);
+  if (!UUID.test(placeId) || !/^[lp]:/.test(place)) return { error: "place" };
+  const receivedOn = read(formData, "receivedOn");
+  if (receivedOn !== "" && !DATE.test(receivedOn)) return { error: "date" };
+  const billDate = read(formData, "vendorBillDate");
+  if (billDate !== "" && !DATE.test(billDate)) return { error: "date" };
+  const bill = read(formData, "vendorBillNumber").slice(0, 60);
+  const note = read(formData, "note").slice(0, 1000);
+  return goods(formData, "receipts", {
+    lines,
+    ...(place.startsWith("l:") ? { locationId: placeId } : { siteOfProjectId: placeId }),
+    ...(receivedOn ? { receivedOn } : {}),
+    ...(bill ? { vendorBillNumber: bill } : {}),
+    ...(billDate ? { vendorBillDate: billDate } : {}),
+    ...(note ? { note } : {}),
+  });
+}
+
+/** Records goods sent back to the vendor, out of the place they are in, with the reason. */
+export async function returnGoods(_previous: OrderState, formData: FormData): Promise<OrderState> {
+  const lines = goodsLines(formData);
+  if (typeof lines === "string") return { error: lines };
+  const place = read(formData, "place");
+  if (!place.startsWith("l:") || !UUID.test(place.slice(2))) return { error: "place" };
+  const reason = read(formData, "reason").slice(0, 1000);
+  if (reason === "") return { error: "reason" };
+  return goods(formData, "returns", { lines, locationId: place.slice(2), reason });
+}
+
 /** Removes an order that never went out, and goes back to the list. */
 export async function removeOrder(formData: FormData): Promise<void> {
   const slug = read(formData, "slug");

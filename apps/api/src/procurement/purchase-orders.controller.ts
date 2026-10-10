@@ -20,15 +20,21 @@ import {
   money,
   moneyFromDecimal,
   moneyToFixed,
+  packsToUnits,
   purchaseOrderValue,
+  shortfall,
+  unitPriceOfPack,
   type PurchaseTax,
 } from "@designos/calc";
 import {
   cancelPurchaseOrderSchema,
+  closePurchaseOrderSchema,
   contractValueSchema,
   defaultApprovalLimit,
   financialYearOf,
   formatDocumentNumber,
+  goodsReceiptSchema,
+  goodsReturnSchema,
   PURCHASE_ORDER_STATUSES,
   PURCHASE_TAX_TREATMENTS,
   purchaseOrderSchema,
@@ -37,24 +43,32 @@ import {
   purchasingSettingsSchema,
   QUANTITY_UNITS,
   returnPurchaseOrderSchema,
+  type GoodsReceiptInput,
+  type GoodsReturnInput,
   type PurchaseOrderInput,
   type PurchaseTaxTreatment,
   type PurchasingSettings,
 } from "@designos/config";
 import {
   cancelPurchaseOrder,
+  closePurchaseOrder,
   createPurchaseOrder,
   deletePurchaseOrder,
   ensureSite,
   findCatalogItems,
+  findGoodsReceipts,
   findProjects,
   findPurchaseOrders,
   findStockLocations,
   findVendors,
   placePurchaseOrder,
+  receivedPacks,
+  recordGoods,
   requestPurchaseApproval,
   returnPurchaseOrder,
   updatePurchaseOrder,
+  type GoodsLineWrite,
+  type GoodsRefusal,
   type PurchaseOrderRow,
   type PurchaseOrderWrite,
   type TenantTx,
@@ -84,7 +98,18 @@ import { TenantDb } from "../tenancy/tenant-db.service.js";
 
 const idParam = new ZodValidationPipe(z.uuid());
 
-const STEPS = ["edit", "delete", "request", "order", "approve", "return", "cancel"] as const;
+const STEPS = [
+  "edit",
+  "delete",
+  "request",
+  "order",
+  "approve",
+  "return",
+  "cancel",
+  "receive",
+  "return_goods",
+  "close",
+] as const;
 const lineView = z.object({
   id: z.uuid(),
   catalogItemId: z.uuid(),
@@ -100,6 +125,39 @@ const lineView = z.object({
   /** Packs times the price of a pack. */
   amountMinor: z.number().int(),
   vendorCode: z.string().nullable(),
+  /** The packs that have arrived, with what went back taken off, and what is still to come. */
+  receivedPacks: z.string(),
+  toComePacks: z.string(),
+});
+const receiptView = z.object({
+  id: z.uuid(),
+  number: z.string(),
+  /** `receipt`: goods that arrived. `return`: goods sent back to the vendor. */
+  kind: z.enum(["receipt", "return"]),
+  place: z.object({ id: z.uuid(), name: z.string() }),
+  receivedOn: z.iso.date(),
+  vendorBillNumber: z.string().nullable(),
+  vendorBillDate: z.iso.date().nullable(),
+  note: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+  createdBy: z.string().nullable(),
+  lines: z.array(
+    z.object({
+      lineId: z.uuid(),
+      description: z.string(),
+      unit: z.enum(QUANTITY_UNITS),
+      packs: z.string(),
+      /** In the item's own unit. */
+      quantity: z.string(),
+    }),
+  ),
+});
+const receiptList = z.object({ items: z.array(receiptView) });
+const received = z.object({
+  id: z.uuid(),
+  number: z.string(),
+  /** The order's state after it. */
+  status: z.enum(PURCHASE_ORDER_STATUSES),
 });
 const summary = z.object({
   id: z.uuid(),
@@ -139,6 +197,9 @@ const orderView = summary.extend({
     cancelledAt: z.iso.datetime().nullable(),
     cancelledBy: z.string().nullable(),
     cancelReason: z.string().nullable(),
+    closedAt: z.iso.datetime().nullable(),
+    closedBy: z.string().nullable(),
+    closeReason: z.string().nullable(),
   }),
   /** What the caller may do with it now. */
   actions: z.array(z.enum(STEPS)),
@@ -198,6 +259,7 @@ export class PurchaseOrdersController {
       userId: ctx.principal?.userId ?? null,
       canWrite: has("purchases.write"),
       canApprove: has("purchases.approve"),
+      canStock: has("stock.manage"),
     };
   }
 
@@ -243,7 +305,11 @@ export class PurchaseOrdersController {
     return order;
   }
 
-  private steps(order: PurchaseOrderRow, needsApproval: boolean): (typeof STEPS)[number][] {
+  private steps(
+    order: PurchaseOrderRow,
+    needsApproval: boolean,
+    anyReceived: boolean,
+  ): (typeof STEPS)[number][] {
     const v = this.viewer();
     const steps = new Set<(typeof STEPS)[number]>();
     if (order.status === "draft") {
@@ -265,6 +331,12 @@ export class PurchaseOrdersController {
     }
     // One that went out is cancelled by someone who approves, and only while nothing has been received.
     if (order.status === "ordered" && v.canApprove) steps.add("cancel");
+    // Goods come in while it is open; what has arrived can go back; the rest can be given up.
+    const open = order.status === "ordered" || order.status === "part_received";
+    if (open && v.canStock) steps.add("receive");
+    if (anyReceived && v.canStock && ["part_received", "received", "closed"].includes(order.status))
+      steps.add("return_goods");
+    if (open && (v.canWrite || v.canApprove)) steps.add("close");
     return STEPS.filter((step) => steps.has(step));
   }
 
@@ -289,12 +361,14 @@ export class PurchaseOrdersController {
     const tenant = await this.tenant(tx);
     const limit = this.limit(await readPurchasingSettings(tx), tenant.region, order.currency);
     const needsApproval = order.totalMinor > limit.minor;
+    const arrived = await receivedPacks(tx, order.id);
     const people = [
       order.createdBy,
       order.requestedBy,
       order.approvedBy,
       order.orderedBy,
       order.cancelledBy,
+      order.closedBy,
     ].filter((id): id is string => id !== null);
     const names = new Map(
       people.length === 0
@@ -312,7 +386,11 @@ export class PurchaseOrdersController {
       timezone: tenant.timezone,
       taxTreatment: order.taxTreatment,
       notes: order.notes,
-      lines: order.lines,
+      lines: order.lines.map((line) => {
+        const got = arrived.get(line.id) ?? "0";
+        // What is still to come is the engine's subtraction, never less than nothing.
+        return { ...line, receivedPacks: got, toComePacks: shortfall(line.packs, [got]) };
+      }),
       amounts: order.amounts,
       approvalLimitMinor: limit.minor,
       needsApproval,
@@ -328,8 +406,15 @@ export class PurchaseOrdersController {
         cancelledAt: order.cancelledAt?.toISOString() ?? null,
         cancelledBy: name(order.cancelledBy),
         cancelReason: order.cancelReason,
+        closedAt: order.closedAt?.toISOString() ?? null,
+        closedBy: name(order.closedBy),
+        closeReason: order.closeReason,
       },
-      actions: this.steps(order, needsApproval),
+      actions: this.steps(
+        order,
+        needsApproval,
+        [...arrived.values()].some((packs) => packs !== "0"),
+      ),
     };
   }
 
@@ -658,6 +743,228 @@ export class PurchaseOrdersController {
         reason: body.reason,
       });
       if (!cancelled) throw wrongState();
+      return this.view(tx, await this.order(tx, id));
+    });
+  }
+
+  private refuseGoods(why: GoodsRefusal, kind: "receipt" | "return"): never {
+    if (why === "no_such_line")
+      throw new BadRequestException({ code: "no_such_line", message: "The order has no such line" });
+    if (why === "no_location" || why === "no_item" || why === "no_project")
+      throw new BadRequestException({ code: "no_such_place", message: "There is no such place" });
+    const messages = {
+      order_wrong_state:
+        kind === "receipt"
+          ? "Goods are received against an order that is open"
+          : "Goods go back against an order that something has arrived of",
+      too_many:
+        kind === "receipt"
+          ? "That is more than is still to come on a line"
+          : "That is more than has arrived of a line",
+      location_off: "This place is switched off",
+      not_enough: "The place does not hold that much of the item any more",
+    };
+    throw new ConflictException({
+      code: why === "order_wrong_state" ? "purchase_order_wrong_state" : why,
+      message: messages[why],
+    });
+  }
+
+  /** Writes a receipt or a return: the packs of each line in the item's own unit, by the engine. */
+  private async goods(
+    tx: TenantTx,
+    o: {
+      kind: "receipt" | "return";
+      order: PurchaseOrderRow;
+      locationId: string;
+      day: string | undefined;
+      lines: readonly { lineId: string; packs: string }[];
+      vendorBillNumber?: string | null;
+      vendorBillDate?: string | null;
+      note?: string | null;
+    },
+  ): Promise<z.infer<typeof received>> {
+    const v = this.viewer();
+    const tenant = await this.tenant(tx);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: tenant.timezone }).format(new Date());
+    if (o.day && o.day > today) {
+      throw new ConflictException({
+        code: "received_in_future",
+        message: "Goods cannot be received on a day to come",
+      });
+    }
+    const receivedOn = o.day ?? today;
+    const written: GoodsLineWrite[] = o.lines.map((line) => {
+      const ordered = o.order.lines.find((l) => l.id === line.lineId);
+      if (!ordered) this.refuseGoods("no_such_line", o.kind);
+      return {
+        lineId: line.lineId,
+        packs: line.packs,
+        quantity: packsToUnits(line.packs, ordered.packSize),
+        unitCostMinor: Number(
+          unitPriceOfPack(money(BigInt(ordered.priceMinor), o.order.currency), ordered.packSize).minor,
+        ),
+      };
+    });
+    const billing = await readBillingSettings(tx);
+    const period = financialYearOf(receivedOn, financialYearStart(billing, tenant.region));
+    const prefix = (await readPurchasingSettings(tx)).prefixes.goods_receipt;
+    const done = await recordGoods(tx, {
+      tenantId: v.tenantId,
+      userId: v.userId,
+      kind: o.kind,
+      purchaseOrderId: o.order.id,
+      locationId: o.locationId,
+      receivedOn,
+      period,
+      number: (sequence) => formatDocumentNumber(prefix, period, sequence),
+      currency: o.order.currency,
+      vendorBillNumber: o.vendorBillNumber ?? null,
+      vendorBillDate: o.vendorBillDate ?? null,
+      note: o.note ?? null,
+      lines: written,
+    });
+    // A refusal ends the request's transaction, which takes back whatever was written before it.
+    if (typeof done === "string") this.refuseGoods(done, o.kind);
+    return done;
+  }
+
+  private async receiptViews(tx: TenantTx, orderId: string): Promise<z.infer<typeof receiptView>[]> {
+    const rows = await findGoodsReceipts(tx, orderId);
+    const people = rows.map((r) => r.createdBy).filter((id): id is string => id !== null);
+    const names = new Map(
+      people.length === 0
+        ? []
+        : (
+            await tx.memberships.findMany({
+              where: { user_id: { in: people } },
+              select: { user_id: true, users: { select: { display_name: true, email: true } } },
+            })
+          ).map((m) => [m.user_id, m.users.display_name ?? m.users.email]),
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      number: r.number,
+      kind: r.kind,
+      place: { id: r.locationId, name: r.locationName },
+      receivedOn: r.receivedOn,
+      vendorBillNumber: r.vendorBillNumber,
+      vendorBillDate: r.vendorBillDate,
+      note: r.note,
+      createdAt: r.createdAt.toISOString(),
+      createdBy: r.createdBy === null ? null : (names.get(r.createdBy) ?? null),
+      lines: r.lines.map((l) => ({
+        lineId: l.purchaseOrderLineId,
+        description: l.description,
+        unit: l.unit,
+        packs: l.packs,
+        quantity: l.quantity,
+      })),
+    }));
+  }
+
+  /** What has arrived against the order and what went back, oldest first. */
+  @RequirePermissions("purchases.read")
+  @Get("purchase-orders/:id/receipts")
+  @ApiZodResponse(200, receiptList)
+  async receipts(@Param("id", idParam) id: string): Promise<z.infer<typeof receiptList>> {
+    return this.tdb.run(async (tx) => {
+      await this.order(tx, id);
+      return { items: await this.receiptViews(tx, id) };
+    });
+  }
+
+  /**
+   * Records goods that arrived against an order that is open: so many packs of each line, at most what is still
+   * to come. They go into stock at the place the order names unless another is given, at the order's price, and
+   * the order becomes partly received or received. Several deliveries are several receipts.
+   */
+  @RequirePermissions("stock.manage")
+  @AuditEntity({ type: "goods_receipt", captureResult: true })
+  @Post("purchase-orders/:id/receipts")
+  @ApiZodBody(goodsReceiptSchema)
+  @ApiZodResponse(201, received, "Created")
+  async receive(
+    @Param("id", idParam) id: string,
+    @ZodBody(goodsReceiptSchema) body: GoodsReceiptInput,
+  ): Promise<z.infer<typeof received>> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      const order = await this.order(tx, id);
+      let locationId = body.locationId ?? order.deliverTo;
+      if (body.siteOfProjectId) {
+        locationId = await ensureSite(tx, {
+          tenantId: v.tenantId,
+          userId: v.userId,
+          projectId: body.siteOfProjectId,
+        });
+      }
+      if (!locationId) {
+        throw new BadRequestException({
+          code: "no_place",
+          message: "Say where the goods went: the order names no place",
+        });
+      }
+      return this.goods(tx, {
+        kind: "receipt",
+        order,
+        locationId,
+        day: body.receivedOn,
+        lines: body.lines,
+        vendorBillNumber: body.vendorBillNumber ?? null,
+        vendorBillDate: body.vendorBillDate ?? null,
+        note: body.note ?? null,
+      });
+    });
+  }
+
+  /**
+   * Records goods sent back to the vendor: so many packs of a line, at most what has arrived of it, out of the
+   * place they are in. What went back is to come again, unless the order is closed.
+   */
+  @RequirePermissions("stock.manage")
+  @AuditEntity({ type: "goods_receipt", captureResult: true })
+  @Post("purchase-orders/:id/returns")
+  @ApiZodBody(goodsReturnSchema)
+  @ApiZodResponse(201, received, "Created")
+  async sendGoodsBack(
+    @Param("id", idParam) id: string,
+    @ZodBody(goodsReturnSchema) body: GoodsReturnInput,
+  ): Promise<z.infer<typeof received>> {
+    return this.tdb.run(async (tx) =>
+      this.goods(tx, {
+        kind: "return",
+        order: await this.order(tx, id),
+        locationId: body.locationId,
+        day: body.returnedOn,
+        lines: body.lines,
+        note: body.reason,
+      }),
+    );
+  }
+
+  /** Closes an order whose rest will not come, with the reason. What arrived stays as it is. */
+  @RequirePermissions("purchases.read")
+  @AuditEntity({ type: "purchase_order" })
+  @Post("purchase-orders/:id/close")
+  @HttpCode(200)
+  @ApiZodBody(closePurchaseOrderSchema)
+  @ApiZodResponse(200, orderView)
+  async close(
+    @Param("id", idParam) id: string,
+    @ZodBody(closePurchaseOrderSchema) body: z.infer<typeof closePurchaseOrderSchema>,
+  ): Promise<OrderView> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      const before = await this.view(tx, await this.order(tx, id));
+      if (!v.canWrite && !v.canApprove) {
+        throw new ConflictException({
+          code: "not_allowed",
+          message: "An order is closed by whoever buys or approves purchases",
+        });
+      }
+      if (!before.actions.includes("close")) throw wrongState();
+      if (!(await closePurchaseOrder(tx, { id, userId: v.userId, reason: body.reason }))) throw wrongState();
       return this.view(tx, await this.order(tx, id));
     });
   }

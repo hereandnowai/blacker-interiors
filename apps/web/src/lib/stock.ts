@@ -46,6 +46,8 @@ export interface StockMovement {
 export interface ItemStock extends StockRow {
   today: string;
   movements: StockMovement[];
+  /** What one unit costs, for those who see what things cost; null otherwise, and until something was bought. */
+  cost: { currency: string; lastMinor: number; averageMinor: number } | null;
 }
 
 /** What a person can record by hand, as the form offers it: the kind, and for a correction which way. */

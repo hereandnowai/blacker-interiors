@@ -3,8 +3,10 @@ import {
   CalcError,
   money,
   moneyToFixed,
+  packsToUnits,
   PurchaseError,
   purchaseOrderValue,
+  stockCost,
   unitPriceOfPack,
   type InvoiceAmounts,
 } from "../src/index.js";
@@ -135,5 +137,97 @@ describe("purchaseOrderValue", () => {
     expect(() =>
       purchaseOrderValue({ currency: "INR", tax: GST, lines: [{ id: "0", packs: "1", price: "-5" }] }),
     ).toThrow(CalcError);
+  });
+});
+
+describe("packsToUnits", () => {
+  it("is the packs times what a pack holds, to the thousandth", () => {
+    expect(packsToUnits("12", "32")).toBe("384");
+    expect(packsToUnits("2.5", "50")).toBe("125");
+    expect(packsToUnits("1", "1")).toBe("1");
+    expect(packsToUnits("0.5", "0.25")).toBe("0.125");
+    expect(packsToUnits("3", "0.333")).toBe("0.999");
+    expect(packsToUnits("0.333", "0.333")).toBe("0.111"); // 0.110889
+    expect(packsToUnits("1.5", "0.001")).toBe("0.002"); // 0.0015 goes up
+  });
+
+  it("refuses what is not a quantity of more than nothing", () => {
+    for (const [packs, size] of [
+      ["0", "32"],
+      ["12", "0"],
+      ["-1", "32"],
+      ["many", "32"],
+      ["1.2345", "1"],
+    ] as const)
+      expect(() => packsToUnits(packs, size)).toThrow(PurchaseError);
+  });
+});
+
+describe("stockCost", () => {
+  const inr = (minor: bigint) => money(minor, "INR");
+  const fixed = (cost: ReturnType<typeof stockCost>) =>
+    cost === null ? null : { last: moneyToFixed(cost.last), average: moneyToFixed(cost.average) };
+
+  it("is nothing until something has come in at a price", () => {
+    expect(stockCost([], "INR")).toBeNull();
+    expect(stockCost([{ quantity: "40" }, { quantity: "-10" }], "INR")).toBeNull();
+  });
+
+  it("moves the average with what comes in at a price, and not with what goes out", () => {
+    // 100 at 75.00, then 60 used, then 100 more at 81.00: 40 at 75 and 100 at 81 are 140 at 79.2857...
+    const ledger = [
+      { quantity: "100", unitCost: inr(7500n) },
+      { quantity: "-60" },
+      { quantity: "100", unitCost: inr(8100n) },
+    ];
+    expect(fixed(stockCost(ledger.slice(0, 1), "INR"))).toEqual({ last: "75.00", average: "75.00" });
+    expect(fixed(stockCost(ledger.slice(0, 2), "INR"))).toEqual({ last: "75.00", average: "75.00" });
+    expect(fixed(stockCost(ledger, "INR"))).toEqual({ last: "81.00", average: "79.29" });
+    // What goes out afterwards leaves at the average.
+    expect(fixed(stockCost([...ledger, { quantity: "-139" }], "INR"))).toEqual({
+      last: "81.00",
+      average: "79.29",
+    });
+  });
+
+  it("takes stock that came in without a price at the average of the day", () => {
+    // 10 counted with no price, then 10 bought at 50.00: the average is the one price that is known.
+    expect(fixed(stockCost([{ quantity: "10" }, { quantity: "10", unitCost: inr(5000n) }], "INR"))).toEqual({
+      last: "50.00",
+      average: "50.00",
+    });
+    // 10 at 50.00, 10 back from a job with no price, 20 at 80.00: 20 at 50 and 20 at 80.
+    expect(
+      fixed(
+        stockCost(
+          [
+            { quantity: "10", unitCost: inr(5000n) },
+            { quantity: "10" },
+            { quantity: "20", unitCost: inr(8000n) },
+          ],
+          "INR",
+        ),
+      ),
+    ).toEqual({ last: "80.00", average: "65.00" });
+  });
+
+  it("starts again from the price that comes in when nothing was left", () => {
+    expect(
+      fixed(
+        stockCost(
+          [
+            { quantity: "10", unitCost: inr(5000n) },
+            { quantity: "-10" },
+            { quantity: "5", unitCost: inr(9000n) },
+          ],
+          "INR",
+        ),
+      ),
+    ).toEqual({ last: "90.00", average: "90.00" });
+  });
+
+  it("refuses a cost in another currency and a movement that is not a quantity", () => {
+    expect(() => stockCost([{ quantity: "1", unitCost: money(100n, "AED") }], "INR")).toThrow(PurchaseError);
+    expect(() => stockCost([{ quantity: "some" }], "INR")).toThrow(PurchaseError);
   });
 });

@@ -501,3 +501,29 @@ export async function setReorderLevel(
     ON CONFLICT (tenant_id, catalog_item_id) DO UPDATE SET reorder_level = EXCLUDED.reorder_level`;
   return true;
 }
+
+/**
+ * An item's ledger over all places, oldest first, as what stock costs is worked out from: each movement's
+ * quantity and, for what came in at a price, what one unit cost. The newest 5,000 movements.
+ */
+export async function stockCostLedger(
+  tx: TenantTx,
+  catalogItemId: string,
+): Promise<{ quantity: string; unitCostMinor: number | null; currency: string | null }[]> {
+  assertUuid(catalogItemId, "item id");
+  const rows = await tx.$queryRaw<
+    { quantity: string; unit_cost_minor: bigint | null; currency: string | null }[]
+  >`
+    SELECT x.quantity::text AS quantity, x.unit_cost_minor, x.currency
+      FROM (SELECT m.quantity, m.unit_cost_minor, m.currency, m.moved_on, m.created_at, m.id
+              FROM app.stock_movements m
+             WHERE m.catalog_item_id = ${catalogItemId}::uuid
+             ORDER BY m.moved_on DESC, m.created_at DESC, m.quantity DESC, m.id
+             LIMIT 5000) x
+     ORDER BY x.moved_on, x.created_at, x.quantity, x.id`;
+  return rows.map((r) => ({
+    quantity: plain(r.quantity),
+    unitCostMinor: r.unit_cost_minor === null ? null : Number(r.unit_cost_minor),
+    currency: r.currency?.trim() ?? null,
+  }));
+}

@@ -416,6 +416,32 @@ test("the owner orders from a vendor's price list, downloads the order and place
   await page.getByRole("button", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 
+  // The goods come in two lorries: five packs, then the other seven. Stock follows by itself.
+  const receive = page.getByRole("region", { name: "Record a delivery" });
+  await expect(receive.getByLabel(/packs arrived \(of 12 still to come\)$/)).toHaveValue("12");
+  await receive.getByLabel(/packs arrived/).fill("5");
+  await receive.getByLabel("Where the goods went").selectOption({ index: 1 });
+  await receive.getByLabel("Vendor's bill number (optional)").fill("SB/101");
+  await receive.getByRole("button", { name: "Record the delivery" }).click();
+  await expect(page.getByText("Partly received", { exact: true })).toBeVisible();
+  const goods = page.getByRole("region", { name: "Goods received" });
+  await expect(goods.getByRole("listitem").filter({ hasText: "SB/101" })).toContainText(
+    /GRN\/\d\d-\d\d\/\d{4}/,
+  );
+  await expect(goods).toContainText("5 packs (160 ");
+  await expect(line).toContainText("7 still to come");
+  // More than is still to come is refused.
+  await receive.getByLabel(/packs arrived \(of 7 still to come\)$/).fill("8");
+  await receive.getByLabel("Where the goods went").selectOption({ index: 1 });
+  await receive.getByRole("button", { name: "Record the delivery" }).click();
+  await expect(receive.getByRole("alert")).toContainText("That is more than is still to come");
+  await receive.getByLabel(/packs arrived/).fill("7");
+  await receive.getByRole("button", { name: "Record the delivery" }).click();
+  await expect(page.getByText("Received", { exact: true })).toBeVisible();
+  await expect(goods).toContainText("7 packs (224 ");
+  await expect(page.getByRole("region", { name: "Record a delivery" })).toHaveCount(0);
+  await expectNoA11yViolations(page, "purchase order with goods received (en)");
+
   // Found again in the list by its number.
   await page.getByRole("link", { name: "Back to purchase orders" }).click();
   await page.getByLabel("Search").fill(number);

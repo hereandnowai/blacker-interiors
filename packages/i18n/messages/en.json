@@ -2489,7 +2489,8 @@
       "no_item": "The catalogue has no such item any more.",
       "no_project": "That project is not there any more.",
       "generic": "That did not work. Please try again."
-    }
+    },
+    "cost": "Last bought at {last} per {unit}. Average cost of what is on hand: {average} per {unit}."
   },
   "recipes": {
     "title": "Recipe: what one unit uses",
@@ -2526,7 +2527,7 @@
     "net": "The work itself uses {amount}",
     "issued": "Gone to the project",
     "atSite": "At the site",
-    "short": "Still missing",
+    "short": "Still to order",
     "covered": "Covered",
     "onHand": "On hand, all places",
     "unlinked": "{count, plural, one {# line of the quotes was typed by hand and is not counted here.} other {# lines of the quotes were typed by hand and are not counted here.}}",
@@ -2536,7 +2537,9 @@
       "no_recipe": "Its catalogue item has no recipe yet.",
       "no_quantity": "It is a lump sum, with no quantity.",
       "unit_differs": "Its unit is not the unit of its catalogue item."
-    }
+    },
+    "onOrder": "On order",
+    "onItsWay": "On its way"
   },
   "purchaseOrderPdf": {
     "docTitle": "Purchase order {number}",
@@ -2601,6 +2604,7 @@
       "ordered": "Ordered",
       "part_received": "Partly received",
       "received": "Received",
+      "closed": "Closed",
       "cancelled": "Cancelled"
     },
     "tax": {
@@ -2640,7 +2644,9 @@
       "packs": "Packs",
       "price": "Price of a pack",
       "amount": "Amount",
-      "taxRate": "Tax {rate}%"
+      "taxRate": "Tax {rate}%",
+      "arrived": "Arrived (packs)",
+      "toCome": "{packs} still to come"
     },
     "history": {
       "title": "History",
@@ -2649,7 +2655,8 @@
       "requested": "Sent for approval by {name} on {date}.",
       "approved": "Approved by {name} on {date}.",
       "ordered": "Placed by {name} on {date}.",
-      "cancelled": "Cancelled by {name} on {date}: {reason}"
+      "cancelled": "Cancelled by {name} on {date}: {reason}",
+      "closed": "Closed by {name} on {date}: {reason}"
     },
     "steps": {
       "title": "Next steps",
@@ -2664,7 +2671,10 @@
       "cancelTitle": "Cancel the order",
       "cancelIntro": "A cancelled order stays on record.",
       "reason": "Reason",
-      "cancel": "Cancel the order"
+      "cancel": "Cancel the order",
+      "closeTitle": "Close the order",
+      "closeIntro": "Use this when the rest will not come. What has arrived stays as it is; nothing more can be received.",
+      "close": "Close the order"
     },
     "settings": {
       "title": "Buying settings",
@@ -2682,7 +2692,7 @@
     "errors": {
       "vendor": "Choose a vendor.",
       "date": "That is not a date.",
-      "packs": "Say how many packs: a number of more than nothing.",
+      "packs": "The packs are a number, with up to three decimals.",
       "price": "A price is a number, like 2400 or 2400.50.",
       "price_needed": "The vendor has no price for one of the items: type the price of a pack.",
       "packSize": "What a pack holds is a number of more than nothing.",
@@ -2699,7 +2709,41 @@
       "reason": "Say why it is cancelled.",
       "needs_approval": "This order is above the limit: it is placed by someone who approves purchases.",
       "not_allowed": "An order that went out is cancelled by someone who approves purchases.",
+      "goods_none": "Type the packs of at least one line.",
+      "place": "Choose a place.",
+      "too_many": "That is more than is still to come, or more than has arrived, on one of the lines.",
+      "not_enough": "That place does not hold that much of the item any more.",
+      "location_off": "That place is switched off.",
+      "received_in_future": "Goods cannot be received on a day to come.",
+      "no_place": "Say where the goods went.",
       "generic": "That did not work. Please try again."
+    },
+    "goods": {
+      "title": "Goods received",
+      "none": "Nothing has arrived yet.",
+      "kinds": {
+        "receipt": "Delivery",
+        "return": "Sent back"
+      },
+      "line": "{item}: {packs} packs ({quantity})",
+      "bill": "Vendor's bill {number} {date}",
+      "by": "Recorded by {name}",
+      "receiveTitle": "Record a delivery",
+      "receiveIntro": "Type the packs of each line that arrived. Leave a line at 0 or empty when none of it came.",
+      "packsOf": "{item}: packs arrived (of {packs} still to come)",
+      "place": "Where the goods went",
+      "choosePlace": "Choose a place",
+      "on": "Arrived on",
+      "billNumber": "Vendor's bill number (optional)",
+      "billDate": "Vendor's bill date (optional)",
+      "note": "Note (optional)",
+      "receive": "Record the delivery",
+      "noPlace": "Add a store first: there is no place to receive goods into.",
+      "returnTitle": "Send goods back to the vendor",
+      "returnIntro": "Type the packs of each line that go back. They leave the stock of the place you choose, and are to come again unless the order is closed.",
+      "backOf": "{item}: packs to send back (of {packs} arrived)",
+      "from": "From which place",
+      "return": "Record what went back"
     }
   }
 }

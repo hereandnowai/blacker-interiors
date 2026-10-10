@@ -13,6 +13,46 @@ type Builder = (ctx: Ctx, tenantId: string, tag: string) => Promise<string>;
 const one = async (ctx: Ctx, sql: string, params: unknown[]): Promise<string> =>
   (await ctx.q(`${sql} RETURNING id`, params)).rows[0].id as string;
 
+/** An order with one line, a store, and a receipt against the order. */
+async function goodsChain(
+  ctx: Ctx,
+  t: string,
+  tag: string,
+): Promise<{ receipt: string; line: string; item: string; place: string }> {
+  const vendor = await one(ctx, "INSERT INTO app.vendors(tenant_id,name) VALUES ($1,$2)", [
+    t,
+    `GRN vendor ${tag} ${Math.random().toString(36).slice(2, 8)}`,
+  ]);
+  const order = await one(
+    ctx,
+    "INSERT INTO app.purchase_orders(tenant_id,vendor_id,currency,amounts,total_minor) VALUES ($1,$2,'INR','{}'::jsonb,0)",
+    [t, vendor],
+  );
+  const item = await one(
+    ctx,
+    "INSERT INTO app.catalog_items(tenant_id,name,category,pricing,unit) VALUES ($1,$2,'material','unit','sheet')",
+    [t, `GRN board ${tag} ${Math.random().toString(36).slice(2, 8)}`],
+  );
+  const line = await one(
+    ctx,
+    `INSERT INTO app.purchase_order_lines(tenant_id,purchase_order_id,position,catalog_item_id,description,unit,packs,price_minor,amount_minor)
+     VALUES ($1,$2,0,$3,'Board','sheet',12,240000,2880000)`,
+    [t, order, item],
+  );
+  const place = await one(
+    ctx,
+    "INSERT INTO app.stock_locations(tenant_id,name,kind) VALUES ($1,$2,'store')",
+    [t, `GRN store ${tag} ${Math.random().toString(36).slice(2, 8)}`],
+  );
+  const receipt = await one(
+    ctx,
+    `INSERT INTO app.goods_receipts(tenant_id,number,kind,purchase_order_id,location_id,received_on)
+     VALUES ($1,$2,'receipt',$3,$4,current_date)`,
+    [t, `G${Math.random().toString(36).slice(2, 12)}`, order, place],
+  );
+  return { receipt, line, item, place };
+}
+
 export const FIXTURES: Record<string, Builder> = {
   roles: (ctx, t, tag) =>
     one(ctx, "INSERT INTO app.roles(tenant_id,key,name) VALUES ($1,$2,$3)", [t, `r-${tag}`, `Role ${tag}`]),
@@ -341,6 +381,22 @@ export const FIXTURES: Record<string, Builder> = {
       `INSERT INTO app.purchase_order_lines(tenant_id,purchase_order_id,position,catalog_item_id,description,unit,packs,price_minor,amount_minor)
        VALUES ($1,$2,0,$3,'Board','sheet',12,240000,2880000)`,
       [t, order, item],
+    );
+  },
+  goods_receipts: async (ctx, t, tag) => (await goodsChain(ctx, t, tag)).receipt,
+  goods_receipt_lines: async (ctx, t, tag) => {
+    const g = await goodsChain(ctx, t, tag);
+    const movement = await one(
+      ctx,
+      `INSERT INTO app.stock_movements(tenant_id,location_id,catalog_item_id,kind,quantity,moved_on)
+       VALUES ($1,$2,$3,'receipt',12,current_date)`,
+      [t, g.place, g.item],
+    );
+    return one(
+      ctx,
+      `INSERT INTO app.goods_receipt_lines(tenant_id,goods_receipt_id,purchase_order_line_id,catalog_item_id,packs,quantity,stock_movement_id)
+       VALUES ($1,$2,$3,$4,12,12,$5)`,
+      [t, g.receipt, g.line, g.item, movement],
     );
   },
   change_orders: async (ctx, t, tag) => {

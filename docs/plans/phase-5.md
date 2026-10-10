@@ -113,6 +113,7 @@ code on what is already there. No outside service is called by anything in this 
 | P5-Q18 | Inspections. | Checklists per stage, kept as templates per workspace; each point passes, fails or does not apply, with a note and a photo; a failed point can become a snag. |
 | P5-Q19 | Stock places. | One "Main store" to start with, and every project's site as a place of its own. More stores can be added. Stock moves between places by a transfer. |
 | P5-Q20 | Units for materials. | Each material has one unit it is kept in (sheet, sq.ft, running ft, piece, kg, litre...). A vendor may sell in another unit with a fixed conversion (for example a box of 50). Quantities have up to three decimals. |
+| P5-Q21 | May more arrive than was ordered? | No: a delivery is recorded up to what is still to come on each line. If the vendor sends more and you keep it, order the extra with another purchase order. |
 
 ## 6. What I need from you during the phase
 
@@ -180,3 +181,14 @@ code on what is already there. No outside service is called by anything in this 
   Migration `0043_purchase_orders.sql`; new permissions `purchases.read`, `.write` (procurement, the owner) and
   `.approve` (the owner, the project manager). Not in this part: asking several vendors for prices (RFQ), which
   follows as S4 part 2, and what is on order on the Materials page, which comes with goods received (S5).
+- 2026-10-10, S5, goods received (done in code): on a placed order, **Record a delivery**: the packs of each
+  line that arrived, where they went, the day, and the vendor's own bill number and date for your accountant
+  (P5-Q6). Several deliveries are several receipts, each with its number (`GRN/26-27/0001`); the order becomes
+  partly received, then received. **Send goods back to the vendor** takes them out of the place they are in,
+  with the reason, and they are to come again. An order whose rest will not come is **closed** with a reason.
+  A delivery of more than is still to come, and a return of more than arrived, are refused (new default,
+  P5-Q21 below). Every line writes a movement into the stock ledger, so stock follows by itself; what arrives is
+  kept at the order's price, and an item's stock page shows, to those who see costs, what it was last bought at
+  and the moving average of what is on hand (`stockCost` in the engine; P5-Q2). A project's Materials page now
+  also says what is **on order** for it and what is still to order. Migration `0044_goods_receipts.sql`.
+  This meets exit criterion 1 at API level (`apps/api/test-int/goods-receipts.test.ts`).

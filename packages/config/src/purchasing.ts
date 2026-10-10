@@ -10,6 +10,7 @@ export const PURCHASE_ORDER_STATUSES = [
   "ordered",
   "part_received",
   "received",
+  "closed",
   "cancelled",
 ] as const;
 export type PurchaseOrderStatus = (typeof PURCHASE_ORDER_STATUSES)[number];
@@ -121,3 +122,47 @@ export type PurchaseOrderInput = z.infer<typeof purchaseOrderSchema>;
 /** Why an order waiting for approval is sent back, and why an order is cancelled. */
 export const returnPurchaseOrderSchema = z.object({ note: text(1000) }).strict();
 export const cancelPurchaseOrderSchema = z.object({ reason: text(1000) }).strict();
+
+/** What arrived against an order, or went back to the vendor: so many packs of each of its lines. */
+const receiptLines = z
+  .array(z.object({ lineId: z.uuid(), packs: quantity }).strict())
+  .min(1)
+  .max(PURCHASE_ORDER_LINES_MAX)
+  .refine((lines) => new Set(lines.map((l) => l.lineId)).size === lines.length, {
+    message: "A line is listed once",
+  });
+
+/**
+ * Goods received against an order. They go to the place the order names unless another is given (a place by its
+ * id, or the site of a project). The vendor's own bill number and date can be noted for the accountant.
+ */
+export const goodsReceiptSchema = z
+  .object({
+    lines: receiptLines,
+    locationId: z.uuid().optional(),
+    siteOfProjectId: z.uuid().optional(),
+    receivedOn: z.iso.date().optional(),
+    vendorBillNumber: clearable(text(60)),
+    vendorBillDate: z.iso.date().nullable().optional(),
+    note: clearable(text(1000)),
+  })
+  .strict()
+  .refine((b) => !(b.locationId && b.siteOfProjectId), {
+    message: "Name one place",
+    path: ["locationId"],
+  });
+export type GoodsReceiptInput = z.infer<typeof goodsReceiptSchema>;
+
+/** Goods sent back to the vendor, from the place they are in, with the reason. */
+export const goodsReturnSchema = z
+  .object({
+    lines: receiptLines,
+    locationId: z.uuid(),
+    returnedOn: z.iso.date().optional(),
+    reason: text(1000),
+  })
+  .strict();
+export type GoodsReturnInput = z.infer<typeof goodsReturnSchema>;
+
+/** Why an order is closed although not everything came. */
+export const closePurchaseOrderSchema = z.object({ reason: text(1000) }).strict();

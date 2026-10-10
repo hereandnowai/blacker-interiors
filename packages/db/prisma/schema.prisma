@@ -135,6 +135,7 @@ model catalog_items {
   catalog_item_materials_catalog_item_materials_tenant_id_catalog_item_idTocatalog_items  catalog_item_materials[] @relation("catalog_item_materials_tenant_id_catalog_item_idTocatalog_items")
   catalog_item_materials_catalog_item_materials_tenant_id_material_item_idTocatalog_items catalog_item_materials[] @relation("catalog_item_materials_tenant_id_material_item_idTocatalog_items")
   tenants                                                                                 tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  goods_receipt_lines                                                                     goods_receipt_lines[]
   price_list_items                                                                        price_list_items[]
   purchase_order_lines                                                                    purchase_order_lines[]
   quote_lines                                                                             quote_lines[]
@@ -385,6 +386,59 @@ model documents {
 
   @@unique([tenant_id, kind, entity_id, locale, input_hash], map: "documents_input_idx")
   @@unique([tenant_id, id])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model goods_receipt_lines {
+  id                     String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id              String               @db.Uuid
+  goods_receipt_id       String               @db.Uuid
+  purchase_order_line_id String               @db.Uuid
+  catalog_item_id        String               @db.Uuid
+  packs                  Decimal              @db.Decimal(14, 3)
+  quantity               Decimal              @db.Decimal(14, 3)
+  stock_movement_id      String               @db.Uuid
+  created_at             DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime             @default(now()) @db.Timestamptz(6)
+  created_by             String?              @db.Uuid
+  catalog_items          catalog_items        @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tenants                tenants              @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  goods_receipts         goods_receipts       @relation(fields: [tenant_id, goods_receipt_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  purchase_order_lines   purchase_order_lines @relation(fields: [tenant_id, purchase_order_line_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  stock_movements        stock_movements      @relation(fields: [tenant_id, stock_movement_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, goods_receipt_id, purchase_order_line_id])
+  @@unique([tenant_id, id])
+  @@index([tenant_id, purchase_order_line_id], map: "goods_receipt_lines_order_line_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model goods_receipts {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String                @db.Uuid
+  number              String
+  kind                String
+  purchase_order_id   String                @db.Uuid
+  location_id         String                @db.Uuid
+  received_on         DateTime              @db.Date
+  vendor_bill_number  String?
+  vendor_bill_date    DateTime?             @db.Date
+  note                String?
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  created_by          String?               @db.Uuid
+  goods_receipt_lines goods_receipt_lines[]
+  tenants             tenants               @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stock_locations     stock_locations       @relation(fields: [tenant_id, location_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  purchase_orders     purchase_orders       @relation(fields: [tenant_id, purchase_order_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, purchase_order_id], map: "goods_receipts_order_idx")
   @@schema("app")
 }
 
@@ -879,26 +933,27 @@ model properties {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model purchase_order_lines {
-  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id         String          @db.Uuid
-  purchase_order_id String          @db.Uuid
-  position          Int
-  catalog_item_id   String          @db.Uuid
-  description       String
-  unit              String
-  pack_size         Decimal         @default(1) @db.Decimal(14, 3)
-  pack_label        String?
-  packs             Decimal         @db.Decimal(14, 3)
-  price_minor       BigInt
-  tax_rate          Decimal?        @db.Decimal(5, 2)
-  amount_minor      BigInt
-  vendor_code       String?
-  created_at        DateTime        @default(now()) @db.Timestamptz(6)
-  updated_at        DateTime        @default(now()) @db.Timestamptz(6)
-  created_by        String?         @db.Uuid
-  catalog_items     catalog_items   @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
-  tenants           tenants         @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  purchase_orders   purchase_orders @relation(fields: [tenant_id, purchase_order_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String                @db.Uuid
+  purchase_order_id   String                @db.Uuid
+  position            Int
+  catalog_item_id     String                @db.Uuid
+  description         String
+  unit                String
+  pack_size           Decimal               @default(1) @db.Decimal(14, 3)
+  pack_label          String?
+  packs               Decimal               @db.Decimal(14, 3)
+  price_minor         BigInt
+  tax_rate            Decimal?              @db.Decimal(5, 2)
+  amount_minor        BigInt
+  vendor_code         String?
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  created_by          String?               @db.Uuid
+  goods_receipt_lines goods_receipt_lines[]
+  catalog_items       catalog_items         @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tenants             tenants               @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  purchase_orders     purchase_orders       @relation(fields: [tenant_id, purchase_order_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, purchase_order_id, position])
@@ -938,6 +993,10 @@ model purchase_orders {
   created_at           DateTime               @default(now()) @db.Timestamptz(6)
   updated_at           DateTime               @default(now()) @db.Timestamptz(6)
   created_by           String?                @db.Uuid
+  closed_at            DateTime?              @db.Timestamptz(6)
+  closed_by            String?                @db.Uuid
+  close_reason         String?
+  goods_receipts       goods_receipts[]
   purchase_order_lines purchase_order_lines[]
   currencies           currencies             @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
   stock_locations      stock_locations?       @relation(fields: [tenant_id, deliver_to], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -1207,6 +1266,7 @@ model stock_locations {
   created_at      DateTime          @default(now()) @db.Timestamptz(6)
   updated_at      DateTime          @default(now()) @db.Timestamptz(6)
   created_by      String?           @db.Uuid
+  goods_receipts  goods_receipts[]
   purchase_orders purchase_orders[]
   tenants         tenants           @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   projects        projects?         @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
@@ -1220,28 +1280,29 @@ model stock_locations {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model stock_movements {
-  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id       String          @db.Uuid
-  location_id     String          @db.Uuid
-  catalog_item_id String          @db.Uuid
-  kind            String
-  quantity        Decimal         @db.Decimal(14, 3)
-  moved_on        DateTime        @db.Date
-  project_id      String?         @db.Uuid
-  transfer_id     String?         @db.Uuid
-  ref_type        String?
-  ref_id          String?         @db.Uuid
-  unit_cost_minor BigInt?
-  currency        String?         @db.Char(3)
-  note            String?
-  created_at      DateTime        @default(now()) @db.Timestamptz(6)
-  updated_at      DateTime        @default(now()) @db.Timestamptz(6)
-  created_by      String?         @db.Uuid
-  currencies      currencies?     @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
-  catalog_items   catalog_items   @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
-  tenants         tenants         @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  stock_locations stock_locations @relation(fields: [tenant_id, location_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
-  projects        projects?       @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String                @db.Uuid
+  location_id         String                @db.Uuid
+  catalog_item_id     String                @db.Uuid
+  kind                String
+  quantity            Decimal               @db.Decimal(14, 3)
+  moved_on            DateTime              @db.Date
+  project_id          String?               @db.Uuid
+  transfer_id         String?               @db.Uuid
+  ref_type            String?
+  ref_id              String?               @db.Uuid
+  unit_cost_minor     BigInt?
+  currency            String?               @db.Char(3)
+  note                String?
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  created_by          String?               @db.Uuid
+  goods_receipt_lines goods_receipt_lines[]
+  currencies          currencies?           @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  catalog_items       catalog_items         @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tenants             tenants               @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  stock_locations     stock_locations       @relation(fields: [tenant_id, location_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  projects            projects?             @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([tenant_id, id])
   @@index([tenant_id, catalog_item_id, moved_on(sort: Desc), created_at(sort: Desc)], map: "stock_movements_item_idx")
@@ -1468,6 +1529,8 @@ model tenants {
   contracts                        contracts[]
   credit_notes                     credit_notes[]
   documents                        documents[]
+  goods_receipt_lines              goods_receipt_lines[]
+  goods_receipts                   goods_receipts[]
   invoices                         invoices[]
   lead_imports                     lead_imports[]
   lead_stage_events                lead_stage_events[]

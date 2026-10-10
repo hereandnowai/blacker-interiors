@@ -281,8 +281,11 @@ export {
 } from "./stock.js";
 export {
   cancelPurchaseOrderSchema,
+  closePurchaseOrderSchema,
   DEFAULT_PURCHASING_SETTINGS,
   defaultApprovalLimit,
+  goodsReceiptSchema,
+  goodsReturnSchema,
   PURCHASE_ORDER_LINES_MAX,
   PURCHASE_ORDER_STATUSES,
   PURCHASE_TAX_TREATMENTS,
@@ -292,6 +295,8 @@ export {
   purchasingSettingsFrom,
   purchasingSettingsSchema,
   returnPurchaseOrderSchema,
+  type GoodsReceiptInput,
+  type GoodsReturnInput,
   type PurchaseOrderInput,
   type PurchaseOrderLineInput,
   type PurchaseOrderStatus,

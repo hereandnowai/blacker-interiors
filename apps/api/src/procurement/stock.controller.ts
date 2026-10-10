@@ -13,6 +13,7 @@ import {
   Query,
 } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
+import { money, stockCost } from "@designos/calc";
 import {
   CATALOG_CATEGORIES,
   createStockLocationSchema,
@@ -33,6 +34,7 @@ import {
   findStockMovements,
   recordStockMovement,
   setReorderLevel,
+  stockCostLedger,
   stockOnHand,
   stockTotals,
   transferStock,
@@ -123,6 +125,13 @@ const itemStock = stockRow.extend({
   /** "Today" on the workspace's calendar: the day a new movement is dated unless another is given. */
   today: z.iso.date(),
   movements: z.array(movementView),
+  /**
+   * What one unit costs, for those who see what things cost (`vendors.read`): what it was last bought at and the
+   * moving average, in minor units. Null for anyone else, and until something has come in at a price.
+   */
+  cost: z
+    .object({ currency: z.string().length(3), lastMinor: z.number().int(), averageMinor: z.number().int() })
+    .nullable(),
 });
 const moved = z.object({ id: z.uuid() });
 const transferred = z.object({ transferId: z.uuid() });
@@ -247,6 +256,28 @@ export class StockController {
     }));
   }
 
+  /** What one unit of an item costs, worked out by the engine from the item's ledger. */
+  private async cost(
+    tx: TenantTx,
+    itemId: string,
+  ): Promise<{ currency: string; lastMinor: number; averageMinor: number } | null> {
+    const tenant = await tx.tenants.findUnique({
+      where: { id: this.who().tenantId },
+      select: { base_currency: true },
+    });
+    const currency = tenant?.base_currency.trim() ?? "";
+    // Only what came in at a price in the workspace's own currency moves the cost.
+    const ledger = (await stockCostLedger(tx, itemId)).map((m) => ({
+      quantity: m.quantity,
+      unitCost:
+        m.unitCostMinor !== null && m.currency === currency ? money(BigInt(m.unitCostMinor), currency) : null,
+    }));
+    const cost = stockCost(ledger, currency);
+    return cost
+      ? { currency, lastMinor: Number(cost.last.minor), averageMinor: Number(cost.average.minor) }
+      : null;
+  }
+
   @RequirePermissions("stock.read")
   @Get("locations")
   @ApiZodResponse(200, locationList)
@@ -354,6 +385,10 @@ export class StockController {
         }),
         today: await this.today(tx),
         movements: await this.movements(tx, { catalogItemId: id, limit: 100 }),
+        cost:
+          (requestContext.require().permissions?.has("vendors.read") ?? false)
+            ? await this.cost(tx, id)
+            : null,
       };
     });
   }

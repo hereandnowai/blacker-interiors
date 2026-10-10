@@ -69,6 +69,9 @@ export interface PurchaseOrderRow {
   cancelledAt: Date | null;
   cancelledBy: string | null;
   cancelReason: string | null;
+  closedAt: Date | null;
+  closedBy: string | null;
+  closeReason: string | null;
   createdAt: Date;
   createdBy: string | null;
   /** Only when one order is asked for by its id. */
@@ -103,6 +106,9 @@ interface Raw {
   cancelled_at: Date | null;
   cancelled_by: string | null;
   cancel_reason: string | null;
+  closed_at: Date | null;
+  closed_by: string | null;
+  close_reason: string | null;
   created_at: Date;
   created_by: string | null;
 }
@@ -138,6 +144,9 @@ const toRow = (r: Raw, lines: PurchaseOrderLineRow[]): PurchaseOrderRow => ({
   cancelledAt: r.cancelled_at,
   cancelledBy: r.cancelled_by,
   cancelReason: r.cancel_reason,
+  closedAt: r.closed_at,
+  closedBy: r.closed_by,
+  closeReason: r.close_reason,
   createdAt: r.created_at,
   createdBy: r.created_by,
   lines,
@@ -223,7 +232,8 @@ export async function findPurchaseOrders(
            o.deliver_to, coalesce(lp.name, l.name) AS deliver_to_name, o.currency, o.tax_treatment, o.amounts,
            o.total_minor, o.expected_on::text AS expected_on, o.notes, o.order_date::text AS order_date,
            o.details, o.requested_at, o.requested_by, o.returned_note, o.approved_at, o.approved_by,
-           o.ordered_at, o.ordered_by, o.cancelled_at, o.cancelled_by, o.cancel_reason, o.created_at, o.created_by
+           o.ordered_at, o.ordered_by, o.cancelled_at, o.cancelled_by, o.cancel_reason, o.closed_at, o.closed_by,
+           o.close_reason, o.created_at, o.created_by
       FROM app.purchase_orders o
       JOIN app.vendors v ON v.tenant_id = o.tenant_id AND v.id = o.vendor_id
       LEFT JOIN app.projects p ON p.tenant_id = o.tenant_id AND p.id = o.project_id

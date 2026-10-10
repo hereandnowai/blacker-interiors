@@ -123,3 +123,58 @@ export function purchaseOrderValue(o: {
     amounts: contractValue(result),
   };
 }
+
+/**
+ * How many of an item's own unit so many packs are: twelve sheets of 32 sq.ft are 384 sq.ft. Stock is kept in the
+ * item's unit, to three decimals; the one rounding (half up) is the last step.
+ */
+export function packsToUnits(packs: string, packSize: string): string {
+  const units = quantity(packs, "The number of packs").mul(quantity(packSize, "A pack's size")).round(3);
+  return units.toFixed(3).replace(/\.?0+$/, "");
+}
+
+/** One line of an item's stock ledger, oldest first: what came in or went out, and at what price it came in. */
+export interface CostMovement {
+  /** Signed, in the item's own unit: more than nothing came in, less went out. */
+  quantity: string;
+  /** What one unit cost, for stock that came in at a known price (goods received). */
+  unitCost?: Money | null;
+}
+
+export interface StockCost {
+  /** What one unit was last bought at. */
+  last: Money;
+  /** The moving average cost of what is on hand now. */
+  average: Money;
+}
+
+/**
+ * What an item's stock costs, for information (P5-Q2): the price it was last bought at, and the moving average.
+ * Stock that comes in at a known price moves the average (what was on hand at the old average, what came in at
+ * its own price); stock that goes out leaves at the average and does not move it; stock that came in without a
+ * price (counted, returned from a job) is taken at the average of the day. Null until something has come in at a
+ * price. Money is rounded once, at the end.
+ */
+export function stockCost(movements: readonly CostMovement[], currency: string): StockCost | null {
+  let onHand = dec("0");
+  let average: ReturnType<typeof dec> | null = null;
+  let last: Money | null = null;
+  for (const m of movements) {
+    if (!/^-?\d{1,12}(\.\d{1,3})?$/.test(m.quantity.trim()))
+      throw new PurchaseError("invalid_quantity", "A movement is a number with up to three decimals");
+    const moved = dec(m.quantity.trim());
+    if (m.unitCost && !moved.isNegative() && !moved.isZero()) {
+      if (m.unitCost.currency !== currency)
+        throw new PurchaseError("invalid_quantity", "A cost is in the workspace's own currency");
+      const cost = moneyToDecimal(m.unitCost);
+      const before = onHand.isNegative() ? dec("0") : onHand;
+      const total = before.add(moved);
+      // What was there at the old average and what came in at its price, over all of it.
+      average = average === null ? cost : before.mul(average).add(moved.mul(cost)).div(total, 8);
+      last = m.unitCost;
+    }
+    onHand = onHand.add(moved);
+  }
+  if (average === null || last === null) return null;
+  return { last, average: moneyFromDecimal(average, currency) };
+}

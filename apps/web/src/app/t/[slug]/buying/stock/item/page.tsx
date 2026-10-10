@@ -1,4 +1,4 @@
-import { INTL_TAG, type Locale } from "@designos/i18n";
+import { formatMoney, INTL_TAG, type Locale } from "@designos/i18n";
 import {
   Badge,
   buttonClass,
@@ -148,6 +148,15 @@ export default async function StockItemPage({
               ))}
             </ul>
           )}
+          {stock.cost ? (
+            <p className="mt-3 text-ink">
+              {t("cost", {
+                last: formatMoney(stock.cost.lastMinor, stock.cost.currency, locale),
+                average: formatMoney(stock.cost.averageMinor, stock.cost.currency, locale),
+                unit,
+              })}
+            </p>
+          ) : null}
           <p className="mt-3 text-ink-soft">
             {stock.reorderLevel === null
               ? t("levelNone")

@@ -28,6 +28,11 @@ export const PERMISSIONS = [
   "clients.read_all",
   "clients.write",
   "clients.delete",
+  // Projects (Phase 1). `projects.read` covers the projects a user is on; `projects.read_all` every project.
+  "projects.read",
+  "projects.read_all",
+  "projects.write",
+  "projects.delete",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -68,15 +73,39 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "clients.read_all",
     "clients.write",
     "clients.delete",
+    "projects.read",
+    "projects.read_all",
+    "projects.write",
   ],
-  sales_executive: [...read, "ai.use", "leads.read", "leads.write", "clients.read", "clients.write"],
-  designer: [...read, "ai.use"],
-  estimator: [...read],
-  project_manager: [...read, "audit.read"],
-  site_supervisor: [...read],
-  procurement: [...read],
+  // A sales executive turns their own won lead into a project, and stays on it.
+  sales_executive: [
+    ...read,
+    "ai.use",
+    "leads.read",
+    "leads.write",
+    "clients.read",
+    "clients.write",
+    "projects.read",
+    "projects.write",
+  ],
+  // The roles below reach a project when they are put on its team (P1-Q6).
+  designer: [...read, "ai.use", "projects.read"],
+  estimator: [...read, "projects.read"],
+  // A project manager runs every project and needs to know who the client is, but does not edit client records.
+  project_manager: [
+    ...read,
+    "audit.read",
+    "clients.read",
+    "clients.read_all",
+    "projects.read",
+    "projects.read_all",
+    "projects.write",
+    "projects.delete",
+  ],
+  site_supervisor: [...read, "projects.read"],
+  procurement: [...read, "projects.read"],
   // Accounts bill every client, so they see all of them; they do not edit them.
-  accounts: [...read, "audit.read", "clients.read", "clients.read_all"],
+  accounts: [...read, "audit.read", "clients.read", "clients.read_all", "projects.read", "projects.read_all"],
 };
 
 export function isPermission(value: string): value is Permission {

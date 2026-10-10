@@ -17,6 +17,8 @@ import { ApiTags } from "@nestjs/swagger";
 import {
   assignLead,
   awaitingFirstResponse,
+  convertLead,
+  findClients,
   crmSettings,
   findDuplicateLeads,
   findLeads,
@@ -38,17 +40,21 @@ import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 import {
   awaitingResponseList,
+  convertLeadBody,
+  convertLeadResponse,
   createLeadBody,
   duplicateList,
   leadHistory,
   leadListQuery,
   leadPage,
   leadResponse,
+  matchingClients,
   mergeLeadBody,
   moveLeadBody,
   updateLeadBody,
   type CreateLeadBody,
   type LeadListQuery,
+  type ConvertLeadBody,
   type LeadResponse,
   type MergeLeadBody,
   type MoveLeadBody,
@@ -377,6 +383,104 @@ export class LeadsController {
     });
   }
 
+  /** Existing clients this lead may already be (same phone or e-mail), offered when converting it. */
+  @RequirePermissions("leads.read", "clients.read")
+  @Get(":id/matching-clients")
+  @ApiZodResponse(200, matchingClients)
+  async matchingClients(@Param("id", idParam) id: string): Promise<z.infer<typeof matchingClients>> {
+    const ctx = requestContext.require();
+    const seesAllClients = ctx.permissions?.has("clients.read_all") ?? false;
+    return this.tdb.run(async (tx) => {
+      const lead = await this.visible(tx, id);
+      const found = new Map<string, { id: string; name: string; kind: "individual" | "company" }>();
+      for (const q of [lead.phone, lead.email]) {
+        if (!q) continue;
+        const rows = await findClients(tx, {
+          q,
+          ...(seesAllClients ? {} : { visibleToOwner: this.viewer().userId }),
+          limit: 10,
+        });
+        for (const c of rows) {
+          if (c.phone === lead.phone || c.email === lead.email)
+            found.set(c.id, { id: c.id, name: c.name, kind: c.kind });
+        }
+      }
+      return { items: [...found.values()] };
+    });
+  }
+
+  /**
+   * Converts a won lead: a client (new, or an existing one), a property when the lead says where the place is, and a
+   * project that carries the lead's budget, notes and history. One transaction: all of it or nothing. The lead stays
+   * as it is and points at its project. A lead is converted once.
+   */
+  @RequirePermissions("leads.read", "leads.write", "clients.read", "clients.write", "projects.write")
+  @AuditEntity({ type: "lead" })
+  @Post(":id/convert")
+  @HttpCode(200)
+  @ApiZodBody(convertLeadBody)
+  @ApiZodResponse(200, convertLeadResponse)
+  async convert(
+    @Param("id", idParam) id: string,
+    @ZodBody(convertLeadBody) body: ConvertLeadBody,
+  ): Promise<z.infer<typeof convertLeadResponse>> {
+    const v = this.viewer();
+    const ctx = requestContext.require();
+    const tenantId = requestContext.requireTenant().id;
+    const seesAllClients = ctx.permissions?.has("clients.read_all") ?? false;
+    return this.tdb.run(async (tx) => {
+      await this.visible(tx, id);
+      if (body.clientId) {
+        const [client] = await findClients(tx, {
+          id: body.clientId,
+          ...(seesAllClients ? {} : { visibleToOwner: v.userId }),
+        });
+        if (!client) {
+          throw new BadRequestException({
+            code: "invalid_client",
+            message: "Choose a client you can see",
+            details: { field: "clientId" },
+          });
+        }
+      }
+      const result = await convertLead(tx, {
+        tenantId,
+        leadId: id,
+        userId: v.userId,
+        projectName: body.projectName,
+        ...(body.clientId ? { existingClientId: body.clientId } : {}),
+        ...(body.clientKind ? { clientKind: body.clientKind } : {}),
+      });
+      if (!result.ok) {
+        if (result.reason === "not_found")
+          throw new NotFoundException({ code: "not_found", message: "Lead not found" });
+        throw new ConflictException({
+          code: result.reason === "not_won" ? "lead_not_won" : "already_converted",
+          message:
+            result.reason === "not_won"
+              ? "Only a won lead can become a project. Move it to a won stage first."
+              : "This lead has already become a project",
+          ...(result.projectId ? { details: { projectId: result.projectId } } : {}),
+        });
+      }
+      // The interceptor records the conversion on the lead; this names what it produced.
+      await tx.audit_events.create({
+        data: {
+          tenant_id: tenantId,
+          actor_user_id: v.userId,
+          actor_kind: "user",
+          action: "lead.converted",
+          entity_type: "project",
+          entity_id: result.projectId,
+          after: { leadId: id, clientId: result.clientId, propertyId: result.propertyId },
+          request_id: ctx.requestId,
+          created_by: v.userId,
+        },
+      });
+      return { id, projectId: result.projectId, clientId: result.clientId, propertyId: result.propertyId };
+    });
+  }
+
   /** Possible duplicates of this lead: same phone or same e-mail, anywhere in the workspace (Q23). */
   @RequirePermissions("leads.read")
   @Get(":id/duplicates")
@@ -448,7 +552,14 @@ export class LeadsController {
   @HttpCode(200)
   async remove(@Param("id", idParam) id: string): Promise<{ id: string }> {
     return this.tdb.run(async (tx) => {
-      await this.visible(tx, id);
+      const lead = await this.visible(tx, id);
+      if (lead.project) {
+        throw new ConflictException({
+          code: "lead_converted",
+          message: "This lead became a project, so it is kept as the project's origin",
+          details: { projectId: lead.project.id },
+        });
+      }
       await tx.leads.delete({ where: { id }, select: { id: true } });
       return { id };
     });

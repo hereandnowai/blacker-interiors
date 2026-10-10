@@ -5,7 +5,9 @@ export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
 export interface Activity {
   id: string;
-  leadId: string;
+  /** An activity sits on a lead, on a project, or on both (the history a converted lead shares with its project). */
+  leadId: string | null;
+  projectId: string | null;
   kind: ActivityKind;
   summary: string | null;
   dueAt: string | null;
@@ -25,7 +27,8 @@ export interface ActivityList {
 
 export interface FollowUp extends Activity {
   dueAt: string;
-  lead: { id: string; name: string };
+  lead: { id: string; name: string } | null;
+  project: { id: string; name: string } | null;
   bucket: "overdue" | "today" | "later";
 }
 

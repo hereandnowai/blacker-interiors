@@ -30,6 +30,8 @@ export interface LeadRow {
   firstResponseAt: Date | null;
   /** Rule-based score from 0 to 100, worked out from the workspace's weights when the lead is read. */
   score: number;
+  /** The project this lead became, once it has been converted. */
+  project: { id: string; name: string } | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -81,6 +83,8 @@ interface Raw {
   first_response_due_at: Date | null;
   first_response_at: Date | null;
   score: number;
+  project_id: string | null;
+  project_name: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -156,8 +160,10 @@ export async function findLeads(tx: TenantTx, filter: LeadFilter): Promise<LeadR
            u.display_name AS owner_name, u.email AS owner_email, l.created_at, l.updated_at,
            s.id AS stage_id, s.key AS stage_key, s.name AS stage_name, s.kind AS stage_kind,
            r.id AS lost_reason_id, r.key AS lost_reason_key, r.name AS lost_reason_name,
-           l.first_response_due_at, l.first_response_at, l.score
+           l.first_response_due_at, l.first_response_at, l.score,
+           pj.id AS project_id, pj.name AS project_name
       FROM scored l
+      LEFT JOIN app.projects pj ON pj.tenant_id = l.tenant_id AND pj.source_lead_id = l.id
       JOIN app.pipeline_stages s ON s.tenant_id = l.tenant_id AND s.id = l.stage_id
       LEFT JOIN app.lost_reasons r ON r.tenant_id = l.tenant_id AND r.id = l.lost_reason_id
       LEFT JOIN platform.users u ON u.id = l.owner_user_id
@@ -190,6 +196,7 @@ export async function findLeads(tx: TenantTx, filter: LeadFilter): Promise<LeadR
     firstResponseDueAt: r.first_response_due_at,
     firstResponseAt: r.first_response_at,
     score: r.score,
+    project: r.project_id && r.project_name !== null ? { id: r.project_id, name: r.project_name } : null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   }));

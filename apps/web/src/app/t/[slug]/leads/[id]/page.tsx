@@ -4,10 +4,12 @@ import { Badge, buttonClass, Card, DescriptionList, focusRing, inputClass, PageH
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
+import { ActionForm } from "@/components/action-form";
 import { ActivityForm } from "@/components/activity-form";
 import { LeadTimeline } from "@/components/lead-timeline";
 import { ACTIVITY_KINDS, type ActivityList, type MapConfig } from "@/lib/activities";
 import { deleteLead, mergeLead, moveLead } from "@/lib/lead-actions";
+import { convertLead } from "@/lib/project-actions";
 import { apiFetch, getMe } from "@/lib/api";
 import {
   budgetText,
@@ -70,6 +72,25 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
       ? { latitude: lastSpot.latitude, longitude: lastSpot.longitude, zoom: 15 }
       : mapConfig.center;
   const canMerge = canWrite && me.permissions.includes("leads.delete");
+  // Converting makes a client and a project, so it needs the right to write all three.
+  const canConvert =
+    canWrite &&
+    lead.status === "won" &&
+    lead.project === null &&
+    ["clients.read", "clients.write", "projects.write"].every((p) => me.permissions.includes(p));
+  const matching = canConvert
+    ? await apiFetch<{ items: { id: string; name: string }[] }>(`/leads/${lead.id}/matching-clients`, {
+        tenant: slug,
+        returnTo,
+      })
+    : { items: [] };
+  const convertMessages = {
+    nameRequired: t("convert.errors.nameRequired"),
+    notWon: t("convert.errors.notWon"),
+    already: t("convert.errors.already"),
+    clientInvalid: t("convert.errors.clientInvalid"),
+    generic: t("convert.errors.generic"),
+  };
   const property = propertyText(lead);
   const notSet = <span className="font-normal text-muted">{t("notSet")}</span>;
   const ltr = (value: string | null) => (value ? <span dir="ltr">{value}</span> : notSet);
@@ -177,6 +198,75 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
                 ))}
               </ul>
             </section>
+          ) : null}
+          {lead.project ? (
+            <section
+              aria-labelledby="lead-project"
+              className="rounded-xl border border-good bg-good-tint p-5"
+            >
+              <h2 id="lead-project" className="text-lg font-bold text-ink">
+                {t("convert.done")}
+              </h2>
+              {me.permissions.includes("projects.read") ? (
+                <Link
+                  href={`/t/${slug}/projects/${lead.project.id}`}
+                  aria-label={`${t("convert.openProject")}: ${lead.project.name}`}
+                  className={`mt-2 inline-flex min-h-11 items-center rounded font-semibold text-ink underline underline-offset-4 ${focusRing}`}
+                >
+                  {lead.project.name}
+                </Link>
+              ) : (
+                <p className="mt-1 text-ink-soft">{lead.project.name}</p>
+              )}
+            </section>
+          ) : null}
+          {canConvert ? (
+            <Card aria-labelledby="lead-convert">
+              <h2 id="lead-convert" className="text-lg font-bold text-ink">
+                {t("convert.title")}
+              </h2>
+              <p className="mt-1 mb-4 text-ink-soft">{t("convert.intro")}</p>
+              <ActionForm action={convertLead} messages={convertMessages} className="flex flex-col gap-4">
+                <input type="hidden" name="slug" value={slug} />
+                <input type="hidden" name="id" value={lead.id} />
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="convert-name" className="text-sm font-semibold text-ink">
+                    {t("convert.projectName")}
+                  </label>
+                  <input
+                    id="convert-name"
+                    name="projectName"
+                    required
+                    maxLength={200}
+                    defaultValue={[lead.name, lead.locality ?? lead.city].filter(Boolean).join(", ")}
+                    autoComplete="off"
+                    className={inputClass}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="convert-client" className="text-sm font-semibold text-ink">
+                    {t("convert.client")}
+                  </label>
+                  <select
+                    id="convert-client"
+                    name="client"
+                    defaultValue={matching.items[0]?.id ?? "new:individual"}
+                    className={inputClass}
+                  >
+                    {matching.items.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {t("convert.existing", { name: c.name })}
+                      </option>
+                    ))}
+                    <option value="new:individual">{t("convert.newPerson")}</option>
+                    <option value="new:company">{t("convert.newCompany")}</option>
+                  </select>
+                </div>
+                <button type="submit" className={`${buttonClass("primary")} self-start`}>
+                  {t("convert.submit")}
+                </button>
+              </ActionForm>
+            </Card>
           ) : null}
           <Card aria-labelledby="lead-stage">
             <h2 id="lead-stage" className="mb-3 text-lg font-bold text-ink">
@@ -304,7 +394,7 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
               <div className="mt-4">
                 <ActivityForm
                   slug={slug}
-                  leadId={lead.id}
+                  target={{ leadId: lead.id }}
                   kinds={ACTIVITY_KINDS}
                   timezone={activities.timezone}
                   me={me.userId}
@@ -318,7 +408,7 @@ export default async function LeadPage({ params }: { params: Promise<{ slug: str
           ) : null}
           <LeadTimeline
             slug={slug}
-            leadId={lead.id}
+            target={{ leadId: lead.id }}
             activities={activities.items}
             stageEvents={history.items}
             format={(iso) => when.format(new Date(iso))}

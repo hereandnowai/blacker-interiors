@@ -296,3 +296,32 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
     workspace's own country. Coordinates are stored (API) but the client page has no map yet; that comes with the
     project page in S8, which already has the map component.
   - Deleting a lead does not remove the client that came from it; the client only forgets the link.
+- 2026-10-10, S8 projects and conversion (done in code): migrations `0015_projects.sql` (projects and their teams,
+  with RLS) and `0016_project_activities.sql` (activities on projects, and history that survives when one side is
+  deleted); `findProjects`, `projectMembers`, `setProjectAreas` and `convertLead` in `packages/db`;
+  `ProjectsController` (projects and team), `POST /leads/:id/convert`, `GET /leads/:id/matching-clients`, `GET` and
+  `POST /projects/:id/activities`; in the web app a Projects entry, the list, the project page (details, team, one
+  timeline), the form, the convert step on a won lead, the client's projects, and "My day" for everyone with work.
+  Tests: database, API and the end-to-end exit test for both workspaces (`apps/web/e2e/phase1-exit.spec.ts`).
+- Decisions taken in S8:
+  - "Convert" is offered on a won lead. In one transaction it makes a client (or uses an existing one with the same
+    phone or e-mail that the user looks after), a property when the lead says where the place is, and a project that
+    carries the lead's budget and notes (as the scope). The lead stays won and points at its project; it can be
+    converted once and can then no longer be deleted.
+  - History is shared, not copied: the lead's activities also show on the project, the lead's stage changes are in
+    the project's timeline, and what is logged after conversion goes on the project only. If the lead or the project
+    is ever deleted, the shared history stays with the other.
+  - The address and the configuration live on the property; the project has the areas, the budget band, the style
+    preferences (the nine styles of PRD M4), the scope, a status (planning, design, execution, on hold, completed,
+    cancelled) and a team with one project lead. The lead's owner leads the new project.
+  - Areas are stored in square millimetres and typed and shown in the workspace's unit (sq.ft for Blacker, sq.m for
+    Test Interiors), converted by the database with exact arithmetic, never through a float.
+  - Access (P1-Q6): new permissions `projects.read` (the projects a user is on), `projects.read_all`,
+    `projects.write`, `projects.delete`. Every role reads the projects it is on. Sales manager, project manager,
+    accounts and the owner read all. Sales executive, sales manager and project manager write; the owner and the
+    project manager delete. A project manager now also reads all clients. Anyone on a project's team can log, plan
+    and finish work on it; handing work to someone else needs `projects.write`.
+  - A project is started from a client (its page has "Add a project") or by converting a lead. A client or a property
+    that has a project cannot be deleted.
+  - A second seeded user, `sales@test-interiors.example` (sales manager, development realm only), so that the exit
+    test runs in both workspaces.

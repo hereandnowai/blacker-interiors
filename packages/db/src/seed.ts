@@ -56,7 +56,10 @@ export const SEED_TENANTS = [
     aiEnabled: false,
     aiPolicy: "off",
     workingCalendar: null as WorkingCalendar | null, // the platform default
-    users: [{ email: "admin@test-interiors.example", name: "Test Admin", role: "owner_admin" }],
+    users: [
+      { email: "admin@test-interiors.example", name: "Test Admin", role: "owner_admin" },
+      { email: "sales@test-interiors.example", name: "Test Sales", role: "sales_manager" },
+    ],
   },
 ] as const;
 

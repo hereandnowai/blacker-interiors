@@ -11,7 +11,8 @@ import { KINDS_WITH_PLACE, type ActivityField, type ActivityFormState } from "@/
 
 export interface ActivityFormProps {
   slug: string;
-  leadId: string;
+  /** The lead or the project the form adds to. */
+  target: { leadId: string } | { projectId: string };
   kinds: readonly string[];
   /** The workspace's time zone; the date and time field is on its clock. */
   timezone: string;
@@ -83,7 +84,11 @@ export function ActivityForm(props: ActivityFormProps) {
   return (
     <form key={state.saved} action={action} onSubmit={submit} noValidate className="flex flex-col gap-4">
       <input type="hidden" name="slug" value={props.slug} />
-      <input type="hidden" name="leadId" value={props.leadId} />
+      {"leadId" in props.target ? (
+        <input type="hidden" name="leadId" value={props.target.leadId} />
+      ) : (
+        <input type="hidden" name="projectId" value={props.target.projectId} />
+      )}
       <input type="hidden" name="tz" value={props.timezone} />
       {state.errors.form ? (
         <p role="alert" className="rounded-lg bg-bad-tint p-3 font-semibold text-bad">

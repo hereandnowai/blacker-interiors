@@ -1,4 +1,4 @@
-import { LEAD_PROPERTY_TYPES, LEAD_SOURCES, LEAD_STATUSES } from "@designos/config";
+import { CLIENT_KINDS, LEAD_PROPERTY_TYPES, LEAD_SOURCES, LEAD_STATUSES } from "@designos/config";
 import { z } from "zod";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -85,6 +85,8 @@ export const leadResponse = z.object({
   firstResponseAt: z.iso.datetime().nullable(),
   /** Rule-based score, 0 to 100, from the workspace's weights (budget, source, response in time, site visit). */
   score: z.number().int().min(0).max(100),
+  /** The project this lead became, once converted. */
+  project: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -140,10 +142,40 @@ export const duplicateList = z.object({
 /** Merges the lead named here into the lead in the address, and removes it. */
 export const mergeLeadBody = z.object({ sourceId: z.uuid() }).strict();
 
+/**
+ * Turns a won lead into a client, a property and a project. Either an existing client is named, or a new one is made
+ * from the lead.
+ */
+export const convertLeadBody = z
+  .object({
+    projectName: z.string().trim().min(1).max(200),
+    /** An existing client to put the project under, instead of making a new one. */
+    clientId: z.uuid().optional(),
+    /** For a new client: a person (the default) or a company. */
+    clientKind: z.enum(CLIENT_KINDS).optional(),
+  })
+  .strict()
+  .refine((b) => !(b.clientId && b.clientKind), {
+    message: "An existing client already has its kind",
+    path: ["clientKind"],
+  });
+export const convertLeadResponse = z.object({
+  /** The lead that was converted. */
+  id: z.uuid(),
+  projectId: z.uuid(),
+  clientId: z.uuid(),
+  propertyId: z.uuid().nullable(),
+});
+/** Clients that may be this lead's person already: same phone or e-mail, among those the caller can see. */
+export const matchingClients = z.object({
+  items: z.array(z.object({ id: z.uuid(), name: z.string(), kind: z.enum(CLIENT_KINDS) })),
+});
+
 export const leadPage = z.object({ items: z.array(leadResponse), nextCursor: z.string().nullable() });
 
 export type CreateLeadBody = z.infer<typeof createLeadBody>;
 export type MoveLeadBody = z.infer<typeof moveLeadBody>;
+export type ConvertLeadBody = z.infer<typeof convertLeadBody>;
 export type MergeLeadBody = z.infer<typeof mergeLeadBody>;
 export type UpdateLeadBody = z.infer<typeof updateLeadBody>;
 export type LeadListQuery = z.infer<typeof leadListQuery>;

@@ -312,7 +312,7 @@ describe("seeds", () => {
         area_unit: "sqm",
         ai_enabled: false,
         roles: 9,
-        members: 1,
+        members: 2, // the admin and a sales manager, so both workspaces can run the lead-to-project flow
       },
     ]);
   });

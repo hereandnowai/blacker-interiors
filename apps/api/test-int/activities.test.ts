@@ -22,7 +22,8 @@ interface Activity {
   by: { name: string | null } | null;
 }
 interface FollowUp extends Activity {
-  lead: { id: string; name: string };
+  /** Null for a follow-up that sits on a project only (other suites share this database and create those). */
+  lead: { id: string; name: string } | null;
   bucket: string;
 }
 
@@ -145,7 +146,7 @@ describe("activities: follow-ups", () => {
     // Ravi was given a call on a lead he does not own: it is not on his list, because he cannot open that lead.
     expect((await call("get", "/follow-ups", EXEC2).expect(200)).body.items).toEqual([]);
     const all = (await call("get", "/follow-ups?scope=all", MANAGER).expect(200)).body.items as FollowUp[];
-    expect(all.filter((f) => f.lead.id === leadId)).toHaveLength(3);
+    expect(all.filter((f) => f.lead?.id === leadId)).toHaveLength(3);
     expect((await call("get", "/follow-ups", MANAGER).expect(200)).body.items).toEqual([]);
     await call("get", "/follow-ups?scope=everything", EXEC).expect(400);
   });
@@ -233,7 +234,8 @@ describe("activities: who may see and remove them", () => {
     await call("get", `/leads/${leadId}/activities`, UAE, "test-interiors").expect(404);
     await call("patch", `/activities/${note.id}`, UAE, "test-interiors").send({ summary: "x" }).expect(404);
     await call("get", `/leads/${leadId}/activities`, DESIGNER).expect(403);
-    await call("get", "/follow-ups", DESIGNER).expect(403);
+    // A designer has no leads, but may be on a project team: their own list is simply empty.
+    expect((await call("get", "/follow-ups", DESIGNER).expect(200)).body.items).toEqual([]);
     await call("get", "/leads/not-a-uuid/activities", MANAGER).expect(400);
     await call("patch", `/activities/${note.id}`, EXEC).send({ summary: null }).expect(400); // a note keeps its text
     await call("patch", `/activities/${note.id}`, EXEC).send({ locationText: "Office" }).expect(400);

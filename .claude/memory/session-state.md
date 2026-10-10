@@ -15,7 +15,7 @@ DesignOS is LIVE at `https://designos.ruthranraghavan.com` on Node A, still on t
 - **S6 lead capture:** built in two parts and pushed as `d2c38bd`; CI and E2E green.
   - Public enquiry form at `/enquiry/<workspace>` (off until switched on under Settings > Enquiry form; proof-of-work captcha, rate limit, embeddable only on the websites the workspace lists); CSV import under Leads > Import (preview, worker job `lead-import`, report of rows with problems).
 - **S7 clients:** built and pushed as `694ba63`; CI and E2E green. Clients (person or company) with contacts and properties; new permissions `clients.*`.
-- Not built: S7 clients, S8 projects and conversion, S9 notifications, S10 exit. Phases 2 to 6 not started.
+- Not built: S8 projects and conversion, S9 notifications, S10 exit. Phases 2 to 6 not started.
 
 ## Standing instruction from the owner (2026-10-09)
 "Build all the remaining phases and do not stop." So: no stop for plan approval. Write each phase plan with defaults, record decisions and open questions in `docs/plans/phase-N.md`, and keep going slice by slice. Still pause for: deploys (owner runs the command), accounts only the owner can create (Brevo, Oracle, Groq, AI Studio), AI model choices (Rule 3) and Q32 before Phase 3 planning, and anything irreversible.

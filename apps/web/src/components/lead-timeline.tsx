@@ -43,7 +43,7 @@ function Mark({ icon: Icon }: { icon: LucideIcon }) {
  */
 export async function LeadTimeline({
   slug,
-  leadId,
+  target,
   activities,
   stageEvents,
   format,
@@ -52,7 +52,8 @@ export async function LeadTimeline({
   canRemove,
 }: {
   slug: string;
-  leadId: string;
+  /** The lead or the project whose page this is; forms return there. */
+  target: { leadId: string } | { projectId: string };
   activities: Activity[];
   stageEvents: StageEvent[];
   format: (iso: string) => string;
@@ -70,7 +71,11 @@ export async function LeadTimeline({
   const hidden = (id: string) => (
     <>
       <input type="hidden" name="slug" value={slug} />
-      <input type="hidden" name="leadId" value={leadId} />
+      {"leadId" in target ? (
+        <input type="hidden" name="leadId" value={target.leadId} />
+      ) : (
+        <input type="hidden" name="projectId" value={target.projectId} />
+      )}
       <input type="hidden" name="id" value={id} />
     </>
   );

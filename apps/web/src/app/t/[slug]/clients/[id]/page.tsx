@@ -25,6 +25,7 @@ import {
 } from "@/lib/client-actions";
 import { addressText, type ClientDetail, type Contact, type Property } from "@/lib/clients";
 import { memberLabel } from "@/lib/leads";
+import { PROJECT_STATUS_TONE, type ProjectPage } from "@/lib/projects";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("clients"))("title") };
@@ -44,6 +45,10 @@ export default async function ClientPage({ params }: { params: Promise<{ slug: s
     returnTo,
   });
   const canWrite = me.permissions.includes("clients.write");
+  const tp = await getTranslations("projects");
+  const projects = me.permissions.includes("projects.read")
+    ? await apiFetch<ProjectPage>(`/projects?clientId=${client.id}&limit=50`, { tenant: slug, returnTo })
+    : null;
   const when = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium", timeStyle: "short" });
   const notSet = <span className="font-normal text-muted">{t("notSet")}</span>;
   const ltr = (value: string | null) => (value ? <span dir="ltr">{value}</span> : notSet);
@@ -225,6 +230,45 @@ export default async function ClientPage({ params }: { params: Promise<{ slug: s
         </div>
 
         <div className="flex min-w-0 flex-col gap-5">
+          {projects ? (
+            <Card aria-labelledby="client-projects">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+                <h2 id="client-projects" className="text-lg font-bold text-ink">
+                  {tp("forClient")}
+                </h2>
+                {me.permissions.includes("projects.write") ? (
+                  <Link
+                    href={`/t/${slug}/projects/new?client=${client.id}`}
+                    className={buttonClass("secondary")}
+                  >
+                    {tp("addForClient")}
+                  </Link>
+                ) : null}
+              </div>
+              {projects.items.length === 0 ? (
+                <p className="text-muted">{tp("forClientEmpty")}</p>
+              ) : (
+                <ul className="flex flex-col">
+                  {projects.items.map((project) => (
+                    <li
+                      key={project.id}
+                      className="flex flex-wrap items-center gap-2 border-t border-line py-3 first:border-t-0"
+                    >
+                      <Link
+                        href={`/t/${slug}/projects/${project.id}`}
+                        className={`rounded font-semibold text-ink underline underline-offset-4 ${focusRing}`}
+                      >
+                        {project.name}
+                      </Link>
+                      <Badge tone={PROJECT_STATUS_TONE[project.status]}>
+                        {tp(`statuses.${project.status}`)}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          ) : null}
           <Card aria-labelledby="client-contacts">
             <h2 id="client-contacts" className="mb-2 text-lg font-bold text-ink">
               {t("contactsTitle")}

@@ -258,6 +258,22 @@
       ]
     },
     {
+      "username": "sales@test-interiors.example",
+      "email": "sales@test-interiors.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Test",
+      "lastName": "Sales",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Dev-only-Passw0rd!",
+          "temporary": false
+        }
+      ],
+      "realmRoles": []
+    },
+    {
       "username": "super@designos.example",
       "email": "super@designos.example",
       "emailVerified": true,

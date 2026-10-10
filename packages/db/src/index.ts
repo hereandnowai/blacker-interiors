@@ -17,6 +17,7 @@ export {
   type ActivityRow,
   type FollowUpBucket,
   type FollowUpRow,
+  type Reach,
 } from "./activities.js";
 export {
   getPipeline,
@@ -80,3 +81,13 @@ export {
   type ContactRow,
   type PropertyRow,
 } from "./clients.js";
+export {
+  findProjects,
+  isProjectMember,
+  projectMembers,
+  setProjectAreas,
+  type ProjectFilter,
+  type ProjectMember,
+  type ProjectRow,
+} from "./projects.js";
+export { convertLead, type ConversionResult } from "./conversion.js";

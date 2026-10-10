@@ -115,6 +115,30 @@ export const FIXTURES: Record<string, Builder> = {
       `Flat ${tag}`,
     ]);
   },
+  projects: async (ctx, t, tag) => {
+    const client = await one(ctx, "INSERT INTO app.clients(tenant_id,name) VALUES ($1,$2)", [t, `PC ${tag}`]);
+    return one(ctx, "INSERT INTO app.projects(tenant_id,name,client_id) VALUES ($1,$2,$3)", [
+      t,
+      `Project ${tag}`,
+      client,
+    ]);
+  },
+  project_members: async (ctx, t, tag) => {
+    const client = await one(ctx, "INSERT INTO app.clients(tenant_id,name) VALUES ($1,$2)", [t, `MC ${tag}`]);
+    const project = await one(ctx, "INSERT INTO app.projects(tenant_id,name,client_id) VALUES ($1,$2,$3)", [
+      t,
+      `Team ${tag}`,
+      client,
+    ]);
+    // The tenant's existing member (from the memberships fixture): another user would change what that suite counts.
+    const user = (await ctx.q("SELECT user_id FROM app.memberships WHERE tenant_id=$1 LIMIT 1", [t])).rows[0]
+      .user_id as string;
+    return one(ctx, "INSERT INTO app.project_members(tenant_id,project_id,user_id) VALUES ($1,$2,$3)", [
+      t,
+      project,
+      user,
+    ]);
+  },
   audit_events: (ctx, t, tag) =>
     one(
       ctx,

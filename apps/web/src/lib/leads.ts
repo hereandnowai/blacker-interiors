@@ -24,6 +24,8 @@ export interface Lead {
   firstResponseAt: string | null;
   /** Rule-based score, 0 to 100. */
   score: number;
+  /** The project this lead became, once converted. */
+  project: { id: string; name: string } | null;
   createdAt: string;
   updatedAt: string;
 }

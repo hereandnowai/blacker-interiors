@@ -42,19 +42,42 @@ describe("permission catalogue", () => {
         has("sales_manager", p),
       ),
     ).toBe(true);
-    expect(["clients.read", "clients.read_all"].every((p) => has("accounts", p))).toBe(true);
-    expect(["clients.write", "clients.delete"].some((p) => has("accounts", p))).toBe(false);
-    for (const role of [
-      "designer",
-      "estimator",
-      "project_manager",
-      "site_supervisor",
-      "procurement",
-    ] as const)
+    // Accounts bill every client and a project manager works with them: both read all, neither edits.
+    for (const role of ["accounts", "project_manager"] as const) {
+      expect(["clients.read", "clients.read_all"].every((p) => has(role, p))).toBe(true);
+      expect(["clients.write", "clients.delete"].some((p) => has(role, p))).toBe(false);
+    }
+    for (const role of ["designer", "estimator", "site_supervisor", "procurement"] as const)
       expect(
         DEFAULT_ROLE_PERMISSIONS[role].some((p) => p.startsWith("clients.")),
         role,
       ).toBe(false);
+  });
+
+  it("lets every role reach the projects it is on, and managers all of them", () => {
+    const has = (role: (typeof ROLE_KEYS)[number], p: string): boolean =>
+      (DEFAULT_ROLE_PERMISSIONS[role] as readonly string[]).includes(p);
+    for (const role of ROLE_KEYS) expect(has(role, "projects.read"), role).toBe(true);
+    for (const role of ["owner_admin", "sales_manager", "project_manager", "accounts"] as const)
+      expect(has(role, "projects.read_all"), role).toBe(true);
+    for (const role of [
+      "sales_executive",
+      "designer",
+      "estimator",
+      "site_supervisor",
+      "procurement",
+    ] as const)
+      expect(has(role, "projects.read_all"), role).toBe(false);
+    // Converting a lead creates a project, so sales can write; the design and site roles cannot.
+    expect(
+      ["sales_executive", "sales_manager", "project_manager"].every((r) => has(r as never, "projects.write")),
+    ).toBe(true);
+    expect(
+      ["designer", "estimator", "site_supervisor", "procurement", "accounts"].some((r) =>
+        has(r as never, "projects.write"),
+      ),
+    ).toBe(false);
+    expect(ROLE_KEYS.filter((r) => has(r, "projects.delete"))).toEqual(["owner_admin", "project_manager"]);
   });
 
   it("applies the record-level rule for leads (P1-Q6)", () => {

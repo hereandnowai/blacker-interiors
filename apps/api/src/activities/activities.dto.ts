@@ -72,7 +72,9 @@ const person = z.object({ name: z.string().nullable(), email: z.string() });
 
 export const activityResponse = z.object({
   id: z.uuid(),
-  leadId: z.uuid(),
+  /** An activity belongs to a lead, to a project, or (the history of a converted lead) to both. */
+  leadId: z.uuid().nullable(),
+  projectId: z.uuid().nullable(),
   kind: z.enum(ACTIVITY_KINDS),
   summary: z.string().nullable(),
   dueAt: z.iso.datetime().nullable(),
@@ -99,8 +101,26 @@ export const followUpList = z.object({
   items: z.array(
     activityResponse.extend({
       dueAt: z.iso.datetime(),
-      lead: z.object({ id: z.uuid(), name: z.string() }),
+      lead: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+      project: z.object({ id: z.uuid(), name: z.string() }).nullable(),
       bucket: z.enum(["overdue", "today", "later"]),
+    }),
+  ),
+  timezone,
+});
+
+const label = z.object({ key: z.string().nullable(), name: z.string().nullable() });
+/** A project's unified timeline: its activities, and the stage changes of the lead it came from. */
+export const projectTimeline = z.object({
+  items: z.array(activityResponse),
+  stageEvents: z.array(
+    z.object({
+      id: z.uuid(),
+      at: z.iso.datetime(),
+      from: label.nullable(),
+      to: label,
+      lostReason: label.nullable(),
+      by: z.object({ name: z.string().nullable(), email: z.string() }).nullable(),
     }),
   ),
   timezone,

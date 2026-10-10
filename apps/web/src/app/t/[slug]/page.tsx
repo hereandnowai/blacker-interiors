@@ -48,14 +48,25 @@ function QuickLink({
  * The signed-in person's follow-ups: what is overdue and what is due today, soonest first, each with a way to mark it
  * done. Later ones are only counted; they show on their lead.
  */
-async function MyDay({ slug, canWrite }: { slug: string; canWrite: boolean }) {
+async function MyDay({
+  slug,
+  canWriteLeads,
+  seesLeads,
+}: {
+  slug: string;
+  canWriteLeads: boolean;
+  seesLeads: boolean;
+}) {
   const t = await getTranslations("activities");
   const locale = (await getLocale()) as Locale;
   const tl = await getTranslations("leads");
   const returnTo = `/t/${slug}`;
+  // Leads waiting for a first answer only concern people who work on leads.
   const [list, waiting] = await Promise.all([
     apiFetch<FollowUpList>("/follow-ups", { tenant: slug, returnTo }),
-    apiFetch<{ items: AwaitingResponse[] }>("/leads/awaiting-response", { tenant: slug, returnTo }),
+    seesLeads
+      ? apiFetch<{ items: AwaitingResponse[] }>("/leads/awaiting-response", { tenant: slug, returnTo })
+      : Promise.resolve({ items: [] as AwaitingResponse[] }),
   ]);
   const when = new Intl.DateTimeFormat(INTL_TAG[locale], {
     dateStyle: "medium",
@@ -66,15 +77,20 @@ async function MyDay({ slug, canWrite }: { slug: string; canWrite: boolean }) {
   const later = list.items.length - now.length;
   const item = (f: FollowUp) => {
     const due = when.format(new Date(f.dueAt));
+    // A follow-up on a project (also one inherited from the lead it came from) is opened and named as the project.
+    const about = f.project
+      ? { name: f.project.name, href: `/t/${slug}/projects/${f.project.id}` }
+      : { name: f.lead?.name ?? "", href: `/t/${slug}/leads/${f.lead?.id ?? ""}` };
+    const canWrite = f.project !== null || canWriteLeads;
     return (
       <li key={f.id} className="flex flex-wrap items-center gap-3 border-t border-line py-3 first:border-t-0">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p className="flex flex-wrap items-center gap-2">
             <Link
-              href={`/t/${slug}/leads/${f.lead.id}`}
+              href={about.href}
               className={`rounded font-semibold text-ink underline-offset-4 hover:underline ${focusRing}`}
             >
-              {f.lead.name}
+              {about.name}
             </Link>
             <Badge tone={f.bucket === "overdue" ? "bad" : "neutral"}>
               {t(f.bucket === "overdue" ? "overdue" : "today")}
@@ -94,7 +110,7 @@ async function MyDay({ slug, canWrite }: { slug: string; canWrite: boolean }) {
             <input type="hidden" name="id" value={f.id} />
             <button
               type="submit"
-              aria-label={t("markDoneLabel", { what: `${f.lead.name}, ${t(`kinds.${f.kind}`)}` })}
+              aria-label={t("markDoneLabel", { what: `${about.name}, ${t(`kinds.${f.kind}`)}` })}
               className={buttonClass("secondary")}
             >
               {t("markDone")}
@@ -165,8 +181,12 @@ export default async function Dashboard({ params }: { params: Promise<{ slug: st
         description={t("dashboard.yourRole", { role: roleLabel })}
       />
       <PrivacyConsentBanner slug={slug} />
-      {me.permissions.includes("leads.read") ? (
-        <MyDay slug={slug} canWrite={me.permissions.includes("leads.write")} />
+      {me.permissions.includes("leads.read") || me.permissions.includes("projects.read") ? (
+        <MyDay
+          slug={slug}
+          canWriteLeads={me.permissions.includes("leads.write")}
+          seesLeads={me.permissions.includes("leads.read")}
+        />
       ) : null}
       <h2 className="mb-3 text-lg font-bold text-ink">{t("dashboard.quickLinks")}</h2>
       <ul className="grid gap-4 sm:grid-cols-2">

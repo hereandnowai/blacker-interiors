@@ -196,6 +196,7 @@ function devUsers() {
     user("designer@blacker.example", "Blacker", "Designer", false),
     user("sales@blacker.example", "Blacker", "Sales", false),
     user("admin@test-interiors.example", "Test", "Admin", true),
+    user("sales@test-interiors.example", "Test", "Sales", false),
     user("super@designos.example", "Platform", "Super", true),
   ];
 }

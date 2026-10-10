@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Controller,
   Delete,
   ForbiddenException,
@@ -268,6 +269,12 @@ export class ClientsController {
   async remove(@Param("id", idParam) id: string): Promise<{ id: string }> {
     return this.tdb.run(async (tx) => {
       await this.visible(tx, id);
+      if ((await tx.projects.count({ where: { client_id: id } })) > 0) {
+        throw new ConflictException({
+          code: "client_has_projects",
+          message: "This client has projects, so the client is kept",
+        });
+      }
       await tx.clients.delete({ where: { id }, select: { id: true } });
       return { id };
     });
@@ -454,6 +461,12 @@ export class ClientsController {
   async removeProperty(@Param("id", idParam) id: string): Promise<{ id: string }> {
     return this.tdb.run(async (tx) => {
       await this.property(tx, id);
+      if ((await tx.projects.count({ where: { property_id: id } })) > 0) {
+        throw new ConflictException({
+          code: "property_has_projects",
+          message: "A project is at this property, so the property is kept",
+        });
+      }
       await tx.properties.delete({ where: { id }, select: { id: true } });
       return { id };
     });

@@ -110,7 +110,9 @@ describe("clients", () => {
     expect(await names(MANAGER)).not.toContain("Farid Hussain");
     expect(await names(MANAGER, "&q=kumar+hosp")).toEqual(["Kumar Hospitality Pvt Ltd"]);
     expect(await names(MANAGER, "&q=98410")).toEqual(["Lakshmi Narayanan"]);
-    expect(await names(MANAGER, "&kind=company")).toEqual(["Kumar Hospitality Pvt Ltd"]);
+    // Other suites share this database and add companies of their own, so the filters are combined.
+    expect(await names(MANAGER, "&kind=company&q=kumar")).toEqual(["Kumar Hospitality Pvt Ltd"]);
+    expect(await names(MANAGER, "&kind=individual&q=kumar")).toEqual([]);
     await call("get", "/clients", DESIGNER).expect(403);
     await call("get", `/clients/${company}`, EXEC).expect(404);
     await call("get", `/clients/${company}`, EXEC2).expect(200);

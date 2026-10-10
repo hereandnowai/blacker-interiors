@@ -1,6 +1,7 @@
 import { buttonClass, focusRing } from "@designos/ui";
 import {
   Contact,
+  FolderKanban,
   LayoutDashboard,
   ScrollText,
   SlidersHorizontal,
@@ -18,6 +19,7 @@ const ICONS = {
   dashboard: LayoutDashboard,
   leads: UserPlus,
   clients: Contact,
+  projects: FolderKanban,
   settings: SlidersHorizontal,
   audit: ScrollText,
 } as const satisfies Record<string, LucideIcon>;

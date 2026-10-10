@@ -8,6 +8,7 @@ export const USERS = {
   sales: "sales@blacker.example",
   admin: "admin@blacker.example",
   uaeAdmin: "admin@test-interiors.example",
+  uaeSales: "sales@test-interiors.example",
   super: "super@designos.example",
 } as const;
 

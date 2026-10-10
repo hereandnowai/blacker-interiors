@@ -200,3 +200,31 @@ export const DEFAULT_CAPTURE: CaptureSettings = { enabled: false, embedOrigins: 
 /** A client is a person or a company (PRD M2). */
 export const CLIENT_KINDS = ["individual", "company"] as const;
 export type ClientKind = (typeof CLIENT_KINDS)[number];
+
+/** Where a project stands (PRD M2). Shared by the database check (migration 0015), the API and the web app. */
+export const PROJECT_STATUSES = [
+  "planning",
+  "design",
+  "execution",
+  "on_hold",
+  "completed",
+  "cancelled",
+] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+/** The styles a client can lean towards (PRD M4's style library; the library itself arrives in Phase 3). */
+export const STYLE_KEYS = [
+  "modern",
+  "contemporary",
+  "minimal",
+  "scandinavian",
+  "industrial",
+  "indian_contemporary",
+  "traditional",
+  "luxury",
+  "arabic_majlis",
+] as const;
+export type StyleKey = (typeof STYLE_KEYS)[number];
+
+export const PROJECT_MEMBER_ROLES = ["lead", "member"] as const;
+export type ProjectMemberRole = (typeof PROJECT_MEMBER_ROLES)[number];

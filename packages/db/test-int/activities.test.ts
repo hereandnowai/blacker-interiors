@@ -178,18 +178,20 @@ describe("findActivities and openFollowUps", () => {
 
   it("needs something to look for", async () => {
     await expect(db.withTenant(T1, (tx) => findActivities(tx, {}))).rejects.toThrow(
-      /lead id or an activity id/,
+      /a project id or an activity id/,
     );
   });
 
   it("sorts open follow-ups into overdue, today and later for one person", async () => {
-    const mine = await db.withTenant(T1, (tx) => openFollowUps(tx, { assignee: asha }));
-    const onTimeline = mine.filter((f) => f.lead.id === timeline);
+    const mine = await db.withTenant(T1, (tx) =>
+      openFollowUps(tx, { assignee: asha, leads: "all", projects: "all" }),
+    );
+    const onTimeline = mine.filter((f) => f.lead?.id === timeline);
     expect(onTimeline.map((f) => [f.id, f.bucket])).toEqual([
       [overdue, "overdue"],
       [later, "later"],
     ]);
-    expect(onTimeline[0]?.lead.name).toBe("Timeline lead");
+    expect(onTimeline[0]?.lead?.name).toBe("Timeline lead");
     expect(mine.every((f) => f.assignee?.userId === asha)).toBe(true);
 
     // Due in one minute: still to come today unless the test runs in the last minute of the workspace's day.
@@ -201,7 +203,9 @@ describe("findActivities and openFollowUps", () => {
         timeline,
       )
     ).rows[0].id as string;
-    const again = await db.withTenant(T1, (tx) => openFollowUps(tx, { assignee: asha }));
+    const again = await db.withTenant(T1, (tx) =>
+      openFollowUps(tx, { assignee: asha, leads: "all", projects: "all" }),
+    );
     expect(["today", "later"]).toContain(again.find((f) => f.id === soon)?.bucket);
     const minutesLeft = (
       await pool.query(
@@ -213,18 +217,22 @@ describe("findActivities and openFollowUps", () => {
 
   it("leaves out finished follow-ups and applies the own-leads rule", async () => {
     await pool.query("UPDATE app.activities SET done_at = now() WHERE id=$1", [overdue]);
-    const mine = await db.withTenant(T1, (tx) => openFollowUps(tx, { assignee: asha }));
+    const mine = await db.withTenant(T1, (tx) =>
+      openFollowUps(tx, { assignee: asha, leads: "all", projects: "all" }),
+    );
     expect(mine.some((f) => f.id === overdue)).toBe(false);
 
-    const everyone = await db.withTenant(T1, (tx) => openFollowUps(tx, {}));
-    expect(everyone.some((f) => f.lead.id === raviLead)).toBe(true);
-    const asRavi = await db.withTenant(T1, (tx) => openFollowUps(tx, { visibleToOwner: ravi }));
+    const everyone = await db.withTenant(T1, (tx) => openFollowUps(tx, { leads: "all", projects: "all" }));
+    expect(everyone.some((f) => f.lead?.id === raviLead)).toBe(true);
+    const asRavi = await db.withTenant(T1, (tx) =>
+      openFollowUps(tx, { leads: { of: ravi }, projects: "none" }),
+    );
     expect(asRavi.length).toBeGreaterThan(0);
-    expect(asRavi.every((f) => f.lead.id === raviLead)).toBe(true);
+    expect(asRavi.every((f) => f.lead?.id === raviLead)).toBe(true);
   });
 
   it("shows nothing from another workspace", async () => {
     expect(await db.withTenant(T2, (tx) => findActivities(tx, { leadId: timeline }))).toEqual([]);
-    expect(await db.withTenant(T2, (tx) => openFollowUps(tx, {}))).toEqual([]);
+    expect(await db.withTenant(T2, (tx) => openFollowUps(tx, { leads: "all", projects: "all" }))).toEqual([]);
   });
 });

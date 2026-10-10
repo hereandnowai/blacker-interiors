@@ -19,6 +19,8 @@ import { MapDisclosure } from "@/components/map-disclosure";
 import { ACTIVITY_KINDS, type Activity, type MapConfig } from "@/lib/activities";
 import { MoneyGlance } from "@/components/money-glance";
 import { apiFetch, getMe, rawApi } from "@/lib/api";
+import { startDesign } from "@/lib/design-actions";
+import { DESIGN_STATUS_TONE, DESIGN_STEP_ERRORS, type DesignList } from "@/lib/designs";
 import { PLAN_STATUS_TONE, type PlanList } from "@/lib/floor-plans";
 import { CONTRACT_STATUS_TONE, type ContractSummary } from "@/lib/contracts";
 import {
@@ -84,6 +86,12 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   const tpr = await getTranslations("production");
   const ts = await getTranslations("schedule");
   const tp = await getTranslations("plans");
+  const td = await getTranslations("designs");
+  const designs = me.permissions.includes("designs.read")
+    ? await apiFetch<DesignList>(`/projects/${project.id}/designs`, { tenant: slug, returnTo })
+    : null;
+  const designMessages: Record<string, string> = {};
+  for (const key of DESIGN_STEP_ERRORS) designMessages[key] = td(`errors.${key}`);
   const plans = me.permissions.includes("plans.read")
     ? await apiFetch<PlanList>(`/projects/${project.id}/floor-plans`, { tenant: slug, returnTo })
     : null;
@@ -439,6 +447,73 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
                     {tp("add")}
                   </Link>
                 </p>
+              ) : null}
+            </Card>
+          ) : null}
+          {designs ? (
+            <Card aria-labelledby="project-designs">
+              <h2 id="project-designs" className="mb-2 text-lg font-bold text-ink">
+                {td("title")}
+              </h2>
+              <p className="text-ink-soft">{td("aboutProject")}</p>
+              {designs.items.length === 0 ? (
+                <p className="mt-2 text-muted">{td("none")}</p>
+              ) : (
+                <ul className="mt-2 flex flex-col gap-2">
+                  {designs.items.map((design) => (
+                    <li key={design.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <Link
+                        href={`${base}/${project.id}/designs/${design.id}`}
+                        className={`rounded font-semibold text-ink underline underline-offset-4 ${focusRing}`}
+                      >
+                        {design.name}
+                      </Link>
+                      <Badge tone={DESIGN_STATUS_TONE[design.status]}>
+                        {td(`statuses.${design.status}`)}
+                      </Badge>
+                      <span className="text-ink-soft">
+                        {td("summary", {
+                          rooms: design.roomCount,
+                          items: design.itemCount,
+                          n: design.version,
+                        })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {designs.canWrite ? (
+                <ActionForm
+                  action={startDesign}
+                  messages={designMessages}
+                  className="mt-3 flex flex-wrap items-end gap-3"
+                >
+                  <input type="hidden" name="slug" value={slug} />
+                  <input type="hidden" name="projectId" value={project.id} />
+                  <Field label={td("start.name")} htmlFor="design-new-name">
+                    <input
+                      id="design-new-name"
+                      name="name"
+                      required
+                      maxLength={120}
+                      autoComplete="off"
+                      className={inputClass}
+                    />
+                  </Field>
+                  <Field label={td("start.plan")} htmlFor="design-new-plan">
+                    <select id="design-new-plan" name="floorPlanId" defaultValue="" className={inputClass}>
+                      <option value="">{td("start.noPlan")}</option>
+                      {designs.plans.map((plan) => (
+                        <option key={plan.id} value={plan.id}>
+                          {td("start.planOption", { name: plan.name, count: plan.roomCount })}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <button type="submit" className={buttonClass("secondary")}>
+                    {td("start.submit")}
+                  </button>
+                </ActionForm>
               ) : null}
             </Card>
           ) : null}

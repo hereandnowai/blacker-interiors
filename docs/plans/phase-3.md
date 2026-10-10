@@ -243,3 +243,12 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   here: the first estimate (S7) will make a draft quote from a design through the quote engine. Migration
   `0056_designs.sql` (`designs`, `design_rooms`, `design_items`); permissions `designs.read`, `.write`,
   `.review`; no new dependency.
+- 2026-10-10, S6 part 1b, the design studio's screens (done in code): a project's page has a **Designs** card:
+  name a design, choose the floor plan it stands on (or none), **Start a design**. The design's page is its
+  form while it is a draft: the style (choosing one offers **Take this style's colours**), up to eight colours,
+  the budget, what the client asked for, and for every room its finishes, lighting, ceiling, flooring, walls and
+  notes, and lines for what goes in: picked from the catalogue or typed, with width, height, depth and how
+  many. What the server cannot read comes back line by line with the field marked. **Send for review** shows
+  the design as it stands; whoever reviews approves it or sends it back with what should change; an approved
+  design is opened again as its next version. A plan a design stands on says so when someone tries to remove it.
+  Still to come in S6: pictures per room and material boards, and earlier versions side by side.

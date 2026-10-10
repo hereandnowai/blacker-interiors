@@ -70,6 +70,7 @@ export const PLAN_ROWS_MAX = 60;
 export const PLAN_STEP_ERRORS = [
   "generic",
   "plan_empty",
+  "plan_in_use",
   "file",
   "file_kind",
   "too_large",

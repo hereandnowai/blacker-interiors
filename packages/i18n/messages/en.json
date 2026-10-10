@@ -3817,7 +3817,8 @@
       "file": "Choose a picture first.",
       "file_kind": "That file is not a picture. Choose a JPEG or a PNG.",
       "too_large": "The picture is too large. A picture is at most 10 MB.",
-      "storage_unavailable": "The picture cannot be kept right now. Please try again in a moment."
+      "storage_unavailable": "The picture cannot be kept right now. Please try again in a moment.",
+      "plan_in_use": "A design stands on this plan, so it cannot be removed."
     },
     "rooms": {
       "title": "Rooms",
@@ -3972,5 +3973,145 @@
     "noWebgl": "This browser cannot draw in 3D. The plan's drawing and its list of rooms say the same.",
     "note": "Walls stand 3 m high, doors 2.1 m, and windows from 0.9 m to 2.1 m, unless the plan says otherwise.",
     "back": "Back to the plan"
+  },
+  "designs": {
+    "title": "Designs",
+    "aboutProject": "The look of the flat: a style, colours, and room by room what goes in.",
+    "none": "No design yet.",
+    "summary": "{rooms, plural, =0 {no rooms} one {# room} other {# rooms}}, {items, plural, =0 {nothing in them yet} one {# item} other {# items}}, version {n}",
+    "start": {
+      "name": "Name of the design",
+      "plan": "On the floor plan",
+      "noPlan": "No plan (rooms are typed)",
+      "planOption": "{name} ({count, plural, one {# room} other {# rooms}})",
+      "submit": "Start a design"
+    },
+    "ofProject": "Design for {project}",
+    "version": "Version {n}",
+    "onPlan": "On the floor plan {name}",
+    "planNotChecked": "(not checked by a person yet)",
+    "noPlan": "Without a floor plan",
+    "saved": "The design is saved.",
+    "back": "Back to the project",
+    "someone": "someone",
+    "sentBack": "Sent back by {name}: {note}",
+    "statuses": {
+      "draft": "Draft",
+      "in_review": "In review",
+      "approved": "Approved"
+    },
+    "styles": {
+      "modern": "Modern",
+      "contemporary": "Contemporary",
+      "minimal": "Minimal",
+      "scandinavian": "Scandinavian",
+      "industrial": "Industrial",
+      "indian_contemporary": "Indian contemporary",
+      "traditional": "Traditional",
+      "luxury": "Luxury",
+      "arabic_majlis": "Arabic (majlis)"
+    },
+    "tiers": {
+      "essential": "Essential",
+      "standard": "Standard",
+      "premium": "Premium"
+    },
+    "aspects": {
+      "finishes": "Finishes",
+      "lighting": "Lighting",
+      "ceiling": "Ceiling",
+      "flooring": "Flooring",
+      "walls": "Walls"
+    },
+    "look": {
+      "title": "The look",
+      "name": "Name of the design",
+      "style": "Style",
+      "noStyle": "No style chosen",
+      "tier": "Budget",
+      "palette": "Colours",
+      "noPalette": "No colours yet.",
+      "colour": "Colour {n}",
+      "removeColour": "Remove colour {n}",
+      "addColour": "Add a colour",
+      "takePalette": "Take this style's colours",
+      "brief": "What the client asked for"
+    },
+    "rooms": {
+      "title": "Room by room",
+      "hint": "A size is typed as on a drawing (7'6\"), with its unit (2.1 m), or as a bare number in {unit}. A line without a description is left out.",
+      "none": "No room yet.",
+      "unnamed": "Room {n}",
+      "name": "Room",
+      "type": "Kind of room",
+      "notes": "Notes",
+      "remove": "Remove the room",
+      "removeNamed": "Remove the room {name}",
+      "add": "Add a room"
+    },
+    "items": {
+      "title": "What goes in",
+      "description": "What it is",
+      "width": "Width",
+      "height": "Height",
+      "depth": "Depth",
+      "quantity": "How many",
+      "notFromCatalogue": "Not from the catalogue",
+      "add": "Add a line",
+      "addIn": "Add a line in {room}",
+      "removeNamed": "Remove line {n} of {room}",
+      "none": "Nothing in this room yet.",
+      "line": "{quantity} x {description}",
+      "fields": {
+        "description": "{room}, line {n}: what it is",
+        "catalogue": "{room}, line {n}: catalogue item",
+        "width": "{room}, line {n}: width",
+        "height": "{room}, line {n}: height",
+        "depth": "{room}, line {n}: depth",
+        "quantity": "{room}, line {n}: how many"
+      }
+    },
+    "remove": "Remove",
+    "save": "Save the design",
+    "steps": {
+      "title": "What next",
+      "submit": "Send for review",
+      "submitNote": "Someone who may approve designs looks at it before the client does. Until then it does not change.",
+      "approve": "Approve the design",
+      "approveNote": "An approved design can go to the client.",
+      "send_back": "Send it back",
+      "note": "What should change",
+      "reopen": "Open it again as the next version",
+      "reopenNote": "The design becomes a draft again, as its next version, to be changed and reviewed anew.",
+      "delete": "Remove the design",
+      "deleteNote": "The design, its rooms and what is in them are removed. This cannot be undone.",
+      "deleteYes": "Yes, remove the design",
+      "submittedBy": "Sent for review by {name} on {date}.",
+      "approvedBy": "Approved by {name} on {date}."
+    },
+    "errors": {
+      "generic": "That did not work. Please try again.",
+      "name": "Give the design a name.",
+      "note": "Say what should change.",
+      "no_such_plan": "That floor plan is not this project's.",
+      "design_empty": "A design without rooms has nothing to review.",
+      "design_wrong_state": "The design has moved on. Load the page again.",
+      "design_item_invalid": "Some lines cannot be read:",
+      "too_large": "The design is too large to keep.",
+      "line": "{room}, line {n}, {field}: {why}",
+      "fields": {
+        "width": "width",
+        "height": "height",
+        "depth": "depth",
+        "catalogItemId": "catalogue item"
+      },
+      "whys": {
+        "not_a_length": "is not a length (write 7'6\" or 2.1 m)",
+        "too_small": "is less than a centimetre",
+        "too_large": "is more than 100 m",
+        "unknown_item": "is no longer in the catalogue",
+        "other": "cannot be read"
+      }
+    }
   }
 }

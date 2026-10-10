@@ -25,3 +25,10 @@ Source: PRD.md, CLAUDE.md, reference/
 **Verification.** `packages/calc/test/fixtures/blacker-216-4.ts` reproducing every section total, the grand total pair, the words, 60/30/10 and all seven PRD 12.1 warnings; the AED/sq.m/5% VAT re-pricing case (expected values to be agreed: see Q-calc below); property tests for allocation (sum of parts equals whole) and rounding; 90% coverage gate.
 
 Open point for Phase 2 (not blocking now): for the UAE re-pricing fixture, define whether the rate is converted (INR/sq.ft to AED/sq.m at a stated FX rate, then rounded to fils) or re-entered from an AED price list. I will propose a converted-rate fixture with explicit expected numbers in the Phase 2 plan.
+
+**Addendum (2026-10-10, Phase 2 S1).** The engine needs no decimal library. Its intermediate arithmetic is exact with
+whole numbers alone: `packages/calc/src/decimal.ts` holds a value as a bigint of 10^-scale units (sums and products
+are exact; division and rounding name their precision and rule), and formula lines are worked out with exact
+fractions. So `decimal.js` is not added, and `packages/calc` has no runtime dependency at all. One more rule settled
+while building it: a rate is money, so it is rounded to the currency's minor unit before it is multiplied, which
+keeps the rate shown and the rate used the same.

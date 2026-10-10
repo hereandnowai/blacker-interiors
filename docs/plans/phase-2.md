@@ -1,0 +1,112 @@
+# Phase 2 plan: catalogue, estimation and the quote PDF
+
+Status: written on 2026-10-10 with defaults, under the owner's standing instruction of 2026-10-09 ("build all the
+remaining phases and do not stop"). Nothing here waits for approval; the questions in section 5 have a default each,
+and an answer from the owner at any time changes the default.
+Scope: PRD section 11 Phase 2 (M7 catalogue and rate card, M8 estimation and quotation) and the Phase 2 entry in
+`PROMPTS.md`. Architecture: ADR-0004 (money, measurement and tax engine) and ADR-0003 (PDF rendering).
+
+## 1. What you get at the end
+
+A Blacker sales person can do this on a project:
+
+1. Open "Quotes" on a project and start a quote: by hand, or from a template of rooms and items.
+2. Add lines room by room. A measured line takes width and height (and depth for the record); the area and the amount
+   work themselves out. Other lines are a count, a running length, a lump sum or a small formula.
+3. Pick items from the firm's catalogue, which fills in the rate from the price list that is valid that day.
+4. See the totals, the rounding, the amount in words and the payment schedule update as they type, and see warnings
+   next to anything that looks wrong (an area that does not match its measurements, a line at zero, a serial number
+   out of order, a term that contradicts a line, a margin that is too low).
+5. Give a discount; above a set size it needs a manager's approval.
+6. Send the quote for approval, issue it, and download a branded PDF. A changed quote becomes a new version, and the
+   two versions can be compared line by line.
+
+**Exit criteria** (PRD 11, 12.1 and `PROMPTS.md`):
+
+1. `packages/calc` reproduces the reference quote exactly: the seven section totals, the grand total 18,03,362.50 and
+   its rounded value 18,03,363, the Indian amount in words, and the 60/30/10 payment schedule.
+2. The seeded Blacker quote raises every warning listed in PRD 12.1.
+3. The same quote re-priced for the UAE workspace (dirhams, square metres, 5% VAT) computes correctly (section 5,
+   P2-Q1 defines "correctly" with explicit numbers).
+4. The quote PDF has the structure and quality of `reference/` (the Blacker estimate), carries the workspace's
+   branding, and renders correctly in Arabic, right to left.
+5. Pricing, tax, rounding, words, schedules and warnings come only from `packages/calc`, as pure functions, with no
+   floating-point numbers and no AI. Coverage of `packages/calc` above 90%.
+6. The usual: two workspaces with different currency, tax and units; every new table with row-level security and an
+   isolation test; every change audited; English, Tamil and Arabic; accessibility checks; zero-cost audit; demo.
+
+## 2. What is not in Phase 2
+
+- Building a quote from a floor plan and design selections: Phase 3, when floor plans exist. Phase 2 builds by hand
+  and from templates.
+- "Convert to contract" and e-signature: Phase 4 (M9). Phase 2 ends at an accepted quote.
+- Invoices and payments (M10): Phase 4. The payment schedule on a quote is a plan, not a bill.
+- The client portal view of a quote: Phase 3 (M6). The PDF is what the client gets in Phase 2.
+- Tax regimes other than India and the UAE are built in the engine but marked "beta" until fixtures exist (D7).
+- No AI anywhere in this phase.
+
+## 3. Slices
+
+Each slice is database, API, screens and tests together, committed when its checks are green.
+
+| # | Slice | What you see |
+|---|---|---|
+| S1 | **Engine: money, measures, lines, totals.** `packages/calc`, test-first: money in minor units for currencies with 0, 2 and 3 decimals; lengths in exact micrometres; areas in sq.ft or sq.m; the five line kinds; section subtotals; document total and rounding. Fixture `packages/calc/test/fixtures/blacker-216-4.ts`: the seven section totals and the grand total pair. | Nothing on screen yet; the fixture passes. |
+| S2 | **Engine: discounts, tax, schedules, words.** Discounts per line, section and document; India GST (CGST and SGST, or IGST, by place of supply) and UAE VAT, tax-exclusive and tax-inclusive; the other regimes as beta; payment schedules by largest remainder; amount in words (Indian, international, Arabic) in `packages/i18n`. | The fixture's words and 60/30/10 pass. |
+| S3 | **Engine: warnings, and the UAE fixture.** The six warning rules of M8 as pure functions; the full Blacker fixture raises exactly the PRD 12.1 warnings; the UAE re-pricing fixture. | Exit criteria 1 to 3 hold at engine level. |
+| S4 | **Catalogue and rate card (M7).** `catalog_items` (modules, materials, finishes, hardware, accessories, services, appliances; pricing by area, running length, unit, lump sum or formula; tags), `price_lists` (currency, region, valid from and to), `price_list_items` (cost and sell), margin rules. Screens under Catalogue. Blacker's catalogue seeded from the reference quote. | Browse and edit the catalogue and price lists. |
+| S5 | **Quotes: data and API.** `quotes`, `quote_versions`, `quote_sections`, `quote_lines`, numbering per workspace; every figure the API returns comes from the engine; the tax context comes from the workspace's tax profile and the client's place of supply. | A quote exists on a project (plain screens). |
+| S6 | **Quote builder.** The editing screen: rooms, lines, catalogue picker, live totals and warnings, discounts with approval thresholds, payment schedule templates, terms templates by section, the materials table. Templates of rooms and items. | Build the reference quote by hand in minutes. |
+| S7 | **Versions and approval.** A change to an issued quote makes a new version; compare two versions; send for approval, approve, issue, expire, accept or decline. | The quote's life from draft to accepted. |
+| S8 | **Quote PDF.** `packages/pdf-templates` (React rendered to HTML), a worker job that prints with Playwright's Chromium, the workspace's logo and colours, fonts for Tamil and Arabic, right-to-left layout, stored in the object store with a checksum. | Download the PDF. |
+| S9 | **Exit.** The seeded Blacker quote with all warnings; end-to-end tests for both workspaces; visual check of the PDF against the reference; zero-cost audit; demo script; docs. | Demo walkthrough. |
+
+## 4. New dependencies (licences recorded in `docs/dependencies.md` before they are added)
+
+`n2words` (MIT) for Arabic amount in words (the engine itself turned out to need no decimal library: see the
+addendum to ADR-0004); Playwright's Chromium
+(Apache-2.0 and BSD-3-Clause, already a development dependency) in the worker image for printing; `sharp`
+(Apache-2.0, with libvips under LGPL-3.0-or-later, used unmodified) only if logos need resizing. The Noto fonts
+(SIL OFL 1.1) are already listed. No new outside service: the PDF is made on our own machines.
+
+## 5. Questions for the owner (each has a default that applies until you say otherwise)
+
+| # | Question | Default |
+|---|---|---|
+| P2-Q1 | The UAE re-pricing test (PRD 12.1) needs agreed numbers. Proposal: the same rooms and measurements; areas worked out in square metres from the same lengths (2 decimals); each rate converted from rupees per sq.ft to dirhams per sq.m at a rate fixed on the fixture (1 INR = 0.044 AED), rounded to the fils; 5% VAT added on top; no rounding of the total. The expected figures are computed independently of the engine and written into the fixture. | As proposed. Real UAE quotes use the UAE workspace's own price list; the conversion exists only to make the test exact. |
+| P2-Q2 | Rounding of a Blacker quote's total. | To the whole rupee, half up, as on the reference (18,03,362.50 becomes 18,03,363), with the rounding shown as its own line. |
+| P2-Q3 | GST on a Blacker quote. The reference shows the total before tax and says "GST 18% extra as applicable" in the terms. | The same: prices exclusive of tax, the total before tax, and a clearly labelled block underneath with CGST 9% and SGST 9% (or IGST 18% for a client in another state) and the total with tax. A workspace setting hides the block for firms that only want the sentence in the terms. |
+| P2-Q4 | Who may give how much discount. | A sales executive up to 5%, a sales manager up to 15%, the owner any; above one's limit the quote waits for approval. Editable in settings. |
+| P2-Q5 | When is a margin "low". | Below 15% on a line or 20% on the quote, when cost prices are known. Editable. |
+| P2-Q6 | Quote numbers. | `Q-<year>-<number>`, counted per workspace, the prefix editable; a new version keeps the number and adds `-v2`. |
+| P2-Q7 | How long a quote is valid. | 15 days, as on the reference; editable per quote. |
+| P2-Q8 | Blacker's catalogue. | Seeded from the reference quote: the items with their rates (loft 950, wall unit 1,350, base and tall unit 1,650, wardrobe 1,500, false ceiling 165 per sq.ft, and so on), the plywood grades and hardware brands from its materials table. Cost prices are not known, so low-margin warnings stay silent until Blacker enters them. |
+| P2-Q9 | Words that make a term contradict a line. | Granite, civil, electrical, plumbing, transport and unloading: a line that charges for one of these while the terms say it is extra or the customer's job raises a warning. Editable per workspace. |
+| P2-Q10 | Payment schedule templates. | 60 / 30 / 10 with the reference's wording as Blacker's default; a workspace adds its own. |
+
+## 6. What I need from you during the phase
+
+- Blacker's logo file and brand colour (Q15), for the PDF header. A placeholder is used until then.
+- Blacker's GSTIN, registered address and state (Q9, Q15), which a tax block on a quote must show. Placeholders
+  until then, marked as such on the PDF.
+- Cost prices, when Blacker wants margin warnings (P2-Q8).
+- Deploys, as before.
+
+## 7. Risks
+
+- **The worker image grows by about 400 MB** with Chromium (ADR-0003). Node A has the room; the build takes longer.
+- **Arabic amount in words** comes from a library and my Arabic is not a native speaker's: it needs the same review
+  as the other Arabic wording (Q42) before a real UAE quote goes out.
+- **GitHub Actions minutes** (see the Phase 1 audit): the engine slices are unit tests only and cheap; the PDF slice
+  needs Chromium in CI, which is already there for the end-to-end tests.
+
+## 8. Progress log
+
+- 2026-10-10: plan written. Independent recomputation of the reference quote with exact decimals confirms the PRD
+  figures (for example Kitchen 5,79,750 and Living 5,11,762.50). Starting S1.
+- 2026-10-10, S1 engine core (done): `packages/calc` with exact decimals (`decimal.ts`), money in minor units for
+  currencies with 0, 2 and 3 decimals, sharing by largest remainder and total rounding (`money.ts`), lengths in
+  exact micrometres and areas in sq.ft or sq.m (`measure.ts`), the formula language (`formula.ts`) and the quote
+  computation with its five line kinds (`quote.ts`). The fixture `test/fixtures/blacker-216-4.ts` is the reference
+  estimate typed in as printed; the engine gives all seven section totals, 18,03,362.50 and 18,03,363. 33 tests,
+  coverage 98% of lines and 94% of branches. No runtime dependency.

@@ -322,7 +322,7 @@ test("it is issued, changed in a new version that is compared with the first, an
   await expect(page.getByRole("region", { name: "Next steps" })).toHaveCount(0);
 
   // The first version can still be read, and says what became of it.
-  await versions.getByRole("link", { name: "Version 1" }).click();
+  await versions.getByRole("link", { name: "Version 1", exact: true }).click();
   await expect(page.getByText("This is an older version. The newest is version 2.")).toBeVisible();
   await expect(page.getByRole("region", { name: "History" })).toContainText(
     /Replaced by a newer version on .+\./,

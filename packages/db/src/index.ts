@@ -441,3 +441,16 @@ export {
   type InspectionRow,
   type InspectionTemplateRow,
 } from "./inspections.js";
+export {
+  addSiteVisit,
+  closeSiteVisit,
+  convertChangeRequest,
+  decideChangeRequest,
+  findChangeRequests,
+  findSiteVisits,
+  raiseChangeRequest,
+  updateSiteVisit,
+  type ChangeRequestRow,
+  type SiteVisitRow,
+  type SiteVisitWrite,
+} from "./site-requests.js";

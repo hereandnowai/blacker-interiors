@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   attendanceSchema,
+  changeRequestSchema,
+  createChangeOrderSchema,
+  declineChangeRequestSchema,
   inspectionAnswersSchema,
   inspectionTemplateSchema,
   raiseSiteItemSchema,
@@ -9,6 +12,8 @@ import {
   siteItemNoteSchema,
   siteItemSchema,
   siteLogSchema,
+  siteVisitOutcomeSchema,
+  siteVisitSchema,
   STARTER_INSPECTION_POINTS,
   startInspectionSchema,
 } from "../src/index.js";
@@ -183,5 +188,49 @@ describe("an inspection", () => {
       },
     ])
       expect(ok(inspectionAnswersSchema, bad), JSON.stringify(bad)).toBe(false);
+  });
+});
+
+describe("a change request", () => {
+  const ID = "3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
+  it("says what is asked for and by whom; a change order may name the request it takes up", () => {
+    expect(changeRequestSchema.parse({ title: " A loft " })).toEqual({ title: "A loft", askedBy: "client" });
+    expect(changeRequestSchema.parse({ id: ID, title: "A loft", details: " ", askedBy: "site" })).toEqual({
+      id: ID,
+      title: "A loft",
+      details: null,
+      askedBy: "site",
+    });
+    for (const bad of [{}, { title: " " }, { title: "Loft", askedBy: "vendor" }, { title: "Loft", id: "x" }])
+      expect(ok(changeRequestSchema, bad), JSON.stringify(bad)).toBe(false);
+    expect(ok(declineChangeRequestSchema, { reason: "Too low" })).toBe(true);
+    expect(ok(declineChangeRequestSchema, { reason: " " })).toBe(false);
+    const order = { title: "Loft", lines: [{ description: "Loft, 6 ft", amount: "18000", effect: "add" }] };
+    expect(ok(createChangeOrderSchema, order)).toBe(true);
+    expect(ok(createChangeOrderSchema, { ...order, changeRequestId: ID })).toBe(true);
+    expect(ok(createChangeOrderSchema, { ...order, changeRequestId: "x" })).toBe(false);
+  });
+});
+
+describe("a visit to the site", () => {
+  const visit = { visitOn: "2026-11-05", visitors: "Mrs. Sangeetha", purpose: "To see the kitchen" };
+
+  it("has a day, who comes and what for, and may have a time", () => {
+    expect(siteVisitSchema.parse(visit)).toEqual(visit);
+    expect(siteVisitSchema.parse({ ...visit, visitTime: "16:30" }).visitTime).toBe("16:30");
+    expect(siteVisitSchema.parse({ ...visit, visitTime: null }).visitTime).toBeNull();
+    for (const bad of [
+      {},
+      { ...visit, visitOn: "soon" },
+      { ...visit, visitTime: "4 pm" },
+      { ...visit, visitTime: "24:00" },
+      { ...visit, visitors: " " },
+      { ...visit, purpose: "" },
+      { ...visit, status: "done" },
+    ])
+      expect(ok(siteVisitSchema, bad), JSON.stringify(bad)).toBe(false);
+    expect(siteVisitOutcomeSchema.parse({ outcome: " Happy " })).toEqual({ outcome: "Happy" });
+    expect(ok(siteVisitOutcomeSchema, {})).toBe(false);
   });
 });

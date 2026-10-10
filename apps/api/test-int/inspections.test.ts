@@ -93,7 +93,8 @@ describe("checklists", () => {
       .send({ name: NAME, points: ["Shutters line up", "Hob is level"] })
       .expect(200);
     await call("put", `/inspection-templates/${templateId}`, SITE).send(body).expect(403);
-    await call("get", "/inspection-templates", EXEC).expect(403);
+    // Everyone who sees projects sees the checklists.
+    await call("get", "/inspection-templates", EXEC).expect(200);
   });
 });
 
@@ -150,7 +151,7 @@ describe("inspections", () => {
     expect((await call("get", `/inspections/${inspectionId}`, DESIGNER).expect(200)).body.actions).toEqual(
       [],
     );
-    await call("get", `/projects/${projectId}/inspections`, EXEC).expect(403);
+    await call("get", `/projects/${projectId}/inspections`, EXEC).expect(404);
     await call("get", `/projects/${otherProjectId}/inspections`, SITE).expect(404);
     await call("get", `/inspections/${inspectionId}`, UAE_ADMIN, "test-interiors").expect(404);
   });

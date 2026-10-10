@@ -145,8 +145,9 @@ describe("the daily site log", () => {
     const seen = await call("get", site(`/${day(-1)}`), DESIGNER).expect(200);
     expect(seen.body.actions).toEqual([]);
     expect(seen.body.log.workDone).toContain("Wardrobe carcass");
-    await call("get", site(`/${day(-1)}`), EXEC).expect(403);
-    await call("get", site(), EXEC).expect(403);
+    // Someone who is not on the project does not find it.
+    await call("get", site(`/${day(-1)}`), EXEC).expect(404);
+    await call("get", site(), EXEC).expect(404);
     // The site supervisor is not on the other project.
     await call("get", site(`/${day(-1)}`, otherProjectId), SITE).expect(404);
     await call("put", site(`/${day(-1)}/log`, otherProjectId), SITE)
@@ -189,7 +190,7 @@ describe("the daily site log", () => {
     expect(file.headers["content-type"]).toBe("image/png");
     expect(file.headers["content-disposition"]).toContain("inline");
     expect(Buffer.compare(file.body as Buffer, png)).toBe(0);
-    await call("get", site(`/${day(-1)}/photos/${PHOTO}/file`), EXEC).expect(403);
+    await call("get", site(`/${day(-1)}/photos/${PHOTO}/file`), EXEC).expect(404);
 
     expect(
       (await call("get", site(), SITE).expect(200)).body.days.find(

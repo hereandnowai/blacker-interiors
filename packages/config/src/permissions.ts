@@ -162,6 +162,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "contracts.write",
     "invoices.read",
     "schedule.read",
+    "site.read",
   ],
   // The roles below reach a project when they are put on its team (P1-Q6).
   designer: [
@@ -188,6 +189,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = 
     "vendors.read",
     "stock.read",
     "schedule.read",
+    "site.read",
   ],
   // A project manager runs every project and needs to know who the client is, but does not edit client records.
   project_manager: [

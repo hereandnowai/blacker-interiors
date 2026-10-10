@@ -152,33 +152,62 @@ model catalog_items {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model change_orders {
-  id                 String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenant_id          String     @db.Uuid
-  project_id         String     @db.Uuid
-  contract_id        String     @db.Uuid
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String            @db.Uuid
+  project_id         String            @db.Uuid
+  contract_id        String            @db.Uuid
   seq                Int
   title              String
-  status             String     @default("draft")
+  status             String            @default("draft")
   lines              Json
-  currency           String     @db.Char(3)
+  currency           String            @db.Char(3)
   amounts            Json
   total_minor        BigInt
   value_before_minor BigInt?
   value_after_minor  BigInt?
-  signed_at          DateTime?  @db.Timestamptz(6)
+  signed_at          DateTime?         @db.Timestamptz(6)
   signed_by_name     String?
-  signed_recorded_by String?    @db.Uuid
-  created_at         DateTime   @default(now()) @db.Timestamptz(6)
-  updated_at         DateTime   @default(now()) @db.Timestamptz(6)
-  created_by         String?    @db.Uuid
-  currencies         currencies @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
-  contracts          contracts  @relation(fields: [tenant_id, contract_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
-  tenants            tenants    @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  projects           projects   @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  signed_recorded_by String?           @db.Uuid
+  created_at         DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime          @default(now()) @db.Timestamptz(6)
+  created_by         String?           @db.Uuid
+  currencies         currencies        @relation(fields: [currency], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  contracts          contracts         @relation(fields: [tenant_id, contract_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tenants            tenants           @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects           projects          @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  change_requests    change_requests[]
 
   @@unique([tenant_id, contract_id, seq])
   @@unique([tenant_id, id])
   @@index([tenant_id, project_id], map: "change_orders_project_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model change_requests {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String         @db.Uuid
+  project_id      String         @db.Uuid
+  seq             Int
+  title           String
+  details         String?
+  asked_by        String         @default("client")
+  status          String         @default("open")
+  change_order_id String?        @db.Uuid
+  decided_at      DateTime?      @db.Timestamptz(6)
+  decided_by      String?        @db.Uuid
+  decline_reason  String?
+  created_at      DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime       @default(now()) @db.Timestamptz(6)
+  created_by      String?        @db.Uuid
+  change_orders   change_orders? @relation(fields: [tenant_id, change_order_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  tenants         tenants        @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects        projects       @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, project_id, seq])
+  @@index([tenant_id, project_id, status], map: "change_requests_project_idx")
   @@schema("app")
 }
 
@@ -1065,6 +1094,7 @@ model projects {
   created_by        String?                  @db.Uuid
   activities        activities[]
   change_orders     change_orders[]
+  change_requests   change_requests[]
   contracts         contracts[]
   credit_notes      credit_notes[]
   inspections       inspections[]
@@ -1086,6 +1116,7 @@ model projects {
   site_attendance   site_attendance[]
   site_items        site_items[]
   site_logs         site_logs[]
+  site_visits       site_visits[]
   stock_locations   stock_locations?
   stock_movements   stock_movements[]
 
@@ -1708,6 +1739,29 @@ model site_logs {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model site_visits {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String    @db.Uuid
+  project_id String    @db.Uuid
+  visit_on   DateTime  @db.Date
+  visit_time DateTime? @db.Time(6)
+  visitors   String
+  purpose    String
+  status     String    @default("planned")
+  outcome    String?
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at DateTime  @default(now()) @db.Timestamptz(6)
+  created_by String?   @db.Uuid
+  tenants    tenants   @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  projects   projects  @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, project_id, visit_on(sort: Desc)], map: "site_visits_project_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model stock_locations {
   id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1976,6 +2030,7 @@ model tenants {
   catalog_item_materials           catalog_item_materials[]
   catalog_items                    catalog_items[]
   change_orders                    change_orders[]
+  change_requests                  change_requests[]
   clients                          clients[]
   consents                         consents[]
   contacts                         contacts[]
@@ -2032,6 +2087,7 @@ model tenants {
   site_attendance                  site_attendance[]
   site_items                       site_items[]
   site_logs                        site_logs[]
+  site_visits                      site_visits[]
   stock_locations                  stock_locations[]
   stock_movements                  stock_movements[]
   stock_reorder_levels             stock_reorder_levels[]

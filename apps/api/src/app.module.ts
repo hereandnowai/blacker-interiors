@@ -35,6 +35,7 @@ import { ProductionOrdersController } from "./production/production-orders.contr
 import { ScheduleController } from "./schedule/schedule.controller.js";
 import { InspectionsController } from "./site/inspections.controller.js";
 import { SiteItemsController } from "./site/site-items.controller.js";
+import { SiteRequestsController } from "./site/site-requests.controller.js";
 import { SiteController } from "./site/site.controller.js";
 import { StockController } from "./procurement/stock.controller.js";
 import { VendorsController } from "./procurement/vendors.controller.js";
@@ -92,6 +93,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     SiteController,
     SiteItemsController,
     InspectionsController,
+    SiteRequestsController,
     ContractTemplatesController,
     BillingSettingsController,
     InvoicesController,

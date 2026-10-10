@@ -168,3 +168,50 @@ export const STARTER_INSPECTION_POINTS = [
   "site_clean",
   "keys_manuals",
 ] as const;
+
+/** Who asks for a change: the client, the site, or the design. */
+export const CHANGE_REQUEST_SOURCES = ["client", "site", "design"] as const;
+export type ChangeRequestSource = (typeof CHANGE_REQUEST_SOURCES)[number];
+/** Open; turned into a change order; or declined. */
+export const CHANGE_REQUEST_STATUSES = ["open", "converted", "declined"] as const;
+export type ChangeRequestStatus = (typeof CHANGE_REQUEST_STATUSES)[number];
+
+/**
+ * A change the client or the site asks for, as anyone on the project writes it down (P5-Q17). The sender may
+ * choose its id, so that writing it down twice gives one.
+ */
+export const changeRequestSchema = z
+  .object({
+    id: z.uuid().optional(),
+    title: text(200),
+    details: clearable(text(2000)),
+    askedBy: z.enum(CHANGE_REQUEST_SOURCES).default("client"),
+  })
+  .strict();
+export type ChangeRequestInput = z.infer<typeof changeRequestSchema>;
+
+/** Why a change request is not taken up. */
+export const declineChangeRequestSchema = z.object({ reason: text(1000) }).strict();
+
+export const SITE_VISIT_STATUSES = ["planned", "done", "cancelled"] as const;
+export type SiteVisitStatus = (typeof SITE_VISIT_STATUSES)[number];
+
+/** A visit to the site as staff enter it (P5-Q15): the day, the time if it is known, who comes and what for. */
+export const siteVisitSchema = z
+  .object({
+    id: z.uuid().optional(),
+    visitOn: z.iso.date(),
+    /** `HH:mm` on the workspace's clock. */
+    visitTime: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .nullable()
+      .optional(),
+    visitors: text(200),
+    purpose: text(500),
+  })
+  .strict();
+export type SiteVisitInput = z.infer<typeof siteVisitSchema>;
+
+/** What came of a visit, and why one was called off. */
+export const siteVisitOutcomeSchema = z.object({ outcome: text(2000) }).strict();

@@ -43,6 +43,7 @@ export async function saveChangeOrder(
   const page = `/t/${slug}/contracts/${contractId}`;
   const title = read(formData, "title").slice(0, 200);
   if (title === "") return { error: "title" };
+  const changeRequestId = read(formData, "changeRequestId");
   const descriptions = all(formData, "description");
   const amounts = all(formData, "amount");
   const effects = all(formData, "effect");
@@ -63,7 +64,11 @@ export async function saveChangeOrder(
   const result = await rawApi<{ id: string }>(
     id === "" ? `/contracts/${contractId}/change-orders` : `/change-orders/${id}`,
     slug,
-    { method: id === "" ? "POST" : "PUT", body: { title, lines } },
+    {
+      method: id === "" ? "POST" : "PUT",
+      // A new one may take up a change request of the project.
+      body: { title, lines, ...(id === "" && UUID.test(changeRequestId) ? { changeRequestId } : {}) },
+    },
   );
   if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
   if (result.status === 403) forbidden();

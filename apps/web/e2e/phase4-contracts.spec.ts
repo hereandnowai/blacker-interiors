@@ -712,3 +712,43 @@ test("a production order is dispatched, and those who bill are told which paymen
     `was dispatched. The payment "${line}" of its contract is now to be invoiced.`,
   );
 });
+
+/**
+ * Change requests (Phase 5 S8; P5-Q17). A change the client asks for is written down on the project's site
+ * pages; whoever writes contracts takes it up by writing a change order on the signed contract, which names
+ * the request. The request then shows the change order it became.
+ */
+test("a change asked for on site is written down and taken up by a change order", async ({ page }) => {
+  await signIn(page, USERS.admin);
+  await page.waitForURL(/\/t\/blacker$/);
+  const projectId = projectUrl.split("?")[0]?.split("/").pop() ?? "";
+  const WHAT = `A second loft ${RUN}`;
+  await page.goto(`/t/blacker/projects/${projectId}/site/changes`);
+  await expect(page.getByRole("heading", { level: 1, name: "Change requests" })).toBeVisible();
+  const raising = page.getByRole("region", { name: "Write a change request down" });
+  await raising.getByLabel("What is asked for").fill(WHAT);
+  await raising.getByLabel("More about it").fill("Asked for during the site visit");
+  await raising.getByRole("button", { name: "Save the change request" }).click();
+  const request = page.getByRole("region", { name: new RegExp(`^Change request \\d+: ${WHAT}`) });
+  await expect(request.getByText("Open", { exact: true })).toBeVisible();
+  await expect(request).toContainText("Asked for by the client");
+  await expectNoA11yViolations(page, "change requests (en)");
+
+  // Taken up on the contract: the change order form opens with the request's words.
+  await request.getByRole("link", { name: /^Write a change order on C-/ }).click();
+  await page.waitForURL(/\/contracts\/[0-9a-f-]{36}\?changeRequest=/);
+  const changes = page.getByRole("region", { name: "Change orders" });
+  await expect(changes.getByRole("note")).toContainText(
+    `${WHAT}. Saving this change order takes the request up.`,
+  );
+  await expect(changes.getByLabel("What it is about")).toHaveValue(WHAT);
+  await changes.getByLabel("Line 1: what").fill("Loft above the study table");
+  await changes.getByLabel("Line 1: amount (INR)").fill("12000");
+  await changes.getByRole("button", { name: "Save the change order" }).click();
+  await expect(changes.getByRole("region", { name: new RegExp(`^CO-\\d+: ${WHAT}`) })).toBeVisible();
+
+  await page.goto(`/t/blacker/projects/${projectId}/site/changes`);
+  await expect(request.getByText("Taken up", { exact: true })).toBeVisible();
+  await expect(request).toContainText(/Taken up in change order CO-\d+/);
+  await expect(request.getByRole("link", { name: /^Write a change order/ })).toHaveCount(0);
+});

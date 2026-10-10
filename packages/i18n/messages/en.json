@@ -2250,8 +2250,10 @@
       "over_invoiced": "More has been invoiced than the contract would then be worth. Take it back with a credit note first.",
       "change_order_wrong_state": "This change order has moved on since the page was loaded. Look at it again.",
       "contract_not_signed": "A change order is for a contract that is signed.",
-      "generic": "That did not work. Please try again."
-    }
+      "generic": "That did not work. Please try again.",
+      "change_request_decided": "That change request is not open any more. Write the change order without it."
+    },
+    "fromRequest": "For change request {number}: {title}. Saving this change order takes the request up."
   },
   "changeOrderPdf": {
     "docTitle": "Change order {number} to contract {contract}",
@@ -3496,6 +3498,98 @@
       "paint_even": "Walls and ceilings are evenly painted, with touch-ups done",
       "site_clean": "The site is cleaned and debris is removed",
       "keys_manuals": "Keys, manuals and warranty cards are ready to hand over"
+    }
+  },
+  "changeRequests": {
+    "title": "Change requests",
+    "backToSite": "Back to the site days",
+    "openFromSite": "Change requests",
+    "empty": "No change has been asked for.",
+    "numbered": "Change request {number}",
+    "statuses": {
+      "open": "Open",
+      "converted": "Taken up",
+      "declined": "Declined"
+    },
+    "askedBy": {
+      "client": "Asked for by the client",
+      "site": "Asked for by the site",
+      "design": "Asked for by the design"
+    },
+    "sources": {
+      "client": "The client",
+      "site": "The site",
+      "design": "The design"
+    },
+    "raisedBy": "written down by {name}",
+    "takenUp": "Taken up in change order",
+    "declinedBecause": "Declined: {reason}",
+    "noContract": "The project has no signed contract yet, so there is nothing to write a change order on.",
+    "write": "Write a change order on {contract}",
+    "decline": "Decline it",
+    "declineReason": "Why it is not taken up",
+    "declineYes": "Decline",
+    "reopen": "Open it again",
+    "reopenNamed": "Open change request {number} again",
+    "raise": {
+      "title": "Write a change request down",
+      "what": "What is asked for",
+      "details": "More about it",
+      "askedBy": "Who asks for it",
+      "submit": "Save the change request"
+    },
+    "errors": {
+      "title": "Say what is asked for.",
+      "reason": "Say why it is not taken up.",
+      "id_taken": "That did not work. Reload the page and try again.",
+      "change_request_decided": "This change request was taken up or declined already.",
+      "change_request_not_declined": "Only a declined change request is opened again.",
+      "generic": "That did not work. Try again."
+    }
+  },
+  "visits": {
+    "title": "Visits",
+    "backToSite": "Back to the site days",
+    "openFromSite": "Visits",
+    "empty": "No visit has been entered.",
+    "statuses": {
+      "planned": "Planned",
+      "done": "Took place",
+      "cancelled": "Called off"
+    },
+    "cameOfIt": "What came of it",
+    "calledOff": "Why it was called off",
+    "fields": {
+      "day": "Day",
+      "time": "Time (if known)",
+      "visitors": "Who comes",
+      "purpose": "What for"
+    },
+    "add": {
+      "title": "Enter a visit",
+      "submit": "Save the visit"
+    },
+    "save": "Save the changes",
+    "change": "Change the visit",
+    "done": {
+      "title": "The visit took place",
+      "outcome": "What came of it",
+      "submit": "Record it"
+    },
+    "cancel": {
+      "title": "Call the visit off",
+      "outcome": "Why it is called off",
+      "submit": "Call it off"
+    },
+    "errors": {
+      "date": "That is not a date.",
+      "time": "That is not a time of day.",
+      "visitors": "Say who comes.",
+      "purpose": "Say what the visit is for.",
+      "outcome": "Say what came of it, or why it is called off.",
+      "id_taken": "That did not work. Reload the page and try again.",
+      "visit_not_planned": "This visit has taken place or was called off.",
+      "generic": "That did not work. Try again."
     }
   }
 }

@@ -264,3 +264,43 @@ test("the owner keeps a checklist, inspects by it, and a failed point becomes a 
   await expect(page.getByRole("heading", { level: 1, name: "Snag 1: Hob is level" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Details" })).toContainText("Tilts to the left");
 });
+
+/** Visits (Phase 5 S8; P5-Q15). Staff enter a visit, and afterwards what came of it. */
+test("the owner enters a client's visit and records what came of it", async ({ page }, testInfo) => {
+  const NAME = `Visited ${RUN}-${String(testInfo.retry)}`;
+  await signIn(page, USERS.admin);
+  await page.waitForURL(/\/t\/blacker$/);
+  await page.goto("/t/blacker/clients/new");
+  await page.getByLabel("Name", { exact: true }).fill(`${NAME} client`);
+  await page.getByLabel("Phone").fill(`90${RUN}9${String(testInfo.retry)}`);
+  await page.getByRole("button", { name: "Save client" }).click();
+  await page.getByRole("region", { name: "Projects" }).getByRole("link", { name: "Add a project" }).click();
+  await page.getByLabel("Project name").fill(`${NAME} project`);
+  await page.getByRole("button", { name: "Save project" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `${NAME} project` })).toBeVisible();
+  await page
+    .getByRole("region", { name: "Site", exact: true })
+    .getByRole("link", { name: "Open the site days" })
+    .click();
+  await page.getByRole("link", { name: "Visits", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Visits" })).toBeVisible();
+  await expect(page.getByText("No visit has been entered.")).toBeVisible();
+
+  const adding = page.getByRole("region", { name: "Enter a visit" });
+  await adding.getByLabel("Day").fill("2026-11-05");
+  await adding.getByLabel("Time (if known)").fill("16:30");
+  await adding.getByLabel("Who comes").fill("Mrs. Sangeetha and her architect");
+  await adding.getByLabel("What for").fill("To see the kitchen before the countertop");
+  await adding.getByRole("button", { name: "Save the visit" }).click();
+  const visit = page.getByRole("region", { name: /5 November 2026/ });
+  await expect(visit.getByText("Planned", { exact: true })).toBeVisible();
+  await expect(visit).toContainText("16:30");
+  await expect(visit).toContainText("Mrs. Sangeetha and her architect");
+  await visit.getByText("The visit took place", { exact: true }).click();
+  await visit.getByLabel("What came of it").fill("Happy with the kitchen; asked for a taller loft");
+  await visit.getByRole("button", { name: "Record it" }).click();
+  await expect(visit.getByText("Took place", { exact: true })).toBeVisible();
+  await expect(visit).toContainText("What came of it: Happy with the kitchen; asked for a taller loft");
+  await expect(visit.getByText("Call the visit off", { exact: true })).toHaveCount(0);
+  await expectNoA11yViolations(page, "visits (en)");
+});

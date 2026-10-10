@@ -28,12 +28,14 @@ import {
   CHANGE_EFFECTS,
   CHANGE_ORDER_STATUSES,
   changeOrderSchema,
+  createChangeOrderSchema,
   contractValueSchema,
   formatChangeOrderNumber,
   signChangeOrderSchema,
   type ChangeOrderLine,
 } from "@designos/config";
 import {
+  convertChangeRequest,
   createChangeOrder,
   deleteChangeOrder,
   findChangeOrders,
@@ -302,15 +304,18 @@ export class ChangeOrdersController {
     return this.tdb.run((tx) => this.view(tx, id));
   }
 
-  /** Writes a change order in draft for a signed contract. Nothing changes until the client has agreed to it. */
+  /**
+   * Writes a change order in draft for a signed contract. Nothing changes until the client has agreed to it. It
+   * may name the change request it comes from.
+   */
   @RequirePermissions("contracts.write")
   @AuditEntity({ type: "change_order" })
   @Post("contracts/:id/change-orders")
-  @ApiZodBody(changeOrderSchema)
+  @ApiZodBody(createChangeOrderSchema)
   @ApiZodResponse(201, changeOrderView, "Created")
   async create(
     @Param("id", idParam) contractId: string,
-    @ZodBody(changeOrderSchema) body: z.infer<typeof changeOrderSchema>,
+    @ZodBody(createChangeOrderSchema) body: z.infer<typeof createChangeOrderSchema>,
   ): Promise<ChangeOrderView> {
     const v = this.viewer();
     return this.tdb.run(async (tx) => {
@@ -327,6 +332,20 @@ export class ChangeOrdersController {
         currency: contract.currency,
         amounts: storedAmounts(amounts),
       });
+      // It takes up a change request of the same project (Phase 5 S8): that request is then no longer open.
+      if (
+        body.changeRequestId &&
+        !(await convertChangeRequest(tx, {
+          id: body.changeRequestId,
+          projectId: contract.projectId,
+          changeOrderId: made.id,
+          userId: v.userId || null,
+        }))
+      )
+        throw new ConflictException({
+          code: "change_request_decided",
+          message: "This change request is not open any more, or is not this project's",
+        });
       return this.view(tx, made.id);
     });
   }

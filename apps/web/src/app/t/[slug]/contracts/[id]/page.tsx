@@ -19,7 +19,8 @@ import { ContractPdf } from "@/components/contract-pdf";
 import { ContractWordingEditor } from "@/components/contract-wording-editor";
 import { MoneyGlance } from "@/components/money-glance";
 import { ChangeOrders } from "@/components/change-orders";
-import { apiFetch, getMe } from "@/lib/api";
+import { apiFetch, getMe, rawApi } from "@/lib/api";
+import type { ChangeRequest } from "@/lib/site-requests";
 import {
   cancelContract,
   deleteContract,
@@ -58,7 +59,13 @@ export async function generateMetadata(): Promise<Metadata> {
  * What can be done next (send for signature, record the signature, cancel, change, remove) is offered as the API
  * allows it.
  */
-export default async function ContractPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
+export default async function ContractPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string; id: string }>;
+  searchParams: Promise<{ changeRequest?: string }>;
+}) {
   const { slug, id } = await params;
   const returnTo = `/t/${slug}/contracts/${id}`;
   const t = await getTranslations("contracts");
@@ -95,6 +102,16 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
   const changes =
     contract.status === "signed"
       ? await apiFetch<ChangeOrderList>(`/contracts/${contract.id}/change-orders`, { tenant: slug, returnTo })
+      : null;
+  // Opened from a change request of the project: the new change order takes it up.
+  const asked = (await searchParams).changeRequest ?? "";
+  const request =
+    changes?.canAdd && /^[0-9a-f-]{36}$/i.test(asked) && me.permissions.includes("site.read")
+      ? await rawApi<ChangeRequest>(`/change-requests/${asked}`, slug)
+      : null;
+  const from =
+    request?.status === 200 && (request.body as ChangeRequest).status === "open"
+      ? (request.body as ChangeRequest)
       : null;
   const changed = changes?.items.some((order) => order.status === "signed") ?? false;
   const figures = invoices
@@ -484,6 +501,7 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
             today={today}
             clientName={project.client.name}
             locale={locale}
+            {...(from ? { from: { id: from.id, number: from.number, title: from.title } } : {})}
             list={changes}
           />
         ) : null}

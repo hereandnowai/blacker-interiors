@@ -130,6 +130,12 @@ export const changeOrderSchema = z
   })
   .strict();
 
+/**
+ * A change order as it is first written. It may name the change request it comes from (Phase 5 S8): that request
+ * is then marked as taken up.
+ */
+export const createChangeOrderSchema = changeOrderSchema.extend({ changeRequestId: z.uuid().optional() });
+
 /** Who agreed to the change order for the client and on which day, as staff record it. */
 export const signChangeOrderSchema = signContractSchema;
 

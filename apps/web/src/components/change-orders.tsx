@@ -18,6 +18,7 @@ const ERRORS = [
   "signed_in_future",
   "over_invoiced",
   "change_order_wrong_state",
+  "change_request_decided",
   "contract_not_signed",
   "generic",
 ] as const;
@@ -37,6 +38,7 @@ export async function ChangeOrders({
   clientName,
   locale,
   list,
+  from,
 }: {
   slug: string;
   contractId: string;
@@ -48,6 +50,8 @@ export async function ChangeOrders({
   clientName: string;
   locale: Locale;
   list: ChangeOrderList;
+  /** The change request a new change order is written for, when the page was opened from one (Phase 5 S8). */
+  from?: { id: string; number: number; title: string };
 }) {
   const t = await getTranslations("changeOrders");
   const tq = await getTranslations("quotes");
@@ -89,13 +93,21 @@ export async function ChangeOrders({
         className="mt-3 flex flex-col gap-3"
       >
         {hidden(order)}
+        {!order && from ? (
+          <>
+            <input type="hidden" name="changeRequestId" value={from.id} />
+            <p role="note" className="rounded-lg border border-line bg-tint p-3 text-ink">
+              {t("fromRequest", { number: from.number, title: from.title })}
+            </p>
+          </>
+        ) : null}
         <Field label={t("fields.title")} htmlFor={`change-${key}-title`}>
           <input
             id={`change-${key}-title`}
             name="title"
             required
             maxLength={200}
-            defaultValue={order?.title ?? ""}
+            defaultValue={order?.title ?? from?.title ?? ""}
             autoComplete="off"
             className={inputClass}
           />
@@ -147,7 +159,7 @@ export async function ChangeOrders({
   };
 
   return (
-    <section aria-labelledby="contract-changes" className="max-w-4xl">
+    <section id="change-orders" aria-labelledby="contract-changes" className="max-w-4xl">
       <h2 id="contract-changes" className="mb-2 text-lg font-bold text-ink">
         {t("title")}
       </h2>
@@ -298,7 +310,7 @@ export async function ChangeOrders({
         ))}
       </ul>
       {list.canAdd ? (
-        <details className="mt-4 rounded-xl border border-line bg-surface p-5">
+        <details open={from !== undefined} className="mt-4 rounded-xl border border-line bg-surface p-5">
           <summary className={`cursor-pointer rounded font-semibold text-ink ${focusRing}`}>
             {t("addTitle")}
           </summary>

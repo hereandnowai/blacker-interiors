@@ -148,8 +148,9 @@ describe("snags and issues", () => {
       "snag",
     ]);
     await call("get", `/projects/${projectId}/site-items?kind=defect`, SITE).expect(400);
-    await call("get", `/projects/${projectId}/site-items`, EXEC).expect(403);
-    await call("get", `/site-items/${snagId}`, EXEC).expect(403);
+    // Someone who is not on the project does not find it.
+    await call("get", `/projects/${projectId}/site-items`, EXEC).expect(404);
+    await call("get", `/site-items/${snagId}`, EXEC).expect(404);
     // The site supervisor is not on the other project.
     await call("get", `/projects/${otherProjectId}/site-items`, SITE).expect(404);
     await raise({ kind: "snag", title: "Door" }, SITE, otherProjectId).expect(404);

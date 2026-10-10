@@ -125,6 +125,8 @@ code on what is already there. No outside service is called by anything in this 
 | P5-Q30 | Who sees the daily rates on the attendance sheet? | Only those who write the sheet (site supervisor, project manager, owner). Everyone else on the project sees who worked, not what they are paid. |
 | P5-Q31 | Snags and issues. | A snag is something not right in the work: whoever is on site raises it and marks it fixed; the project manager (or the owner) closes it after checking, or opens it again with the reason. An issue stands in the way of the work: it is raised and closed. Both have a priority, a place, who deals with it (in words), a day it is to be done by, and up to 10 photos. They are numbered per project ("Snag 3"). |
 | P5-Q32 | Inspections. | The project manager (or the owner) keeps the checklists; a starter "Before handover" list of ten points comes with the program. Whoever is on site starts an inspection from a checklist and marks each point: passes, fails, does not apply, with a note. A point that fails becomes a snag with one click, and the snag is what carries the photos and is followed until it is put right (so a point has no photo of its own). The project manager says when the inspection is done, once every point was looked at. |
+| P5-Q33 | How does a change request become a change order? | Anyone on the project writes the request down (what is asked for, and whether the client, the site or the design asks). Whoever writes contracts opens it, chooses "Write a change order" on the signed contract, prices it there as any change order, and saving it marks the request as taken up; or declines the request with the reason. Deleting the draft change order opens the request again. A request is not priced on the site pages: money stays on the contract. |
+| P5-Q34 | Who sees the site pages? | Everyone who sees the project (so also sales and the estimator, when they are on it). Writing stays with the site supervisor and the project manager. |
 
 ## 6. What I need from you during the phase
 
@@ -273,3 +275,10 @@ code on what is already there. No outside service is called by anything in this 
   inspection is done when whoever inspects says so, and every point was looked at; it can be opened again
   (P5-Q32). Migration `0050_inspections.sql`; no new permission (`site.write` fills in, `site.manage` keeps
   checklists and says done); no new dependency.
+- 2026-10-10, S8 part 4, change requests and visits (done in code): from a project's Site page, **Change
+  requests** and **Visits**. A change request is written down by anyone on the project; whoever writes
+  contracts takes it up with **Write a change order** (the contract page opens with the change order form
+  filled in with the request's words; saving it marks the request as taken up) or declines it with the reason
+  (P5-Q17, P5-Q33). A visit is entered with its day, time, who comes and what for; afterwards what came of it
+  is recorded, or that it was called off (P5-Q15). Migration `0051_change_requests_visits.sql`; `site.read` now
+  goes to everyone who sees projects (P5-Q34); no new dependency.

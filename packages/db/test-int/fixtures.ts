@@ -502,6 +502,19 @@ export const FIXTURES: Record<string, Builder> = {
       "INSERT INTO app.inspection_points(tenant_id,inspection_id,position,point) VALUES ($1,$2,0,'Doors align')",
       [t, await inspection(ctx, t, tag)],
     ),
+  change_requests: async (ctx, t, tag) =>
+    one(
+      ctx,
+      "INSERT INTO app.change_requests(tenant_id,project_id,seq,title) VALUES ($1,$2,1,'Add a loft')",
+      [t, await siteProject(ctx, t, tag)],
+    ),
+  site_visits: async (ctx, t, tag) =>
+    one(
+      ctx,
+      `INSERT INTO app.site_visits(tenant_id,project_id,visit_on,visitors,purpose)
+       VALUES ($1,$2,current_date,'Mrs. Sangeetha','To see the kitchen')`,
+      [t, await siteProject(ctx, t, tag)],
+    ),
   site_items: async (ctx, t, tag) =>
     one(
       ctx,

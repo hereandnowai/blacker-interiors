@@ -12,7 +12,7 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "lint": "turbo run lint --continue && eslint .",
+    "lint": "turbo run lint --continue && eslint . --ignore-pattern 'apps/**' --ignore-pattern 'packages/**'",
     "typecheck": "turbo run typecheck --continue",
     "test": "turbo run test --continue",
     "test:e2e": "turbo run test:e2e --continue",

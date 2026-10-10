@@ -91,6 +91,7 @@
 - Integration tests: `bash infra/scripts/dev-up.sh && pnpm run test:integration`
 - Test: `pnpm run test`; guards `pnpm run guards`; guard self-tests `pnpm run test:guards`; E2E `pnpm run test:e2e` (main and nightly in CI)
 - Lint/typecheck: `pnpm run lint`, `pnpm run typecheck`, `pnpm run format:check`
+  - Every workspace package lints itself (`"lint": "eslint ."`); the root pass only covers files outside `apps/` and `packages/`. A new package without a `lint` script is not linted at all, so always add one.
 - DB migrate/seed: `DATABASE_URL_OWNER=... pnpm --filter @designos/db run migrate`, then `pnpm --filter @designos/db run seed`; schema drift check `pnpm --filter @designos/db run schema:check`
 - Infrastructure checks (no cloud account needed): `bash infra/scripts/validate-compose.sh`, `bash infra/scripts/validate-obs.sh`, `bash infra/scripts/test-wireguard-config.sh`, `bash infra/scripts/test-systemd-units.sh`, and in `infra/tofu/cloudflare` or `infra/tofu/oracle`: `tofu init -backend=false && tofu validate && tofu test`
 - Proof scripts (Docker; CI runs all of them): `bash infra/scripts/replication-smoke.sh`, `backup-smoke.sh`, `failover-drill-smoke.sh`, `obs-smoke.sh`, `images-smoke.sh`

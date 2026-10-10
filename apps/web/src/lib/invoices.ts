@@ -28,6 +28,24 @@ export interface InvoiceSummary {
   dueDate: string | null;
 }
 
+/**
+ * Where the money of a contract, or of a project's signed contracts in one currency, stands
+ * (`GET /contracts/:id/money`, `GET /projects/:id/money`).
+ */
+export interface MoneyGlance {
+  currency: string;
+  contracts: number;
+  valueMinor: number;
+  /** Issued tax invoices with their credit notes taken off, and what of the value is still to be invoiced. */
+  invoicedMinor: number;
+  toInvoiceMinor: number;
+  receivedMinor: number;
+  /** Invoiced and not yet received; of it, what is held back until handover and what is due now. */
+  outstandingMinor: number;
+  heldMinor: number;
+  dueNowMinor: number;
+}
+
 export interface Invoice extends InvoiceSummary {
   timezone: string;
   amounts: {

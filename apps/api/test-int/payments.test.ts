@@ -606,3 +606,79 @@ describe("what is due", () => {
     expect((await due(UAE_ADMIN, "", "test-interiors")).items.map((i) => i.id)).not.toContain(draft);
   });
 });
+
+describe("money at a glance", () => {
+  // As the tests above left it: 1,180.00 signed; 708.00 invoiced and paid; 472.00 invoiced and taken back in full;
+  // 472.00 invoiced again, of which 72.00 is paid.
+  const NOW = {
+    currency: "INR",
+    contracts: 1,
+    valueMinor: 118000,
+    invoicedMinor: 118000,
+    toInvoiceMinor: 0,
+    receivedMinor: 78000,
+    outstandingMinor: 40000,
+    heldMinor: 0,
+    dueNowMinor: 40000,
+  };
+
+  it("says for a contract what it is worth, what was invoiced and received, and what is still to come", async () => {
+    expect((await call("get", `/contracts/${contractId}/money`, ACCOUNTS).expect(200)).body).toEqual(NOW);
+    // Someone on the project reads it; someone who is not, and another workspace, find nothing.
+    await call("get", `/contracts/${contractId}/money`, EXEC).expect(200);
+    await call("get", `/contracts/${contractId}/money`, OUTSIDER).expect(404);
+    await call("get", `/contracts/${contractId}/money`, UAE_ADMIN, "test-interiors").expect(404);
+    await call("get", "/contracts/not-an-id/money", ACCOUNTS).expect(400);
+  });
+
+  it("says the same for a project, of its signed contracts only", async () => {
+    expect((await call("get", `/projects/${projectId}/money`, ACCOUNTS).expect(200)).body).toEqual({
+      items: [NOW],
+    });
+    // A second contract of the project that is not signed yet is worth nothing here.
+    const quote = await call("post", `/projects/${projectId}/quotes`, MANAGER).send({}).expect(201);
+    const quoteId = quote.body.id as string;
+    await call("put", `/quotes/${quoteId}`, MANAGER)
+      .send({
+        title: "Kitchen works",
+        issueDate: day(0),
+        validUntil: day(15),
+        rounding: "none",
+        sections: [
+          { title: "Kitchen", lines: [{ description: "Counter", kind: "lump_sum", amount: "500" }] },
+        ],
+      })
+      .expect(200);
+    await call("post", `/quotes/${quoteId}/issue`, MANAGER).send({ version: 1 }).expect(200);
+    await call("post", `/quotes/${quoteId}/accept`, MANAGER).send({ version: 1 }).expect(200);
+    const draft = await call("post", `/quotes/${quoteId}/contract`, MANAGER).send({}).expect(201);
+    expect((await call("get", `/projects/${projectId}/money`, ACCOUNTS).expect(200)).body.items).toEqual([
+      NOW,
+    ]);
+    // On its own it says what it would be worth.
+    expect(
+      (await call("get", `/contracts/${draft.body.id as string}/money`, ACCOUNTS).expect(200)).body,
+    ).toMatchObject({ valueMinor: 59000, invoicedMinor: 0, toInvoiceMinor: 59000 });
+    // Signed, it counts: 590.00 more to invoice.
+    await call("post", `/contracts/${draft.body.id as string}/sign`, MANAGER)
+      .send({ signedByName: "Sangeetha R" })
+      .expect(200);
+    expect((await call("get", `/projects/${projectId}/money`, ACCOUNTS).expect(200)).body.items).toEqual([
+      { ...NOW, contracts: 2, valueMinor: 177000, toInvoiceMinor: 59000 },
+    ]);
+    await call("get", `/projects/${projectId}/money`, OUTSIDER).expect(404);
+    await call("get", `/projects/${projectId}/money`, UAE_ADMIN, "test-interiors").expect(404);
+  });
+
+  it("is empty for a project without a signed contract", async () => {
+    const client = await call("post", "/clients", MANAGER)
+      .send({ kind: "individual", name: "Payment Nobody" })
+      .expect(201);
+    const project = await call("post", "/projects", MANAGER)
+      .send({ name: "Payment empty", clientId: client.body.id })
+      .expect(201);
+    expect(
+      (await call("get", `/projects/${project.body.id as string}/money`, ACCOUNTS).expect(200)).body,
+    ).toEqual({ items: [] });
+  });
+});

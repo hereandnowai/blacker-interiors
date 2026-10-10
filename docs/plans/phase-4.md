@@ -273,4 +273,11 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   exported. Not checked against a real Tally: the accountant should import the first file into a test company
   (P4-Q11). Also fixed here: the catalogue's filter form now starts afresh on "Reset" (a flaky E2E step).
   Still to come in S7: the money of a contract and a project at a glance.
+- 2026-10-10, S7 part 4, money at a glance (done in code): a card on a signed contract and on a project (its
+  signed contracts together, per currency) says what they are worth, what has been invoiced (credit notes taken
+  off) and what is still to be, what was received, and what is invoiced and still to come; when a retention is
+  held, also what of that is due now and what is held back until handover. The engine's new `moneySummary` works
+  it out from each invoice, so the card says the same as the invoices do one by one. API: `GET /contracts/:id/money`
+  and `GET /projects/:id/money` (`invoices.read`). Also fixed: an amount just below nothing (less than one whole
+  unit) was shown wrongly. **S7 is complete.** Next: S8, change orders and the Phase 4 exit.
 

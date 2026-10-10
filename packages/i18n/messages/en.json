@@ -2025,6 +2025,17 @@
       "tally": "Vouchers for Tally (XML)",
       "range": "Choose a first day that is not after the last, and a year at most.",
       "ledgers": "Set the ledger names for Tally in the billing settings"
+    },
+    "money": {
+      "title": "Money at a glance",
+      "value": "Contract value",
+      "valueOfContracts": "{count, plural, one {Signed contract} other {# signed contracts}}",
+      "invoiced": "Invoiced",
+      "toInvoice": "Still to invoice",
+      "received": "Received",
+      "outstanding": "Invoiced and still to come",
+      "dueNow": "Due now",
+      "held": "Held back until handover"
     }
   },
   "invoicePdf": {

@@ -17,9 +17,14 @@ import { ActivityForm } from "@/components/activity-form";
 import { LeadTimeline } from "@/components/lead-timeline";
 import { MapDisclosure } from "@/components/map-disclosure";
 import { ACTIVITY_KINDS, type Activity, type MapConfig } from "@/lib/activities";
+import { MoneyGlance } from "@/components/money-glance";
 import { apiFetch, getMe, rawApi } from "@/lib/api";
 import { CONTRACT_STATUS_TONE, type ContractSummary } from "@/lib/contracts";
-import { INVOICE_STATUS_TONE, type InvoiceSummary } from "@/lib/invoices";
+import {
+  INVOICE_STATUS_TONE,
+  type InvoiceSummary,
+  type MoneyGlance as MoneyGlanceFigures,
+} from "@/lib/invoices";
 import { memberLabel, type Member, type StageEvent } from "@/lib/leads";
 import { deleteProject, makeProjectLead, removeProjectMember, setProjectMember } from "@/lib/project-actions";
 import { PROJECT_STATUS_TONE, projectBudget, propertyAddress, type ProjectDetail } from "@/lib/projects";
@@ -74,6 +79,15 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
       ).items
     : [];
   const ti = await getTranslations("invoices");
+  // Per currency (there is normally one); empty while no contract of the project is signed.
+  const figures = me.permissions.includes("invoices.read")
+    ? (
+        await apiFetch<{ items: MoneyGlanceFigures[] }>(`/projects/${project.id}/money`, {
+          tenant: slug,
+          returnTo,
+        })
+      ).items
+    : [];
   const invoices = me.permissions.includes("invoices.read")
     ? (
         await apiFetch<{ items: InvoiceSummary[] }>(`/projects/${project.id}/invoices`, {
@@ -324,6 +338,15 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
               </ul>
             </Card>
           ) : null}
+          {figures.map((f) => (
+            <MoneyGlance
+              key={f.currency}
+              id={`project-money-${f.currency}`}
+              figures={f}
+              locale={locale}
+              ofProject
+            />
+          ))}
           {invoices.length > 0 ? (
             <Card aria-labelledby="project-invoices">
               <h2 id="project-invoices" className="mb-2 text-lg font-bold text-ink">

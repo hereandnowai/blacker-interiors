@@ -346,3 +346,71 @@ export function payableNow(outstanding: Money, held: Money): Money {
   const now = subMoney(outstanding, held);
   return now.minor < 0n ? zero(outstanding.currency) : now;
 }
+
+/** One issued invoice as a summary needs it. */
+export interface InvoiceStanding {
+  /** What the invoice is still for: its total with its credit notes taken off. */
+  total: Money;
+  /** What has been paid for it (payments taken back left out). */
+  paid: Money;
+  /** Its share of the retention while that is held back; nothing once it is released. */
+  held: Money;
+}
+
+/** Where the money of a contract, or of all the contracts of a project, stands. */
+export interface MoneySummary {
+  /** What the contracts are worth. */
+  value: Money;
+  /** What has been invoiced: issued tax invoices, credit notes taken off. */
+  invoiced: Money;
+  /** The value less what has been invoiced; below nothing when more was invoiced than the contracts are now worth. */
+  toInvoice: Money;
+  received: Money;
+  /** What has been invoiced and not yet received. */
+  outstanding: Money;
+  /** What of the outstanding amount is held back until handover. */
+  held: Money;
+  /** What of the outstanding amount is to be paid now. */
+  dueNow: Money;
+}
+
+/**
+ * Where the money stands for contracts worth `value` with these issued invoices: each invoice is taken on its own
+ * (what is outstanding of it, what of that is held back, what is due now) and the figures are added up, so that
+ * the summary says the same as the invoices do one by one.
+ */
+export function moneySummary(value: Money, invoices: readonly InvoiceStanding[]): MoneySummary {
+  const currency = value.currency;
+  const each = invoices.map((invoice) => {
+    if (invoice.total.currency !== currency)
+      throw new InvoiceError("currency_mismatch", "An invoice is in its contract's own currency");
+    const state = paymentState(invoice.total, invoice.paid.minor === 0n ? [] : [invoice.paid]);
+    const dueNow = payableNow(state.outstanding, invoice.held);
+    return { ...state, dueNow, held: subMoney(state.outstanding, dueNow) };
+  });
+  const invoiced = sumMoney(
+    invoices.map((invoice) => invoice.total),
+    currency,
+  );
+  return {
+    value,
+    invoiced,
+    toInvoice: subMoney(value, invoiced),
+    received: sumMoney(
+      each.map((e) => e.paid),
+      currency,
+    ),
+    outstanding: sumMoney(
+      each.map((e) => e.outstanding),
+      currency,
+    ),
+    held: sumMoney(
+      each.map((e) => e.held),
+      currency,
+    ),
+    dueNow: sumMoney(
+      each.map((e) => e.dueNow),
+      currency,
+    ),
+  };
+}

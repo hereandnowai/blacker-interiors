@@ -18,6 +18,7 @@ import { ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
 import {
   InvoiceError,
   money,
+  moneySummary,
   payableNow,
   paymentState,
   retentionOn,
@@ -55,6 +56,7 @@ import {
   requestDocument,
   type ContractRow,
   type DocumentRow,
+  type InvoiceBalanceRow,
   type InvoiceRow,
   type TenantTx,
 } from "@designos/db";
@@ -131,6 +133,26 @@ const invoiceView = invoiceSummary.extend({
   }),
 });
 type InvoiceView = z.infer<typeof invoiceView>;
+
+/**
+ * Where the money of a contract, or of a project's signed contracts in one currency, stands: what they are worth,
+ * what has been invoiced (credit notes taken off) and what is still to be, what was received, and what of the rest
+ * is held back until handover or due now.
+ */
+const moneyView = z.object({
+  currency: z.string(),
+  /** How many contracts the figures are of. */
+  contracts: z.number().int(),
+  valueMinor: z.number().int(),
+  invoicedMinor: z.number().int(),
+  toInvoiceMinor: z.number().int(),
+  receivedMinor: z.number().int(),
+  outstandingMinor: z.number().int(),
+  heldMinor: z.number().int(),
+  dueNowMinor: z.number().int(),
+});
+type MoneyView = z.infer<typeof moneyView>;
+const moneyList = z.object({ items: z.array(moneyView) });
 
 /** `all=true` lists the paid invoices too; without it only what is still open. */
 const dueQuery = z.object({ all: z.enum(["true", "false"]).optional() });
@@ -457,6 +479,75 @@ export class InvoicesController {
       const items = await findInvoices(tx, { contractId });
       const released = await this.released(tx, items);
       return { items: items.map((i) => toSummary(i, released)) };
+    });
+  }
+
+  /** The engine's summary of these contracts (all in `currency`) and their issued invoices, as it is sent. */
+  private money(
+    currency: string,
+    contracts: readonly ContractRow[],
+    invoices: readonly InvoiceBalanceRow[],
+  ): MoneyView {
+    const of = (minor: number) => money(BigInt(minor), currency);
+    const sum = moneySummary(
+      sumMoney(
+        contracts.map((c) => of(c.totalMinor)),
+        currency,
+      ),
+      invoices.map((i) => ({
+        total: subMoney(of(i.totalMinor), of(i.creditedMinor)),
+        paid: of(i.paidMinor),
+        held: of(i.retentionHeldMinor),
+      })),
+    );
+    return {
+      currency,
+      contracts: contracts.length,
+      valueMinor: Number(sum.value.minor),
+      invoicedMinor: Number(sum.invoiced.minor),
+      toInvoiceMinor: Number(sum.toInvoice.minor),
+      receivedMinor: Number(sum.received.minor),
+      outstandingMinor: Number(sum.outstanding.minor),
+      heldMinor: Number(sum.held.minor),
+      dueNowMinor: Number(sum.dueNow.minor),
+    };
+  }
+
+  /**
+   * A project's money at a glance: its signed contracts, per currency (there is normally one). A contract that
+   * is not signed yet, or was cancelled, is worth nothing here. Every figure is `packages/calc`'s.
+   */
+  @RequirePermissions("invoices.read")
+  @Get("projects/:id/money")
+  @ApiZodResponse(200, moneyList)
+  async moneyOfProject(@Param("id", idParam) projectId: string): Promise<z.infer<typeof moneyList>> {
+    return this.tdb.run(async (tx) => {
+      await this.project(tx, projectId);
+      const contracts = (await findContracts(tx, { projectId })).filter((c) => c.status === "signed");
+      const invoices = await findInvoiceBalances(tx, { projectId, all: true });
+      return {
+        items: [...new Set(contracts.map((c) => c.currency))].sort().map((currency) => {
+          const mine = contracts.filter((c) => c.currency === currency);
+          const ids = new Set(mine.map((c) => c.id));
+          return this.money(
+            currency,
+            mine,
+            invoices.filter((i) => ids.has(i.contractId)),
+          );
+        }),
+      };
+    });
+  }
+
+  /** A contract's money at a glance. Every figure is `packages/calc`'s. */
+  @RequirePermissions("invoices.read")
+  @Get("contracts/:id/money")
+  @ApiZodResponse(200, moneyView)
+  async moneyOfContract(@Param("id", idParam) contractId: string): Promise<MoneyView> {
+    return this.tdb.run(async (tx) => {
+      const contract = await this.contract(tx, contractId);
+      const invoices = await findInvoiceBalances(tx, { contractId, all: true });
+      return this.money(contract.currency, [contract], invoices);
     });
   }
 

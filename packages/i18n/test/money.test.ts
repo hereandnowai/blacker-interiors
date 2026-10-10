@@ -46,6 +46,8 @@ describe("minorToInput", () => {
     expect(minorToInput(1050, "KWD")).toBe("1.050");
     expect(minorToInput(5000, "JPY")).toBe("5000");
     expect(minorToInput(7, "INR")).toBe("0.07");
+    expect(minorToInput(-7, "INR")).toBe("-0.07");
+    expect(minorToInput(-125050, "INR")).toBe("-1250.50");
     for (const [text, currency] of [
       ["1250.50", "INR"],
       ["0.07", "INR"],
@@ -60,6 +62,11 @@ describe("formatMoney", () => {
   it("formats per locale and drops decimals on whole amounts", () => {
     expect(formatMoney(150000000, "INR", "en")).toBe("₹15,00,000");
     expect(formatMoney(125050, "INR", "en")).toBe("₹1,250.50");
+    // Amounts below nothing (a credit note, more invoiced than a contract is worth), small ones too.
+    expect(formatMoney(-1180000, "INR", "en")).toBe("-₹11,800");
+    expect(formatMoney(-125050, "INR", "en")).toBe("-₹1,250.50");
+    expect(formatMoney(-5, "INR", "en")).toBe("-₹0.05");
+    expect(formatMoney(-50, "KWD", "en")).toMatch(/^-KWD\s0\.050$/);
     expect(formatMoney(5000, "JPY", "en")).toMatch(/5,000/);
     expect(formatMoney(250000, "AED", "ar")).toMatch(/[\d٠-٩]/);
   });

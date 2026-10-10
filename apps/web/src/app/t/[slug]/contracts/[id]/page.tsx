@@ -17,6 +17,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/action-form";
 import { ContractPdf } from "@/components/contract-pdf";
 import { ContractWordingEditor } from "@/components/contract-wording-editor";
+import { MoneyGlance } from "@/components/money-glance";
 import { apiFetch, getMe } from "@/lib/api";
 import {
   cancelContract,
@@ -37,7 +38,12 @@ import {
   type ContractWording,
 } from "@/lib/contracts";
 import { raiseInvoice } from "@/lib/invoice-actions";
-import { INVOICE_KINDS, INVOICE_STATUS_TONE, type InvoiceSummary } from "@/lib/invoices";
+import {
+  INVOICE_KINDS,
+  INVOICE_STATUS_TONE,
+  type InvoiceSummary,
+  type MoneyGlance as MoneyGlanceFigures,
+} from "@/lib/invoices";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("contracts"))("title") };
@@ -83,6 +89,9 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
           })
         ).items
       : null;
+  const figures = invoices
+    ? await apiFetch<MoneyGlanceFigures>(`/contracts/${contract.id}/money`, { tenant: slug, returnTo })
+    : null;
   const raises = me.permissions.includes("invoices.write");
   const milestones =
     contract.schedule.length > 0
@@ -387,6 +396,8 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
             ) : null}
           </Card>
         ) : null}
+
+        {figures ? <MoneyGlance id="contract-money" figures={figures} locale={locale} /> : null}
 
         {invoices ? (
           <section aria-labelledby="contract-invoices" className="max-w-4xl">

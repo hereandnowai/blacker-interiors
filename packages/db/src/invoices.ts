@@ -257,13 +257,16 @@ export interface InvoiceBalanceRow {
 /**
  * Issued tax invoices with their payments and credit notes summed up: those that are still open (issued or partly
  * paid) unless `all` asks for the paid ones too. `memberUserId` applies the record-level rule for people who only
- * see the projects they are on. Oldest due date first.
+ * see the projects they are on; `projectId` and `contractId` keep to one project or one contract. Oldest due date
+ * first.
  */
 export async function findInvoiceBalances(
   tx: TenantTx,
-  filter: { memberUserId?: string; all?: boolean } = {},
+  filter: { memberUserId?: string; all?: boolean; projectId?: string; contractId?: string } = {},
 ): Promise<InvoiceBalanceRow[]> {
   if (filter.memberUserId) assertUuid(filter.memberUserId, "user id");
+  if (filter.projectId) assertUuid(filter.projectId, "project id");
+  if (filter.contractId) assertUuid(filter.contractId, "contract id");
   const rows = await tx.$queryRaw<
     {
       id: string;
@@ -306,6 +309,8 @@ export async function findInvoiceBalances(
                                    AND pm.user_id = ${filter.memberUserId}::uuid)`
            : Prisma.sql`true`
        }
+       AND ${filter.projectId ? Prisma.sql`i.project_id = ${filter.projectId}::uuid` : Prisma.sql`true`}
+       AND ${filter.contractId ? Prisma.sql`i.contract_id = ${filter.contractId}::uuid` : Prisma.sql`true`}
      ORDER BY i.due_date NULLS LAST, i.issue_date, i.id
      LIMIT 2000`;
   return rows.map((r) => ({

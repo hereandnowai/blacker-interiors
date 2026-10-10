@@ -458,6 +458,19 @@ describe("raising invoices", () => {
       .expect(201);
     // What is still outstanding is exactly what is held back: nothing is due until handover.
     expect(paid.body).toMatchObject({ status: "part_paid", outstandingMinor: 3540, dueNowMinor: 0 });
+    // The contract at a glance says the same: the second invoice is a draft and counts for nothing yet.
+    const held = {
+      currency: "INR",
+      contracts: 1,
+      valueMinor: 118000,
+      invoicedMinor: 70800,
+      toInvoiceMinor: 47200,
+      receivedMinor: 67260,
+      outstandingMinor: 3540,
+      heldMinor: 3540,
+      dueNowMinor: 0,
+    };
+    expect((await call("get", `/contracts/${contractId}/money`, ACCOUNTS).expect(200)).body).toEqual(held);
 
     // Handover: someone who may approve contracts releases the retention, once.
     expect((await call("get", `/contracts/${contractId}`, MANAGER).expect(200)).body.actions).toContain(
@@ -472,6 +485,11 @@ describe("raising invoices", () => {
     expect(twice.body.error.code).toBe("nothing_to_release");
     const after = await call("get", `/invoices/${id}/payments`, ACCOUNTS).expect(200);
     expect(after.body).toMatchObject({ outstandingMinor: 3540, retentionHeldMinor: 0, dueNowMinor: 3540 });
+    expect((await call("get", `/contracts/${contractId}/money`, ACCOUNTS).expect(200)).body).toEqual({
+      ...held,
+      heldMinor: 0,
+      dueNowMinor: 3540,
+    });
     expect((await call("get", `/invoices/${id}`, ACCOUNTS).expect(200)).body).toMatchObject({
       retentionHeldMinor: 0,
       payableNowMinor: 70800,

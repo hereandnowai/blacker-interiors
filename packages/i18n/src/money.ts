@@ -46,8 +46,9 @@ export function parseMoneyToMinor(input: string, currency: string): number | nul
 /** Minor units as a plain decimal string for an input field: 150000000 INR -> "1500000", 1050 KWD -> "1.050". */
 export function minorToInput(minor: number, currency: string): string {
   const digits = minorDigits(currency);
-  const text = String(Math.trunc(minor)).padStart(digits + 1, "0");
-  const whole = text.slice(0, text.length - digits);
+  // The sign is put back in front of the digits: "-5" paise is "-0.05", not "0-5".
+  const text = String(Math.abs(Math.trunc(minor))).padStart(digits + 1, "0");
+  const whole = `${minor < 0 ? "-" : ""}${text.slice(0, text.length - digits)}`;
   const fraction = digits > 0 ? text.slice(-digits) : "";
   return /^0*$/.test(fraction) ? whole : `${whole}.${fraction}`;
 }
@@ -55,8 +56,8 @@ export function minorToInput(minor: number, currency: string): string {
 /** Localised currency text. Whole amounts drop the decimals ("₹15,00,000"); others keep the currency's decimals. */
 export function formatMoney(minor: number, currency: string, locale: Locale): string {
   const digits = minorDigits(currency);
-  const text = String(Math.trunc(minor)).padStart(digits + 1, "0");
-  const whole = text.slice(0, text.length - digits);
+  const text = String(Math.abs(Math.trunc(minor))).padStart(digits + 1, "0");
+  const whole = `${minor < 0 ? "-" : ""}${text.slice(0, text.length - digits)}`;
   const fraction = digits > 0 ? text.slice(-digits) : "";
   const isWhole = /^0*$/.test(fraction);
   const format = new Intl.NumberFormat(INTL_TAG[locale], {

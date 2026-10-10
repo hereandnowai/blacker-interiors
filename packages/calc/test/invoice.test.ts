@@ -4,6 +4,7 @@ import {
   contractValue,
   creditFor,
   InvoiceError,
+  moneySummary,
   payableNow,
   paymentState,
   money,
@@ -361,5 +362,77 @@ describe("what is payable now while a retention is held", () => {
   it("refuses another currency and a held amount below nothing", () => {
     expect(() => payableNow(inr(100n), { minor: 1n, currency: "AED" })).toThrow(InvoiceError);
     expect(() => payableNow(inr(100n), inr(-1n))).toThrow(InvoiceError);
+  });
+});
+
+describe("moneySummary", () => {
+  const inr = (minor: bigint) => money(minor, "INR");
+  // The reference contract: 21,27,968.00, with its 60% and 30% invoices issued and 5% of each held back.
+  const VALUE = inr(212796800n);
+  const ADVANCE = { total: inr(127678080n), paid: inr(100000000n), held: inr(6383904n) };
+  const DISPATCH = { total: inr(63839040n), paid: inr(0n), held: inr(3191952n) };
+
+  it("is the contract's value and nothing else before anything is invoiced", () => {
+    expect(moneySummary(VALUE, [])).toEqual({
+      value: VALUE,
+      invoiced: inr(0n),
+      toInvoice: VALUE,
+      received: inr(0n),
+      outstanding: inr(0n),
+      held: inr(0n),
+      dueNow: inr(0n),
+    });
+  });
+
+  it("adds up what each invoice says: invoiced, received, outstanding, held back and due now", () => {
+    const sum = moneySummary(VALUE, [ADVANCE, DISPATCH]);
+    expect(sum).toEqual({
+      value: VALUE,
+      invoiced: inr(191517120n),
+      toInvoice: inr(21279680n),
+      received: inr(100000000n),
+      outstanding: inr(91517120n),
+      held: inr(9575856n),
+      dueNow: inr(81941264n),
+    });
+    // The parts say the same as the whole.
+    expect(sum.invoiced.minor + sum.toInvoice.minor).toBe(sum.value.minor);
+    expect(sum.received.minor + sum.outstanding.minor).toBe(sum.invoiced.minor);
+    expect(sum.held.minor + sum.dueNow.minor).toBe(sum.outstanding.minor);
+  });
+
+  it("holds back no more of an invoice than is outstanding of it", () => {
+    // Paid down to below the held part: what is left is all held, and nothing is due now.
+    const nearly = { total: inr(127678080n), paid: inr(127000000n), held: inr(6383904n) };
+    expect(moneySummary(VALUE, [nearly])).toMatchObject({
+      outstanding: inr(678080n),
+      held: inr(678080n),
+      dueNow: inr(0n),
+    });
+    // Released at handover: nothing is held, all that is outstanding is due.
+    const released = { ...ADVANCE, held: inr(0n) };
+    expect(moneySummary(VALUE, [released])).toMatchObject({ held: inr(0n), dueNow: inr(27678080n) });
+  });
+
+  it("counts an invoice that was taken back in full as nothing", () => {
+    const credited = { total: inr(0n), paid: inr(0n), held: inr(3191952n) };
+    expect(moneySummary(VALUE, [ADVANCE, credited])).toEqual(moneySummary(VALUE, [ADVANCE]));
+  });
+
+  it("says so when more has been invoiced than the contracts are now worth", () => {
+    expect(moneySummary(inr(100000000n), [ADVANCE]).toInvoice).toEqual(inr(-27678080n));
+  });
+
+  it("works in a currency with three decimals", () => {
+    const kwd = (minor: bigint) => money(minor, "KWD");
+    expect(
+      moneySummary(kwd(1000000n), [{ total: kwd(600000n), paid: kwd(250500n), held: kwd(0n) }]),
+    ).toMatchObject({ toInvoice: kwd(400000n), outstanding: kwd(349500n), dueNow: kwd(349500n) });
+  });
+
+  it("refuses an invoice in another currency, and more paid than the invoice is for", () => {
+    const aed = { total: money(100n, "AED"), paid: money(0n, "AED"), held: money(0n, "AED") };
+    expect(() => moneySummary(VALUE, [aed])).toThrow(InvoiceError);
+    expect(() => moneySummary(VALUE, [{ ...DISPATCH, paid: inr(63839041n) }])).toThrow(InvoiceError);
   });
 });

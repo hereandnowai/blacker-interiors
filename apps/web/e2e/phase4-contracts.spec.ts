@@ -437,7 +437,31 @@ test("the signed contract is invoiced by milestone, and the invoice is issued wi
   await expect(advance.getByRole("link", { name: number })).toBeVisible();
   await expect(advance).toContainText("Paid");
   await expect(advance.getByRole("button", { name: "Raise a proforma for Main advance" })).toBeVisible();
+  // The contract's money at a glance: the advance is invoiced and received, the rest is still to be invoiced.
+  const glance = page.getByRole("region", { name: "Money at a glance" });
+  await expect(glance.getByRole("term")).toHaveText([
+    "Contract value",
+    "Invoiced",
+    "Still to invoice",
+    "Received",
+    "Invoiced and still to come",
+  ]);
+  await expect(glance.getByRole("definition")).toHaveText([
+    "₹1,18,000",
+    "₹70,800",
+    "₹47,200",
+    "₹70,800",
+    "₹0",
+  ]);
   await page.goto(projectUrl);
+  await expect(glance.getByRole("term").first()).toHaveText("Signed contract");
+  await expect(glance.getByRole("definition")).toHaveText([
+    "₹1,18,000",
+    "₹70,800",
+    "₹47,200",
+    "₹70,800",
+    "₹0",
+  ]);
   const listed = page.getByRole("region", { name: "Invoices" }).getByRole("listitem");
   await expect(listed).toHaveCount(1);
   await expect(listed).toContainText(number);

@@ -48,25 +48,29 @@ test("the manager keeps a clause library and writes a contract template", async 
   await expect(page.getByRole("heading", { level: 1, name: TEMPLATE })).toBeVisible();
   await expect(page.getByText("No wording yet. Add a section to start.")).toBeVisible();
   await page.getByRole("button", { name: "Add a section" }).click();
-  await page.getByLabel("Heading").fill("Parties");
+  await page.getByLabel("Heading", { exact: true }).fill("Parties");
   const parties = page.getByRole("region", { name: "Parties", exact: true });
-  await parties.getByLabel("Clause 1.1").fill("Between {{workspace.name}} and {{clinet.name}}.");
+  await parties
+    .getByLabel("Clause 1.1", { exact: true })
+    .fill("Between {{workspace.name}} and {{clinet.name}}.");
   const check = page.getByRole("region", { name: "To check" });
   await expect(check).toContainText("{{clinet.name}} is not a merge field.");
-  await parties.getByLabel("Clause 1.1").fill("Between {{workspace.name}} and {{client.name}}.");
+  await parties
+    .getByLabel("Clause 1.1", { exact: true })
+    .fill("Between {{workspace.name}} and {{client.name}}.");
   await expect(check).toHaveCount(0);
-  await parties.getByLabel("From the library").selectOption({ label: CLAUSE });
+  await parties.getByLabel("From the library", { exact: true }).selectOption({ label: CLAUSE });
   await parties.getByRole("button", { name: "Add this clause to Parties" }).click();
-  await expect(parties.getByLabel("Clause 1.2")).toHaveValue(
+  await expect(parties.getByLabel("Clause 1.2", { exact: true })).toHaveValue(
     "The works carry a warranty of one year from handover.",
   );
   // The library clause first, then back again.
   await parties.getByRole("button", { name: "Move clause 1.2 up" }).click();
-  await expect(parties.getByLabel("Clause 1.1")).toHaveValue(
+  await expect(parties.getByLabel("Clause 1.1", { exact: true })).toHaveValue(
     "The works carry a warranty of one year from handover.",
   );
   await parties.getByRole("button", { name: "Move clause 1.1 down" }).click();
-  await expect(parties.getByLabel("Clause 1.1")).toHaveValue(
+  await expect(parties.getByLabel("Clause 1.1", { exact: true })).toHaveValue(
     "Between {{workspace.name}} and {{client.name}}.",
   );
   // A section without a heading is not saved.
@@ -203,7 +207,9 @@ test("an accepted quote becomes a contract, which is sent and signed", async ({ 
   await rewrite.locator(":scope > summary").click();
   const scope = rewrite.getByRole("region", { name: "Scope of work", exact: true });
   await scope.getByRole("button", { name: "Add a clause to Scope of work" }).click();
-  await scope.getByLabel("Clause 2.3").fill("The works are carried out at {{property.address}}.");
+  await scope
+    .getByLabel("Clause 2.3", { exact: true })
+    .fill("The works are carried out at {{property.address}}.");
   await expect(rewrite.getByRole("region", { name: "To check" })).toContainText(
     "{{property.address}} has nothing to give yet for this contract.",
   );

@@ -550,11 +550,13 @@ export async function quotePdf(
   meta: { lastAttempt: boolean },
 ): Promise<QuotePdfResult> {
   // A document that is there but not waiting was printed already; one that is not there at all may be on its way.
+  // Whether it is there is asked first: each question sees what is committed at that moment, so asking the other
+  // way round could find "not waiting" and then, the row having arrived in between, "there", and skip it for good.
   const { waiting } = await onceCommitted(
     () =>
       deps.db.withTenant(data.tenantId, async (tx) => {
-        const waiting = await quoteDocumentToPrint(tx, data.documentId);
-        return { waiting, known: waiting !== null || (await getQuoteDocument(tx, data.documentId)) !== null };
+        const known = (await getQuoteDocument(tx, data.documentId)) !== null;
+        return { known, waiting: known ? await quoteDocumentToPrint(tx, data.documentId) : null };
       }),
     (found) => !found.known,
     { lastAttempt: meta.lastAttempt, what: "The document to print" },
@@ -586,11 +588,12 @@ export async function documentPdf(
   data: JobData<"document-pdf">,
   meta: { lastAttempt: boolean },
 ): Promise<QuotePdfResult> {
+  // Whether it is there is asked before whether it is waiting, as for a quote's document.
   const { waiting } = await onceCommitted(
     () =>
       deps.db.withTenant(data.tenantId, async (tx) => {
-        const waiting = await documentToPrint(tx, data.documentId);
-        return { waiting, known: waiting !== null || (await getDocument(tx, data.documentId)) !== null };
+        const known = (await getDocument(tx, data.documentId)) !== null;
+        return { known, waiting: known ? await documentToPrint(tx, data.documentId) : null };
       }),
     (found) => !found.known,
     { lastAttempt: meta.lastAttempt, what: "The document to print" },

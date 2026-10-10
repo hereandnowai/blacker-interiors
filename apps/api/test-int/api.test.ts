@@ -498,7 +498,11 @@ describe("consent records", () => {
       .set("Host", PLATFORM)
       .set(uaeAdmin)
       .expect(200);
-    expect(other.body.items).toEqual([]);
+    // The other workspace sees none of this one's records. (It may have some of its own: other test files
+    // record a visitor's consent there.)
+    const mine = new Set((list.body.items as { id: string }[]).map((i) => i.id));
+    expect((other.body.items as { id: string }[]).filter((i) => mine.has(i.id))).toEqual([]);
+    expect(other.body.items).not.toContainEqual(expect.objectContaining({ subjectKind: "user" }));
     await http().get("/t/blacker/consents/mine").set("Host", PLATFORM).expect(401);
     await http().post("/t/blacker/consents").set("Host", PLATFORM).set(uaeAdmin).send(body()).expect(403); // not a member of blacker
   });

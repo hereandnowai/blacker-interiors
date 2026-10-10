@@ -14,8 +14,14 @@ const call = (method: "get" | "post" | "put" | "delete", path: string, email: st
   h.http()[method](`/t/${tenant}${path}`).set("Host", PLATFORM).set(h.as(email));
 const step = (name: string, email: string, version: number, note?: string) =>
   call("post", `/quotes/${quoteId}/${name}`, email).send({ version, ...(note ? { note } : {}) });
+/**
+ * A day counted from the workspace's own today (Blacker's is in Asia/Kolkata): that is the day the API dates a
+ * quote with. Counted from the UTC day, these tests failed between midnight and half past five in India, which
+ * is the evening in UTC, where CI runs.
+ */
 const day = (offset: number): string => {
-  const d = new Date();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const d = new Date(`${today}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + offset);
   return d.toISOString().slice(0, 10);
 };

@@ -21,6 +21,7 @@ export default async function PlanViewPage({
   const back = `/t/${slug}/projects/${id}/plans/${planId}`;
   const page = `${back}/view`;
   const t = await getTranslations("plan3d");
+  const tp = await getTranslations("plans");
   const me = await getMe(slug, page);
   if (!me.permissions.includes("plans.read")) forbidden();
   const plan = await apiFetch<PlanView>(`/floor-plans/${encodeURIComponent(planId)}`, {
@@ -34,6 +35,11 @@ export default async function PlanViewPage({
         <p className="text-muted">{t("empty")}</p>
       ) : (
         <>
+          {plan.sourceKind === "form" ? (
+            <p role="note" className="mb-3 max-w-3xl rounded-lg border border-warn bg-warn-tint p-3 text-ink">
+              {tp("drawing.listNote")}
+            </p>
+          ) : null}
           <PlanView3dLoader
             data={plan.data}
             labels={{

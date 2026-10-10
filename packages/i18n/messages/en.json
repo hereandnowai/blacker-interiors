@@ -3834,7 +3834,7 @@
     "drawing": {
       "title": "Drawing",
       "label": "The plan drawn to scale: {count, plural, one {# room} other {# rooms}}, each with its name and area.",
-      "listNote": "A plan typed as a list does not know how the rooms lie in the flat, so they are set side by side. Each room has its true size.",
+      "listNote": "These rooms are not in their real places yet. A plan typed as a list does not know how the rooms lie in the flat, so they are set side by side, and the gaps between them are not part of the flat. Each room has its true size. In the editor you can move each room to where it is.",
       "in3d": "See it in 3D"
     },
     "steps": {

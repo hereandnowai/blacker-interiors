@@ -61,6 +61,10 @@ test("the owner types a floor plan as a room list, has it checked, changes it an
   await expect(page.getByRole("heading", { level: 1, name: "Flat 213/4" })).toBeVisible();
   await expect(page.getByText("The plan is saved.")).toBeVisible();
   await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+  // A typed list does not say where the rooms lie: the drawing says so before anyone reads it as the flat.
+  await expect(page.getByRole("region", { name: "Drawing" }).getByRole("note")).toContainText(
+    "These rooms are not in their real places yet.",
+  );
   await expect(page.getByText("Typed as a room list")).toBeVisible();
 
   // Ten feet by twelve is 120 sq.ft; the areas come from the sizes, exactly.

@@ -27,6 +27,7 @@ export default async function DesignViewPage({
   const page = `${back}/view`;
   const t = await getTranslations("designs");
   const t3 = await getTranslations("plan3d");
+  const tp = await getTranslations("plans");
   const me = await getMe(slug, page);
   if (!me.permissions.includes("designs.read") || !me.permissions.includes("plans.read")) forbidden();
   const design = await apiFetch<DesignView>(`/designs/${encodeURIComponent(designId)}`, {
@@ -49,6 +50,11 @@ export default async function DesignViewPage({
         <p className="text-muted">{t("view3d.noPlan")}</p>
       ) : (
         <>
+          {plan.sourceKind === "form" ? (
+            <p role="note" className="mb-3 max-w-3xl rounded-lg border border-warn bg-warn-tint p-3 text-ink">
+              {tp("drawing.listNote")}
+            </p>
+          ) : null}
           {modules.length === 0 ? <p className="mb-3 max-w-3xl text-ink">{t("view3d.none")}</p> : null}
           {toCheck > 0 ? (
             <p role="note" className="mb-3 max-w-3xl rounded-lg border border-warn bg-warn-tint p-3 text-ink">

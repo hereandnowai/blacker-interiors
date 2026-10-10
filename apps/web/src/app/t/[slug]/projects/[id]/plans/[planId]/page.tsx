@@ -120,14 +120,19 @@ export default async function PlanPage({
             <h2 id="plan-drawing" className="mb-3 text-lg font-bold text-ink">
               {t("drawing.title")}
             </h2>
+            {plan.sourceKind === "form" ? (
+              <p
+                role="note"
+                className="mb-3 max-w-3xl rounded-lg border border-warn bg-warn-tint p-3 text-ink"
+              >
+                {t("drawing.listNote")}
+              </p>
+            ) : null}
             <PlanDrawing
               data={plan.data}
               label={t("drawing.label", { count: plan.roomCount })}
               areas={Object.fromEntries(plan.rooms.map((room) => [room.key, withUnit(room.area)]))}
             />
-            {plan.sourceKind === "form" ? (
-              <p className="mt-3 max-w-3xl text-ink-soft">{t("drawing.listNote")}</p>
-            ) : null}
             <p className="mt-3">
               <Link href={`${page}/view`} className={buttonClass("secondary")}>
                 {t("drawing.in3d")}

@@ -22,6 +22,11 @@ import {
 } from "@/lib/designs";
 import type { PlanList } from "@/lib/floor-plans";
 
+interface AiStatus {
+  available: boolean;
+  consent: "granted" | "declined" | "none";
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("designs"))("title") };
 }
@@ -66,6 +71,14 @@ export default async function DesignPage({
       ? ((await rawApi<{ items: DesignCatalogueItem[] }>("/catalog/items?show=active&limit=500", slug))
           ?.body as { items?: DesignCatalogueItem[] } | undefined)
       : undefined;
+  // Whether AI may suggest a room's words: asked only where the form is shown and the person may use AI. If the
+  // answer does not come, the form is simply as it always was.
+  const aiStatus =
+    can("save") && me.permissions.includes("ai.use")
+      ? ((await rawApi<AiStatus>("/ai/status", slug))?.body as Partial<AiStatus> | undefined)
+      : undefined;
+  const ai =
+    aiStatus?.available && aiStatus.consent ? { available: true, consent: aiStatus.consent } : undefined;
   const messages: Record<string, string> = {};
   for (const key of DESIGN_STEP_ERRORS) messages[key] = t(`errors.${key}`);
   const when = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium" });
@@ -131,6 +144,7 @@ export default async function DesignPage({
               design={design}
               roomTypes={roomTypes}
               catalogue={catalogue?.items ?? []}
+              ai={ai}
             />
           </Card>
         ) : (

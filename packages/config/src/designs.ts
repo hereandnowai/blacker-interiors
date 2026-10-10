@@ -263,3 +263,32 @@ export function designSteps(status: DesignStatus, can: { write: boolean; review:
   if (status === "in_review") return can.review ? ["approve", "send_back"] : [];
   return can.review ? ["reopen"] : [];
 }
+
+/**
+ * What is sent when the designer asks AI to suggest the words for a room (Phase 3 S13): the room as it stands in
+ * the form, saved or not. Nothing about money is ever part of it.
+ */
+export const suggestRoomWordsSchema = z
+  .object({
+    room: z.string().trim().min(1).max(120),
+    roomType: z.string().trim().min(1).max(40),
+    style: z.enum(DESIGN_STYLES).nullable().default(null),
+    /** The few words chosen for the room: finishes, lighting, ceiling, flooring, walls. */
+    chosen: z
+      .object({
+        finishes: z.string().trim().max(500).optional(),
+        lighting: z.string().trim().max(500).optional(),
+        ceiling: z.string().trim().max(500).optional(),
+        flooring: z.string().trim().max(500).optional(),
+        walls: z.string().trim().max(500).optional(),
+      })
+      .strict()
+      .default({}),
+    /** What goes into the room, by description. */
+    items: z.array(z.string().trim().min(1).max(300)).max(40).default([]),
+    notes: z.string().trim().max(1000).default(""),
+    /** The language to write in. */
+    locale: z.enum(["en", "ta", "hi", "ar"]),
+  })
+  .strict();
+export type SuggestRoomWordsInput = z.infer<typeof suggestRoomWordsSchema>;

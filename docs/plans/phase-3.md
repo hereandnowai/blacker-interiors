@@ -391,3 +391,21 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   so far; when plans are sent (S12, with blurring) the notice's text and its version change. Not built: the
   platform owner's switch for a workspace as a screen (the seed switches Blacker on), a workspace's own keys.
   E2E: `apps/web/e2e/phase3-ai.spec.ts`.
+- 2026-10-11, S13 part 1, the first use of AI: words for a room (done in code; rehearsed in a browser and with
+  the real model). In the design form, under a room's notes, **Suggest words with AI**. The room is sent as it
+  stands in the form, saved or not, in words only (its name and kind, the style, what was chosen, what goes in
+  by description, the designer's notes): no sizes, no quantities, no money, and the request refuses any field
+  it does not know. `POST /designs/:id/words` (needs `designs.write` and `ai.use`, a draft design) asks through
+  `AiJobs.ask` with the prompt `deck-wording.v1` (re-worded before its first real use to take these fields);
+  `GET /designs/:id/words/:jobId` says how it stands, to the person who asked only. What comes back is shown
+  as a suggestion ("Suggested by AI. Read it before you use it."); it goes into the notes only when the
+  designer presses "Use these words", and is saved with the design as always, so it appears in the deck where
+  the notes do. Where AI is not on the form is exactly as before; before the notice is accepted there is a
+  link to it instead of the button; when AI cannot answer (the month's allowance, a failure, too slow) the
+  page says so and what was typed stays. The web app now passes the country the edge reports to the API
+  (`X-Actor-Country`), which the router uses to keep Google AI Studio out where it must. Rehearsed: the form
+  in the Playwright Chromium with stand-in actions (asking, waiting, using, turning down, refused, no notice
+  yet, AI off), and three made-up rooms through the real path against Groq (a kitchen in English, a room
+  with almost nothing given, a majlis in Arabic): each answered by the first approved model, using only what
+  was given. Not yet: words for the deck's other pages (about the firm, the brief), a summary of a lead
+  (P3-Q11).

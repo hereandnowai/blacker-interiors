@@ -288,3 +288,63 @@ export async function listDesignRenders(input: {
   if (result.status !== 200) return { ok: false };
   return { ok: true, renders: result.body as DesignRenders };
 }
+
+/** How a suggestion for a room's words stands: the words, still on its way, or to be written by hand (and why). */
+export type RoomWordsResult =
+  | { state: "done"; words: string }
+  | { state: "waiting"; jobId: string }
+  | { state: "byHand"; reason: string }
+  | { state: "signIn" };
+
+interface RoomWordsJob {
+  id: string;
+  status: "waiting" | "running" | "done" | "final" | "failed";
+  reason: string | null;
+  words: string | null;
+}
+
+const wordsResult = (job: RoomWordsJob): RoomWordsResult =>
+  job.status === "done" && job.words
+    ? { state: "done", words: job.words }
+    : job.status === "waiting" || job.status === "running"
+      ? { state: "waiting", jobId: job.id }
+      : { state: "byHand", reason: job.reason ?? "other" };
+
+/**
+ * Asks AI to suggest the words for a room of a draft design, as the room stands in the form. The API decides
+ * whether anything is sent at all; whatever comes back is only a suggestion for the designer to read.
+ */
+export async function suggestRoomWords(input: {
+  slug: unknown;
+  designId: unknown;
+  room: unknown;
+}): Promise<RoomWordsResult> {
+  const slug = typeof input.slug === "string" ? input.slug : "";
+  const designId = typeof input.designId === "string" ? input.designId : "";
+  if (!SLUG.test(slug) || !UUID.test(designId) || typeof input.room !== "object" || input.room === null)
+    return { state: "byHand", reason: "other" };
+  const result = await rawApi<RoomWordsJob>(`/designs/${designId}/words`, slug, {
+    method: "POST",
+    body: input.room,
+  });
+  if (!result || result.status === 401) return { state: "signIn" };
+  if (result.status !== 202) return { state: "byHand", reason: "other" };
+  return wordsResult(result.body as RoomWordsJob);
+}
+
+/** Asks again how a suggestion stands, while it is on its way. */
+export async function roomWordsState(input: {
+  slug: unknown;
+  designId: unknown;
+  jobId: unknown;
+}): Promise<RoomWordsResult> {
+  const slug = typeof input.slug === "string" ? input.slug : "";
+  const designId = typeof input.designId === "string" ? input.designId : "";
+  const jobId = typeof input.jobId === "string" ? input.jobId : "";
+  if (!SLUG.test(slug) || !UUID.test(designId) || !UUID.test(jobId))
+    return { state: "byHand", reason: "other" };
+  const result = await rawApi<RoomWordsJob>(`/designs/${designId}/words/${jobId}`, slug);
+  if (!result || result.status === 401) return { state: "signIn" };
+  if (result.status !== 200) return { state: "byHand", reason: "other" };
+  return wordsResult(result.body as RoomWordsJob);
+}

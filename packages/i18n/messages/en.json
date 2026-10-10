@@ -4319,6 +4319,21 @@
         "too_many_pictures": "A design carries at most 40 pictures. Remove one first.",
         "queue_unavailable": "The render could not be started right now. Please try again in a moment."
       }
+    },
+    "words": {
+      "suggest": "Suggest words with AI",
+      "asking": "Asking AI for words…",
+      "heading": "Suggested by AI",
+      "readFirst": "Read it before you use it. It goes into the notes, where you can change it.",
+      "use": "Use these words",
+      "dismiss": "No, thanks",
+      "notice": "AI can suggest these words once you have read and accepted the notice.",
+      "noticeLink": "Read the notice",
+      "byHand": "AI cannot suggest words just now. Write them yourself.",
+      "allowance": "This month's AI texts are used up. Write the words yourself.",
+      "slow": "AI is taking long. Write the words yourself, or try again later.",
+      "signIn": "Sign in again to ask AI.",
+      "named": "Words for {room}"
     }
   },
   "deckPdf": {

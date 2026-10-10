@@ -19,8 +19,9 @@ FIRST, SECOND, *_ = APPROVED.chain("text.generate", "staff")
 WORDS = {
     "language": "English",
     "room": "Living",
+    "kind": "living room",
     "style": "Modern",
-    "palette": "warm white",
+    "chosen": "flooring: oak",
     "items": "sofa",
     "notes": "",
 }

@@ -35,6 +35,7 @@ import {
   placeDesignItemsSchema,
   RENDER_QUALITIES,
   requestRenderSchema,
+  suggestRoomWordsSchema,
   safeFileName,
   saveDesignSchema,
   sniffUploadType,
@@ -44,6 +45,7 @@ import {
   type Env,
   type PlaceDesignItemsInput,
   type RequestRenderInput,
+  type SuggestRoomWordsInput,
   type SaveDesignInput,
 } from "@designos/config";
 import {
@@ -57,6 +59,7 @@ import {
   deleteAttachment,
   deleteDesign,
   failLostRenders,
+  findAiJob,
   findAttachments,
   findDesignPictures,
   findDesignRenders,
@@ -68,6 +71,7 @@ import {
   notifyQuotaWarning,
   placeDesignItems,
   saveDesign,
+  type AiJobRow,
   type DesignRenderRow,
   type DesignRoomWrite,
   type DesignRow,
@@ -116,7 +120,9 @@ import {
 } from "../common/printed-documents.js";
 import { ZodValidationPipe } from "../common/zod.js";
 import { readLetterhead } from "../letterhead/letterhead.controller.js";
+import { AiJobs, aiJobView, countryOf, toAiJobView, type AiJobView } from "../ai/ai-jobs.service.js";
 import { requestContext } from "../tenancy/tenant-context.js";
+import { ROOM_WORDS_PROMPT, roomWordsInput, roomWordsOf } from "./room-words.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 import type { JobQueue } from "../imports/job-queue.js";
 import { ENV, JOB_QUEUE, STORAGE } from "../tokens.js";
@@ -356,6 +362,27 @@ const tooManyPictures = (): ConflictException =>
     code: "too_many_pictures",
     message: `A design carries at most ${String(DESIGN_PICTURES_MAX)} pictures`,
   });
+/** A suggestion for a room's words: the AI job, and the words themselves once there are any. */
+const roomWordsView = aiJobView.omit({ result: true, provider: true, model: true }).extend({
+  words: z.string().nullable(),
+});
+type RoomWordsView = Omit<AiJobView, "result" | "provider" | "model"> & { words: string | null };
+/** Only what the form needs: how the job stands and the words; not the raw answer, and not who answered. */
+function roomWords(job: AiJobRow, finalPath: string): RoomWordsView {
+  const view = toAiJobView(job, finalPath);
+  return {
+    id: view.id,
+    task: view.task,
+    status: view.status,
+    outcome: view.outcome,
+    finalPath: view.finalPath,
+    reason: view.reason,
+    createdAt: view.createdAt,
+    finishedAt: view.finishedAt,
+    words: roomWordsOf(view.result),
+  };
+}
+
 const wrongState = (): ConflictException =>
   new ConflictException({ code: "design_wrong_state", message: "The design is not in a state for that" });
 /** A quantity without zeros at its end: "2.000" is "2". */
@@ -378,6 +405,7 @@ export class DesignsController {
     @Inject(STORAGE) private readonly storage: ObjectStore,
     @Inject(JOB_QUEUE) private readonly queue: JobQueue,
     @Inject(ENV) private readonly env: Env,
+    @Inject(AiJobs) private readonly ai: AiJobs,
   ) {}
 
   private viewer() {
@@ -719,6 +747,59 @@ export class DesignsController {
   @ApiZodResponse(200, designView)
   async get(@Param("id", idParam) id: string): Promise<DesignView> {
     return this.tdb.run((tx) => this.view(tx, id));
+  }
+
+  /**
+   * Asks AI to suggest the words for a room of a draft design, for the client's deck (Phase 3 S13). The room is
+   * sent as it stands in the form, saved or not; nothing about money is part of it. The answer is a job: answered
+   * at once from an earlier answer to the same room, waiting for the worker, or ended on "by hand" with the
+   * reason (AI not on, the notice not accepted, the month's allowance used up). The words are only ever a
+   * suggestion: the designer reads them and decides, and saves the design as always.
+   */
+  @RequirePermissions("designs.write", "ai.use")
+  @AuditEntity({ type: "ai_job" })
+  @Post("designs/:id/words")
+  @HttpCode(202)
+  @ApiZodBody(suggestRoomWordsSchema)
+  @ApiZodResponse(202, roomWordsView, "Accepted")
+  async suggestWords(
+    @Param("id", idParam) id: string,
+    @ZodBody(suggestRoomWordsSchema) body: SuggestRoomWordsInput,
+    @Headers("x-actor-country") country?: string,
+  ): Promise<RoomWordsView> {
+    const row = await this.tdb.run((tx) => this.design(tx, id));
+    if (row.status !== "draft") throw wrongState();
+    const job = await this.ai.ask({
+      task: "text.generate",
+      audience: "staff",
+      promptVersion: ROOM_WORDS_PROMPT,
+      input: roomWordsInput(body),
+      subject: { kind: "design", id },
+      actorCountry: countryOf(country),
+    });
+    return roomWords(job, this.ai.finalPath(job.task));
+  }
+
+  /** How a suggestion for a room's words stands now: the page asks again while it is waiting. */
+  @RequirePermissions("designs.write", "ai.use")
+  @Get("designs/:id/words/:jobId")
+  @ApiZodResponse(200, roomWordsView)
+  async words(
+    @Param("id", idParam) id: string,
+    @Param("jobId", idParam) jobId: string,
+  ): Promise<RoomWordsView> {
+    const userId = this.viewer().userId;
+    return this.tdb.run(async (tx) => {
+      await this.design(tx, id);
+      const job = await findAiJob(tx, jobId);
+      // Only the person who asked, and only a job that was about this design.
+      const mine =
+        userId !== null && job?.createdBy === userId && job.subjectKind === "design" && job.subjectId === id
+          ? job
+          : null;
+      if (!mine) throw notFound("Suggestion");
+      return roomWords(mine, this.ai.finalPath(mine.task));
+    });
   }
 
   /** The lines of a design that have a place and a size, as a scene takes them. */

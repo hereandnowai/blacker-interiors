@@ -1,7 +1,7 @@
 "use client";
 
 import { buttonClass, Field, inputClass } from "@designos/ui";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useActionState, useState } from "react";
 import { saveDesign } from "@/lib/design-actions";
 import {
@@ -17,6 +17,7 @@ import {
   type DesignView,
 } from "@/lib/designs";
 import { useFormSubmit } from "@/lib/use-form-submit";
+import { RoomWords, type AiForWords } from "./room-words";
 
 interface ItemDraft {
   catalogItemId: string;
@@ -64,9 +65,12 @@ export function DesignForm({
   design,
   roomTypes,
   catalogue,
+  ai,
 }: {
   slug: string;
   design: DesignView;
+  /** Whether AI may suggest a room's words here. Left out, the form is as it was: everything by hand. */
+  ai?: AiForWords | undefined;
   /** The kinds of room, as the floor plan knows them. */
   roomTypes: string[];
   /** Catalogue items a line can be picked from. */
@@ -74,6 +78,7 @@ export function DesignForm({
 }) {
   const t = useTranslations("designs");
   const tp = useTranslations("plans");
+  const locale = useLocale();
   const [state, dispatch, pending] = useActionState<DesignFormState, FormData>(saveDesign, {});
   const submit = useFormSubmit(dispatch);
   const [name, setName] = useState(design.name);
@@ -407,6 +412,36 @@ export function DesignForm({
                     autoComplete="off"
                     className={inputClass}
                   />
+                  {ai && r.name.trim() !== "" ? (
+                    <RoomWords
+                      slug={slug}
+                      designId={design.id}
+                      ai={ai}
+                      roomName={r.name.trim()}
+                      room={() => ({
+                        room: r.name.trim(),
+                        roomType: r.type,
+                        style: style === "" ? null : style,
+                        chosen: {
+                          finishes: r.finishes,
+                          lighting: r.lighting,
+                          ceiling: r.ceiling,
+                          flooring: r.flooring,
+                          walls: r.walls,
+                        },
+                        // What goes into the room, by its words only: no sizes, no quantities, no money.
+                        items: r.items
+                          .map((line) => line.description.trim().slice(0, 300))
+                          .filter((words) => words !== "")
+                          .slice(0, 40),
+                        notes: r.notes.trim(),
+                        locale,
+                      })}
+                      onUse={(words) => {
+                        room(ri, { notes: words });
+                      }}
+                    />
+                  ) : null}
                 </div>
               </div>
               {r.warnings.length > 0 ? (

@@ -7,9 +7,11 @@ Rules:
 - Use only what you are given. Do not invent materials, brands, sizes, prices or dates.
 - Say nothing about prices, discounts, delivery times or guarantees.
 - No greeting, no heading, no list and no quotation marks: only the sentences.
+- If almost nothing is given, write one modest sentence about the room in the given style.
 --- human
 Room: {room}
+Kind of room: {kind}
 Style: {style}
-Colours: {palette}
+What was chosen: {chosen}
 What goes into the room: {items}
 The designer's notes: {notes}

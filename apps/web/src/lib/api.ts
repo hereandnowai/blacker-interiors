@@ -1,6 +1,7 @@
 import "server-only";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
+import { headers } from "next/headers";
 import { forbidden, notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { env } from "./env";
@@ -101,6 +102,21 @@ function requestJson(
   });
 }
 
+/**
+ * The country the edge reports for the person (Cloudflare's `CF-IPCountry`), passed on to the API, which is not
+ * reachable from outside and so cannot see it itself. The AI router uses it to keep Google AI Studio out for
+ * people in the EEA, Switzerland and the UK (PRD 7.6). Absent in development.
+ */
+async function actorCountry(): Promise<Record<string, string>> {
+  try {
+    const country = (await headers()).get("cf-ipcountry");
+    return country && /^[A-Za-z0-9]{2}$/.test(country) ? { "X-Actor-Country": country.toUpperCase() } : {};
+  } catch {
+    // Outside a request (a build step) there are no headers to read.
+    return {};
+  }
+}
+
 /** Never redirects or throws control flow. Used where a failure must not abort rendering (e.g. choosing a language). */
 export async function rawApi<T>(
   path: string,
@@ -115,7 +131,12 @@ export async function rawApi<T>(
     const res = await requestJson(
       init?.method ?? "GET",
       new URL(`${prefix}${path}`, e.API_INTERNAL_URL),
-      { Authorization: `Bearer ${token}`, Host: e.platformHost, Accept: "application/json" },
+      {
+        Authorization: `Bearer ${token}`,
+        Host: e.platformHost,
+        Accept: "application/json",
+        ...(await actorCountry()),
+      },
       init?.body,
     );
     return { status: res.status, body: res.body as RawResult<T>["body"] };

@@ -421,6 +421,7 @@ export {
   QUARTER_TURNS,
   RENDER_QUALITIES,
   requestRenderSchema,
+  suggestRoomWordsSchema,
   ROOM_ASPECTS,
   saveDesignSchema,
   STYLE_PALETTES,
@@ -436,6 +437,7 @@ export {
   type PlaceDesignItemsInput,
   type RenderQuality,
   type RequestRenderInput,
+  type SuggestRoomWordsInput,
   type RoomAspect,
   type SaveDesignInput,
 } from "./designs.js";

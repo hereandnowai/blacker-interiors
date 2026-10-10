@@ -6,14 +6,20 @@ from designos_ai_worker import prompts
 def test_reads_the_words_for_a_room_as_the_api_does():
     prompt = prompts.load("deck-wording.v1")
     assert prompt.task == "text.generate"
-    assert prompt.variables == ("items", "language", "notes", "palette", "room", "style")
+    assert prompt.variables == ("chosen", "items", "kind", "language", "notes", "room", "style")
     messages = prompt.template.format_messages(
-        language="English", room="Living", style="Modern", palette="warm white", items="sofa", notes=""
+        language="English",
+        room="Living",
+        kind="living room",
+        style="Modern",
+        chosen="flooring: oak",
+        items="sofa",
+        notes="",
     )
     assert [m.type for m in messages] == ["system", "human"]
     assert "Write in English." in messages[0].content
     assert "Say nothing about prices" in messages[0].content
-    assert messages[1].content.startswith("Room: Living\nStyle: Modern")
+    assert messages[1].content.startswith("Room: Living\nKind of room: living room\nStyle: Modern")
 
 
 def test_every_prompt_file_is_readable_and_names_no_model():

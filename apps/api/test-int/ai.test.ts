@@ -25,7 +25,7 @@ writeFileSync(
   "task: floorplan.read\n--- human\nList the rooms of the plan.",
 );
 writeFileSync(join(PROMPTS, "moderation.v1"), "task: moderation.check\n--- human\nMay this be shown? {room}");
-const WORDS = { language: "English", palette: "warm white, teak", items: "sofa, TV unit", notes: "" };
+const WORDS = { language: "English", kind: "living room", chosen: "flooring: oak", items: "sofa", notes: "" };
 const TOKEN = "made-up-worker-token-".repeat(3);
 const RUN = String(Date.now()).slice(-6);
 const DESIGNER = `ai-designer-${RUN}@blacker.example`;
@@ -365,7 +365,7 @@ describe("asking AI", () => {
       /deck-wording.v1 is a prompt for text.generate, not for moderation.check/,
     );
     await expect(ask(DESIGNER, { input: { room: "Living" } })).rejects.toThrow(
-      /deck-wording.v1 needs items, language, notes, palette, style/,
+      /deck-wording.v1 needs chosen, items, kind, language, notes, style/,
     );
     expect(queued).toEqual([]);
   });

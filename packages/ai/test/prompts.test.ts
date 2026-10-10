@@ -30,7 +30,7 @@ describe("prompt files", () => {
     const prompt = readPrompt("deck-wording.v1");
     expect(prompt.task).toBe("text.generate");
     expect(prompt.messages.map((m) => m.role)).toEqual(["system", "human"]);
-    expect(prompt.variables).toEqual(["items", "language", "notes", "palette", "room", "style"]);
+    expect(prompt.variables).toEqual(["chosen", "items", "kind", "language", "notes", "room", "style"]);
     // The words for a client never speak of money: prices come from the estimate alone.
     expect(prompt.messages[0]?.text).toMatch(/Say nothing about prices/);
   });
@@ -81,12 +81,13 @@ describe("prompt files", () => {
   it("says why a job could never be answered with a prompt", () => {
     const prompt = readPrompt("deck-wording.v1");
     const input = {
-      items: "",
+      chosen: "flooring: oak",
+      items: "sofa",
+      kind: "living room",
       language: "English",
       notes: "",
-      palette: "warm",
       room: "Living",
-      style: "Modern",
+      style: "modern",
     };
     expect(promptProblem(prompt, "text.generate", input)).toBeNull();
     expect(promptProblem(prompt, "floorplan.read", input)).toBe(

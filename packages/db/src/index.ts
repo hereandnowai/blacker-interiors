@@ -469,3 +469,15 @@ export {
   type FloorPlanStatus,
   type FloorPlanWrite,
 } from "./floor-plans.js";
+export {
+  countDesignsOnPlan,
+  createDesign,
+  deleteDesign,
+  findDesigns,
+  moveDesign,
+  saveDesign,
+  type DesignItemRow,
+  type DesignRoomRow,
+  type DesignRoomWrite,
+  type DesignRow,
+} from "./designs.js";

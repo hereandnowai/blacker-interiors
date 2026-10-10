@@ -10,6 +10,7 @@ import {
   ROOM_TYPES,
   um2OfMm2Text,
   UM2_PER_SQFT,
+  umOfMmText,
 } from "../src/index.js";
 
 describe("a length as it is written", () => {
@@ -97,6 +98,11 @@ describe("lengths and areas as the database keeps them", () => {
     expect(mmText(0)).toBe("0.000");
     expect(() => mmText(-1)).toThrow(RangeError);
     expect(() => mmText(1.5)).toThrow(RangeError);
+    expect(umOfMmText("3048.000")).toBe(3_048_000);
+    expect(umOfMmText("2857.5")).toBe(2_857_500);
+    expect(umOfMmText(" 0.025 ")).toBe(25);
+    expect(umOfMmText(mmText(2_133_600))).toBe(2_133_600);
+    for (const text of ["", "1.2345", "-1", "abc"]) expect(() => umOfMmText(text), text).toThrow(RangeError);
     const area = 3_048_000n * 3_657_600n;
     expect(mm2Text(area)).toBe("11148364.800000");
     expect(mm2Text(1n)).toBe("0.000001");

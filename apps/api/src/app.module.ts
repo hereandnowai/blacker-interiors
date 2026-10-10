@@ -33,6 +33,7 @@ import { RequirementController } from "./procurement/requirement.controller.js";
 import { RfqsController } from "./procurement/rfqs.controller.js";
 import { ProductionOrdersController } from "./production/production-orders.controller.js";
 import { ScheduleController } from "./schedule/schedule.controller.js";
+import { DesignsController } from "./design/designs.controller.js";
 import { FloorPlansController } from "./floorplan/floor-plans.controller.js";
 import { HandoverController } from "./site/handover.controller.js";
 import { InspectionsController } from "./site/inspections.controller.js";
@@ -99,6 +100,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     SiteRequestsController,
     HandoverController,
     FloorPlansController,
+    DesignsController,
     SitePackController,
     ContractTemplatesController,
     BillingSettingsController,

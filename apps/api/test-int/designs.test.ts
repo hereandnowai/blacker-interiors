@@ -1,0 +1,313 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PLATFORM, startApp, type Harness } from "./harness.js";
+
+let h: Harness;
+const DESIGNER = "design-designer@blacker.example";
+const PM = "design-pm@blacker.example";
+const MANAGER = "design-manager@blacker.example";
+const EXEC = "design-exec@blacker.example";
+const SITE = "design-site@blacker.example";
+const ESTIMATOR = "design-estimator@blacker.example";
+const UAE_ADMIN = "admin@test-interiors.example";
+const RUN = String(Date.now()).slice(-6);
+let projectId = "";
+let otherProjectId = "";
+let planId = "";
+let otherPlanId = "";
+let designId = "";
+let wardrobeId = "";
+
+const call = (
+  method: "get" | "post" | "put" | "patch" | "delete",
+  path: string,
+  email: string,
+  tenant = "blacker",
+) => h.http()[method](`/t/${tenant}${path}`).set("Host", PLATFORM).set(h.as(email));
+const room = (name: string, type: string, width: string, length: string) => ({ name, type, width, length });
+/** The design as its page saves it: a style, a palette, and the bedroom with what goes into it. */
+const saved = (items: Record<string, unknown>[]) => ({
+  name: "Warm and plain",
+  style: "indian_contemporary",
+  budgetTier: "premium",
+  palette: ["#FBF3E4", "#1f5c4d"],
+  brief: "Warm wood, brass handles.",
+  rooms: [
+    {
+      roomKey: "r1",
+      name: "Bed room",
+      type: "bedroom",
+      finishes: "Walnut veneer",
+      lighting: "Warm cove light",
+      ceiling: "",
+      items,
+    },
+    { roomKey: "r2", name: "Living", type: "living", flooring: "Vitrified tile", items: [] },
+  ],
+});
+
+beforeAll(async () => {
+  h = await startApp();
+  await h.addUser(DESIGNER, "Deepa Designer", "blacker", "designer");
+  await h.addUser(PM, "Prem Manager", "blacker", "project_manager");
+  await h.addUser(MANAGER, "Mani Manager", "blacker", "sales_manager");
+  await h.addUser(EXEC, "Asha Exec", "blacker", "sales_executive");
+  await h.addUser(SITE, "Siva Site", "blacker", "site_supervisor");
+  await h.addUser(ESTIMATOR, "Esha Estimator", "blacker", "estimator");
+  const client = await call("post", "/clients", MANAGER)
+    .send({ kind: "individual", name: `Design client ${RUN}` })
+    .expect(201);
+  const project = async (name: string): Promise<string> =>
+    (
+      await call("post", "/projects", MANAGER)
+        .send({ name: `${name} ${RUN}`, clientId: client.body.id })
+        .expect(201)
+    ).body.id as string;
+  projectId = await project("Design 213/4");
+  otherProjectId = await project("Design other");
+  for (const email of [DESIGNER, SITE])
+    await call("post", `/projects/${projectId}/members`, MANAGER)
+      .send({ userId: h.userId(email) })
+      .expect(200);
+  const plan = async (id: string): Promise<string> =>
+    (
+      await call("post", `/projects/${id}/floor-plans`, PM)
+        .send({
+          name: "Flat",
+          rooms: [
+            room("Bed room", "bedroom", `10'0"`, `12'0"`),
+            room("Living", "living", `11'6"`, `14'4.5"`),
+          ],
+        })
+        .expect(201)
+    ).body.id as string;
+  planId = await plan(projectId);
+  otherPlanId = await plan(otherProjectId);
+  wardrobeId = (
+    await call("post", "/catalog/items", ESTIMATOR)
+      .send({ name: `Wardrobe ${RUN}`, category: "module", pricing: "unit", unit: "no" })
+      .expect(201)
+  ).body.id as string;
+});
+
+afterAll(async () => {
+  await h.close();
+});
+
+describe("a project's designs", () => {
+  it("start on a floor plan of the project, with that plan's rooms", async () => {
+    const empty = await call("get", `/projects/${projectId}/designs`, DESIGNER).expect(200);
+    expect(empty.body).toMatchObject({
+      project: { id: projectId },
+      canWrite: true,
+      plans: [{ id: planId, name: "Flat", status: "draft", roomCount: 2 }],
+      items: [],
+    });
+    const made = await call("post", `/projects/${projectId}/designs`, DESIGNER)
+      .send({ name: " First look ", floorPlanId: planId })
+      .expect(201);
+    designId = made.body.id as string;
+    expect(made.body).toMatchObject({
+      name: "First look",
+      style: null,
+      budgetTier: "standard",
+      status: "draft",
+      version: 1,
+      roomCount: 2,
+      itemCount: 0,
+      areaUnit: "sqft",
+      lengthUnit: "ft",
+      // The plan has not been checked by a person yet; the design says so.
+      plan: { id: planId, name: "Flat", verified: false },
+      palette: [],
+      rooms: [
+        { roomKey: "r1", name: "Bed room", type: "bedroom", area: "120.00", finishes: null, items: [] },
+        { roomKey: "r2", name: "Living", type: "living", area: "165.31", items: [] },
+      ],
+      steps: ["save", "submit", "delete"],
+    });
+    // The nine styles, each with the palette it starts with.
+    expect(made.body.styles).toHaveLength(9);
+    expect(made.body.styles[0]).toMatchObject({ key: "modern" });
+    expect(made.body.styles[0].palette).toHaveLength(5);
+    expect(made.body.budgetTiers).toEqual(["essential", "standard", "premium"]);
+    // A plan of another project, or one that is not there, is not this project's.
+    for (const floorPlanId of [otherPlanId, "5b0c7f0e-8d1a-4c3b-9e2f-1a2b3c4d5e6f"])
+      expect(
+        (
+          await call("post", `/projects/${projectId}/designs`, DESIGNER)
+            .send({ name: "x", floorPlanId })
+            .expect(400)
+        ).body.error.code,
+      ).toBe("no_such_plan");
+    await call("post", `/projects/${projectId}/designs`, DESIGNER).send({}).expect(400);
+  });
+
+  it("are written as a whole: style, palette, what was chosen room by room, and the modules with their sizes", async () => {
+    const done = await call("put", `/designs/${designId}`, DESIGNER)
+      .send(
+        saved([
+          {
+            catalogItemId: wardrobeId,
+            description: "Sliding wardrobe",
+            width: "7",
+            height: "2.1 m",
+            depth: `2'`,
+            quantity: "1",
+          },
+          { description: "Bedside table", quantity: "2" },
+        ]),
+      )
+      .expect(200);
+    expect(done.body).toMatchObject({
+      name: "Warm and plain",
+      style: "indian_contemporary",
+      budgetTier: "premium",
+      palette: ["#fbf3e4", "#1f5c4d"],
+      brief: "Warm wood, brass handles.",
+      roomCount: 2,
+      itemCount: 2,
+    });
+    expect(done.body.rooms[0]).toMatchObject({
+      finishes: "Walnut veneer",
+      lighting: "Warm cove light",
+      ceiling: null,
+      area: "120.00",
+      items: [
+        {
+          catalogItemId: wardrobeId,
+          catalogItemName: `Wardrobe ${RUN}`,
+          description: "Sliding wardrobe",
+          // A bare number is feet here; 2.1 m is 6 feet and 10.7 inches.
+          width: `7'0"`,
+          height: `6'10.7"`,
+          depth: `2'0"`,
+          quantity: "1",
+        },
+        {
+          catalogItemId: null,
+          catalogItemName: null,
+          description: "Bedside table",
+          width: null,
+          quantity: "2",
+        },
+      ],
+    });
+    expect(done.body.rooms[1]).toMatchObject({ flooring: "Vitrified tile", items: [] });
+    const listed = await call("get", `/projects/${projectId}/designs`, SITE).expect(200);
+    expect(listed.body).toMatchObject({
+      canWrite: false,
+      items: [
+        { id: designId, name: "Warm and plain", style: "indian_contemporary", roomCount: 2, itemCount: 2 },
+      ],
+    });
+  });
+
+  it("say what in a design cannot be read, and then keep none of it", async () => {
+    const wrong = await call("put", `/designs/${designId}`, DESIGNER)
+      .send(
+        saved([
+          { description: "Wardrobe", width: "wide", height: "2 mm", depth: "200 m" },
+          { catalogItemId: "5b0c7f0e-8d1a-4c3b-9e2f-1a2b3c4d5e6f", description: "From nowhere" },
+        ]),
+      )
+      .expect(400);
+    expect(wrong.body.error).toMatchObject({
+      code: "design_item_invalid",
+      details: [
+        { room: 0, item: 0, field: "width", code: "not_a_length" },
+        { room: 0, item: 0, field: "height", code: "too_small" },
+        { room: 0, item: 0, field: "depth", code: "too_large" },
+        { room: 0, item: 1, field: "catalogItemId", code: "unknown_item" },
+      ],
+    });
+    await call("put", `/designs/${designId}`, DESIGNER).send({ name: "x", style: "baroque" }).expect(400);
+    const after = await call("get", `/designs/${designId}`, DESIGNER).expect(200);
+    expect(after.body).toMatchObject({ name: "Warm and plain", itemCount: 2 });
+  });
+
+  it("go to review, are sent back with the reason, approved by someone who may, and opened again as the next version", async () => {
+    await call("post", `/designs/${designId}/approve`, PM).expect(409); // not in review yet
+    const waiting = await call("post", `/designs/${designId}/submit`, DESIGNER).expect(200);
+    expect(waiting.body).toMatchObject({ status: "in_review", submittedBy: "Deepa Designer", steps: [] });
+    expect(waiting.body.submittedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    // In review it does not change, and whoever designs does not approve.
+    expect(
+      (await call("put", `/designs/${designId}`, DESIGNER).send(saved([])).expect(409)).body.error.code,
+    ).toBe("design_wrong_state");
+    await call("delete", `/designs/${designId}`, DESIGNER).expect(409);
+    await call("post", `/designs/${designId}/approve`, DESIGNER).expect(403);
+    expect((await call("get", `/designs/${designId}`, MANAGER).expect(200)).body.steps).toEqual([
+      "approve",
+      "send_back",
+    ]);
+    await call("post", `/designs/${designId}/send-back`, MANAGER).send({ note: " " }).expect(400);
+    const back = await call("post", `/designs/${designId}/send-back`, MANAGER)
+      .send({ note: "The living room has no lighting yet." })
+      .expect(200);
+    expect(back.body).toMatchObject({
+      status: "draft",
+      reviewedBy: "Mani Manager",
+      reviewNote: "The living room has no lighting yet.",
+    });
+    await call("post", `/designs/${designId}/submit`, DESIGNER).expect(200);
+    const approved = await call("post", `/designs/${designId}/approve`, PM).expect(200);
+    expect(approved.body).toMatchObject({
+      status: "approved",
+      version: 1,
+      reviewedBy: "Prem Manager",
+      reviewNote: null,
+      steps: ["reopen"],
+    });
+    await call("post", `/designs/${designId}/submit`, DESIGNER).expect(409);
+    await call("post", `/designs/${designId}/reopen`, DESIGNER).expect(403);
+    const again = await call("post", `/designs/${designId}/reopen`, MANAGER).expect(200);
+    expect(again.body).toMatchObject({ status: "draft", version: 2, submittedBy: null, reviewedBy: null });
+    // What was in it is still there, to be changed.
+    expect(again.body.itemCount).toBe(2);
+  });
+
+  it("can start without a plan; an empty one has nothing to review and can be removed", async () => {
+    const bare = await call("post", `/projects/${projectId}/designs`, DESIGNER)
+      .send({ name: "No plan yet" })
+      .expect(201);
+    expect(bare.body).toMatchObject({ plan: null, rooms: [], roomCount: 0 });
+    expect(
+      (await call("post", `/designs/${bare.body.id as string}/submit`, DESIGNER).expect(409)).body.error.code,
+    ).toBe("design_empty");
+    // A room typed by hand, with no plan behind it, has no area.
+    const typed = await call("put", `/designs/${bare.body.id as string}`, DESIGNER)
+      .send({ name: "No plan yet", rooms: [{ name: "Foyer", items: [] }] })
+      .expect(200);
+    expect(typed.body.rooms).toMatchObject([{ roomKey: null, name: "Foyer", type: "other", area: null }]);
+    await call("delete", `/designs/${bare.body.id as string}`, DESIGNER).expect(204);
+    await call("get", `/designs/${bare.body.id as string}`, DESIGNER).expect(404);
+  });
+
+  it("keep the plan they stand on from being removed", async () => {
+    expect((await call("delete", `/floor-plans/${planId}`, PM).expect(409)).body.error.code).toBe(
+      "plan_in_use",
+    );
+    await call("get", `/floor-plans/${planId}`, PM).expect(200);
+    // Without a design on it, a plan goes as before.
+    await call("delete", `/floor-plans/${otherPlanId}`, PM).expect(204);
+  });
+
+  it("are seen by whoever sees the project, and changed only by those who may", async () => {
+    expect((await call("get", `/designs/${designId}`, SITE).expect(200)).body.steps).toEqual([]);
+    await call("post", `/projects/${projectId}/designs`, SITE).send({ name: "x" }).expect(403);
+    await call("put", `/designs/${designId}`, SITE).send(saved([])).expect(403);
+    // Sees projects, but is not on this one's team: as if it were not there.
+    await call("get", `/projects/${projectId}/designs`, EXEC).expect(404);
+    await call("get", `/designs/${designId}`, EXEC).expect(404);
+    // Someone who sees every project, without being on the team, may write and review.
+    expect((await call("get", `/designs/${designId}`, PM).expect(200)).body.steps).toEqual([
+      "save",
+      "submit",
+      "delete",
+    ]);
+    expect((await call("get", `/projects/${otherProjectId}/designs`, PM).expect(200)).body.items).toEqual([]);
+    await call("get", `/designs/${designId}`, UAE_ADMIN, "test-interiors").expect(404);
+    await call("get", `/projects/${projectId}/designs`, UAE_ADMIN, "test-interiors").expect(404);
+    await call("get", "/designs/not-an-id", DESIGNER).expect(400);
+  });
+});

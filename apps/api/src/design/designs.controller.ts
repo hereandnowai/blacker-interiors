@@ -1,0 +1,516 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  NotFoundException,
+  Param,
+  Post,
+  Put,
+} from "@nestjs/common";
+import { ApiResponse, ApiTags } from "@nestjs/swagger";
+import {
+  BUDGET_TIERS,
+  createDesignSchema,
+  DESIGN_STATUSES,
+  DESIGN_STYLES,
+  designSendBackSchema,
+  designSteps,
+  saveDesignSchema,
+  STYLE_PALETTES,
+  type DesignStep,
+  type SaveDesignInput,
+} from "@designos/config";
+import {
+  createDesign,
+  deleteDesign,
+  findDesigns,
+  findFloorPlans,
+  findProjects,
+  moveDesign,
+  saveDesign,
+  type DesignRoomWrite,
+  type DesignRow,
+  type TenantTx,
+} from "@designos/db";
+import {
+  areaIn,
+  LENGTH_UNITS,
+  lengthText,
+  mmText,
+  parseLength,
+  um2OfMm2Text,
+  umOfMmText,
+  type LengthUnit,
+} from "@designos/floorplan";
+import { z } from "zod";
+import { RequirePermissions } from "../auth/access.js";
+import { AuditEntity } from "../audit/audit.decorators.js";
+import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
+import { ZodValidationPipe } from "../common/zod.js";
+import { requestContext } from "../tenancy/tenant-context.js";
+import { TenantDb } from "../tenancy/tenant-db.service.js";
+
+const idParam = new ZodValidationPipe(z.uuid());
+const AREA_UNITS = ["sqft", "sqm"] as const;
+const STEPS = ["save", "submit", "delete", "approve", "send_back", "reopen"] as const;
+/** A module is at least a centimetre and at most a hundred metres along a side. */
+const SIDE_MIN_UM = 10_000;
+const SIDE_MAX_UM = 100_000_000;
+
+const summary = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  style: z.enum(DESIGN_STYLES).nullable(),
+  budgetTier: z.enum(BUDGET_TIERS),
+  status: z.enum(DESIGN_STATUSES),
+  version: z.number().int(),
+  roomCount: z.number().int(),
+  itemCount: z.number().int(),
+  updatedAt: z.iso.datetime(),
+});
+const library = {
+  /** The styles to choose from, each with the palette it starts with. */
+  styles: z.array(z.object({ key: z.enum(DESIGN_STYLES), palette: z.array(z.string()) })),
+  budgetTiers: z.array(z.enum(BUDGET_TIERS)),
+};
+const list = z.object({
+  project: z.object({ id: z.uuid(), name: z.string() }),
+  canWrite: z.boolean(),
+  /** The project's floor plans a design can stand on. */
+  plans: z.array(
+    z.object({ id: z.uuid(), name: z.string(), status: z.string(), roomCount: z.number().int() }),
+  ),
+  items: z.array(summary),
+});
+const designView = summary.extend({
+  project: z.object({ id: z.uuid(), name: z.string() }),
+  ...library,
+  areaUnit: z.enum(AREA_UNITS),
+  lengthUnit: z.enum(LENGTH_UNITS),
+  /** The floor plan the design stands on, and whether a person has checked it. */
+  plan: z.object({ id: z.uuid(), name: z.string(), verified: z.boolean() }).nullable(),
+  palette: z.array(z.string()),
+  brief: z.string().nullable(),
+  submittedBy: z.string().nullable(),
+  submittedAt: z.iso.datetime().nullable(),
+  reviewedBy: z.string().nullable(),
+  reviewedAt: z.iso.datetime().nullable(),
+  /** Why it was sent back, while it is the draft that came back. */
+  reviewNote: z.string().nullable(),
+  rooms: z.array(
+    z.object({
+      roomKey: z.string().nullable(),
+      name: z.string(),
+      type: z.string(),
+      /** The room's area in the plan, in the workspace's unit; null without a plan or when the room is not in it. */
+      area: z.string().nullable(),
+      finishes: z.string().nullable(),
+      lighting: z.string().nullable(),
+      ceiling: z.string().nullable(),
+      flooring: z.string().nullable(),
+      walls: z.string().nullable(),
+      notes: z.string().nullable(),
+      items: z.array(
+        z.object({
+          catalogItemId: z.uuid().nullable(),
+          catalogItemName: z.string().nullable(),
+          description: z.string(),
+          /** Lengths as a person reads and types them, in the workspace's unit; null when not given. */
+          width: z.string().nullable(),
+          height: z.string().nullable(),
+          depth: z.string().nullable(),
+          quantity: z.string(),
+        }),
+      ),
+    }),
+  ),
+  /** What the caller may do with it now. */
+  steps: z.array(z.enum(STEPS)),
+});
+type DesignView = z.infer<typeof designView>;
+
+const notFound = (what = "Design"): NotFoundException =>
+  new NotFoundException({ code: "not_found", message: `${what} not found` });
+const wrongState = (): ConflictException =>
+  new ConflictException({ code: "design_wrong_state", message: "The design is not in a state for that" });
+/** A quantity without zeros at its end: "2.000" is "2". */
+const tidy = (decimal: string): string => (decimal.includes(".") ? decimal.replace(/\.?0+$/, "") : decimal);
+
+/**
+ * A project's designs (PRD M4; Phase 3 S6). A design has a style, a palette, a budget tier and a brief, and room
+ * by room what was chosen and the modules that go in, each with its size and how many. It may stand on one of
+ * the project's floor plans, whose rooms it takes over. It is written as a whole while it is a draft, submitted
+ * for review, approved or sent back with a note by someone who may, and opened again as its next version.
+ * Whoever sees the project sees its designs. Every mutation is audited. No AI is involved here, and no price:
+ * the estimate is made from a design by the quote engine.
+ */
+@ApiTags("designs")
+@Controller()
+export class DesignsController {
+  constructor(@Inject(TenantDb) private readonly tdb: TenantDb) {}
+
+  private viewer() {
+    const ctx = requestContext.require();
+    const has = (permission: string): boolean => ctx.permissions?.has(permission) ?? false;
+    return {
+      tenantId: requestContext.requireTenant().id,
+      userId: ctx.principal?.userId ?? null,
+      seesAllProjects: has("projects.read_all"),
+      canWrite: has("designs.write"),
+      canReview: has("designs.review"),
+    };
+  }
+
+  /** The project, if the caller can see it; otherwise "not found", as for the project itself. */
+  private async project(tx: TenantTx, projectId: string) {
+    const v = this.viewer();
+    const [project] = await findProjects(tx, {
+      id: projectId,
+      ...(v.seesAllProjects || !v.userId ? {} : { memberUserId: v.userId }),
+    });
+    if (!project) throw notFound("Project");
+    return project;
+  }
+
+  private async units(tx: TenantTx): Promise<{ areaUnit: "sqft" | "sqm"; lengthUnit: LengthUnit }> {
+    const tenant = await tx.tenants.findUnique({
+      where: { id: this.viewer().tenantId },
+      select: { area_unit: true, length_unit: true },
+    });
+    return {
+      areaUnit: tenant?.area_unit === "sqm" ? "sqm" : "sqft",
+      lengthUnit: LENGTH_UNITS.find((unit) => unit === tenant?.length_unit) ?? "mm",
+    };
+  }
+
+  /** A design, if the caller can see its project. */
+  private async design(tx: TenantTx, id: string): Promise<DesignRow> {
+    const [row] = await findDesigns(tx, { id });
+    if (!row) throw notFound();
+    await this.project(tx, row.projectId).catch(() => {
+      throw notFound();
+    });
+    return row;
+  }
+
+  private steps(row: DesignRow): DesignStep[] {
+    const v = this.viewer();
+    return designSteps(row.status, { write: v.canWrite, review: v.canReview });
+  }
+
+  private summary(row: DesignRow): z.infer<typeof summary> {
+    return {
+      id: row.id,
+      name: row.name,
+      style: row.style,
+      budgetTier: row.budgetTier,
+      status: row.status,
+      version: row.version,
+      roomCount: row.roomCount,
+      itemCount: row.itemCount,
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
+  private async view(tx: TenantTx, id: string): Promise<DesignView> {
+    const row = await this.design(tx, id);
+    const project = await this.project(tx, row.projectId);
+    const units = await this.units(tx);
+    const [plan] = row.floorPlanId ? await findFloorPlans(tx, { id: row.floorPlanId }) : [];
+    const areas = new Map((plan?.rooms ?? []).map((room) => [room.key, room.areaMm2]));
+    const length = (mm: string | null): string | null =>
+      mm === null ? null : lengthText(umOfMmText(mm), units.lengthUnit);
+    return {
+      ...this.summary(row),
+      project: { id: project.id, name: project.name },
+      styles: DESIGN_STYLES.map((key) => ({ key, palette: [...STYLE_PALETTES[key]] })),
+      budgetTiers: [...BUDGET_TIERS],
+      ...units,
+      plan: plan ? { id: plan.id, name: plan.name, verified: plan.status === "verified" } : null,
+      palette: row.palette,
+      brief: row.brief,
+      submittedBy: row.submittedByName,
+      submittedAt: row.submittedAt?.toISOString() ?? null,
+      reviewedBy: row.reviewedByName,
+      reviewedAt: row.reviewedAt?.toISOString() ?? null,
+      reviewNote: row.status === "draft" ? row.reviewNote : null,
+      rooms: row.rooms.map((room) => {
+        const area = room.roomKey ? areas.get(room.roomKey) : undefined;
+        return {
+          roomKey: room.roomKey,
+          name: room.name,
+          type: room.type,
+          area: area === undefined ? null : areaIn(um2OfMm2Text(area), units.areaUnit),
+          finishes: room.finishes,
+          lighting: room.lighting,
+          ceiling: room.ceiling,
+          flooring: room.flooring,
+          walls: room.walls,
+          notes: room.notes,
+          items: room.items.map((item) => ({
+            catalogItemId: item.catalogItemId,
+            catalogItemName: item.catalogItemName,
+            description: item.description,
+            width: length(item.widthMm),
+            height: length(item.heightMm),
+            depth: length(item.depthMm),
+            quantity: tidy(item.quantity),
+          })),
+        };
+      }),
+      steps: this.steps(row),
+    };
+  }
+
+  /**
+   * The rooms of a design as they are written: every typed length read in the workspace's unit, and every
+   * catalogue item checked to be one of this workspace's. What cannot be read is named room by room and line by
+   * line, and then nothing is written.
+   */
+  private async written(
+    tx: TenantTx,
+    rooms: SaveDesignInput["rooms"],
+    lengthUnit: LengthUnit,
+  ): Promise<DesignRoomWrite[]> {
+    const problems: { room: number; item: number; field: string; code: string }[] = [];
+    const ids = [
+      ...new Set(
+        rooms.flatMap((room) => room.items.flatMap((i) => (i.catalogItemId ? [i.catalogItemId] : []))),
+      ),
+    ];
+    const known = new Set(
+      ids.length === 0
+        ? []
+        : (await tx.catalog_items.findMany({ where: { id: { in: ids } }, select: { id: true } })).map(
+            (c) => c.id,
+          ),
+    );
+    const out = rooms.map((room, r) => ({
+      roomKey: room.roomKey ?? null,
+      name: room.name,
+      type: room.type,
+      finishes: room.finishes ?? null,
+      lighting: room.lighting ?? null,
+      ceiling: room.ceiling ?? null,
+      flooring: room.flooring ?? null,
+      walls: room.walls ?? null,
+      notes: room.notes ?? null,
+      items: room.items.map((item, i) => {
+        const side = (field: "width" | "height" | "depth"): string | null => {
+          const typed = item[field] ?? null;
+          if (typed === null) return null;
+          const um = parseLength(typed, lengthUnit);
+          if (um === null) problems.push({ room: r, item: i, field, code: "not_a_length" });
+          else if (um < SIDE_MIN_UM) problems.push({ room: r, item: i, field, code: "too_small" });
+          else if (um > SIDE_MAX_UM) problems.push({ room: r, item: i, field, code: "too_large" });
+          else return mmText(um);
+          return null;
+        };
+        if (item.catalogItemId && !known.has(item.catalogItemId))
+          problems.push({ room: r, item: i, field: "catalogItemId", code: "unknown_item" });
+        return {
+          catalogItemId: item.catalogItemId ?? null,
+          description: item.description,
+          widthMm: side("width"),
+          heightMm: side("height"),
+          depthMm: side("depth"),
+          quantity: item.quantity,
+        };
+      }),
+    }));
+    if (problems.length > 0) {
+      const first = problems[0];
+      throw new BadRequestException({
+        code: "design_item_invalid",
+        message: `Room ${String((first?.room ?? 0) + 1)}, line ${String((first?.item ?? 0) + 1)}: ${first?.field ?? ""} ${first?.code ?? ""}`,
+        details: problems.slice(0, 50),
+      });
+    }
+    return out;
+  }
+
+  @RequirePermissions("designs.read")
+  @Get("projects/:id/designs")
+  @ApiZodResponse(200, list)
+  async list(@Param("id", idParam) id: string): Promise<z.infer<typeof list>> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      const project = await this.project(tx, id);
+      const plans = await findFloorPlans(tx, { projectId: id });
+      const rows = await findDesigns(tx, { projectId: id });
+      return {
+        project: { id: project.id, name: project.name },
+        canWrite: v.canWrite,
+        plans: plans.map((p) => ({ id: p.id, name: p.name, status: p.status, roomCount: p.roomCount })),
+        items: rows.map((row) => this.summary(row)),
+      };
+    });
+  }
+
+  /** Starts a design. On a floor plan of the project, it begins with that plan's rooms. */
+  @RequirePermissions("designs.write")
+  @AuditEntity({ type: "design" })
+  @Post("projects/:id/designs")
+  @ApiZodBody(createDesignSchema)
+  @ApiZodResponse(201, designView, "Created")
+  async create(
+    @Param("id", idParam) id: string,
+    @ZodBody(createDesignSchema) body: z.infer<typeof createDesignSchema>,
+  ): Promise<DesignView> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      await this.project(tx, id);
+      const [plan] = body.floorPlanId ? await findFloorPlans(tx, { id: body.floorPlanId }) : [];
+      if (body.floorPlanId && plan?.projectId !== id)
+        throw new BadRequestException({
+          code: "no_such_plan",
+          message: "That floor plan is not this project's",
+        });
+      const designId = await createDesign(tx, {
+        tenantId: v.tenantId,
+        userId: v.userId,
+        projectId: id,
+        floorPlanId: plan?.id ?? null,
+        name: body.name,
+        rooms: (plan?.rooms ?? []).map((room) => ({
+          roomKey: room.key,
+          name: room.name,
+          type: room.type,
+          finishes: null,
+          lighting: null,
+          ceiling: null,
+          flooring: null,
+          walls: null,
+          notes: null,
+          items: [],
+        })),
+      });
+      return this.view(tx, designId);
+    });
+  }
+
+  @RequirePermissions("designs.read")
+  @Get("designs/:id")
+  @ApiZodResponse(200, designView)
+  async get(@Param("id", idParam) id: string): Promise<DesignView> {
+    return this.tdb.run((tx) => this.view(tx, id));
+  }
+
+  /** Writes a draft again as a whole: its head, its rooms and the items in them. */
+  @RequirePermissions("designs.write")
+  @AuditEntity({ type: "design" })
+  @Put("designs/:id")
+  @ApiZodBody(saveDesignSchema)
+  @ApiZodResponse(200, designView)
+  async save(
+    @Param("id", idParam) id: string,
+    @ZodBody(saveDesignSchema) body: SaveDesignInput,
+  ): Promise<DesignView> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      const row = await this.design(tx, id);
+      if (row.status !== "draft") throw wrongState();
+      const rooms = await this.written(tx, body.rooms, (await this.units(tx)).lengthUnit);
+      const saved = await saveDesign(tx, {
+        tenantId: v.tenantId,
+        userId: v.userId,
+        id,
+        design: {
+          name: body.name,
+          style: body.style ?? null,
+          budgetTier: body.budgetTier,
+          palette: body.palette,
+          brief: body.brief ?? null,
+          rooms,
+        },
+      });
+      if (!saved) throw wrongState();
+      return this.view(tx, id);
+    });
+  }
+
+  private async move(
+    id: string,
+    step: "submit" | "approve" | "send_back" | "reopen",
+    note?: string,
+  ): Promise<DesignView> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      const row = await this.design(tx, id);
+      if (!this.steps(row).includes(step)) throw wrongState();
+      if (step === "submit" && row.roomCount === 0)
+        throw new ConflictException({
+          code: "design_empty",
+          message: "A design without rooms has nothing to review",
+        });
+      const moved = await moveDesign(tx, {
+        id,
+        userId: v.userId,
+        step,
+        ...(note === undefined ? {} : { note }),
+      });
+      if (!moved) throw wrongState();
+      return this.view(tx, id);
+    });
+  }
+
+  /** Sends a draft to review. It then waits, unchanged, for someone who may approve it. */
+  @RequirePermissions("designs.write")
+  @AuditEntity({ type: "design" })
+  @Post("designs/:id/submit")
+  @HttpCode(200)
+  @ApiZodResponse(200, designView)
+  async submit(@Param("id", idParam) id: string): Promise<DesignView> {
+    return this.move(id, "submit");
+  }
+
+  @RequirePermissions("designs.review")
+  @AuditEntity({ type: "design" })
+  @Post("designs/:id/approve")
+  @HttpCode(200)
+  @ApiZodResponse(200, designView)
+  async approve(@Param("id", idParam) id: string): Promise<DesignView> {
+    return this.move(id, "approve");
+  }
+
+  /** Sends a design back from review with the reason; it is a draft again, and the note stays with it. */
+  @RequirePermissions("designs.review")
+  @AuditEntity({ type: "design" })
+  @Post("designs/:id/send-back")
+  @HttpCode(200)
+  @ApiZodBody(designSendBackSchema)
+  @ApiZodResponse(200, designView)
+  async sendBack(
+    @Param("id", idParam) id: string,
+    @ZodBody(designSendBackSchema) body: z.infer<typeof designSendBackSchema>,
+  ): Promise<DesignView> {
+    return this.move(id, "send_back", body.note);
+  }
+
+  /** Opens an approved design again, as its next version, to be changed and reviewed anew. */
+  @RequirePermissions("designs.review")
+  @AuditEntity({ type: "design" })
+  @Post("designs/:id/reopen")
+  @HttpCode(200)
+  @ApiZodResponse(200, designView)
+  async reopen(@Param("id", idParam) id: string): Promise<DesignView> {
+    return this.move(id, "reopen");
+  }
+
+  /** Removes a draft. A design that went to review stays on record. */
+  @RequirePermissions("designs.write")
+  @AuditEntity({ type: "design" })
+  @Delete("designs/:id")
+  @HttpCode(204)
+  @ApiResponse({ status: 204, description: "Removed" })
+  async remove(@Param("id", idParam) id: string): Promise<void> {
+    await this.tdb.run(async (tx) => {
+      const row = await this.design(tx, id);
+      if (row.status !== "draft" || !(await deleteDesign(tx, id))) throw wrongState();
+    });
+  }
+}

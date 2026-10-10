@@ -515,6 +515,40 @@ export const FIXTURES: Record<string, Builder> = {
        VALUES ($1,$2,current_date,'Mrs. Sangeetha','To see the kitchen')`,
       [t, await siteProject(ctx, t, tag)],
     ),
+  designs: async (ctx, t, tag) =>
+    one(ctx, "INSERT INTO app.designs(tenant_id,project_id,name) VALUES ($1,$2,'First look')", [
+      t,
+      await siteProject(ctx, t, tag),
+    ]),
+  design_rooms: async (ctx, t, tag) => {
+    const design = await one(
+      ctx,
+      "INSERT INTO app.designs(tenant_id,project_id,name) VALUES ($1,$2,'First look')",
+      [t, await siteProject(ctx, t, tag)],
+    );
+    return one(
+      ctx,
+      "INSERT INTO app.design_rooms(tenant_id,design_id,position,name,room_type) VALUES ($1,$2,0,'Bedroom','bedroom')",
+      [t, design],
+    );
+  },
+  design_items: async (ctx, t, tag) => {
+    const design = await one(
+      ctx,
+      "INSERT INTO app.designs(tenant_id,project_id,name) VALUES ($1,$2,'First look')",
+      [t, await siteProject(ctx, t, tag)],
+    );
+    const room = await one(
+      ctx,
+      "INSERT INTO app.design_rooms(tenant_id,design_id,position,name,room_type) VALUES ($1,$2,0,'Bedroom','bedroom')",
+      [t, design],
+    );
+    return one(
+      ctx,
+      "INSERT INTO app.design_items(tenant_id,design_room_id,position,description) VALUES ($1,$2,0,'Wardrobe')",
+      [t, room],
+    );
+  },
   floor_plans: async (ctx, t, tag) =>
     one(
       ctx,

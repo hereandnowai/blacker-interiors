@@ -1,0 +1,135 @@
+import { z } from "zod";
+
+/**
+ * The design studio (PRD M4; Phase 3 S6). Pure data and validation shared by the database module, the API and
+ * the web app. The lists must match the CHECK constraints of the design tables.
+ */
+
+/** The nine styles of the PRD, by name. A workspace's own pictures and boards come later (P3-Q5). */
+export const DESIGN_STYLES = [
+  "modern",
+  "contemporary",
+  "minimal",
+  "scandinavian",
+  "industrial",
+  "indian_contemporary",
+  "traditional",
+  "luxury",
+  "arabic_majlis",
+] as const;
+export type DesignStyle = (typeof DESIGN_STYLES)[number];
+
+/**
+ * A palette to start from for each style: five colours, from the lightest ground to the accent. They are a
+ * starting point that the designer changes for the project, not a rule (P3-Q5).
+ */
+export const STYLE_PALETTES: Record<DesignStyle, readonly string[]> = {
+  modern: ["#f5f5f2", "#d9d9d6", "#8c8c88", "#2f3437", "#c8553d"],
+  contemporary: ["#f7f3ee", "#e2d8cc", "#a89f91", "#4a4e53", "#2f6f73"],
+  minimal: ["#ffffff", "#f0efeb", "#d6d3cd", "#8a8780", "#1f1f1f"],
+  scandinavian: ["#fbfaf7", "#e9e4dc", "#c9b79c", "#7d8a7a", "#3b4a54"],
+  industrial: ["#e6e3de", "#a7a39c", "#6b6661", "#33302d", "#b5651d"],
+  indian_contemporary: ["#fbf3e4", "#e8c9a0", "#b8693d", "#7a2e2e", "#1f5c4d"],
+  traditional: ["#f6ecdc", "#d9b88f", "#8b5a2b", "#5a3620", "#7b1e1e"],
+  luxury: ["#f8f5f0", "#d8cfc0", "#b08d57", "#3a3532", "#12303a"],
+  arabic_majlis: ["#f9f1e3", "#e3c58f", "#b07d3c", "#6e1f2b", "#1c4b5a"],
+};
+
+/** How far the budget goes: it steers what the designer picks, and later the range of the first estimate. */
+export const BUDGET_TIERS = ["essential", "standard", "premium"] as const;
+export type BudgetTier = (typeof BUDGET_TIERS)[number];
+
+/** A draft is worked on; in review it waits for someone who may approve it; approved, it can go to the client. */
+export const DESIGN_STATUSES = ["draft", "in_review", "approved"] as const;
+export type DesignStatus = (typeof DESIGN_STATUSES)[number];
+
+/** What is chosen room by room, besides the modules (PRD M4). Each is a few words of the designer's. */
+export const ROOM_ASPECTS = ["finishes", "lighting", "ceiling", "flooring", "walls"] as const;
+export type RoomAspect = (typeof ROOM_ASPECTS)[number];
+
+export const DESIGN_ROOMS_MAX = 60;
+export const DESIGN_ITEMS_MAX = 60;
+export const PALETTE_MAX = 8;
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+const clearable = (max: number) =>
+  z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), text(max).nullable()).optional();
+/** A colour as the web writes it: a hash and six hexadecimal digits, kept in lower case. */
+const colour = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-fA-F]{6}$/)
+  .transform((v) => v.toLowerCase());
+/** A length as it is typed: read by the API in the workspace's own unit (10'6", 3.2 m, or a bare number). */
+const typedLength = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+  z.string().trim().max(40).nullable(),
+);
+const quantity = z
+  .string()
+  .trim()
+  .regex(/^\d{1,6}(\.\d{1,3})?$/)
+  .refine((v) => Number(v) > 0, { message: "A quantity is above nothing" });
+
+/** A module or another catalogue item in a room: what it is, how large, and how many. */
+export const designItemSchema = z
+  .object({
+    catalogItemId: z.uuid().nullable().optional(),
+    description: text(300),
+    width: typedLength.optional(),
+    height: typedLength.optional(),
+    depth: typedLength.optional(),
+    quantity: quantity.default("1"),
+  })
+  .strict();
+export type DesignItemInput = z.infer<typeof designItemSchema>;
+
+export const designRoomSchema = z
+  .object({
+    /** The room's id in the floor plan the design stands on, when it came from there. */
+    roomKey: z.string().trim().min(1).max(64).nullable().optional(),
+    name: text(120),
+    type: z.string().trim().min(1).max(40).default("other"),
+    finishes: clearable(500),
+    lighting: clearable(500),
+    ceiling: clearable(500),
+    flooring: clearable(500),
+    walls: clearable(500),
+    notes: clearable(1000),
+    items: z.array(designItemSchema).max(DESIGN_ITEMS_MAX).default([]),
+  })
+  .strict();
+export type DesignRoomInput = z.infer<typeof designRoomSchema>;
+
+/** A new design: its name and, if there is one, the floor plan it stands on (its rooms are taken over). */
+export const createDesignSchema = z
+  .object({ name: text(120), floorPlanId: z.uuid().nullable().optional() })
+  .strict();
+
+/** A design written again as a whole: what the studio's page saves. */
+export const saveDesignSchema = z
+  .object({
+    name: text(120),
+    style: z.enum(DESIGN_STYLES).nullable().optional(),
+    budgetTier: z.enum(BUDGET_TIERS).default("standard"),
+    palette: z.array(colour).max(PALETTE_MAX).default([]),
+    brief: clearable(2000),
+    rooms: z.array(designRoomSchema).max(DESIGN_ROOMS_MAX).default([]),
+  })
+  .strict();
+export type SaveDesignInput = z.infer<typeof saveDesignSchema>;
+
+/** Why a design is sent back from review. */
+export const designSendBackSchema = z.object({ note: text(1000) }).strict();
+
+/**
+ * What may be done to a design in a state, by what a person may do: a draft is saved, submitted and deleted by
+ * whoever writes designs; in review it is approved or sent back by whoever reviews; approved, it is opened
+ * again (as the next version) by whoever reviews.
+ */
+export type DesignStep = "save" | "submit" | "delete" | "approve" | "send_back" | "reopen";
+export function designSteps(status: DesignStatus, can: { write: boolean; review: boolean }): DesignStep[] {
+  if (status === "draft") return can.write ? ["save", "submit", "delete"] : [];
+  if (status === "in_review") return can.review ? ["approve", "send_back"] : [];
+  return can.review ? ["reopen"] : [];
+}

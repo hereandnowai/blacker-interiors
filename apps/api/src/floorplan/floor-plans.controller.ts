@@ -22,6 +22,7 @@ import { safeFileName, sniffUploadType } from "@designos/config";
 import {
   addAttachment,
   attachmentKey,
+  countDesignsOnPlan,
   createFloorPlan,
   deleteAttachment,
   deleteFloorPlan,
@@ -463,6 +464,11 @@ export class FloorPlansController {
   async remove(@Param("id", idParam) id: string): Promise<void> {
     const stale = await this.tdb.run(async (tx) => {
       await this.plan(tx, id);
+      if ((await countDesignsOnPlan(tx, id)) > 0)
+        throw new ConflictException({
+          code: "plan_in_use",
+          message: "A design stands on this plan: it cannot be removed",
+        });
       // The plan's picture goes with it: nothing is left behind in the object store.
       const files = await findAttachments(tx, { kind: "floor_plan_source", entityId: id });
       const keys: string[] = [];

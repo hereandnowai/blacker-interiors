@@ -128,3 +128,10 @@ export function lengthText(um: number, unit: LengthUnit): string {
   if (unit === "cm") return `${trimmed(mm / 10, 1)} cm`;
   return `${String(mm)} mm`;
 }
+
+/** The other way: millimetres with up to three decimals, as text, into whole micrometres. */
+export function umOfMmText(text: string): number {
+  const found = /^(\d{1,11})(?:\.(\d{1,3}))?$/.exec(text.trim());
+  if (!found) throw new RangeError("not a length in millimetres");
+  return Number(found[1]) * 1000 + Number((found[2] ?? "").padEnd(3, "0"));
+}

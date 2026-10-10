@@ -126,6 +126,7 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
 | P3-Q14 | The allow-list file still has a note that mentions Stable Diffusion "if Q32 keeps local models". | Left as it is: the file is the single source of truth under Rule 3 and I do not touch it without your word, even for a note. Say "reword the note" and it is done with an entry in `docs/model-changes.md`. |
 | P3-Q15 | The reference plan (213/4) is a small picture. Are these the room sizes on your drawing? Balcony 10'9" x 4'; Wash 9'9" x 3'6"; Bed room 10'0" x 12'0"; Dining 10' x 9'4.5"; Kitchen 9'0" x 9'6"; Toilet 6'0" x 9'0"; Bed room 10'0" x 15'0"; Bal 9'9" x 3'3"; passage 13'4.5" x 4'0"; OTS 5'0" x 7'3"; Toilet 5'1.5" x 8'; Living 11'6" x 14'4.5"; entrance 11'3" x 4'7.5"; Toilet 9'0" x 5'0"; Bed room 14'0" x 10'0". | These are used as the test plan. The first toilet's width may be 5'0" instead of 6'0" (hard to read), and the passage and the entrance have a size but no name on the drawing. A sharper copy of the drawing settles it; nothing a client sees depends on these figures. |
 | P3-Q16 | Who may add and change a floor plan, and who says it was checked? | Everyone who sees a project sees its plans. Sales, the designer, the estimator, the project manager and the owner add and change them. The designer, the estimator, the project manager and the owner say "a person has checked this plan"; only a checked plan will feed an estimate or a deck. Changing a checked plan makes it a draft again. A bare number in the room list is read in the workspace's own unit (feet for Blacker, metres for the UAE workspace). |
+| P3-Q17 | Who makes a design, and who approves it before the client sees it? | Everyone who sees a project sees its designs. The designer, the project manager and the owner make and change them. The sales manager, the project manager and the owner approve one or send it back with a reason; the designer's own role does not approve. An approved design is opened again as its next version (version 2, 3, ...); what earlier versions held is in the audit log, not yet side by side on screen. |
 
 ## 6. What I need from you during the phase
 
@@ -231,3 +232,14 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   named: the view is small enough. Where a browser cannot draw in 3D, the page says so. Not in this part:
   placing catalogue modules against walls with the warnings (the checks are written: `snapToWall`,
   `placementProblems`; a catalogue item first needs its width, depth and height, P3-Q4), and "take a picture".
+- 2026-10-10, S6 part 1a, the design studio's records and API (done in code; no screen yet): a project has
+  **designs**. A design has one of the nine styles of the PRD (each with a palette of five colours to start
+  from, P3-Q5), a palette of its own, a budget tier (essential, standard, premium) and a brief; and room by
+  room, in the designer's words, the finishes, lighting, ceiling, flooring and walls, and the modules that go
+  in, each picked from the catalogue or typed, with width, height and depth as a drawing states them and how
+  many. A design can stand on one of the project's floor plans and then starts with that plan's rooms and their
+  areas; such a plan cannot be removed. A draft is written as a whole, sent to review, approved or sent back
+  with the reason, and an approved one is opened again as its next version (P3-Q17). No price is worked out
+  here: the first estimate (S7) will make a draft quote from a design through the quote engine. Migration
+  `0056_designs.sql` (`designs`, `design_rooms`, `design_items`); permissions `designs.read`, `.write`,
+  `.review`; no new dependency.

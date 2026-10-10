@@ -135,6 +135,7 @@ model catalog_items {
   catalog_item_materials_catalog_item_materials_tenant_id_catalog_item_idTocatalog_items  catalog_item_materials[] @relation("catalog_item_materials_tenant_id_catalog_item_idTocatalog_items")
   catalog_item_materials_catalog_item_materials_tenant_id_material_item_idTocatalog_items catalog_item_materials[] @relation("catalog_item_materials_tenant_id_material_item_idTocatalog_items")
   tenants                                                                                 tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  design_items                                                                            design_items[]
   goods_receipt_lines                                                                     goods_receipt_lines[]
   price_list_items                                                                        price_list_items[]
   purchase_order_lines                                                                    purchase_order_lines[]
@@ -423,6 +424,92 @@ model cut_list_parts {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model design_items {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id       String         @db.Uuid
+  design_room_id  String         @db.Uuid
+  position        Int
+  catalog_item_id String?        @db.Uuid
+  description     String
+  width_mm        Decimal?       @db.Decimal(14, 3)
+  height_mm       Decimal?       @db.Decimal(14, 3)
+  depth_mm        Decimal?       @db.Decimal(14, 3)
+  quantity        Decimal        @default(1) @db.Decimal(12, 3)
+  created_at      DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime       @default(now()) @db.Timestamptz(6)
+  created_by      String?        @db.Uuid
+  catalog_items   catalog_items? @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  design_rooms    design_rooms   @relation(fields: [tenant_id, design_room_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tenants         tenants        @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, design_room_id, position], map: "design_items_room")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model design_rooms {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id    String         @db.Uuid
+  design_id    String         @db.Uuid
+  position     Int
+  room_key     String?
+  name         String
+  room_type    String
+  finishes     String?
+  lighting     String?
+  ceiling      String?
+  flooring     String?
+  walls        String?
+  notes        String?
+  created_at   DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime       @default(now()) @db.Timestamptz(6)
+  created_by   String?        @db.Uuid
+  design_items design_items[]
+  designs      designs        @relation(fields: [tenant_id, design_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+  tenants      tenants        @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, design_id, position], map: "design_rooms_design")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model designs {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id     String         @db.Uuid
+  project_id    String         @db.Uuid
+  floor_plan_id String?        @db.Uuid
+  name          String
+  style         String?
+  budget_tier   String         @default("standard")
+  palette       String[]       @default([])
+  brief         String?
+  status        String         @default("draft")
+  version       Int            @default(1)
+  submitted_by  String?        @db.Uuid
+  submitted_at  DateTime?      @db.Timestamptz(6)
+  reviewed_by   String?        @db.Uuid
+  reviewed_at   DateTime?      @db.Timestamptz(6)
+  review_note   String?
+  created_at    DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime       @default(now()) @db.Timestamptz(6)
+  created_by    String?        @db.Uuid
+  updated_by    String?        @db.Uuid
+  design_rooms  design_rooms[]
+  tenants       tenants        @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  floor_plans   floor_plans?   @relation(fields: [tenant_id, floor_plan_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  projects      projects       @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, project_id, created_at], map: "designs_project")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model documents {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id  String   @db.Uuid
@@ -491,6 +578,7 @@ model floor_plans {
   updated_at       DateTime           @default(now()) @db.Timestamptz(6)
   created_by       String?            @db.Uuid
   updated_by       String?            @db.Uuid
+  designs          designs[]
   floor_plan_rooms floor_plan_rooms[]
   tenants          tenants            @relation(fields: [tenant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   projects         projects           @relation(fields: [tenant_id, project_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
@@ -1170,6 +1258,7 @@ model projects {
   change_requests   change_requests[]
   contracts         contracts[]
   credit_notes      credit_notes[]
+  designs           designs[]
   floor_plans       floor_plans[]
   inspections       inspections[]
   invoices          invoices[]
@@ -2114,6 +2203,9 @@ model tenants {
   contracts                        contracts[]
   credit_notes                     credit_notes[]
   cut_list_parts                   cut_list_parts[]
+  design_items                     design_items[]
+  design_rooms                     design_rooms[]
+  designs                          designs[]
   documents                        documents[]
   floor_plan_rooms                 floor_plan_rooms[]
   floor_plans                      floor_plans[]

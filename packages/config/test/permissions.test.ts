@@ -101,6 +101,14 @@ describe("permission catalogue", () => {
     expect(holders("plans.verify")).toEqual(["owner_admin", "designer", "estimator", "project_manager"]);
   });
 
+  it("shows designs to everyone who sees projects; the designer makes them, and someone else approves (P3-Q17)", () => {
+    const holders = (permission: string): string[] =>
+      ROLE_KEYS.filter((role) => (DEFAULT_ROLE_PERMISSIONS[role] as readonly string[]).includes(permission));
+    expect(holders("designs.read")).toEqual(holders("projects.read"));
+    expect(holders("designs.write")).toEqual(["owner_admin", "designer", "project_manager"]);
+    expect(holders("designs.review")).toEqual(["owner_admin", "sales_manager", "project_manager"]);
+  });
+
   it("applies the record-level rule for leads (P1-Q6)", () => {
     const has = (role: (typeof ROLE_KEYS)[number], p: string): boolean =>
       (DEFAULT_ROLE_PERMISSIONS[role] as readonly string[]).includes(p);

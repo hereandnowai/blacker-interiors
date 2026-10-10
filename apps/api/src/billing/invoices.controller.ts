@@ -79,7 +79,7 @@ import { JOB_QUEUE, STORAGE } from "../tokens.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 import { storedAmounts, toAmounts } from "./amounts.js";
-import { contractPlan } from "./contract-plan.js";
+import { contractPlan, milestonesOf } from "./contract-plan.js";
 import { financialYearStart, readBillingSettings } from "./billing-settings.controller.js";
 
 const idParam = new ZodValidationPipe(z.uuid());
@@ -497,17 +497,29 @@ export class InvoicesController {
       const contract = await this.contract(tx, contractId);
       const items = await findInvoices(tx, { contractId });
       const released = await this.released(tx, items);
-      const plan = await contractPlan(tx, contract);
-      return {
-        items: items.map((i) => toSummary(i, released)),
-        milestones: plan.lines.map((line) => ({
+      let milestones: z.infer<typeof contractInvoiceList>["milestones"];
+      try {
+        milestones = (await contractPlan(tx, contract)).lines.map((line) => ({
           index: line.index,
           label: line.label,
           percent: line.percent,
           amountMinor: Number(line.amounts.total.minor),
           open: line.open,
-        })),
-      };
+        }));
+      } catch (err) {
+        // More invoiced than the contract is worth should not happen (a change order that would cause it is
+        // refused). If it ever does, the page still opens: the schedule's lines are listed with their invoices,
+        // and nothing more is offered to invoice.
+        if (!(err instanceof InvoiceError)) throw err;
+        milestones = milestonesOf(contract).map((line, index) => ({
+          index,
+          label: line.label,
+          percent: line.percent,
+          amountMinor: 0,
+          open: false,
+        }));
+      }
+      return { items: items.map((i) => toSummary(i, released)), milestones };
     });
   }
 
@@ -596,6 +608,10 @@ export class InvoicesController {
   ): Promise<InvoiceView> {
     const v = this.viewer();
     return this.tdb.run(async (tx) => {
+      await this.contract(tx, contractId);
+      // One at a time with a change order being signed: the line's amount is worked out from the contract's value,
+      // so the contract is read only once it is held.
+      await lockContract(tx, contractId);
       const contract = await this.contract(tx, contractId);
       if (contract.status !== "signed") {
         throw new ConflictException({
@@ -603,9 +619,7 @@ export class InvoicesController {
           message: "An invoice is raised for a contract that is signed",
         });
       }
-      // One at a time with a change order being signed: the line's amount is worked out from the contract's value.
-      await lockContract(tx, contractId);
-      const plan = await contractPlan(tx, await this.contract(tx, contractId));
+      const plan = await contractPlan(tx, contract);
       const line = plan.lines.find((l) => l.index === body.milestone);
       if (!line) {
         throw new BadRequestException({

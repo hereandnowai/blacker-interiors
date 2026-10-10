@@ -41,3 +41,24 @@ API works every stored version out this way and refuses to send for approval or 
 unfinished, so an issued quote never contains one. The reason is practical: a quote started from a template has
 rooms and items before it has measurements, and a person must be able to save half-way.
 
+**Addendum (2026-10-10, Phase 4).** Billing uses the same engine and adds no arithmetic of its own anywhere else.
+
+- **A contract is worth what its quote was worked out at.** Its value is kept taken apart (taxable amount per
+  rate, each tax, the rounding, the total), and an invoice is a share of every one of those figures, given out by
+  largest remainder (`splitValue`), so that the invoices add up to the contract figure by figure and each is for
+  exactly the amount the payment schedule printed. Nothing is worked out afresh from a percentage and a tax rate.
+- **The contract's value is the one source for what is still to be invoiced.** A change order is worked out like
+  a small quote with the contract's own tax (`changeOrderValue`) and added to the value. From then on the lines
+  of the schedule without an invoice share what is left (`openShares`): the value less every invoice with its
+  credit notes taken off. While nothing has disturbed the plan, a line is for its planned share, so an untouched
+  contract invoices exactly as before. A value below what has been invoiced is refused; a credit note comes first.
+  The alternative, storing each change order's own split over the lines, was rejected: it cannot follow a credit
+  note in part, and it leaves money that no line can invoice.
+- **Credit notes and change orders are negative amounts of the same shape**, so one function adds everything up
+  (`sumAmounts`) and one compares it with the value (`remainingValue`).
+- **Summaries are sums of what each invoice says** (`moneySummary`, the list of what is due): a total on a screen
+  is never worked out another way than the rows under it.
+- **Documents freeze what they said.** An issued invoice, a receipt, a credit note and a signed change order do
+  not change; the contract's own document shows the value that was signed, with later change orders listed.
+- Raising an invoice and agreeing a change order lock the contract's row, so two of them cannot both work from
+  the old value.

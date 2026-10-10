@@ -301,4 +301,14 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   printing path as receipts). The contract's own PDF now stays the contract **as it was signed**: its value is
   the signed one, and the change orders agreed since are listed under it with what the contract is worth now.
   Still to come: the Phase 4 exit (end-to-end run in both workspaces, zero-cost audit, demo script, docs).
+- 2026-10-10, S8 part 3, the exit (done in code): an end-to-end test takes the UAE workspace from an accepted
+  quote in dirhams with VAT to a signed contract, an invoice, a payment and an agreed change order, in English and
+  in Arabic (`apps/web/e2e/phase4-exit.spec.ts`); Blacker's own path is `phase4-contracts.spec.ts`. The zero-cost
+  audit is `docs/audits/phase-4-zero-cost-audit.md`, the demo script `docs/demo/phase-4-demo.md`, and the design
+  decisions are an addendum to ADR-0004. **Where the exit criteria stand:** 1 (the reference quote as a contract of
+  21,27,968 with three invoices that add up, and a credit note to zero), 2 (the same in dirhams with VAT), 3 (all
+  arithmetic in `packages/calc`) and 5 (two workspaces, row-level security and an isolation test for every new
+  table, audit, three languages, accessibility, audit, demo) are met. 4 is met for "signed with the signing
+  service switched off"; the part "with it on" waits for your answer to P4-Q16. **Phase 4 is complete in code
+  except for that.**
 

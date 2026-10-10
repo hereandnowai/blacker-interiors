@@ -17,10 +17,12 @@ Design: `docs/adr/0003-pdf-rendering-playwright.md`.
 The same quote, letterhead and language asked for again is the same document and the same file. A newer document of
 a version and language removes the older ones.
 
-**Contracts** (and later invoices) are printed the same way, with their own names: the row is in `app.documents`
-(`kind` says what it is of, `entity_id` which one), the job is `document-pdf`, and the file is kept under
-`tenants/<workspace>/contracts/<contract>/<document>.pdf`. Everything below applies to them with those names.
-A cancelled contract is not printed; removing a draft contract removes its files.
+**Contracts, invoices, receipts, credit notes and change orders** are printed the same way, with their own
+names: the row is in `app.documents` (`kind` says what it is of: `contract`, `invoice`, `receipt`, `credit_note`
+or `change_order`; `entity_id` which one), the job is `document-pdf`, and the file is kept under
+`tenants/<workspace>/<kind>s/<id>/<document>.pdf`. Everything below applies to them with those names. A cancelled
+contract is not printed; removing a draft contract removes its files. A contract's PDF shows the value that was
+signed and lists the change orders agreed since.
 
 ## Check that an installation can print
 

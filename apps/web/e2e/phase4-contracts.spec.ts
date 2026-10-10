@@ -262,7 +262,8 @@ test("an accepted quote becomes a contract, which is sent and signed", async ({ 
   // What is left to do at handover: release the 5% that the contract holds back.
   await expect(next.getByRole("button", { name: "Record the signature" })).toHaveCount(0);
   await expect(next.getByRole("button", { name: "Release the retention" })).toBeVisible();
-  await expect(summaries).toHaveCount(0);
+  // Nothing about the contract itself can be opened and changed any more; its value changes by a change order.
+  await expect(summaries).toHaveText(["Write a change order"]);
 
   // The signed copy: attached, listed with who attached it, and handed back exactly as it was.
   const copy = page.getByRole("region", { name: "Signed copy" });

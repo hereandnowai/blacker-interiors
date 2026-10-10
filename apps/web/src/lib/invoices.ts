@@ -21,6 +21,9 @@ export interface InvoiceSummary {
   label: string;
   currency: string;
   totalMinor: number;
+  /** Held back until handover while the contract's retention is held, and what of the invoice is to be paid now. */
+  retentionHeldMinor: number;
+  payableNowMinor: number;
   issueDate: string | null;
   dueDate: string | null;
 }
@@ -92,6 +95,9 @@ export interface InvoicePayments {
   creditedMinor: number;
   paidMinor: number;
   outstandingMinor: number;
+  /** What is held back until handover, and what of the outstanding amount is due now. */
+  retentionHeldMinor: number;
+  dueNowMinor: number;
   /** True when the person may record money for this invoice now, and when they may issue a credit note for it. */
   canRecord: boolean;
   canCredit: boolean;

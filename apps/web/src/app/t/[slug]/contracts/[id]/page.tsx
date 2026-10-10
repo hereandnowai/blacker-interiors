@@ -21,6 +21,7 @@ import { apiFetch, getMe } from "@/lib/api";
 import {
   cancelContract,
   deleteContract,
+  releaseRetention,
   removeSignedCopy,
   saveContract,
   saveContractWording,
@@ -117,6 +118,7 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
   const messages: Record<string, string> = {};
   for (const key of [
     "contract_wrong_state",
+    "nothing_to_release",
     "contract_not_signed",
     "file_missing",
     "file_kind",
@@ -149,6 +151,12 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
       ? {
           text: t("history.cancelled", { name: by(h.cancelledBy), date: on(h.cancelledAt) }),
           note: h.cancelReason ? t("history.reason", { reason: h.cancelReason }) : null,
+        }
+      : null,
+    h.retentionReleasedAt
+      ? {
+          text: t("history.released", { name: by(h.retentionReleasedBy), date: on(h.retentionReleasedAt) }),
+          note: null,
         }
       : null,
   ].filter((entry) => entry !== null);
@@ -463,7 +471,7 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
           </div>
         )}
 
-        {can("send") || can("sign") ? (
+        {can("send") || can("sign") || can("release") ? (
           <Card aria-labelledby="contract-steps" className="max-w-3xl">
             <h2 id="contract-steps" className="mb-3 text-lg font-bold text-ink">
               {t("steps.title")}
@@ -476,6 +484,20 @@ export default async function ContractPage({ params }: { params: Promise<{ slug:
                   <div>
                     <button type="submit" className={buttonClass("secondary")}>
                       {t("steps.send")}
+                    </button>
+                  </div>
+                </ActionForm>
+              ) : null}
+              {can("release") ? (
+                <ActionForm action={releaseRetention} messages={messages} className="flex flex-col gap-2">
+                  {hidden}
+                  <h3 className="font-semibold text-ink">{t("steps.releaseTitle")}</h3>
+                  <p className="text-ink-soft">
+                    {t("steps.releaseIntro", { percent: contract.retentionPercent.replace(/\.?0+$/, "") })}
+                  </p>
+                  <div>
+                    <button type="submit" className={buttonClass("secondary")}>
+                      {t("steps.release")}
                     </button>
                   </div>
                 </ActionForm>

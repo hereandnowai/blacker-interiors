@@ -105,6 +105,8 @@ describe("payments for an invoice", () => {
       creditedMinor: 0,
       paidMinor: 0,
       outstandingMinor: 70800,
+      retentionHeldMinor: 0,
+      dueNowMinor: 70800,
       canRecord: true,
       canCredit: true,
       items: [],

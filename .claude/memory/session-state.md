@@ -33,7 +33,9 @@ DesignOS is LIVE at `https://designos.ruthranraghavan.com` on Node A, still on t
   - S6 part 2, credit notes, done in code (check `git log` / `gh run list`): migration `0034_credit_notes.sql`, `packages/db/src/credit-notes.ts`, `apps/api/src/billing/invoice-balance.ts` (one place for net / paid / outstanding / status), `POST /invoices/:id/credit-notes` in `PaymentsController`, the credit notes on `invoice-payments.tsx`.
   - S6 parts 1 and 2 are green in CI at `41b7892` (check `gh run list` for its E2E).
   - S6 part 3, receipt and credit note PDFs, done in code (check `git log` / `gh run list`): `packages/pdf-templates/src/receipt.tsx`, the `credit_note` variant of `invoice.tsx`, kinds `receipt` / `credit_note` (migration `0035`), `apps/api/src/common/printed-documents.ts` (shared service; older PDF endpoints still have their own copy), PDF endpoints in `PaymentsController`, `apps/web/src/components/billing-pdf-button.tsx` and the route `billing-pdf/[kind]/[id]/[documentId]`.
-  - Next: retention (the last part of S6: `retentionOn` in calc, `contracts.retention_percent`; held back from each invoice and due at handover, P4-Q4), then S7 ageing/reminders/exports (CSV, Tally XML), S8 change orders and exit.
+  - S6 parts 1 and 2 are green: CI and E2E at `41b7892`.
+  - S6 part 4, retention, done in code (check `git log` / `gh run list`): migration `0036_retention.sql`, `payableNow` in calc, each invoice keeps its share (`invoices.retention_minor`), `POST /contracts/:id/release-retention`, shown on the invoice, its PDF and its payments. S6 is complete.
+  - Next: S7 ageing/reminders/exports (CSV, Tally XML), S8 change orders and exit.
 
 ## Standing instruction from the owner (2026-10-09)
 "Build all the remaining phases and do not stop." So: no stop for plan approval. Write each phase plan with defaults, record decisions and open questions in `docs/plans/phase-N.md`, and keep going slice by slice. Still pause for: deploys (owner runs the command), accounts only the owner can create (Brevo, Oracle, Groq, AI Studio), AI model choices (Rule 3) and Q32 before Phase 3 planning, and anything irreversible.

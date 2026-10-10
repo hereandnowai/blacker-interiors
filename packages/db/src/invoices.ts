@@ -29,6 +29,8 @@ export interface InvoiceRow {
   currency: string;
   amounts: ContractValue;
   totalMinor: number;
+  /** The part of the invoice that is held back until handover (retention); nothing when the contract holds none. */
+  retentionMinor: number;
   issueDate: string | null;
   dueDate: string | null;
   /** What the document says besides its amounts, as it stood when it was issued; empty for a draft. */
@@ -57,6 +59,7 @@ interface Raw {
   currency: string;
   amounts: unknown;
   total_minor: bigint;
+  retention_minor: bigint;
   issue_date: string | null;
   due_date: string | null;
   details: Partial<InvoiceDetails>;
@@ -85,6 +88,7 @@ const toRow = (r: Raw): InvoiceRow => ({
   // What is kept was checked when it was written; something else in its place is a fault worth stopping at.
   amounts: contractValueSchema.parse(r.amounts),
   totalMinor: Number(r.total_minor),
+  retentionMinor: Number(r.retention_minor),
   issueDate: r.issue_date,
   dueDate: r.due_date,
   details: r.details,
@@ -119,7 +123,8 @@ export async function findInvoices(
   }
   const rows = await tx.$queryRaw<Raw[]>`
     SELECT i.id, i.kind, i.status, i.number, i.project_id, i.contract_id, c.number AS contract_number,
-           i.milestone_index, i.label, i.currency, i.amounts, i.total_minor, i.issue_date::text AS issue_date,
+           i.milestone_index, i.label, i.currency, i.amounts, i.total_minor, i.retention_minor,
+           i.issue_date::text AS issue_date,
            i.due_date::text AS due_date, i.details, i.notes, i.issued_at, i.issued_by, i.cancelled_at,
            i.cancelled_by, i.cancel_reason, i.created_at, i.created_by, i.updated_at
       FROM app.invoices i
@@ -146,6 +151,8 @@ export async function createInvoice(
     label: string;
     currency: string;
     amounts: ContractValue;
+    /** The milestone's share of the contract's retention; nothing when left out. */
+    retentionMinor?: number;
   },
 ): Promise<{ id: string } | null> {
   assertUuid(o.tenantId);
@@ -155,10 +162,10 @@ export async function createInvoice(
   const amounts = contractValueSchema.parse(o.amounts);
   const made = await tx.$queryRaw<{ id: string }[]>`
     INSERT INTO app.invoices(tenant_id, project_id, contract_id, kind, milestone_index, label, currency, amounts,
-                             total_minor, created_by)
+                             total_minor, retention_minor, created_by)
     VALUES (${o.tenantId}::uuid, ${o.projectId}::uuid, ${o.contractId}::uuid, ${o.kind}, ${o.milestoneIndex}::int,
             ${o.label}, ${o.currency}, ${JSON.stringify(amounts)}::jsonb, ${amounts.totalMinor}::bigint,
-            ${o.userId}::uuid)
+            ${o.retentionMinor ?? 0}::bigint, ${o.userId}::uuid)
     ON CONFLICT (tenant_id, contract_id, kind, milestone_index) WHERE status NOT IN ('cancelled','credited')
     DO NOTHING
     RETURNING id`;

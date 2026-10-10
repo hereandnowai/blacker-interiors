@@ -119,6 +119,7 @@ export {
   findContracts,
   moveContract,
   nextContractSequence,
+  releaseRetention,
   updateContract,
   type ContractRow,
 } from "./contracts.js";

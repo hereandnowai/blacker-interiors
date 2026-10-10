@@ -52,6 +52,8 @@ export interface InvoiceDocumentInput {
     code: string | null;
   } | null;
   notes: string | null;
+  /** While the contract's retention is held: what of this invoice is held back until handover, and what is to be paid now. */
+  retention?: { heldMinor: number; payableNowMinor: number } | null;
 }
 
 const fill = (template: string, values: Record<string, string | number>): string =>
@@ -98,6 +100,12 @@ export function InvoiceDocument({ input }: { input: InvoiceDocumentInput }) {
       ? ([[t.rounding, money(input.amounts.roundingMinor)]] as [string, string][])
       : []),
     [t.total, money(input.amounts.totalMinor), true],
+    ...(input.retention
+      ? ([
+          [t.retentionHeld, money(-input.retention.heldMinor)],
+          [t.payableNow, money(input.retention.payableNowMinor), true],
+        ] as [string, string, boolean?][])
+      : []),
   ];
   // The code as a picture inside the page: nothing is fetched to draw it.
   const qr = input.upi

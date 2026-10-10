@@ -65,6 +65,7 @@ export {
   contractValue,
   creditFor,
   InvoiceError,
+  payableNow,
   paymentState,
   remainingValue,
   retentionOn,

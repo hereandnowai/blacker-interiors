@@ -1629,7 +1629,8 @@
       "signed": "Signed by {signer} on {date}. Recorded by {name}.",
       "cancelled": "Cancelled by {name} on {date}.",
       "reason": "Reason: {reason}",
-      "someone": "someone"
+      "someone": "someone",
+      "released": "Retention released by {name} on {date}."
     },
     "steps": {
       "title": "Next steps",
@@ -1650,7 +1651,10 @@
       "cancel": "Cancel the contract",
       "deleteTitle": "Remove the contract",
       "deleteIntro": "The contract has not gone out yet, so it can be removed. The quote stays.",
-      "delete": "Yes, remove"
+      "delete": "Yes, remove",
+      "releaseTitle": "Release the retention",
+      "releaseIntro": "This contract holds back {percent}% of every invoice until handover. Releasing it makes what was held back fall due on each invoice. It is done once and not undone.",
+      "release": "Release the retention"
     },
     "errors": {
       "contract_wrong_state": "This contract has moved on since the page was loaded. Look at it again.",
@@ -1666,7 +1670,8 @@
       "file_kind": "The file is not a PDF, a JPEG or a PNG.",
       "too_large": "The file is larger than 10 MB.",
       "too_many_files": "This contract already carries as many files as it may. Remove one first.",
-      "storage_unavailable": "The file cannot be kept right now. Please try again in a moment."
+      "storage_unavailable": "The file cannot be kept right now. Please try again in a moment.",
+      "nothing_to_release": "This contract holds no retention, or it was released already."
     },
     "wording": {
       "title": "Wording",
@@ -1906,7 +1911,9 @@
       "taxable": "Taxable amount",
       "rounding": "Rounding",
       "total": "Invoice total",
-      "words": "Amount in words"
+      "words": "Amount in words",
+      "retentionHeld": "Held back until handover (retention)",
+      "payableNow": "Payable now"
     },
     "says": {
       "title": "What the invoice says",
@@ -1999,7 +2006,9 @@
     "forCompany": "For {name}",
     "creditNumber": "Credit note no.",
     "againstInvoice": "Against invoice",
-    "reason": "Reason"
+    "reason": "Reason",
+    "retentionHeld": "Held back until handover (retention)",
+    "payableNow": "Payable now"
   },
   "payments": {
     "title": "Payments",
@@ -2077,7 +2086,9 @@
       "pdfLabel": "Download credit note {number} as a PDF"
     },
     "receiptPdf": "Receipt as PDF",
-    "receiptPdfLabel": "Download receipt {number} as a PDF"
+    "receiptPdfLabel": "Download receipt {number} as a PDF",
+    "retentionHeld": "Held back until handover",
+    "dueNow": "Due now"
   },
   "receiptPdf": {
     "docTitle": "Receipt {number}",

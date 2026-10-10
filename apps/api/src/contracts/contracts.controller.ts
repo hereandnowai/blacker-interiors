@@ -59,6 +59,7 @@ import {
   listQuoteVersions,
   moveContract,
   nextContractSequence,
+  releaseRetention,
   requestDocument,
   updateContract,
   type AttachmentRow,
@@ -94,7 +95,7 @@ const idParam = new ZodValidationPipe(z.uuid());
  * The steps of a contract's life, plus changing and removing one that has not gone out, and attaching the signed
  * copy to one that is signed.
  */
-const STEPS = [...CONTRACT_ACTIONS, "edit", "delete", "attach"] as const;
+const STEPS = [...CONTRACT_ACTIONS, "edit", "delete", "attach", "release"] as const;
 type Step = (typeof STEPS)[number];
 
 const contractSummary = z.object({
@@ -159,6 +160,9 @@ const contractView = contractSummary.extend({
     cancelledAt: z.iso.datetime().nullable(),
     cancelledBy: z.string().nullable(),
     cancelReason: z.string().nullable(),
+    /** When the retention was released, so that what was held back on the invoices fell due, and by whom. */
+    retentionReleasedAt: z.iso.datetime().nullable(),
+    retentionReleasedBy: z.string().nullable(),
   }),
 });
 type ContractView = z.infer<typeof contractView>;
@@ -252,6 +256,14 @@ export class ContractsController {
       steps.push(...CONTRACT_ACTIONS.filter((a) => CONTRACT_TRANSITIONS[a].from.includes(contract.status)));
     if (v.canWrite && contract.status === "draft") steps.push("delete");
     if (v.canApprove && contract.status === "signed") steps.push("attach");
+    // What was held back on the invoices falls due at handover: someone who may approve says when that is.
+    if (
+      v.canApprove &&
+      contract.status === "signed" &&
+      Number(contract.retentionPercent) > 0 &&
+      !contract.retentionReleasedAt
+    )
+      steps.push("release");
     return steps;
   }
 
@@ -319,6 +331,7 @@ export class ContractsController {
       contract.sentBy,
       contract.signedRecordedBy,
       contract.cancelledBy,
+      contract.retentionReleasedBy,
       ...copies.map((copy) => copy.createdBy),
     ].filter((id): id is string => id !== null);
     const names = new Map(
@@ -370,6 +383,8 @@ export class ContractsController {
         cancelledAt: contract.cancelledAt?.toISOString() ?? null,
         cancelledBy: name(contract.cancelledBy),
         cancelReason: contract.cancelReason,
+        retentionReleasedAt: contract.retentionReleasedAt?.toISOString() ?? null,
+        retentionReleasedBy: name(contract.retentionReleasedBy),
       },
     };
   }
@@ -603,6 +618,29 @@ export class ContractsController {
     @ZodBody(cancelContractSchema) body: z.infer<typeof cancelContractSchema>,
   ): Promise<ContractView> {
     return this.take(id, "cancel", { reason: body.reason });
+  }
+
+  /**
+   * Releases the retention of a signed contract, at handover: what was held back on each of its invoices falls due
+   * from now on. It is done once and not undone.
+   */
+  @RequirePermissions("contracts.approve")
+  @AuditEntity({ type: "contract" })
+  @Post("contracts/:id/release-retention")
+  @HttpCode(200)
+  @ApiZodResponse(200, contractView)
+  async release(@Param("id", idParam) id: string): Promise<ContractView> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      await this.contract(tx, id);
+      if (!(await releaseRetention(tx, { id, userId: v.userId || null }))) {
+        throw new ConflictException({
+          code: "nothing_to_release",
+          message: "This contract holds no retention, or it was released already",
+        });
+      }
+      return this.view(tx, await this.contract(tx, id));
+    });
   }
 
   /** Removes a contract that never went out. */

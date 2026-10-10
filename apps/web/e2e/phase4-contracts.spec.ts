@@ -258,7 +258,9 @@ test("an accepted quote becomes a contract, which is sent and signed", async ({ 
   await next.getByRole("button", { name: "Record the signature" }).click();
   await expect(page.getByText("Signed", { exact: true })).toBeVisible();
   await expect(history).toContainText(/Signed by Sangeetha R on .+\. Recorded by .+\./);
-  await expect(next).toHaveCount(0);
+  // What is left to do at handover: release the 5% that the contract holds back.
+  await expect(next.getByRole("button", { name: "Record the signature" })).toHaveCount(0);
+  await expect(next.getByRole("button", { name: "Release the retention" })).toBeVisible();
   await expect(summaries).toHaveCount(0);
 
   // The signed copy: attached, listed with who attached it, and handed back exactly as it was.
@@ -347,6 +349,10 @@ test("the signed contract is invoiced by milestone, and the invoice is issued wi
   await expect(amounts).toContainText("Invoice total");
   await expect(amounts).toContainText("₹70,800");
   await expect(amounts).toContainText("Seventy thousand eight hundred rupees only");
+  // The contract holds back 5% until handover: this invoice's share of it, and what is to be paid now.
+  await expect(amounts).toContainText("Held back until handover (retention)");
+  await expect(amounts).toContainText("₹3,540");
+  await expect(amounts).toContainText("₹67,260");
   const lacking = page.getByRole("note");
   await expect(lacking).toContainText("Issued now, this invoice would lack:");
   await expect(lacking).toContainText("Your tax registration number.");
@@ -462,6 +468,14 @@ test("the signed contract is invoiced by milestone, and the invoice is issued wi
   expect((await creditPdf).suggestedFilename()).toMatch(/^CN-\d\d-\d\d-\d{4}-en\.pdf$/);
   await page.getByRole("link", { name: /^Contract C-/ }).click();
   await expect(dispatch.getByRole("button", { name: `Raise a tax invoice for ${DISPATCH}` })).toBeVisible();
+
+  // Handover: the retention is released, once.
+  const steps = page.getByRole("region", { name: "Next steps" });
+  await steps.getByRole("button", { name: "Release the retention" }).click();
+  await expect(page.getByRole("region", { name: "History" })).toContainText(
+    /Retention released by .+ on .+\./,
+  );
+  await expect(steps).toHaveCount(0);
 });
 
 /**

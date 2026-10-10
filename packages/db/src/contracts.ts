@@ -35,6 +35,9 @@ export interface ContractRow {
   schedule: ContractSchedule;
   /** Percent held back from each invoice until handover, with two decimals ("5.00"). */
   retentionPercent: string;
+  /** When the retention was released (it then falls due on every invoice), and by whom; null while it is held. */
+  retentionReleasedAt: Date | null;
+  retentionReleasedBy: string | null;
   /** The contract's wording. Its merge fields are still to be filled in until `mergedAt` is set. */
   document: ContractDocumentContent;
   mergedAt: Date | null;
@@ -66,6 +69,8 @@ interface Raw {
   total_minor: bigint;
   schedule: unknown;
   retention_percent: string;
+  retention_released_at: Date | null;
+  retention_released_by: string | null;
   document: unknown;
   merged_at: Date | null;
   sent_at: Date | null;
@@ -97,6 +102,8 @@ const toRow = (r: Raw): ContractRow => ({
   totalMinor: Number(r.total_minor),
   schedule: contractScheduleSchema.parse(r.schedule),
   retentionPercent: r.retention_percent,
+  retentionReleasedAt: r.retention_released_at,
+  retentionReleasedBy: r.retention_released_by,
   document: contractDocumentSchema.parse(r.document),
   mergedAt: r.merged_at,
   sentAt: r.sent_at,
@@ -140,7 +147,8 @@ export async function findContracts(
   const rows = await tx.$queryRaw<Raw[]>`
     SELECT c.id, c.number, c.title, c.status, c.project_id, c.quote_id, q.number AS quote_number,
            c.quote_version_id, v.version_no AS quote_version_no, c.currency, c.value, c.total_minor, c.schedule,
-           c.retention_percent::text AS retention_percent, c.document, c.merged_at, c.sent_at, c.sent_by, c.signed_at, c.signed_by_name,
+           c.retention_percent::text AS retention_percent, c.retention_released_at,
+           c.retention_released_by, c.document, c.merged_at, c.sent_at, c.sent_by, c.signed_at, c.signed_by_name,
            c.signed_recorded_by, c.cancelled_at, c.cancelled_by, c.cancel_reason, c.created_at, c.created_by,
            c.updated_at
       FROM app.contracts c
@@ -273,4 +281,20 @@ export async function deleteContract(tx: TenantTx, id: string): Promise<boolean>
   assertUuid(id, "contract id");
   const gone = await tx.$executeRaw`DELETE FROM app.contracts WHERE id = ${id}::uuid AND status = 'draft'`;
   return gone > 0;
+}
+
+/**
+ * Releases a signed contract's retention: what was held back on its invoices falls due from now on. False when
+ * the contract is not signed, holds nothing back, or has released it before.
+ */
+export async function releaseRetention(
+  tx: TenantTx,
+  o: { id: string; userId: string | null },
+): Promise<boolean> {
+  assertUuid(o.id, "contract id");
+  if (o.userId) assertUuid(o.userId, "user id");
+  const released = await tx.$executeRaw`
+    UPDATE app.contracts SET retention_released_at = now(), retention_released_by = ${o.userId}::uuid
+     WHERE id = ${o.id}::uuid AND status = 'signed' AND retention_percent > 0 AND retention_released_at IS NULL`;
+  return released > 0;
 }

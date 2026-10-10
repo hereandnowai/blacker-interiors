@@ -93,6 +93,18 @@ export async function InvoicePayments({
           <dt className="font-bold text-ink">{t("outstanding")}</dt>
           <dd className="font-bold text-ink">{money(payments.outstandingMinor)}</dd>
         </div>
+        {payments.retentionHeldMinor > 0 ? (
+          <>
+            <div className="flex justify-between gap-4 text-ink">
+              <dt>{t("retentionHeld")}</dt>
+              <dd>{money(payments.retentionHeldMinor)}</dd>
+            </div>
+            <div className="flex justify-between gap-4 text-ink">
+              <dt className="font-semibold">{t("dueNow")}</dt>
+              <dd className="font-semibold">{money(payments.dueNowMinor)}</dd>
+            </div>
+          </>
+        ) : null}
       </dl>
       {proofFailed ? (
         <p role="alert" className="mt-3 rounded-lg bg-bad-tint p-3 text-sm font-semibold text-bad">

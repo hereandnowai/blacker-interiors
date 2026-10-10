@@ -332,3 +332,17 @@ export function paymentState(total: Money, payments: readonly Money[]): PaymentS
     state: paid.minor === 0n ? "unpaid" : paid.minor === total.minor ? "paid" : "part_paid",
   };
 }
+
+/**
+ * What of an invoice's outstanding amount is to be paid now, while a part of the invoice is held back until
+ * handover (retention): the outstanding amount less what is held, and never less than nothing. Once the retention
+ * is released nothing is held, and all that is outstanding is due.
+ */
+export function payableNow(outstanding: Money, held: Money): Money {
+  if (outstanding.currency !== held.currency)
+    throw new InvoiceError("currency_mismatch", "What is held back is in the invoice's own currency");
+  if (held.minor < 0n)
+    throw new InvoiceError("invalid_weights", "What is held back cannot be less than nothing");
+  const now = subMoney(outstanding, held);
+  return now.minor < 0n ? zero(outstanding.currency) : now;
+}

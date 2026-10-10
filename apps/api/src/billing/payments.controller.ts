@@ -17,7 +17,14 @@ import {
   StreamableFile,
 } from "@nestjs/common";
 import { ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
-import { creditFor, currencyExponent, InvoiceError, moneyFromDecimal } from "@designos/calc";
+import {
+  creditFor,
+  currencyExponent,
+  InvoiceError,
+  money,
+  moneyFromDecimal,
+  payableNow,
+} from "@designos/calc";
 import {
   ATTACHMENTS_MAX,
   contractValueSchema,
@@ -39,6 +46,7 @@ import {
   createCreditNote,
   deleteAttachment,
   findAttachments,
+  findContracts,
   findCreditNotes,
   findInvoices,
   findPayments,
@@ -116,6 +124,12 @@ const paymentsView = z.object({
   creditedMinor: z.number().int(),
   paidMinor: z.number().int(),
   outstandingMinor: z.number().int(),
+  /**
+   * What is held back until handover while the contract's retention is held, and what of the outstanding amount
+   * is to be paid now. Without a retention, or once it is released, everything outstanding is due now.
+   */
+  retentionHeldMinor: z.number().int(),
+  dueNowMinor: z.number().int(),
   /** True when the caller may record money for this invoice now, and when they may issue a credit note for it. */
   canRecord: z.boolean(),
   canCredit: z.boolean(),
@@ -241,6 +255,8 @@ export class PaymentsController {
       ...credits.map((c) => c.createdBy),
     ]);
     const state = balanceOf(invoice, credits, payments);
+    const [contract] = await findContracts(tx, { id: invoice.contractId });
+    const held = money(BigInt(contract?.retentionReleasedAt ? 0 : invoice.retentionMinor), invoice.currency);
     const open =
       this.viewer().canWrite &&
       invoice.kind === "tax_invoice" &&
@@ -256,6 +272,8 @@ export class PaymentsController {
       creditedMinor: Number(state.credited.minor),
       paidMinor: Number(state.paid.minor),
       outstandingMinor: Number(state.outstanding.minor),
+      retentionHeldMinor: Number(held.minor),
+      dueNowMinor: Number(payableNow(state.outstanding, held).minor),
       canRecord: open,
       canCredit: open,
       items,

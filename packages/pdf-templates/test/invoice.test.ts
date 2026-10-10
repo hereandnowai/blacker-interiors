@@ -200,4 +200,12 @@ describe("the invoice as a page", () => {
     expect(words).not.toContain("Invoice no.:");
     expect(words).not.toContain("Scan to pay");
   });
+
+  it("says what is held back until handover and what is payable now, while a retention is held", () => {
+    const words = text(page({ retention: { heldMinor: 6383904, payableNowMinor: 121294176 } }));
+    expect(words).toContain("Total ₹12,76,780.80");
+    expect(words).toContain("Held back until handover (retention) -₹63,839.04");
+    expect(words).toContain("Payable now ₹12,12,941.76");
+    expect(text(page())).not.toContain("Held back");
+  });
 });

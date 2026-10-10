@@ -14,7 +14,7 @@ import {
   StreamableFile,
 } from "@nestjs/common";
 import { ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
-import { InvoiceError, money, splitValue, upiPaymentUri } from "@designos/calc";
+import { InvoiceError, money, payableNow, retentionOn, splitValue, upiPaymentUri } from "@designos/calc";
 import {
   cancelInvoiceSchema,
   contractValueSchema,
@@ -81,6 +81,12 @@ const invoiceSummary = z.object({
   label: z.string(),
   currency: z.string().length(3),
   totalMinor: z.number().int(),
+  /**
+   * The part of the invoice that is held back until handover while the contract's retention is held (nothing once
+   * it is released, or when the contract holds none), and what of the invoice is to be paid now.
+   */
+  retentionHeldMinor: z.number().int(),
+  payableNowMinor: z.number().int(),
   issueDate: z.iso.date().nullable(),
   dueDate: z.iso.date().nullable(),
 });
@@ -131,7 +137,16 @@ type DocumentView = z.infer<typeof documentView>;
 const pdfFileName = (number: string | null, locale: string): string =>
   `${(number ?? "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "invoice"}-${locale}.pdf`;
 
-const toSummary = (i: InvoiceRow): z.infer<typeof invoiceSummary> => ({
+/** `released`: the ids of the contracts whose retention is released, so that nothing is held on their invoices. */
+const toSummary = (i: InvoiceRow, released: ReadonlySet<string>): z.infer<typeof invoiceSummary> => {
+  const held = money(BigInt(released.has(i.contractId) ? 0 : i.retentionMinor), i.currency);
+  return {
+    ...plain(i),
+    retentionHeldMinor: Number(held.minor),
+    payableNowMinor: Number(payableNow(money(BigInt(i.totalMinor), i.currency), held).minor),
+  };
+};
+const plain = (i: InvoiceRow) => ({
   id: i.id,
   kind: i.kind,
   status: i.status,
@@ -213,13 +228,14 @@ export class InvoicesController {
   }
 
   /** The text of a UPI payment request for an issued invoice in rupees, when the firm had a UPI ID that day. */
-  private upiUri(invoice: InvoiceRow, details: InvoiceDetails): string | null {
+  private upiUri(invoice: InvoiceRow, details: InvoiceDetails, payableNowMinor: number): string | null {
     if (!details.upi || !invoice.number || invoice.currency !== "INR") return null;
     try {
       return upiPaymentUri({
         payeeAddress: details.upi.address,
         payeeName: details.upi.payeeName,
-        amount: money(BigInt(invoice.totalMinor), invoice.currency),
+        // What is to be paid now: the invoice, less what is held back until handover.
+        amount: money(BigInt(payableNowMinor), invoice.currency),
         reference: invoice.number,
       });
     } catch (err) {
@@ -227,6 +243,16 @@ export class InvoicesController {
       if (!(err instanceof InvoiceError)) throw err;
       return null;
     }
+  }
+
+  /** Which of these invoices' contracts have released their retention. */
+  private async released(tx: TenantTx, invoices: readonly InvoiceRow[]): Promise<Set<string>> {
+    const released = new Set<string>();
+    for (const contractId of new Set(invoices.map((i) => i.contractId))) {
+      const [contract] = await findContracts(tx, { id: contractId });
+      if (contract?.retentionReleasedAt) released.add(contractId);
+    }
+    return released;
   }
 
   private async view(tx: TenantTx, invoice: InvoiceRow): Promise<InvoiceView> {
@@ -249,9 +275,10 @@ export class InvoicesController {
     );
     const name = (id: string | null): string | null => (id === null ? null : (names.get(id) ?? null));
     const details = invoiceDetailsSchema.safeParse(invoice.details);
-    const upiUri = details.success ? this.upiUri(invoice, details.data) : null;
+    const summary = toSummary(invoice, await this.released(tx, [invoice]));
+    const upiUri = details.success ? this.upiUri(invoice, details.data, summary.payableNowMinor) : null;
     return {
-      ...toSummary(invoice),
+      ...summary,
       timezone: tenant?.timezone ?? "UTC",
       amounts: invoice.amounts,
       amountInWords: amountInWords(
@@ -281,7 +308,9 @@ export class InvoicesController {
   async ofProject(@Param("id", idParam) projectId: string): Promise<z.infer<typeof invoiceList>> {
     return this.tdb.run(async (tx) => {
       await this.project(tx, projectId);
-      return { items: (await findInvoices(tx, { projectId })).map(toSummary) };
+      const items = await findInvoices(tx, { projectId });
+      const released = await this.released(tx, items);
+      return { items: items.map((i) => toSummary(i, released)) };
     });
   }
 
@@ -291,7 +320,9 @@ export class InvoicesController {
   async ofContract(@Param("id", idParam) contractId: string): Promise<z.infer<typeof invoiceList>> {
     return this.tdb.run(async (tx) => {
       await this.contract(tx, contractId);
-      return { items: (await findInvoices(tx, { contractId })).map(toSummary) };
+      const items = await findInvoices(tx, { contractId });
+      const released = await this.released(tx, items);
+      return { items: items.map((i) => toSummary(i, released)) };
     });
   }
 
@@ -335,6 +366,11 @@ export class InvoicesController {
       );
       const share = shares[body.milestone];
       if (!share) throw new Error("The milestone's share was not worked out");
+      // What the contract holds back until handover, shared over the milestones so that the shares add up.
+      const retained = retentionOn(
+        shares.map((part) => ({ id: part.id, total: part.total })),
+        contract.retentionPercent,
+      ).find((part) => part.id === String(body.milestone));
       const made = await createInvoice(tx, {
         tenantId: v.tenantId,
         userId: v.userId || null,
@@ -345,6 +381,7 @@ export class InvoicesController {
         label: milestone.label,
         currency: contract.currency,
         amounts: storedAmounts(share),
+        retentionMinor: Number(retained?.retained.minor ?? 0n),
       });
       if (!made) {
         throw new ConflictException({
@@ -589,7 +626,8 @@ export class InvoicesController {
       const locale = body.locale ?? LOCALES.find((l) => l === tenant?.default_locale) ?? "en";
       const { letterhead, logo } = await readLetterhead(tx);
       const d = details.data;
-      const uri = this.upiUri(invoice, d);
+      const { retentionHeldMinor, payableNowMinor } = toSummary(invoice, await this.released(tx, [invoice]));
+      const uri = this.upiUri(invoice, d, payableNowMinor);
       const document: InvoiceDocumentInput = {
         locale,
         letterhead: { name: d.seller.name, logo: null, ...letterhead },
@@ -618,6 +656,7 @@ export class InvoicesController {
         upi: uri && d.upi ? { uri, address: d.upi.address } : null,
         bank: d.bank,
         notes: invoice.notes,
+        retention: retentionHeldMinor > 0 ? { heldMinor: retentionHeldMinor, payableNowMinor } : null,
       };
       const input = {
         document,

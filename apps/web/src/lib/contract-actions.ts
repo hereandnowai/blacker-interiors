@@ -331,3 +331,8 @@ export async function removeSignedCopy(formData: FormData): Promise<void> {
   revalidatePath(page);
   redirect(page);
 }
+
+/** Releases a signed contract's retention at handover: what was held back on its invoices falls due. */
+export async function releaseRetention(_previous: ContractState, formData: FormData): Promise<ContractState> {
+  return step(formData, "/release-retention", undefined);
+}

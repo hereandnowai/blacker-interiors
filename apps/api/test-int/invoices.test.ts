@@ -28,8 +28,12 @@ const OUTSIDER = "inv-outsider@blacker.example";
 const UAE_ADMIN = "admin@test-interiors.example";
 let projectId = "";
 
-const call = (method: "get" | "post" | "put" | "delete", path: string, email: string, tenant = "blacker") =>
-  h.http()[method](`/t/${tenant}${path}`).set("Host", PLATFORM).set(h.as(email));
+const call = (
+  method: "get" | "post" | "put" | "patch" | "delete",
+  path: string,
+  email: string,
+  tenant = "blacker",
+) => h.http()[method](`/t/${tenant}${path}`).set("Host", PLATFORM).set(h.as(email));
 const day = (offset: number): string => {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + offset);
@@ -414,6 +418,80 @@ describe("raising invoices", () => {
     const whole = await raise(contractId, 0).expect(201);
     expect(whole.body).toMatchObject({ label: "Bedroom works", totalMinor: 118000 });
     expect((await raise(contractId, 1).expect(400)).body.error.code).toBe("no_such_milestone");
+  });
+
+  it("with a retention, each invoice holds back its share until the retention is released at handover", async () => {
+    // 1,180.00 in two parts, of which the contract holds back 5%: 59.00 in all.
+    const contractId = await signedContract(simple, false);
+    await call("patch", `/contracts/${contractId}`, MANAGER).send({ retentionPercent: "5" }).expect(200);
+    await call("post", `/contracts/${contractId}/sign`, MANAGER)
+      .send({ signedByName: "Sangeetha R" })
+      .expect(200);
+    const first = await raise(contractId, 0).expect(201);
+    const second = await raise(contractId, 1).expect(201);
+    expect(first.body).toMatchObject({ totalMinor: 70800, retentionHeldMinor: 3540, payableNowMinor: 67260 });
+    expect(second.body).toMatchObject({
+      totalMinor: 47200,
+      retentionHeldMinor: 2360,
+      payableNowMinor: 44840,
+    });
+    const id = first.body.id as string;
+    const issued = await call("post", `/invoices/${id}/issue`, ACCOUNTS).send({}).expect(200);
+    // The QR code asks for what is to be paid now, not for the part that is held back.
+    expect(issued.body.upiUri).toContain("am=672.60");
+    const asked = await call("post", `/invoices/${id}/pdf`, ACCOUNTS).send({}).expect(202);
+    const kept = (await h.pool.query("SELECT input FROM app.documents WHERE id=$1", [asked.body.id]))
+      .rows[0] as {
+      input: { document: { retention: unknown; amounts: { totalMinor: number } } };
+    };
+    expect(kept.input.document.retention).toEqual({ heldMinor: 3540, payableNowMinor: 67260 });
+    expect(kept.input.document.amounts.totalMinor).toBe(70800); // the tax invoice is still for the whole amount
+
+    const before = await call("get", `/invoices/${id}/payments`, ACCOUNTS).expect(200);
+    expect(before.body).toMatchObject({
+      outstandingMinor: 70800,
+      retentionHeldMinor: 3540,
+      dueNowMinor: 67260,
+    });
+    const paid = await call("post", `/invoices/${id}/payments`, ACCOUNTS)
+      .send({ amount: "672.60", method: "upi", paidOn: today() })
+      .expect(201);
+    // What is still outstanding is exactly what is held back: nothing is due until handover.
+    expect(paid.body).toMatchObject({ status: "part_paid", outstandingMinor: 3540, dueNowMinor: 0 });
+
+    // Handover: someone who may approve contracts releases the retention, once.
+    expect((await call("get", `/contracts/${contractId}`, MANAGER).expect(200)).body.actions).toContain(
+      "release",
+    );
+    await call("post", `/contracts/${contractId}/release-retention`, ACCOUNTS).expect(403);
+    const released = await call("post", `/contracts/${contractId}/release-retention`, MANAGER).expect(200);
+    expect(released.body.history.retentionReleasedBy).toBe("Mani Manager");
+    expect(released.body.history.retentionReleasedAt).not.toBeNull();
+    expect(released.body.actions).not.toContain("release");
+    const twice = await call("post", `/contracts/${contractId}/release-retention`, MANAGER).expect(409);
+    expect(twice.body.error.code).toBe("nothing_to_release");
+    const after = await call("get", `/invoices/${id}/payments`, ACCOUNTS).expect(200);
+    expect(after.body).toMatchObject({ outstandingMinor: 3540, retentionHeldMinor: 0, dueNowMinor: 3540 });
+    expect((await call("get", `/invoices/${id}`, ACCOUNTS).expect(200)).body).toMatchObject({
+      retentionHeldMinor: 0,
+      payableNowMinor: 70800,
+    });
+    const list = (await call("get", `/contracts/${contractId}/invoices`, ACCOUNTS).expect(200)).body
+      .items as {
+      retentionHeldMinor: number;
+    }[];
+    expect(list.map((i) => i.retentionHeldMinor)).toEqual([0, 0]);
+
+    // A contract that holds nothing back has nothing to release.
+    const plain = await signedContract(simple);
+    expect((await call("get", `/contracts/${plain}`, MANAGER).expect(200)).body.actions).not.toContain(
+      "release",
+    );
+    await call("post", `/contracts/${plain}/release-retention`, MANAGER).expect(409);
+    expect((await raise(plain, 0).expect(201)).body).toMatchObject({
+      retentionHeldMinor: 0,
+      payableNowMinor: 70800,
+    });
   });
 
   it("the UAE workspace invoices in dirhams with VAT, numbered by the calendar year (exit criterion 2)", async () => {

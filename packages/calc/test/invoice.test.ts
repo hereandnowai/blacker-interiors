@@ -4,6 +4,7 @@ import {
   contractValue,
   creditFor,
   InvoiceError,
+  payableNow,
   paymentState,
   money,
   moneyToFixed,
@@ -339,5 +340,26 @@ describe("payments against an invoice", () => {
     expect(code(() => paymentState(total, [inr(0n)]))).toBe("over_paid");
     expect(code(() => paymentState(total, [inr(-100n)]))).toBe("over_paid");
     expect(code(() => paymentState(total, [{ minor: 100n, currency: "AED" }]))).toBe("currency_mismatch");
+  });
+});
+
+describe("what is payable now while a retention is held", () => {
+  const inr = (minor: bigint) => ({ minor, currency: "INR" });
+
+  it("is what is outstanding less what is held back, and never less than nothing", () => {
+    // An invoice of 12,76,780.80 with 63,839.04 held back until handover.
+    expect(payableNow(inr(127678080n), inr(6383904n))).toEqual(inr(121294176n));
+    // Partly paid: less is outstanding, the same is held.
+    expect(payableNow(inr(27678080n), inr(6383904n))).toEqual(inr(21294176n));
+    // Paid down to the held part or below it: nothing is due until handover.
+    expect(payableNow(inr(6383904n), inr(6383904n))).toEqual(inr(0n));
+    expect(payableNow(inr(100n), inr(6383904n))).toEqual(inr(0n));
+    // Released: nothing is held, everything outstanding is due.
+    expect(payableNow(inr(6383904n), inr(0n))).toEqual(inr(6383904n));
+  });
+
+  it("refuses another currency and a held amount below nothing", () => {
+    expect(() => payableNow(inr(100n), { minor: 1n, currency: "AED" })).toThrow(InvoiceError);
+    expect(() => payableNow(inr(100n), inr(-1n))).toThrow(InvoiceError);
   });
 });

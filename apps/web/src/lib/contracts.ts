@@ -6,7 +6,7 @@
 export const CONTRACT_STATUSES = ["draft", "sent", "signed", "cancelled"] as const;
 export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
 
-export const CONTRACT_STEPS = ["send", "sign", "cancel", "edit", "delete", "attach"] as const;
+export const CONTRACT_STEPS = ["send", "sign", "cancel", "edit", "delete", "attach", "release"] as const;
 export type ContractStep = (typeof CONTRACT_STEPS)[number];
 
 /** A contract in a list (`GET /projects/:id/contracts`). */
@@ -92,6 +92,8 @@ export interface Contract extends ContractSummary {
     cancelledAt: string | null;
     cancelledBy: string | null;
     cancelReason: string | null;
+    retentionReleasedAt: string | null;
+    retentionReleasedBy: string | null;
   };
 }
 

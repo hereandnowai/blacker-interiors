@@ -194,8 +194,8 @@ describe("a contract", () => {
       .expect(200);
     expect(signed.body).toMatchObject({
       status: "signed",
-      // Nothing is left to do but to attach the signed copy.
-      actions: ["attach"],
+      // What is left: to attach the signed copy and, at handover, to release the 5% that is held back.
+      actions: ["attach", "release"],
       signedCopies: [],
       history: { signedByName: "Sangeetha R", signedRecordedBy: "Mani Manager" },
     });

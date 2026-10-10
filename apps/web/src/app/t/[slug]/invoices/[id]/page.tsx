@@ -159,6 +159,18 @@ export default async function InvoicePage({
               <dt className="font-bold text-ink">{t("amounts.total")}</dt>
               <dd className="font-bold text-ink">{money(invoice.totalMinor)}</dd>
             </div>
+            {invoice.retentionHeldMinor > 0 ? (
+              <>
+                <div className="flex justify-between gap-4 text-ink">
+                  <dt>{t("amounts.retentionHeld")}</dt>
+                  <dd>{money(-invoice.retentionHeldMinor)}</dd>
+                </div>
+                <div className="flex justify-between gap-4 text-ink">
+                  <dt className="font-semibold">{t("amounts.payableNow")}</dt>
+                  <dd className="font-semibold">{money(invoice.payableNowMinor)}</dd>
+                </div>
+              </>
+            ) : null}
           </dl>
           <p className="mt-3 text-sm text-muted">{t("amounts.words")}</p>
           <p className="text-ink">{invoice.amountInWords}</p>

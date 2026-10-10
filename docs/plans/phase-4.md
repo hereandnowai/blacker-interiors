@@ -239,4 +239,12 @@ Nothing else is expected. Tally XML is plain text we write ourselves.
   invoice's endpoints still carry their own copy and can move to it later. Each payment and each credit note on
   the invoice page has a "PDF" button. With this, all four documents of PRD M10 exist: proforma, tax invoice,
   receipt, credit note. Still to come in S6: retention.
+- 2026-10-10, S6 part 4, retention (done in code): a contract's retention percentage (set while it is a draft) is
+  shared over its milestones by `retentionOn`, and each invoice keeps its share. The tax invoice is still for the
+  whole amount; the held part is shown on the invoice, on its PDF ("Held back until handover", "Payable now") and
+  in its payments ("Due now"), and the UPI QR code asks for what is payable now. At handover someone who may
+  approve contracts **releases the retention** on the contract, once; what was held then falls due on every
+  invoice. This reads P4-Q4's "billed at handover" as "falls due at handover": a second invoice for the held part
+  would charge tax twice. **For the accountant, with P4-Q3.** Migration `0036_retention.sql`, `payableNow` in
+  `packages/calc`, `POST /contracts/:id/release-retention`. S6 is complete.
 

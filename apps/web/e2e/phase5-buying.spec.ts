@@ -31,9 +31,10 @@ test("the owner adds a vendor and what it charges for a catalogue item", async (
   await page.getByLabel("State or emirate").fill("Tamil Nadu");
   await page.getByLabel("Country (two letters, like IN or AE)").fill("in");
   await page.getByLabel("Tax registration number (GSTIN, TRN or VAT number)").fill("33aaacs1234a1z5");
-  await page.getByLabel("E-mail").fill("not an address");
+  // An address the browser lets through, and the server does not: it has no dot after the @.
+  await page.getByLabel("E-mail").fill("sales@sharon");
   await page.getByRole("button", { name: "Add the vendor" }).click();
-  await expect(page.getByRole("alert")).toContainText("That is not an e-mail address.");
+  await expect(page.getByRole("alert").filter({ hasText: "That is not an e-mail address." })).toBeVisible();
   await expect(page.getByLabel("City")).toHaveValue("Chennai");
   await page.getByLabel("E-mail").fill("sales@sharon.example");
   await page.getByRole("button", { name: "Add the vendor" }).click();

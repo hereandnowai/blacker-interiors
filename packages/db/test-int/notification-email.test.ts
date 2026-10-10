@@ -103,6 +103,7 @@ describe("notification preferences", () => {
       { kind: "invoice_due", email: true, push: true },
       { kind: "dispatch_payment_due", email: true, push: true },
       { kind: "milestone_payment_due", email: true, push: true },
+      { kind: "render_done", email: true, push: true },
     ]);
     const saved = await db.withTenant(T1, (tx) =>
       saveNotificationPreferences(tx, {

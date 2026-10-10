@@ -75,6 +75,7 @@ const toResponse = (n: NotificationRow): NotificationResponse => ({
   stage: n.stage,
   contractId: n.contractId,
   productionOrderId: n.productionOrderId,
+  designId: n.designId,
   readAt: n.readAt?.toISOString() ?? null,
   createdAt: n.createdAt.toISOString(),
 });

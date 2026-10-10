@@ -28,6 +28,7 @@ const job = (over: Partial<NotificationDelivery> = {}): NotificationDelivery => 
   stage: null,
   contractId: null,
   productionOrderId: null,
+  designId: null,
   to: { address: "asha@blacker.example", name: "Asha", locale: null },
   workspace: { name: "Blacker Interiors", slug: "blacker", timezone: "Asia/Kolkata", locale: "en" },
   ...over,
@@ -300,5 +301,53 @@ describe("a task of the schedule that names a payment and was finished", () => {
   it("is written in the reader's language", () => {
     expect(finished("ta").subject).toContain("முடிந்தது");
     expect(finished("ar").body).toContain("On handover");
+  });
+});
+
+describe("a render that someone asked for and that is finished", () => {
+  const DESIGN = "7f6e5d4c-3b2a-4c1d-9e8f-0a1b2c3d4e5f";
+  const finished = (note: string, locale = "en") =>
+    renderNotificationEmail(
+      job({
+        kind: "render_done",
+        subject: "Living: First look",
+        leadId: null,
+        projectId: PROJECT,
+        activityKind: null,
+        dueAt: null,
+        note,
+        designId: DESIGN,
+        to: { address: "deepa@blacker.example", name: "Deepa", locale },
+      }),
+      at,
+    );
+
+  it("says that the picture is there, and leads to the design", () => {
+    const mail = finished("done");
+    expect(mail.subject).toBe("Render finished: Living: First look");
+    expect(mail.body).toBe("Living: First look: the render is ready. It is among the design’s pictures.");
+    expect(mail.url).toBe(`https://designos.example.test/t/blacker/projects/${PROJECT}/designs/${DESIGN}`);
+  });
+
+  it("says so when it could not be made, in the reader's language", () => {
+    expect(finished("failed").body).toContain("could not be made");
+    expect(finished("failed", "ta").body).toContain("முடியவில்லை");
+    expect(finished("done", "ar").subject).toContain("اكتمل الإخراج");
+  });
+
+  it("words an allowance of renders that is running low", () => {
+    const low = renderNotificationEmail(
+      job({
+        kind: "quota_warning",
+        subject: "render:final",
+        leadId: null,
+        activityKind: null,
+        dueAt: null,
+        used: 16,
+        cap: 20,
+      }),
+      at,
+    );
+    expect(low.body).toContain("Final renders today: 16 of 20 used.");
   });
 });

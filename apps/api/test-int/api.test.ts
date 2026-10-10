@@ -468,7 +468,9 @@ describe("consent records", () => {
       .set(admin)
       .expect(200);
     expect(list.body.items.length).toBeGreaterThanOrEqual(3);
-    expect(list.body.items[0]).toMatchObject({ subjectKind: "user", locale: "en" });
+    // Other test files record consents in this workspace at the same moment (a visitor's, a lead's), so the
+    // newest need not be this file's: one of a signed-in user must be among them.
+    expect(list.body.items).toContainEqual(expect.objectContaining({ subjectKind: "user", locale: "en" }));
     const filtered = await http()
       .get("/t/blacker/consents?purpose=privacy_notice")
       .set("Host", PLATFORM)

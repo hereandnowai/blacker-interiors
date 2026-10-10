@@ -280,6 +280,7 @@ export {
   notifyLeadAssigned,
   notifyDispatchPaymentDue,
   notifyMilestonePaymentDue,
+  notifyRenderDone,
   notifyQuotaWarning,
   notifyQuoteApprovalRequested,
   notifyQuoteDecided,

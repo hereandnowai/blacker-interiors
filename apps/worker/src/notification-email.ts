@@ -25,7 +25,12 @@ export interface RenderedPush {
   tag: string;
 }
 
-const QUOTA_TEXT = { "maps:tiles": "maps_tiles", "email:send": "email_send" } as const;
+const QUOTA_TEXT = {
+  "maps:tiles": "maps_tiles",
+  "email:send": "email_send",
+  "render:draft": "render_draft",
+  "render:final": "render_final",
+} as const;
 
 const fill = (template: string, values: Record<string, string>): string =>
   template.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
@@ -49,6 +54,8 @@ export function notificationUrl(publicUrl: string, job: NotificationDelivery): s
   const base = `${publicUrl.replace(/\/+$/, "")}/t/${encodeURIComponent(job.workspace.slug)}`;
   if (job.quoteId) return `${base}/quotes/${job.quoteId}`;
   if (job.invoiceId) return `${base}/invoices/${job.invoiceId}`;
+  // A render leads to its design, where the picture is among the design's pictures.
+  if (job.designId && job.projectId) return `${base}/projects/${job.projectId}/designs/${job.designId}`;
   // A dispatch leads to the contract, where the invoice for its payment line is raised.
   if (job.contractId) return `${base}/contracts/${job.contractId}`;
   if (job.projectId) return `${base}/projects/${job.projectId}`;
@@ -91,6 +98,8 @@ export function renderNotificationEmail(job: NotificationDelivery, o: { publicUr
     body = fill(m.dispatchPaymentDue, { ...values, line: oneLine(job.note ?? "") });
   } else if (job.kind === "milestone_payment_due") {
     body = fill(m.milestonePaymentDue, { ...values, line: oneLine(job.note ?? "") });
+  } else if (job.kind === "render_done") {
+    body = fill(m.renderDone[job.note === "failed" ? "failed" : "done"], values);
   } else if (job.kind === "quote_decided") {
     const note = job.note ? ` ${fill(m.quoteDecision.note, { note: oneLine(job.note) })}` : "";
     body = `${fill(m.quoteDecision[job.decision === "returned" ? "returned" : "approved"], values)}${note}`;

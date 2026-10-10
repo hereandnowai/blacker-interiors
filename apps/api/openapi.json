@@ -13658,7 +13658,8 @@
                               "quote_decided",
                               "invoice_due",
                               "dispatch_payment_due",
-                              "milestone_payment_due"
+                              "milestone_payment_due",
+                              "render_done"
                             ]
                           },
                           "subject": {
@@ -13849,6 +13850,18 @@
                               }
                             ]
                           },
+                          "designId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "readAt": {
                             "anyOf": [
                               {
@@ -13886,6 +13899,7 @@
                           "stage",
                           "contractId",
                           "productionOrderId",
+                          "designId",
                           "readAt",
                           "createdAt"
                         ],
@@ -13953,7 +13967,8 @@
                               "quote_decided",
                               "invoice_due",
                               "dispatch_payment_due",
-                              "milestone_payment_due"
+                              "milestone_payment_due",
+                              "render_done"
                             ]
                           },
                           "email": {
@@ -14028,7 +14043,7 @@
                 "properties": {
                   "items": {
                     "minItems": 1,
-                    "maxItems": 9,
+                    "maxItems": 10,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -14044,7 +14059,8 @@
                             "quote_decided",
                             "invoice_due",
                             "dispatch_payment_due",
-                            "milestone_payment_due"
+                            "milestone_payment_due",
+                            "render_done"
                           ]
                         },
                         "email": {
@@ -14094,7 +14110,8 @@
                               "quote_decided",
                               "invoice_due",
                               "dispatch_payment_due",
-                              "milestone_payment_due"
+                              "milestone_payment_due",
+                              "render_done"
                             ]
                           },
                           "email": {
@@ -14382,7 +14399,8 @@
                         "quote_decided",
                         "invoice_due",
                         "dispatch_payment_due",
-                        "milestone_payment_due"
+                        "milestone_payment_due",
+                        "render_done"
                       ]
                     },
                     "subject": {
@@ -14573,6 +14591,18 @@
                         }
                       ]
                     },
+                    "designId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "readAt": {
                       "anyOf": [
                         {
@@ -14610,6 +14640,7 @@
                     "stage",
                     "contractId",
                     "productionOrderId",
+                    "designId",
                     "readAt",
                     "createdAt"
                   ],

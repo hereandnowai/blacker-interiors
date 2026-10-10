@@ -27,6 +27,7 @@ import {
   raiseInvoiceReminders,
   finishNotificationPush,
   notifyQuotaWarning,
+  notifyRenderDone,
   raiseReminders,
   runLeadImport,
   type Db,
@@ -809,9 +810,11 @@ export async function designRender(
   const started = Date.now();
   const seconds = (): number => (Date.now() - started) / 1000;
   const fail = async (error: string): Promise<DesignRenderResult> => {
-    await deps.db.withTenant(data.tenantId, (tx) =>
-      finishDesignRender(tx, { id: claimed.id, seconds: seconds(), error }),
-    );
+    await deps.db.withTenant(data.tenantId, async (tx) => {
+      // Whoever asked is told that it did not work, once: only if this is what ended the render.
+      if (await finishDesignRender(tx, { id: claimed.id, seconds: seconds(), error }))
+        await notifyRenderDone(tx, { renderId: claimed.id, failed: true });
+    });
     return { status: "failed", seconds: seconds() };
   };
   const { storage, render } = deps;
@@ -862,6 +865,8 @@ export async function designRender(
       return "design_moved_on";
     }
     await finishDesignRender(tx, { id: claimed.id, seconds: seconds(), pictureId });
+    // A render takes minutes: whoever asked has likely left the page, and is told that the picture is there.
+    await notifyRenderDone(tx, { renderId: claimed.id, failed: false });
     return null;
   });
   if (problem) {

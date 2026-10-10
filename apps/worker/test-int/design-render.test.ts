@@ -62,7 +62,7 @@ const camera = scene.cameras.find((one) => one.kind === "corner") ?? {
 
 /** A design, and a render of it that waits for the worker, as the API leaves them. */
 async function waiting(
-  o: { status?: string; quality?: string } = {},
+  o: { status?: string; quality?: string; by?: string } = {},
 ): Promise<{ designId: string; renderId: string }> {
   const design = await pool.query(
     "INSERT INTO app.designs(tenant_id,project_id,name,status) VALUES ($1,$2,'To render',$3) RETURNING id",
@@ -71,14 +71,15 @@ async function waiting(
   const designId = design.rows[0].id as string;
   made.push(designId);
   const render = await pool.query(
-    `INSERT INTO app.design_renders(tenant_id,design_id,title,quality,scene,camera,scene_hash)
-     VALUES ($1,$2,'Bedroom',$3,$4::jsonb,$5::jsonb,repeat('b',64)) RETURNING id`,
+    `INSERT INTO app.design_renders(tenant_id,design_id,title,quality,scene,camera,scene_hash,created_by)
+     VALUES ($1,$2,'Bedroom',$3,$4::jsonb,$5::jsonb,repeat('b',64),$6) RETURNING id`,
     [
       tenantId,
       designId,
       o.quality ?? "draft",
       JSON.stringify(scene),
       JSON.stringify({ from: camera.from, to: camera.to, fovDeg: camera.fovDeg }),
+      o.by ?? null,
     ],
   );
   return { designId, renderId: render.rows[0].id as string };
@@ -157,6 +158,38 @@ describe("the render job", () => {
     expect(await run(renderId, painter)).toEqual({ status: "skipped" });
     expect(painter.jobs).toHaveLength(1);
     expect(await pictures(designId)).toHaveLength(1);
+  });
+
+  it("tells the person who asked that the picture is there, or that it could not be made, and nobody else", async () => {
+    const asker = (await pool.query("SELECT id FROM platform.users WHERE email = 'admin@blacker.example'"))
+      .rows[0].id as string;
+    const told = async (designId: string) =>
+      (
+        await pool.query(
+          "SELECT user_id, subject, project_id, detail FROM app.notifications WHERE kind = 'render_done' AND detail->>'designId' = $1",
+          [designId],
+        )
+      ).rows as { user_id: string; subject: string; project_id: string; detail: Record<string, string> }[];
+    const good = await waiting({ by: asker });
+    await run(good.renderId, createMockRenderer());
+    expect(await told(good.designId)).toEqual([
+      {
+        user_id: asker,
+        subject: "Bedroom: To render",
+        project_id: projectId,
+        detail: { designId: good.designId, note: "done" },
+      },
+    ]);
+    // Run again, the job tells nobody a second time.
+    await run(good.renderId, createMockRenderer());
+    expect(await told(good.designId)).toHaveLength(1);
+    const bad = await waiting({ by: asker });
+    await run(bad.renderId, { name: "blender", render: () => Promise.reject(new Error("no")) });
+    expect((await told(bad.designId)).map((n) => n.detail.note)).toEqual(["failed"]);
+    // A render that nobody is on record as asking for tells nobody.
+    const nobody = await waiting();
+    await run(nobody.renderId, createMockRenderer());
+    expect(await told(nobody.designId)).toEqual([]);
   });
 
   it("makes a final render larger and more carefully", async () => {

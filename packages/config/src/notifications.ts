@@ -21,6 +21,8 @@ export const NOTIFICATION_KINDS = [
   "dispatch_payment_due",
   /** A task of a project's schedule was finished, and the payment line it names is now to be invoiced. */
   "milestone_payment_due",
+  /** A photo-like render this person asked for is ready, or could not be made. */
+  "render_done",
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

@@ -278,3 +278,8 @@ Nothing paid, no account, no outside service at run time: the files are fetched 
   that cross at a corner from sharing a plane. The 3D view in the browser draws from the same boxes. A sample
   deck of four renders of a test room (a view from above and three from inside, 1600 by 1200 at 64 samples,
   about a minute each on the Mac) was printed in the deck's layout and shown to the owner.
+- 2026-10-10, the render notice (done in code): the person who asked for a render is told when it is ready, or
+  that it could not be made, in the app and by e-mail or push if they chose so (notification kind `render_done`,
+  migration `0064_render_notifications.sql`); the notice leads to the design. An allowance of renders that is
+  running low is worded like the other allowances. V5 is complete in code but for the Node A image, which is
+  written and not yet built.

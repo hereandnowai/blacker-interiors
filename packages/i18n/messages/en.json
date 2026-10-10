@@ -896,12 +896,15 @@
       "quote_decided": "A decision on a quote you sent for approval",
       "invoice_due": "An invoice is due",
       "dispatch_payment_due": "Goods dispatched: a payment is to be invoiced",
-      "milestone_payment_due": "A milestone is reached: a payment is to be invoiced"
+      "milestone_payment_due": "A milestone is reached: a payment is to be invoiced",
+      "render_done": "A render you asked for is finished"
     },
     "quota": {
       "maps_tiles": "Map views today: {used} of {cap} used. When they run out, addresses still show as text.",
       "email_send": "E-mails sent today: {used} of {cap} used. When they run out, notifications still show here in the app.",
-      "other": "{used} of {cap} used."
+      "other": "{used} of {cap} used.",
+      "render_draft": "Draft renders today: {used} of {cap} used. When they run out, a picture can still be taken of the 3D view.",
+      "render_final": "Final renders today: {used} of {cap} used. When they run out, quick drafts and pictures of the 3D view still work."
     },
     "email": {
       "subject": {
@@ -913,7 +916,8 @@
         "quote_decided": "A decision on your quote: {name}",
         "invoice_due": "Invoice due: {name}",
         "dispatch_payment_due": "Dispatched, payment to invoice: {name}",
-        "milestone_payment_due": "Finished, payment to invoice: {name}"
+        "milestone_payment_due": "Finished, payment to invoice: {name}",
+        "render_done": "Render finished: {name}"
       },
       "hello": "Hello {name},",
       "body": {
@@ -960,7 +964,11 @@
       "overdue": "{name} has been due since {date} and is not paid in full."
     },
     "dispatchPaymentDue": "{name} was dispatched. The payment \"{line}\" of its contract is now to be invoiced.",
-    "milestonePaymentDue": "{name} is finished. The payment \"{line}\" of the contract is now to be invoiced."
+    "milestonePaymentDue": "{name} is finished. The payment \"{line}\" of the contract is now to be invoiced.",
+    "renderDone": {
+      "done": "{name}: the render is ready. It is among the design’s pictures.",
+      "failed": "{name}: the render could not be made. The design’s 3D page says why."
+    }
   },
   "templates": {
     "title": "Message templates",

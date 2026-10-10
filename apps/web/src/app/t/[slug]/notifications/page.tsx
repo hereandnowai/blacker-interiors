@@ -22,7 +22,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("notifications"))("title") };
 }
 
-const QUOTA_TEXT = { "maps:tiles": "maps_tiles", "email:send": "email_send" } as const;
+const QUOTA_TEXT = {
+  "maps:tiles": "maps_tiles",
+  "email:send": "email_send",
+  "render:draft": "render_draft",
+  "render:final": "render_final",
+} as const;
 
 /**
  * The signed-in person's notifications (PRD M15): follow-ups that are due, leads waiting for an answer, leads given
@@ -82,6 +87,8 @@ export default async function NotificationsPage({
       return t("dispatchPaymentDue", { name: n.subject, line: n.note ?? "" });
     if (n.kind === "milestone_payment_due")
       return t("milestonePaymentDue", { name: n.subject, line: n.note ?? "" });
+    if (n.kind === "render_done")
+      return t(`renderDone.${n.note === "failed" ? "failed" : "done"}`, { name: n.subject });
     return n.kind === "follow_up_due" && n.activityKind
       ? `${ta(`kinds.${n.activityKind}`)}: ${n.subject}`
       : n.subject;

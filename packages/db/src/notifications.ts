@@ -40,6 +40,8 @@ export interface NotificationRow {
    */
   contractId: string | null;
   productionOrderId: string | null;
+  /** For a render that is done: the design it is of. How it went ("done" or "failed") is in `note`. */
+  designId: string | null;
   readAt: Date | null;
   createdAt: Date;
   /** `createdAt` to the microsecond, as the database holds it: pass it back as `before.at` for the next page. */
@@ -69,6 +71,7 @@ export interface NotificationDetail {
   stage?: string;
   contractId?: string;
   productionOrderId?: string;
+  designId?: string;
 }
 
 interface Raw {
@@ -108,6 +111,7 @@ const toRow = (r: Raw): NotificationRow => ({
   stage: asDueStage(r.detail.stage),
   contractId: r.detail.contractId ?? null,
   productionOrderId: r.detail.productionOrderId ?? null,
+  designId: r.detail.designId ?? null,
   readAt: r.read_at,
   createdAt: r.created_at,
   createdAtExact: r.created_at_exact,
@@ -284,6 +288,22 @@ export function notifyDispatchPaymentDue(
       JOIN app.contracts c ON c.tenant_id = o.tenant_id AND c.id = o.contract_id
       JOIN (${membersWith("invoices.write")}) r ON r.tenant_id = o.tenant_id
      WHERE o.id = ${o.productionOrderId}::uuid AND o.payment_line IS NOT NULL`;
+}
+
+/**
+ * Tells the person who asked for a render that it is ready, or that it could not be made. Nobody else is told:
+ * the picture is theirs to look at. Nothing is written for a render that nobody is on record as asking for.
+ * Returns how many people were told (one, or none).
+ */
+export function notifyRenderDone(tx: TenantTx, o: { renderId: string; failed: boolean }): Promise<number> {
+  assertUuid(o.renderId, "render id");
+  return tx.$executeRaw`
+    INSERT INTO app.notifications(tenant_id, user_id, kind, project_id, subject, detail, created_by)
+    SELECT r.tenant_id, r.created_by, 'render_done', d.project_id, left(concat_ws(': ', r.title, d.name), 300),
+           jsonb_build_object('designId', d.id, 'note', ${o.failed ? "failed" : "done"}::text), r.created_by
+      FROM app.design_renders r
+      JOIN app.designs d ON d.tenant_id = r.tenant_id AND d.id = r.design_id
+     WHERE r.id = ${o.renderId}::uuid AND r.created_by IS NOT NULL`;
 }
 
 /**

@@ -83,6 +83,8 @@ export interface NotificationDelivery {
   /** For a production order that was dispatched: the contract to invoice from, and the order. */
   contractId: string | null;
   productionOrderId: string | null;
+  /** For a render that is done: the design it is of. */
+  designId: string | null;
   to: { address: string; name: string | null; locale: string | null };
   workspace: { name: string; slug: string; timezone: string; locale: string };
 }
@@ -128,6 +130,7 @@ export const toDelivery = (r: DeliveryRow): NotificationDelivery => ({
   stage: asDueStage(r.detail.stage),
   contractId: r.detail.contractId ?? null,
   productionOrderId: r.detail.productionOrderId ?? null,
+  designId: r.detail.designId ?? null,
   to: { address: r.email, name: r.display_name, locale: r.preferred_locale },
   workspace: { name: r.tenant_name, slug: r.tenant_slug, timezone: r.timezone, locale: r.default_locale },
 });

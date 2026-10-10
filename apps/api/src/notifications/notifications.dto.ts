@@ -37,6 +37,8 @@ export const notificationResponse = z.object({
    */
   contractId: z.uuid().nullable(),
   productionOrderId: z.uuid().nullable(),
+  /** For a render that is done: the design it is of; `note` is "done" or "failed". */
+  designId: z.uuid().nullable(),
   readAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
 });

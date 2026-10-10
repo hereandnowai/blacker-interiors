@@ -1,0 +1,130 @@
+"""The router: one task, the models a job may use, in the approved order (ADR-0006, ADR-0012).
+
+Each step is a LangChain runnable (prompt, model, parser); the steps are joined with `.with_fallbacks()`, so a
+model that fails, times out, is rate-limited or answers with something else than was asked for hands over to the
+next. A model whose breaker is open is left out. When nothing is left, or everything failed, the answer is the
+task's final path from the allow-list (manual, feature hidden, held for staff): never an error to the person.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any, TypeVar
+
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import Runnable, RunnableConfig, RunnableLambda
+from pydantic import BaseModel
+
+from .allowlist import AllowList, Step
+from .breaker import CircuitBreaker
+from .metering import Call, UsageRecorder
+from .parsing import InvalidOutput, parse_as, text_of
+from .policy import JobContext, select
+
+T = TypeVar("T", bound=BaseModel)
+
+
+@dataclass
+class RouterResult[T: BaseModel]:
+    # ok: the first model that could be asked answered. fallback: a later one did. repaired: after one repair
+    # pass. final: nobody answered, and `final` says what the person is offered instead.
+    outcome: str
+    value: T | str | None = None
+    step: Step | None = None
+    final: str | None = None
+    blocked: str | None = None
+    region_excluded: bool = False
+    calls: list[Call] = field(default_factory=list)
+
+
+def breaker_key(step: Step) -> str:
+    return f"{step.provider}:{step.model}"
+
+
+def run_task[T: BaseModel](
+    *,
+    approved: AllowList,
+    job: JobContext,
+    prompt: ChatPromptTemplate,
+    inputs: dict[str, Any],
+    model_for: Callable[[Step], Runnable],
+    breaker: CircuitBreaker,
+    schema: type[T] | None = None,
+    repair: ChatPromptTemplate | None = None,
+) -> RouterResult[T]:
+    """Runs a task for a job. `schema` is what the answer must be; without one the answer is plain text.
+
+    `repair`, when given, is tried once with the same model after an answer that is not what was asked for: it
+    is handed the answer and what was wrong with it.
+    """
+    selection = select(approved, job)
+    final = approved.finals.get(job.task, "manual")
+    if not selection.steps:
+        return RouterResult(
+            "final", final=final, blocked=selection.blocked, region_excluded=selection.region_excluded
+        )
+    steps = [step for step in selection.steps if breaker.allows(breaker_key(step))]
+    if not steps:
+        return RouterResult(
+            "final", final=final, blocked="breaker_open", region_excluded=selection.region_excluded
+        )
+
+    recorder = UsageRecorder()
+    answered: dict[str, Any] = {}
+
+    def runnable_for(step: Step) -> Runnable:
+        model = model_for(step).with_config(metadata={"provider": step.provider, "model": step.model})
+
+        def run(values: dict[str, Any], config: RunnableConfig) -> Any:
+            message = (prompt | model).invoke(values, config)
+            repaired = False
+            if schema is None:
+                value: Any = text_of(message)
+            else:
+                try:
+                    value = parse_as(schema, message)
+                except InvalidOutput as first:
+                    recorder.mark_invalid(step.provider, step.model)
+                    if repair is None:
+                        raise
+                    again = (repair | model).invoke(
+                        {**values, "output": text_of(message), "errors": str(first)}, config
+                    )
+                    try:
+                        value = parse_as(schema, again)
+                    except InvalidOutput:
+                        recorder.mark_invalid(step.provider, step.model)
+                        raise
+                    repaired = True
+            answered.update(step=step, repaired=repaired)
+            return value
+
+        return RunnableLambda(run)
+
+    first, *rest = [runnable_for(step) for step in steps]
+    chain = first.with_fallbacks(rest) if rest else first
+    try:
+        value = chain.invoke(inputs, {"callbacks": [recorder]})
+    except Exception:  # noqa: BLE001  (whatever the last model raised, the person gets the final path)
+        value = None
+    for call in recorder.calls:
+        key = f"{call.provider}:{call.model}"
+        if call.outcome == "ok":
+            breaker.succeeded(key)
+        elif call.error_class != "refused":
+            # A request the provider refuses as malformed is our fault, not a sign that the provider is down.
+            breaker.failed(key)
+    if "step" not in answered:
+        return RouterResult(
+            "final",
+            final=final,
+            blocked="all_failed",
+            region_excluded=selection.region_excluded,
+            calls=recorder.calls,
+        )
+    step = answered["step"]
+    outcome = "repaired" if answered["repaired"] else "ok" if step == steps[0] else "fallback"
+    return RouterResult(
+        outcome, value=value, step=step, region_excluded=selection.region_excluded, calls=recorder.calls
+    )

@@ -309,3 +309,17 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   assume), token counts come back for metering, and a job queued by the TypeScript BullMQ is taken and answered
   by the Python BullMQ. Not checked: anything of Google AI Studio (no key; P3-Q1 is open), where the pinned
   package has no `thinking_level` field. No model ID was added, removed or re-ordered.
+- 2026-10-10, S11 part 2, the router's core (done in code; Python only, no screen yet): in `apps/ai-worker`,
+  `policy.py` says which approved models a job may reach (not enabled, policy off, consent declined or a
+  workspace in the EEA, Switzerland or the UK: none, with the reason; `groq_only`, a person in an excluded
+  country, a visitor or a client: no Google AI Studio); `breaker.py` leaves a model alone for five minutes after
+  five failures in one; `parsing.py` reads the fenced JSON block and then the Pydantic model; `metering.py` is a
+  LangChain callback handler that keeps provider, model, tokens, time and outcome of every call; `router.py`
+  joins the steps with `.with_fallbacks()`, tries one repair pass when asked, and ends on the task's final path
+  when nobody answers; `models.py` is the only place where `ChatGroq` and `ChatGoogleGenerativeAI` are made,
+  with their own retries off. 26 tests with scripted stand-in models cover PRD 12.2 and the routing cases of
+  12.4, at 100% coverage. One real text job and one structured job went through the router against Groq with
+  made-up prompts (`spikes/router_smoke.py`): both answered by the approved model first in their chain, with
+  tokens and time metered. Not yet: the job records and the internal API the worker writes through, the queue
+  loop, shared allowances and fair sharing, the cache by file, workspace keys, prompts as files, the CI job for
+  Python, and every screen.

@@ -408,4 +408,8 @@ addendum to ADR-0004); Playwright's Chromium
   forgotten the administrator's one-time-code secret; the helper now keeps it in a temporary file for the run.
   Everything else in that push passed in CI, including the worker's own PDF tests with a real browser and the
   image check that prints a PDF inside the worker image on a read-only file system.
+- One thing the plan promised that the quote PDF does not do: section 6 said the tax block would show Blacker's
+  GSTIN, marked as a placeholder until it is known. A quote is not a tax invoice, and printing a made-up number
+  on a document that goes to a client seemed worse than printing none, so the quote PDF shows no GSTIN. The
+  GSTIN belongs on tax invoices (Phase 4), where it is required and comes from the workspace's settings.
 

@@ -1,0 +1,122 @@
+# Phase 4 plan: contracts and billing
+
+Status: written on 2026-10-10 with defaults, under the owner's standing instruction of 2026-10-09 ("build all the
+remaining phases and do not stop"). Nothing here waits for approval; the questions in section 5 have a default each,
+and an answer from the owner at any time changes the default.
+Scope: PRD section 11 Phase 4 (M9 contracts and e-signature, M10 billing and payments).
+
+**Why Phase 4 before Phase 3.** Phase 3 (AI router, floor plan, design studio, deck, client portal, custom
+hostnames) may not be planned until the owner has decided Q32 (local models: keep or remove) and the AI model
+choices (Rule 3). Those are the owner's to make, so Phase 3 waits. Phase 4 needs nothing from Phase 3 except the
+client portal, and it is planned so that the portal can be added on top later: until then the client gets a PDF and
+a signing link, and staff record what was paid.
+
+## 1. What you get at the end
+
+1. An accepted quote becomes a **contract** with one click: its number, the client, the value, the payment
+   schedule, and a contract document made from your template (your clauses, with the quote's details merged in).
+2. The contract is **signed**: through DocuSeal on your own server when it is set up, or signed on paper or
+   elsewhere and uploaded. Either way the signed copy and who signed when are kept.
+3. A **change order** adds to or takes from the contract's value after signing, with its own approval and
+   signature, and the payment schedule follows.
+4. **Invoices** come from the payment schedule: a proforma to ask for money, a tax invoice with a number from your
+   series, a receipt when money arrives, a credit note to take an invoice back, and retention held until handover
+   if you use it.
+5. **Getting paid without a gateway**: a UPI QR code on the invoice in India, bank details elsewhere, "mark as
+   paid" with the proof attached, and matching by reference number.
+6. **Keeping track**: what is due and overdue by age, reminders to the person who looks after the account, and
+   exports for the accountant (CSV and Tally XML).
+
+**Exit criteria** (PRD 11 gives none for Phase 4, so these are proposed):
+
+1. The reference quote (PRD 12.1), accepted, becomes a contract of 21,27,968; its three invoices (60 / 30 / 10) add
+   up to exactly that, each with CGST and SGST that add up to the quote's; a credit note brings an invoice to zero.
+2. The same in the UAE workspace in dirhams with 5% VAT.
+3. All invoice arithmetic is in `packages/calc`, pure, with no floating-point numbers and no AI.
+4. A contract can be signed with the signing service switched off (uploaded copy), and with it on (tested against
+   a stand-in in CI; against a real DocuSeal once it runs on Node A).
+5. The usual: two workspaces; every new table with row-level security and an isolation test; every change
+   audited; English, Tamil and Arabic; accessibility checks; zero-cost audit; demo.
+
+## 2. What is not in Phase 4
+
+- The client's own view (portal: see the contract, sign, see invoices, pay): Phase 3 (M6). Phase 4 gives the
+  client PDFs and a signing link.
+- Card gateways (Razorpay, Stripe): the PRD makes them optional and off by default. Not written in Phase 4; the
+  payment record has a place for the method so that an adapter can be added without changing data.
+- Aadhaar eSign and qualified signatures: the PRD says these are signed outside the app and uploaded. The screens
+  say so.
+- Vendor bills and purchase orders: Phase 5.
+- The platform's own subscription invoices to workspaces: Phase 6 (M17).
+- No AI anywhere in this phase.
+
+## 3. Slices
+
+| # | Slice | What you see |
+|---|---|---|
+| S1 | **Engine: invoices.** In `packages/calc`: splitting a contract's value and its tax over the milestones so that the invoices add up to the contract to the last paisa; retention; credit notes; a change order's effect on what is still to be invoiced; the UPI payment text. Test-first, with the reference quote. | Nothing on screen; the fixtures pass. |
+| S2 | **Contracts: data and API.** `contracts`, `change_orders`; a number per workspace; made from an accepted quote; states draft, sent for signature, signed, cancelled. | A contract exists on a project. |
+| S3 | **Contract documents.** Contract templates with merge fields and a clause library; the contract PDF through the same printer as the quote. | Read and download the contract. |
+| S4 | **Signing.** `packages/integrations/esign`: DocuSeal (self-hosted), a stand-in for tests, and "signed elsewhere, upload the copy". The signed file and the trail of who signed when are kept in the object store. | Send for signature; see it signed. |
+| S5 | **Invoices.** `invoices`, `invoice_lines`; proforma and tax invoice from a milestone; numbering per series and financial year; the invoice PDF with UPI QR or bank details. | Raise and download an invoice. |
+| S6 | **Payments.** `payments`: mark as paid with proof, part payments, receipts, matching by reference, credit notes, retention release. | An invoice goes from due to paid. |
+| S7 | **Keeping track.** Ageing (what is due, by how long), reminders, exports (CSV, Tally XML), the contract's and the project's money at a glance. | The accounts person's list. |
+| S8 | **Change orders and exit.** Change orders end to end; end-to-end tests for both workspaces; zero-cost audit; demo; docs. | Demo walkthrough. |
+
+## 4. New dependencies (licences recorded in `docs/dependencies.md` before they are added)
+
+| What | Why | Licence |
+|---|---|---|
+| A QR code generator (`qrcode`, or `uqr`) | the UPI QR on an invoice, drawn inside the document with no outside service | MIT |
+| DocuSeal (container, unmodified) | e-signature on your own server | AGPL-3.0, run as a separate container as CLAUDE.md requires |
+
+Nothing else is expected. Tally XML is plain text we write ourselves.
+
+## 5. Questions for the owner (each has a default that applies until you say otherwise)
+
+| # | Question | Default |
+|---|---|---|
+| P4-Q1 | Contract numbers. | `C-<year>-<number>`, counted per workspace, the prefix editable, like quotes. |
+| P4-Q2 | Invoice numbers. India asks for a consecutive series, unique in a financial year, of at most 16 characters. | `INV/<financial year>/<number>` (for example `INV/26-27/0001`), financial year from April in India and the calendar year elsewhere; proformas, receipts and credit notes each have their own series (`PI`, `RCT`, `CN`). Editable. |
+| P4-Q3 | When is the tax invoice raised: when a milestone falls due, or when its money arrives? | When the milestone is billed: staff press "Raise invoice". A proforma can be sent first to ask for an advance; the tax invoice then follows when the money arrives, and refers to it. **This is a tax matter: please confirm with Blacker's accountant.** |
+| P4-Q4 | Retention. | None by default. A workspace can set a percentage that is held back from each invoice and billed at handover. |
+| P4-Q5 | How Blacker is paid. | The UPI ID and the bank account are typed in under Settings; until then an invoice shows no QR and no bank details, and says so on screen (not on the PDF). |
+| P4-Q6 | DocuSeal on Node A. | Built behind an adapter and off by default. It is one more container on your server (about 500 MB of memory); bringing it up is yours to run, with a runbook. Until then contracts are signed elsewhere and uploaded. |
+| P4-Q7 | What a tax invoice must show. | For India: your name, address and GSTIN; the client's name, address and GSTIN if they have one; place of supply; HSN or SAC per line; taxable value, rate and amount of CGST, SGST or IGST; total in figures and words. For the UAE: "Tax Invoice", your TRN, the client's TRN if they have one, VAT per line and in total in dirhams. **Please have the accountant check the first real invoice.** |
+| P4-Q8 | Who does what. | The accounts role raises invoices, records payments and exports; the owner and the sales manager can too; a sales executive sees the invoices of their own projects. Contracts follow quotes: whoever may write quotes prepares a contract, whoever may approve quotes sends it for signature. |
+| P4-Q9 | Credit notes. | A credit note takes back a whole invoice or part of it, with its own number and the same tax split as the invoice it refers to. |
+| P4-Q10 | Rounding of an invoice. | An invoice is for exactly the amount the quote's payment schedule printed for its milestone (for the reference quote: 12,76,780.80, 6,38,390.40 and 2,12,796.80). The quote's rounding to the rupee is shared over the invoices and shown as its own small line, so that every column of the invoices adds up to the contract. Invoices are not rounded again one by one. |
+| P4-Q11 | Tally. | Sales vouchers with the party ledger named after the client, one sales ledger, and one ledger each for CGST, SGST, IGST and rounding; the ledger names are editable. **The accountant should try the first export in a test company.** |
+| P4-Q12 | Reminders. | Staff are told (in the app, and by e-mail or push by their own choices) three days before an invoice is due, on the day, and every seven days after. Nothing is sent to the client automatically in Phase 4. |
+
+## 6. What I need from you during the phase
+
+- Blacker's GSTIN, PAN, registered address, UPI ID and bank details (Q9, Q15, P4-Q5), for real invoices. Until then
+  the fields are empty and the screens say what is missing.
+- An accountant's look at P4-Q3, P4-Q7 and P4-Q11 before a real invoice goes out.
+- DocuSeal on Node A when you want e-signature (P4-Q6).
+- Deploys, as before. Nothing since the first slice of Phase 1 is on the live site yet.
+
+## 7. Risks
+
+- **Tax and invoicing rules are law, and I am not an accountant.** The engine is exact and tested, but which
+  document is raised when, and what it must say, needs a professional's confirmation per country.
+- **GitHub Actions minutes**: about 770 of 2,000 are left for October. Phase 4 is mostly engine, API and screens,
+  which are cheap; pushes are batched, one end-to-end run per slice that changes screens.
+- **Without the client portal**, sending a contract or an invoice to a client means downloading the PDF and sending
+  it yourself. That is how Blacker works today; the portal improves on it in Phase 3.
+- **DocuSeal cannot be run on the development Mac** (Docker is not available there), so the real service is first
+  exercised in CI and then on Node A.
+
+## 8. Progress log
+
+- 2026-10-10: plan written. Phase 3 planning waits for Q32 and the AI model choices.
+- 2026-10-10, S1 engine (done in code): `packages/calc/src/invoice.ts`. A contract's value is the quote's own
+  figures taken apart (taxable amount per rate, each tax, rounding); `splitValue` shares it over milestones by
+  largest remainder, each figure on its own, so that every invoice is the amount the schedule promised and every
+  column adds up to the contract; `creditFor` (whole or part of an invoice), `remainingValue` (after a change
+  order; says when a credit note is needed first), `retentionOn`, and `upiPaymentUri`. Tests with the reference
+  estimate: 12,76,780.80 + 6,38,390.40 + 2,12,796.80 = 21,27,968.00, with CGST and SGST adding up to the quote's;
+  the same for the UAE fixture. Numbering (`INV/26-27/0001`, financial year from April in India) and the
+  vocabulary are in `packages/config/src/billing.ts`.
+

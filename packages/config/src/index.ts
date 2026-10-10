@@ -168,3 +168,19 @@ export {
   type LetterheadSettings,
   type LogoType,
 } from "./letterhead.js";
+export {
+  BILLING_DOCUMENTS,
+  CONTRACT_STATUSES,
+  DEFAULT_DOCUMENT_PREFIX,
+  DOCUMENT_NUMBER_MAX,
+  financialYearOf,
+  financialYearStartFor,
+  formatContractNumber,
+  formatDocumentNumber,
+  INVOICE_STATUSES,
+  PAYMENT_METHODS,
+  type BillingDocument,
+  type ContractStatus,
+  type InvoiceStatus,
+  type PaymentMethod,
+} from "./billing.js";

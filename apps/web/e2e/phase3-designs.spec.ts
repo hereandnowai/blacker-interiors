@@ -82,6 +82,29 @@ test("the owner designs on a floor plan, has the design reviewed, and opens it a
   // The server read the sizes: seven feet, and 2.1 m as feet and inches.
   await expect(bed.getByLabel("Bed room, line 1: width")).toHaveValue(`7'0"`);
   await expect(bed.getByLabel("Bed room, line 1: height")).toHaveValue(`6'10.7"`);
+
+  // Where it stands: against the top wall, which is ten feet long. Four feet from the corner it runs past the end.
+  await bed.getByLabel("Bed room, line 1: depth").fill("2'");
+  await bed.getByLabel("Bed room, line 1: against which wall").selectOption({ label: "Top wall" });
+  await bed.getByLabel("Bed room, line 1: how far from the corner").fill("4'");
+  await page.getByRole("button", { name: "Save the design" }).click();
+  await expect(bed.getByRole("note")).toContainText(
+    "Line 1, Sliding wardrobe: it is wider than the wall or runs past its end",
+  );
+  await bed.getByLabel("Bed room, line 1: how far from the corner").fill("1'6");
+  await page.getByRole("button", { name: "Save the design" }).click();
+  await expect(bed.getByLabel("Bed room, line 1: how far from the corner")).toHaveValue(`1'6"`);
+  await expect(bed.getByRole("note")).toHaveCount(0);
+  // In 3D it is a box in the bedroom, on the plan's walls.
+  const inThreeD = page.getByRole("region", { name: "The design in 3D" });
+  await expect(inThreeD).toContainText("1 line has a place in the rooms.");
+  await inThreeD.getByRole("link", { name: "See the design in 3D" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "The design in 3D" })).toBeVisible();
+  await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-modules", "1");
+  await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-rooms", "2");
+  await expectNoA11yViolations(page, "design in 3D (en)");
+  await page.getByRole("link", { name: "Back to the design" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "First look" })).toBeVisible();
   await expectNoA11yViolations(page, "design being made (en)");
   await page.getByRole("button", { name: "العربية" }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
@@ -98,6 +121,7 @@ test("the owner designs on a floor plan, has the design reviewed, and opens it a
   const bedShown = page.getByRole("region", { name: "Bed room" });
   await expect(bedShown).toContainText("Walnut veneer");
   await expect(bedShown).toContainText("1 x Sliding wardrobe");
+  await expect(bedShown).toContainText(`Stands against: Top wall, 1'6" from the corner`);
   await expect(steps).toContainText(/Sent for review by .+ on .+\./);
   await expectNoA11yViolations(page, "design in review (en)");
 

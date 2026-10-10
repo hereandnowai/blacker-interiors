@@ -7,6 +7,8 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 const HEIGHT = 480;
+/** A module whose line gives no height is drawn as high as a base unit. */
+const MODULE_HEIGHT_UM = 900_000;
 /** The scene is in metres; the plan is in micrometres. */
 const m = (um: number): number => um / 1_000_000;
 const colour = (name: string, fallback: string): string =>
@@ -16,14 +18,24 @@ const colour = (name: string, fallback: string): string =>
  * A floor plan in 3D (PRD M4; Phase 3 S5): the walls raised from the plan and cut around doors and windows
  * (`extrudeLevel`), each room's floor, and a camera that goes round. It is a picture of the plan, not another
  * way to change it; the buttons do with the keyboard what a mouse does by dragging. Without WebGL the page
- * says so and shows nothing.
+ * says so and shows nothing. A design adds its modules: each a box on its outline on the floor, as high as its
+ * line says.
  */
+export interface Module3d {
+  points: readonly { x: number; y: number }[];
+  heightUm: number | null;
+}
+const NO_MODULES: readonly Module3d[] = [];
+
 export default function PlanView3d({
   data,
+  modules = NO_MODULES,
   labels,
 }: {
   /** The plan's document as the API gave it. */
   data: unknown;
+  /** What stands in the rooms: each outline on the floor in the plan's own micrometres, and how high it is. */
+  modules?: readonly Module3d[];
   labels: {
     canvas: string;
     corner: string;
@@ -77,7 +89,10 @@ export default function PlanView3d({
       color: new THREE.Color(colour("--color-tint", "#efebe3")),
       side: THREE.DoubleSide,
     });
-    made.push(wall, floor);
+    const unit = new THREE.MeshLambertMaterial({
+      color: new THREE.Color(colour("--color-accent", "#1f5c4d")),
+    });
+    made.push(wall, floor, unit);
     const all = new THREE.Box3();
     for (const room of level.rooms) {
       const shape = new THREE.Shape(room.polygon.map((p) => new THREE.Vector2(m(p.x), m(p.y))));
@@ -94,6 +109,19 @@ export default function PlanView3d({
       const mesh = new THREE.Mesh(geometry, wall);
       mesh.position.set(m(box.centre.x), m(box.centre.z), m(box.centre.y));
       mesh.rotation.y = (-box.angleDeg * Math.PI) / 180;
+      scene.add(mesh);
+      all.expandByObject(mesh);
+      made.push(geometry);
+    }
+    for (const module of modules) {
+      if (module.points.length < 3) continue;
+      const high = m(module.heightUm ?? MODULE_HEIGHT_UM);
+      const shape = new THREE.Shape(module.points.map((p) => new THREE.Vector2(m(p.x), m(p.y))));
+      const geometry = new THREE.ExtrudeGeometry(shape, { depth: high, bevelEnabled: false });
+      // Laid flat like the floors, the box hangs below the floor; lifted by its height it stands on it.
+      geometry.rotateX(Math.PI / 2);
+      geometry.translate(0, high, 0);
+      const mesh = new THREE.Mesh(geometry, unit);
       scene.add(mesh);
       all.expandByObject(mesh);
       made.push(geometry);
@@ -161,7 +189,7 @@ export default function PlanView3d({
       canvas.remove();
       act.current = () => undefined;
     };
-  }, [level, boxes]);
+  }, [level, boxes, modules]);
 
   if (!plan || !level) return null;
   if (failed) return <p className="text-ink-soft">{labels.noWebgl}</p>;
@@ -194,6 +222,7 @@ export default function PlanView3d({
         data-testid="plan-3d"
         data-boxes={boxes.length}
         data-rooms={level.rooms.length}
+        data-modules={modules.filter((module) => module.points.length >= 3).length}
         data-view={view}
         className="overflow-hidden rounded-xl border border-line bg-surface"
         style={{ height: HEIGHT, touchAction: "none" }}

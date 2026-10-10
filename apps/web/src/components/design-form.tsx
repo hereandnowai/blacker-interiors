@@ -9,7 +9,9 @@ import {
   DESIGN_ROOMS_MAX,
   PALETTE_MAX,
   ROOM_ASPECTS,
+  sideOfWall,
   type DesignFormState,
+  type DesignRoom,
   type DesignView,
 } from "@/lib/designs";
 import { useFormSubmit } from "@/lib/use-form-submit";
@@ -21,6 +23,8 @@ interface ItemDraft {
   height: string;
   depth: string;
   quantity: string;
+  wallKey: string;
+  fromCorner: string;
 }
 interface RoomDraft {
   roomKey: string | null;
@@ -33,6 +37,9 @@ interface RoomDraft {
   flooring: string;
   walls: string;
   notes: string;
+  planWalls: DesignRoom["planWalls"];
+  /** What was wrong with where things stood when the design was last saved, in the server's words. */
+  warnings: { n: number; description: string; problems: string[] }[];
   items: ItemDraft[];
 }
 const KNOWN_ERRORS = ["name", "design_item_invalid", "design_wrong_state", "too_large"];
@@ -77,6 +84,10 @@ export function DesignForm({
       flooring: room.flooring ?? "",
       walls: room.walls ?? "",
       notes: room.notes ?? "",
+      planWalls: room.planWalls,
+      warnings: room.items
+        .map((item, n) => ({ n: n + 1, description: item.description, problems: item.problems }))
+        .filter((item) => item.problems.length > 0),
       items: room.items.map((item) => ({
         catalogItemId: item.catalogItemId ?? "",
         description: item.description,
@@ -84,6 +95,8 @@ export function DesignForm({
         height: item.height ?? "",
         depth: item.depth ?? "",
         quantity: item.quantity,
+        wallKey: item.wallKey ?? "",
+        fromCorner: item.fromCorner ?? "",
       })),
     })),
   );
@@ -123,6 +136,8 @@ export function DesignForm({
           height: line.height,
           depth: line.depth,
           quantity: line.quantity.trim() === "" ? "1" : line.quantity.trim(),
+          wallKey: line.wallKey === "" ? null : line.wallKey,
+          fromCorner: line.wallKey === "" ? "" : line.fromCorner,
         })),
     })),
   });
@@ -377,8 +392,29 @@ export function DesignForm({
                   />
                 </div>
               </div>
+              {r.warnings.length > 0 ? (
+                <div role="note" className="rounded-lg border border-warn bg-warn-tint p-3 text-sm text-ink">
+                  <p className="font-semibold">{t("problems.title")}</p>
+                  <ul className="mt-1 list-disc ps-5">
+                    {r.warnings.map((warning) => (
+                      <li key={warning.n}>
+                        {t("problems.line", {
+                          n: warning.n,
+                          what: warning.description,
+                          why: warning.problems
+                            .map((code) => (t.has(`problems.${code}`) ? t(`problems.${code}`) : code))
+                            .join("; "),
+                        })}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
               <div className="flex flex-col gap-2">
                 <p className="text-sm font-semibold text-ink">{t("items.title")}</p>
+                {r.planWalls.length > 0 ? (
+                  <p className="max-w-3xl text-sm text-ink-soft">{t("items.placeHint")}</p>
+                ) : null}
                 {r.items.map((line, li) => {
                   const ln = li + 1;
                   const at = { room: r.name.trim() === "" ? String(rn) : r.name, n: ln };
@@ -451,6 +487,43 @@ export function DesignForm({
                         placeholder={t("items.quantity")}
                         className={`${inputClass} w-20`}
                       />
+                      {r.planWalls.length > 0 ? (
+                        <>
+                          <select
+                            value={line.wallKey}
+                            aria-label={t("items.fields.wall", at)}
+                            onChange={(event) => {
+                              item(ri, li, { wallKey: event.target.value });
+                            }}
+                            className={`${inputClass} w-44`}
+                          >
+                            <option value="">{t("items.notPlaced")}</option>
+                            {r.planWalls.map((wall, wi) => {
+                              const side = sideOfWall(r.planWalls, wall.key);
+                              return (
+                                <option key={wall.key} value={wall.key}>
+                                  {side ? t(`items.sides.${side}`) : t("items.wallN", { n: wi + 1 })}
+                                </option>
+                              );
+                            })}
+                          </select>
+                          {line.wallKey === "" ? null : (
+                            <input
+                              value={line.fromCorner}
+                              onChange={(event) => {
+                                item(ri, li, { fromCorner: event.target.value });
+                              }}
+                              maxLength={40}
+                              autoComplete="off"
+                              dir="ltr"
+                              aria-label={t("items.fields.fromCorner", at)}
+                              aria-invalid={bad("fromCorner")}
+                              placeholder={t("items.fromCorner")}
+                              className={`${inputClass} w-32`}
+                            />
+                          )}
+                        </>
+                      ) : null}
                       <button
                         type="button"
                         aria-label={t("items.removeNamed", at)}
@@ -480,6 +553,8 @@ export function DesignForm({
                               height: "",
                               depth: "",
                               quantity: "1",
+                              wallKey: "",
+                              fromCorner: "",
                             },
                           ],
                         });
@@ -512,6 +587,8 @@ export function DesignForm({
                     flooring: "",
                     walls: "",
                     notes: "",
+                    planWalls: [],
+                    warnings: [],
                     items: [],
                   },
                 ]);

@@ -16,6 +16,9 @@ export interface DesignItemRow {
   heightMm: string | null;
   depthMm: string | null;
   quantity: string;
+  /** Where it stands: the wall's id in the floor plan and how far from the room's corner; both or neither. */
+  wallKey: string | null;
+  offsetMm: string | null;
 }
 
 export interface DesignRoomRow {
@@ -134,11 +137,13 @@ export async function findDesigns(
           height_mm: string | null;
           depth_mm: string | null;
           quantity: string;
+          wall_key: string | null;
+          offset_mm: string | null;
         }[]
       >`
         SELECT i.design_room_id, i.catalog_item_id, c.name AS catalog_item_name, i.description,
                i.width_mm::text AS width_mm, i.height_mm::text AS height_mm, i.depth_mm::text AS depth_mm,
-               i.quantity::text AS quantity
+               i.quantity::text AS quantity, i.wall_key, i.offset_mm::text AS offset_mm
           FROM app.design_items i
           JOIN app.design_rooms r ON r.id = i.design_room_id
           LEFT JOIN app.catalog_items c ON c.id = i.catalog_item_id
@@ -185,6 +190,8 @@ export async function findDesigns(
           heightMm: item.height_mm,
           depthMm: item.depth_mm,
           quantity: item.quantity,
+          wallKey: item.wall_key,
+          offsetMm: item.offset_mm,
         })),
     })),
     createdAt: d.created_at,
@@ -222,12 +229,16 @@ async function writeRooms(
       assertDecimal(item.heightMm, "A height");
       assertDecimal(item.depthMm, "A depth");
       assertDecimal(item.quantity, "A quantity");
+      assertDecimal(item.offsetMm, "A distance from the corner");
+      // Placed means both: a wall without a distance, or a distance without a wall, is not placed.
+      const placed = item.wallKey !== null && item.offsetMm !== null;
       await tx.$executeRaw`
         INSERT INTO app.design_items (tenant_id, design_room_id, position, catalog_item_id, description, width_mm,
-                                      height_mm, depth_mm, quantity, created_by)
+                                      height_mm, depth_mm, quantity, wall_key, offset_mm, created_by)
         VALUES (${o.tenantId}::uuid, ${roomId}::uuid, ${at}, ${item.catalogItemId}::uuid, ${item.description},
                 ${item.widthMm}::numeric, ${item.heightMm}::numeric, ${item.depthMm}::numeric,
-                ${item.quantity}::numeric, ${o.userId}::uuid)`;
+                ${item.quantity}::numeric, ${placed ? item.wallKey : null},
+                ${placed ? item.offsetMm : null}::numeric, ${o.userId}::uuid)`;
     }
   }
 }

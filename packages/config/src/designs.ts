@@ -80,6 +80,12 @@ export const designItemSchema = z
     height: typedLength.optional(),
     depth: typedLength.optional(),
     quantity: quantity.default("1"),
+    /** Where it stands: the wall of its room (by the wall's id in the floor plan) and how far from the corner. */
+    wallKey: z.preprocess(
+      (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+      z.string().trim().min(1).max(64).nullable().optional(),
+    ),
+    fromCorner: typedLength.optional(),
   })
   .strict();
 export type DesignItemInput = z.infer<typeof designItemSchema>;

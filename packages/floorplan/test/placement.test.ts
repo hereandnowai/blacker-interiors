@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  placeOnWall,
   placementProblems,
   planFromRoomList,
   rectangle,
@@ -229,6 +230,41 @@ describe("what is wrong with where a module stands", () => {
     const at = placed(snapToWall(level, room, { x: 2_000_000, y: 400_000 }, wardrobe));
     expect(placementProblems(level, room, { ...at, wallId: "elsewhere" }, wardrobe)).toEqual([
       "not_on_a_wall",
+    ]);
+  });
+});
+
+describe("a module where a person says it stands", () => {
+  it("is put against the named wall, so far from the room's corner", () => {
+    const { level, room } = roomPlan();
+    // The top wall starts 150 mm before the room's corner; one metre from the corner is 1.15 m along it.
+    expect(placeOnWall(level, room, "w1", 1_000_000, wardrobe)).toEqual({
+      wallId: "w1",
+      offsetUm: 1_150_000,
+      polygon: [
+        { x: 1_150_000, y: 150_000 },
+        { x: 2_350_000, y: 150_000 },
+        { x: 2_350_000, y: 750_000 },
+        { x: 1_150_000, y: 750_000 },
+      ],
+      angleDeg: 0,
+    });
+    // From the corner means from the corner: below nothing is nothing.
+    expect(placeOnWall(level, room, "w1", -50, wardrobe)?.offsetUm).toBe(150_000);
+    expect(placeOnWall(level, room, "elsewhere", 0, wardrobe)).toBeNull();
+    expect(
+      placementProblems(level, room, placed(placeOnWall(level, room, "w1", 1_000_000, wardrobe)), wardrobe),
+    ).toEqual([]);
+  });
+
+  it("is left where it was put, and what is wrong with that is said", () => {
+    const { level, room } = roomPlan();
+    // Three and a half metres along a four-metre wall, 1.2 m wide: it runs past the end of the wall.
+    const past = placed(placeOnWall(level, room, "w1", 3_500_000, wardrobe));
+    expect(placementProblems(level, room, past, wardrobe)).toEqual([
+      "wider_than_wall",
+      "outside_room",
+      "no_clearance",
     ]);
   });
 });

@@ -13,6 +13,8 @@ import {
   DESIGN_STATUS_TONE,
   DESIGN_STEP_ERRORS,
   ROOM_ASPECTS,
+  sideOfWall,
+  type DesignRoom,
   type DesignStep,
   type DesignView,
 } from "@/lib/designs";
@@ -71,6 +73,18 @@ export default async function DesignPage({
   const when = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium" });
   const unit = tp(`areaUnits.${design.areaUnit}`);
   const roomType = (type: string): string => (tp.has(`roomTypes.${type}`) ? tp(`roomTypes.${type}`) : type);
+  const wallName = (room: DesignRoom, key: string): string => {
+    const side = sideOfWall(room.planWalls, key);
+    return side
+      ? t(`items.sides.${side}`)
+      : t("items.wallN", { n: room.planWalls.findIndex((w) => w.key === key) + 1 });
+  };
+  const problemText = (codes: string[]): string =>
+    codes.map((code) => (t.has(`problems.${code}`) ? t(`problems.${code}`) : code)).join("; ");
+  const placedCount = design.rooms.reduce(
+    (sum, room) => sum + room.items.filter((item) => item.footprint).length,
+    0,
+  );
   const hidden = (step: string) => (
     <>
       <input type="hidden" name="slug" value={slug} />
@@ -186,6 +200,19 @@ export default async function DesignPage({
                             </bdi>
                           </>
                         ) : null}
+                        {item.wallKey && room.planWalls.some((w) => w.key === item.wallKey) ? (
+                          <span className="block text-sm text-ink-soft">
+                            {t("items.stands", {
+                              wall: wallName(room, item.wallKey),
+                              distance: item.fromCorner ?? "0",
+                            })}
+                          </span>
+                        ) : null}
+                        {item.problems.length > 0 ? (
+                          <span className="block text-sm font-semibold text-warn">
+                            {t("problems.check", { why: problemText(item.problems) })}
+                          </span>
+                        ) : null}
                       </li>
                     ))}
                   </ul>
@@ -196,6 +223,22 @@ export default async function DesignPage({
             ))}
           </>
         )}
+
+        {design.plan && me.permissions.includes("plans.read") ? (
+          <Card aria-labelledby="design-3d" className="flex flex-col gap-3">
+            <h2 id="design-3d" className="text-lg font-bold text-ink">
+              {t("view3d.title")}
+            </h2>
+            <p className="max-w-3xl text-ink-soft">
+              {placedCount > 0 ? t("view3d.placed", { count: placedCount }) : t("view3d.none")}
+            </p>
+            <div>
+              <Link href={`${page}/view`} className={buttonClass("secondary")}>
+                {t("view3d.link")}
+              </Link>
+            </div>
+          </Card>
+        ) : null}
 
         {design.roomCount > 0 ? (
           <Card aria-labelledby="design-deck" className="flex flex-col gap-3">

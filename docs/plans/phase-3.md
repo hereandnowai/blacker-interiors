@@ -274,3 +274,17 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   (`drawingOf` in `packages/floorplan`). Not yet (the rest of S8): about the firm, a budget page from the
   estimate, the timeline, terms, room pictures, sharing by link with opens and time per page, and lockable
   sections. The deck is not yet "comparable to the reference deck" (exit criterion 2): it has no pictures.
+- 2026-10-10, S5 part 2, where a module stands (done in code): in a design that stands on a floor plan, each
+  line of a room can be given its place: the wall it stands against (top, right, bottom or left wall as the
+  drawing shows the room; "Wall n" for a slanted wall or one of several on a side) and how far along that wall
+  it starts, measured from the wall's corner (empty is the corner). A line needs a width and a depth to have a
+  place. On saving, the server works out the outline on the floor (`placeOnWall` in `packages/floorplan`) and
+  says what does not fit, line by line: wider than the wall or past its end, outside the room, on top of another
+  line, in front of a door or against a window, no free floor (60 cm) in front of it. These are warnings: the
+  design is saved either way, and the design page shows them in the form and on the read-only page. **See the
+  design in 3D** raises the plan and shows every line that has a place as a box of its size (a line without a
+  height is drawn 0.9 m high). Migration `0058_design_placement.sql` (`design_items.wall_key`, `offset_mm`). No
+  AI, no price. Not built: dragging a module in the drawing (it is typed, not dropped), several of one line each
+  in its own place, pictures or materials on the boxes. Checked on the development machine only (unit, API and
+  database tests, production build, the form and the 3D view driven in a real browser); the browser test steps
+  are written and have not run, because GitHub starts no jobs until 1 November.

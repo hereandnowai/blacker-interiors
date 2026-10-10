@@ -49,10 +49,15 @@ import {
   lengthText,
   mmText,
   parseLength,
+  placementProblems,
+  placeOnWall,
   readFloorPlan,
   um2OfMm2Text,
   umOfMmText,
+  wallsOfRoom,
+  type FloorPlan,
   type LengthUnit,
+  type Pt,
 } from "@designos/floorplan";
 import { z } from "zod";
 import { RequirePermissions } from "../auth/access.js";
@@ -130,6 +135,13 @@ const designView = summary.extend({
       flooring: z.string().nullable(),
       walls: z.string().nullable(),
       notes: z.string().nullable(),
+      /**
+       * The walls of the room in the floor plan, to stand a module against, in the order of its outline; `facing`
+       * says on which side of the room the wall is as the drawing shows it, and is null for a slanted wall.
+       */
+      planWalls: z.array(
+        z.object({ key: z.string(), facing: z.enum(["top", "right", "bottom", "left"]).nullable() }),
+      ),
       items: z.array(
         z.object({
           catalogItemId: z.uuid().nullable(),
@@ -140,6 +152,18 @@ const designView = summary.extend({
           height: z.string().nullable(),
           depth: z.string().nullable(),
           quantity: z.string(),
+          /** Where it stands: the wall's key and how far from the room's corner; both null when it is only listed. */
+          wallKey: z.string().nullable(),
+          fromCorner: z.string().nullable(),
+          /** Its outline on the floor and its height, in micrometres, when it stands somewhere and has a size. */
+          footprint: z
+            .object({
+              points: z.array(z.object({ x: z.number(), y: z.number() })),
+              heightUm: z.number().nullable(),
+            })
+            .nullable(),
+          /** What is wrong with where it stands; empty when it fits or is only listed. */
+          problems: z.array(z.string()),
         }),
       ),
     }),
@@ -155,6 +179,15 @@ const wrongState = (): ConflictException =>
   new ConflictException({ code: "design_wrong_state", message: "The design is not in a state for that" });
 /** A quantity without zeros at its end: "2.000" is "2". */
 const tidy = (decimal: string): string => (decimal.includes(".") ? decimal.replace(/\.?0+$/, "") : decimal);
+
+/** On which side of its room a wall is on the drawing (y runs down the page), from the direction into the room. */
+function facingOf(inward: { x: number; y: number }): "top" | "right" | "bottom" | "left" | null {
+  if (inward.y > 0.99) return "top";
+  if (inward.y < -0.99) return "bottom";
+  if (inward.x > 0.99) return "left";
+  if (inward.x < -0.99) return "right";
+  return null;
+}
 
 /**
  * A project's designs (PRD M4; Phase 3 S6). A design has a style, a palette, a budget tier and a brief, and room
@@ -243,6 +276,16 @@ export class DesignsController {
     const areas = new Map((plan?.rooms ?? []).map((room) => [room.key, room.areaMm2]));
     const length = (mm: string | null): string | null =>
       mm === null ? null : lengthText(umOfMmText(mm), units.lengthUnit);
+    // The plan itself, to say where a module stands and whether it fits there.
+    let drawn: FloorPlan | null = null;
+    if (plan) {
+      try {
+        drawn = readFloorPlan(plan.data);
+      } catch (err) {
+        if (!(err instanceof FloorPlanError)) throw err;
+      }
+    }
+    const level = drawn?.levels[0];
     return {
       ...this.summary(row),
       project: { id: project.id, name: project.name },
@@ -259,6 +302,27 @@ export class DesignsController {
       reviewNote: row.status === "draft" ? row.reviewNote : null,
       rooms: row.rooms.map((room) => {
         const area = room.roomKey ? areas.get(room.roomKey) : undefined;
+        const planRoom = level?.rooms.find((r) => r.id === room.roomKey);
+        const sides = level && planRoom ? wallsOfRoom(level, planRoom) : [];
+        // Every line that stands somewhere, in the order of the lines: each is checked against the ones before it.
+        const standing: { polygon: Pt[] }[] = [];
+        const placed = room.items.map((item) => {
+          if (!level || !planRoom || item.wallKey === null || item.offsetMm === null) return null;
+          if (item.widthMm === null || item.depthMm === null)
+            return { footprint: null, problems: ["no_size"] };
+          const module = { widthUm: umOfMmText(item.widthMm), depthUm: umOfMmText(item.depthMm) };
+          const at = placeOnWall(level, planRoom, item.wallKey, umOfMmText(item.offsetMm), module);
+          if (!at) return { footprint: null, problems: ["not_on_a_wall"] };
+          const problems: string[] = placementProblems(level, planRoom, at, module, standing);
+          standing.push({ polygon: at.polygon });
+          return {
+            footprint: {
+              points: at.polygon,
+              heightUm: item.heightMm === null ? null : umOfMmText(item.heightMm),
+            },
+            problems,
+          };
+        });
         return {
           roomKey: room.roomKey,
           name: room.name,
@@ -270,7 +334,11 @@ export class DesignsController {
           flooring: room.flooring,
           walls: room.walls,
           notes: room.notes,
-          items: room.items.map((item) => ({
+          planWalls: sides
+            // A wall is offered once, by the first side of the room it runs along.
+            .filter((side, i) => sides.findIndex((other) => other.wall.id === side.wall.id) === i)
+            .map((side) => ({ key: side.wall.id, facing: facingOf(side.inward) })),
+          items: room.items.map((item, i) => ({
             catalogItemId: item.catalogItemId,
             catalogItemName: item.catalogItemName,
             description: item.description,
@@ -278,6 +346,10 @@ export class DesignsController {
             height: length(item.heightMm),
             depth: length(item.depthMm),
             quantity: tidy(item.quantity),
+            wallKey: item.wallKey,
+            fromCorner: length(item.offsetMm),
+            footprint: placed[i]?.footprint ?? null,
+            problems: placed[i]?.problems ?? [],
           })),
         };
       }),
@@ -319,11 +391,13 @@ export class DesignsController {
       walls: room.walls ?? null,
       notes: room.notes ?? null,
       items: room.items.map((item, i) => {
-        const side = (field: "width" | "height" | "depth"): string | null => {
+        const side = (field: "width" | "height" | "depth" | "fromCorner"): string | null => {
           const typed = item[field] ?? null;
           if (typed === null) return null;
           const um = parseLength(typed, lengthUnit);
           if (um === null) problems.push({ room: r, item: i, field, code: "not_a_length" });
+          // A module may stand right in the corner: nothing from it.
+          else if (field === "fromCorner" && um < SIDE_MIN_UM) return mmText(um);
           else if (um < SIDE_MIN_UM) problems.push({ room: r, item: i, field, code: "too_small" });
           else if (um > SIDE_MAX_UM) problems.push({ room: r, item: i, field, code: "too_large" });
           else return mmText(um);
@@ -338,6 +412,9 @@ export class DesignsController {
           heightMm: side("height"),
           depthMm: side("depth"),
           quantity: item.quantity,
+          // Against a wall and no distance typed means in the corner.
+          wallKey: item.wallKey ?? null,
+          offsetMm: item.wallKey ? (side("fromCorner") ?? "0.000") : null,
         };
       }),
     }));

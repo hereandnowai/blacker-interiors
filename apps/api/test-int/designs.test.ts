@@ -276,6 +276,84 @@ describe("a project's designs", () => {
     expect(again.body.itemCount).toBe(2);
   });
 
+  it("say where a module stands, against which wall and how far from the corner, and whether it fits there", async () => {
+    const before = await call("get", `/designs/${designId}`, DESIGNER).expect(200);
+    const walls = before.body.rooms[0].planWalls as { key: string; facing: string | null }[];
+    // The bedroom's four walls, round its outline, each with the side of the room it is on in the drawing.
+    expect(walls.map((w) => w.facing)).toEqual(["top", "right", "bottom", "left"]);
+    const top = walls[0]?.key ?? "";
+    const wardrobe = {
+      catalogItemId: wardrobeId,
+      description: "Sliding wardrobe",
+      width: "7",
+      height: "2.1 m",
+      depth: `2'`,
+      quantity: "1",
+    };
+    const tried = await call("put", `/designs/${designId}`, DESIGNER)
+      .send(
+        saved([
+          // A foot from the corner of a ten-foot wall: it fits.
+          { ...wardrobe, wallKey: top, fromCorner: "1" },
+          // Five feet along, seven wide: past the end of the wall, and over the first.
+          { ...wardrobe, description: "Second wardrobe", wallKey: top, fromCorner: "5" },
+          // Against a wall, but without a size there is nothing to stand there.
+          { description: "Bedside table", quantity: "2", wallKey: top },
+          { ...wardrobe, description: "Lost", wallKey: "no-such-wall", fromCorner: "0" },
+          // Only listed: it stands nowhere, and nothing is wrong with that.
+          { ...wardrobe, description: "Somewhere" },
+        ]),
+      )
+      .expect(200);
+    const items = tried.body.rooms[0].items as {
+      description: string;
+      wallKey: string | null;
+      fromCorner: string | null;
+      footprint: { points: { x: number; y: number }[]; heightUm: number | null } | null;
+      problems: string[];
+    }[];
+    expect(items.map((i) => [i.description, i.wallKey, i.fromCorner, i.problems])).toEqual([
+      ["Sliding wardrobe", top, `1'0"`, []],
+      [
+        "Second wardrobe",
+        top,
+        `5'0"`,
+        ["wider_than_wall", "outside_room", "overlaps_module", "no_clearance"],
+      ],
+      // No distance typed: in the corner.
+      ["Bedside table", top, `0'0"`, ["no_size"]],
+      ["Lost", "no-such-wall", `0'0"`, ["not_on_a_wall"]],
+      ["Somewhere", null, null, []],
+    ]);
+    // The outline on the floor, flush against the wall's face, and the height for the 3D view.
+    expect(items[0]?.footprint).toEqual({
+      points: [
+        { x: 454_800, y: 150_000 },
+        { x: 2_588_400, y: 150_000 },
+        { x: 2_588_400, y: 759_600 },
+        { x: 454_800, y: 759_600 },
+      ],
+      heightUm: 2_100_000,
+    });
+    expect(items[2]?.footprint).toBeNull();
+    // A distance that is not a length is refused like any other size.
+    const wrong = await call("put", `/designs/${designId}`, DESIGNER)
+      .send(saved([{ ...wardrobe, wallKey: top, fromCorner: "near the door" }]))
+      .expect(400);
+    expect(wrong.body.error.details).toEqual([
+      { room: 0, item: 0, field: "fromCorner", code: "not_a_length" },
+    ]);
+    // Left as the tests after this one expect it: the wardrobe where it fits, and the bedside tables listed.
+    await call("put", `/designs/${designId}`, DESIGNER)
+      .send(
+        saved([
+          { ...wardrobe, wallKey: top, fromCorner: "1" },
+          { description: "Bedside table", quantity: "2" },
+        ]),
+      )
+      .expect(200);
+  });
+
   it("can start without a plan; an empty one has nothing to review and can be removed", async () => {
     const bare = await call("post", `/projects/${projectId}/designs`, DESIGNER)
       .send({ name: "No plan yet" })

@@ -1,0 +1,85 @@
+import { focusRing, PageHeader } from "@designos/ui";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { forbidden } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { PlanView3dLoader } from "@/components/plan-view-3d-loader";
+import { apiFetch, getMe } from "@/lib/api";
+import type { DesignView } from "@/lib/designs";
+import type { PlanView } from "@/lib/floor-plans";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("designs"))("view3d.title") };
+}
+
+/**
+ * A design in 3D (PRD M4; Phase 3 S5): the floor plan it stands on, raised, with every line that has a place as
+ * a box of its size. For everyone who sees the design and the plan. The boxes say where things stand and how
+ * much room they take; they are not pictures of the furniture.
+ */
+export default async function DesignViewPage({
+  params,
+}: {
+  params: Promise<{ slug: string; id: string; designId: string }>;
+}) {
+  const { slug, id, designId } = await params;
+  const back = `/t/${slug}/projects/${id}/designs/${designId}`;
+  const page = `${back}/view`;
+  const t = await getTranslations("designs");
+  const t3 = await getTranslations("plan3d");
+  const me = await getMe(slug, page);
+  if (!me.permissions.includes("designs.read") || !me.permissions.includes("plans.read")) forbidden();
+  const design = await apiFetch<DesignView>(`/designs/${encodeURIComponent(designId)}`, {
+    tenant: slug,
+    returnTo: page,
+  });
+  const plan = design.plan
+    ? await apiFetch<PlanView>(`/floor-plans/${encodeURIComponent(design.plan.id)}`, {
+        tenant: slug,
+        returnTo: page,
+      })
+    : null;
+  const lines = design.rooms.flatMap((room) => room.items);
+  const modules = lines.flatMap((item) => (item.footprint ? [item.footprint] : []));
+  const toCheck = lines.filter((item) => item.problems.length > 0).length;
+  return (
+    <>
+      <PageHeader title={t("view3d.title")} description={t("view3d.intro", { name: design.name })} />
+      {!plan || plan.roomCount === 0 ? (
+        <p className="text-muted">{t("view3d.noPlan")}</p>
+      ) : (
+        <>
+          {modules.length === 0 ? <p className="mb-3 max-w-3xl text-ink">{t("view3d.none")}</p> : null}
+          {toCheck > 0 ? (
+            <p role="note" className="mb-3 max-w-3xl rounded-lg border border-warn bg-warn-tint p-3 text-ink">
+              {t("view3d.toCheck", { count: toCheck })}
+            </p>
+          ) : null}
+          <PlanView3dLoader
+            data={plan.data}
+            modules={modules}
+            labels={{
+              canvas: t("view3d.canvas", { rooms: plan.roomCount, modules: modules.length }),
+              corner: t3("corner"),
+              top: t3("top"),
+              left: t3("left"),
+              right: t3("right"),
+              closer: t3("closer"),
+              farther: t3("farther"),
+              noWebgl: t3("noWebgl"),
+            }}
+          />
+          <p className="mt-3 max-w-3xl text-sm text-ink-soft">{t("view3d.note")}</p>
+        </>
+      )}
+      <p className="mt-6">
+        <Link
+          href={back}
+          className={`rounded text-sm text-ink-soft underline underline-offset-4 ${focusRing}`}
+        >
+          {t("view3d.back")}
+        </Link>
+      </p>
+    </>
+  );
+}

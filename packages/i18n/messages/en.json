@@ -4062,13 +4062,26 @@
       "removeNamed": "Remove line {n} of {room}",
       "none": "Nothing in this room yet.",
       "line": "{quantity} x {description}",
+      "notPlaced": "No place yet",
+      "sides": {
+        "top": "Top wall",
+        "right": "Right wall",
+        "bottom": "Bottom wall",
+        "left": "Left wall"
+      },
+      "wallN": "Wall {n}",
+      "fromCorner": "From the corner",
+      "placeHint": "To give a line its place, choose the wall it stands against and how far along that wall it starts, measured from the corner of that wall (leave it empty for the corner itself). A line needs a width and a depth to have a place, and is drawn once however many it says. The 3D view shows where it ended up.",
+      "stands": "Stands against: {wall}, {distance} from the corner",
       "fields": {
         "description": "{room}, line {n}: what it is",
         "catalogue": "{room}, line {n}: catalogue item",
         "width": "{room}, line {n}: width",
         "height": "{room}, line {n}: height",
         "depth": "{room}, line {n}: depth",
-        "quantity": "{room}, line {n}: how many"
+        "quantity": "{room}, line {n}: how many",
+        "wall": "{room}, line {n}: against which wall",
+        "fromCorner": "{room}, line {n}: how far from the corner"
       }
     },
     "remove": "Remove",
@@ -4105,7 +4118,8 @@
         "width": "width",
         "height": "height",
         "depth": "depth",
-        "catalogItemId": "catalogue item"
+        "catalogItemId": "catalogue item",
+        "fromCorner": "distance from the corner"
       },
       "whys": {
         "not_a_length": "is not a length (write 7'6\" or 2.1 m)",
@@ -4122,6 +4136,30 @@
       "note": "The design as a document for the client, on your letterhead: the look, the floor plan and every room.",
       "draftNote": "The design as a document, on your letterhead. Until the design is approved it says \"Draft\" on it.",
       "pdf": "Download the design deck (PDF)"
+    },
+    "problems": {
+      "title": "Check where these stand:",
+      "line": "Line {n}, {what}: {why}",
+      "check": "To check: {why}",
+      "no_size": "it has no width or no depth, so it has no place",
+      "not_on_a_wall": "the wall it names is no longer along this room",
+      "wider_than_wall": "it is wider than the wall or runs past its end",
+      "outside_room": "part of it is outside the room",
+      "overlaps_module": "it stands where another line already stands",
+      "blocks_opening": "it stands in front of a door or against a window",
+      "no_clearance": "there is no free floor (60 cm) in front of it"
+    },
+    "view3d": {
+      "title": "The design in 3D",
+      "link": "See the design in 3D",
+      "intro": "{name}: the floor plan raised, and each line that has a place as a box of its size. Drag to go round it; the buttons do the same from the keyboard.",
+      "placed": "{count, plural, one {# line has} other {# lines have}} a place in the rooms.",
+      "none": "Nothing in this design has a place yet. Say against which wall a line stands, and it shows here.",
+      "noPlan": "This design does not stand on a floor plan with rooms, so there is nothing to raise.",
+      "toCheck": "{count, plural, one {# line does} other {# lines do}} not fit where it stands. The design page says why.",
+      "canvas": "The design in 3D: {rooms, plural, one {# room} other {# rooms}} with {modules, plural, one {# box} other {# boxes}} for what stands in them.",
+      "note": "A box is as wide, deep and high as its line says; a line without a height is drawn 0.9 m high. The boxes show where things stand and how much room they take. They are not pictures of the furniture.",
+      "back": "Back to the design"
     }
   },
   "deckPdf": {

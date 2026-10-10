@@ -70540,6 +70540,38 @@
                               "null"
                             ]
                           },
+                          "planWalls": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string"
+                                },
+                                "facing": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "top",
+                                        "right",
+                                        "bottom",
+                                        "left"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "facing"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "items": {
                             "type": "array",
                             "items": {
@@ -70586,6 +70618,66 @@
                                 },
                                 "quantity": {
                                   "type": "string"
+                                },
+                                "wallKey": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "fromCorner": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "footprint": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "points": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "number"
+                                              },
+                                              "y": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "heightUm": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "points",
+                                        "heightUm"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "problems": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
                                 }
                               },
                               "required": [
@@ -70595,7 +70687,11 @@
                                 "width",
                                 "height",
                                 "depth",
-                                "quantity"
+                                "quantity",
+                                "wallKey",
+                                "fromCorner",
+                                "footprint",
+                                "problems"
                               ],
                               "additionalProperties": false
                             }
@@ -70612,6 +70708,7 @@
                           "flooring",
                           "walls",
                           "notes",
+                          "planWalls",
                           "items"
                         ],
                         "additionalProperties": false
@@ -70968,6 +71065,38 @@
                               "null"
                             ]
                           },
+                          "planWalls": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string"
+                                },
+                                "facing": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "top",
+                                        "right",
+                                        "bottom",
+                                        "left"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "facing"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "items": {
                             "type": "array",
                             "items": {
@@ -71014,6 +71143,66 @@
                                 },
                                 "quantity": {
                                   "type": "string"
+                                },
+                                "wallKey": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "fromCorner": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "footprint": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "points": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "number"
+                                              },
+                                              "y": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "heightUm": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "points",
+                                        "heightUm"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "problems": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
                                 }
                               },
                               "required": [
@@ -71023,7 +71212,11 @@
                                 "width",
                                 "height",
                                 "depth",
-                                "quantity"
+                                "quantity",
+                                "wallKey",
+                                "fromCorner",
+                                "footprint",
+                                "problems"
                               ],
                               "additionalProperties": false
                             }
@@ -71040,6 +71233,7 @@
                           "flooring",
                           "walls",
                           "notes",
+                          "planWalls",
                           "items"
                         ],
                         "additionalProperties": false
@@ -71323,6 +71517,29 @@
                                 "default": "1",
                                 "type": "string",
                                 "pattern": "^\\d{1,6}(\\.\\d{1,3})?$"
+                              },
+                              "wallKey": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "fromCorner": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 40
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -71648,6 +71865,38 @@
                               "null"
                             ]
                           },
+                          "planWalls": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string"
+                                },
+                                "facing": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "top",
+                                        "right",
+                                        "bottom",
+                                        "left"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "facing"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "items": {
                             "type": "array",
                             "items": {
@@ -71694,6 +71943,66 @@
                                 },
                                 "quantity": {
                                   "type": "string"
+                                },
+                                "wallKey": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "fromCorner": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "footprint": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "points": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "number"
+                                              },
+                                              "y": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "heightUm": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "points",
+                                        "heightUm"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "problems": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
                                 }
                               },
                               "required": [
@@ -71703,7 +72012,11 @@
                                 "width",
                                 "height",
                                 "depth",
-                                "quantity"
+                                "quantity",
+                                "wallKey",
+                                "fromCorner",
+                                "footprint",
+                                "problems"
                               ],
                               "additionalProperties": false
                             }
@@ -71720,6 +72033,7 @@
                           "flooring",
                           "walls",
                           "notes",
+                          "planWalls",
                           "items"
                         ],
                         "additionalProperties": false
@@ -72088,6 +72402,38 @@
                               "null"
                             ]
                           },
+                          "planWalls": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string"
+                                },
+                                "facing": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "top",
+                                        "right",
+                                        "bottom",
+                                        "left"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "facing"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "items": {
                             "type": "array",
                             "items": {
@@ -72134,6 +72480,66 @@
                                 },
                                 "quantity": {
                                   "type": "string"
+                                },
+                                "wallKey": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "fromCorner": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "footprint": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "points": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "number"
+                                              },
+                                              "y": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "heightUm": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "points",
+                                        "heightUm"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "problems": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
                                 }
                               },
                               "required": [
@@ -72143,7 +72549,11 @@
                                 "width",
                                 "height",
                                 "depth",
-                                "quantity"
+                                "quantity",
+                                "wallKey",
+                                "fromCorner",
+                                "footprint",
+                                "problems"
                               ],
                               "additionalProperties": false
                             }
@@ -72160,6 +72570,7 @@
                           "flooring",
                           "walls",
                           "notes",
+                          "planWalls",
                           "items"
                         ],
                         "additionalProperties": false
@@ -72516,6 +72927,38 @@
                               "null"
                             ]
                           },
+                          "planWalls": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string"
+                                },
+                                "facing": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "top",
+                                        "right",
+                                        "bottom",
+                                        "left"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "facing"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "items": {
                             "type": "array",
                             "items": {
@@ -72562,6 +73005,66 @@
                                 },
                                 "quantity": {
                                   "type": "string"
+                                },
+                                "wallKey": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "fromCorner": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "footprint": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "points": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "number"
+                                              },
+                                              "y": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "heightUm": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "points",
+                                        "heightUm"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "problems": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
                                 }
                               },
                               "required": [
@@ -72571,7 +73074,11 @@
                                 "width",
                                 "height",
                                 "depth",
-                                "quantity"
+                                "quantity",
+                                "wallKey",
+                                "fromCorner",
+                                "footprint",
+                                "problems"
                               ],
                               "additionalProperties": false
                             }
@@ -72588,6 +73095,7 @@
                           "flooring",
                           "walls",
                           "notes",
+                          "planWalls",
                           "items"
                         ],
                         "additionalProperties": false
@@ -72966,6 +73474,38 @@
                               "null"
                             ]
                           },
+                          "planWalls": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string"
+                                },
+                                "facing": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "top",
+                                        "right",
+                                        "bottom",
+                                        "left"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "facing"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "items": {
                             "type": "array",
                             "items": {
@@ -73012,6 +73552,66 @@
                                 },
                                 "quantity": {
                                   "type": "string"
+                                },
+                                "wallKey": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "fromCorner": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "footprint": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "points": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "number"
+                                              },
+                                              "y": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "heightUm": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "points",
+                                        "heightUm"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "problems": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
                                 }
                               },
                               "required": [
@@ -73021,7 +73621,11 @@
                                 "width",
                                 "height",
                                 "depth",
-                                "quantity"
+                                "quantity",
+                                "wallKey",
+                                "fromCorner",
+                                "footprint",
+                                "problems"
                               ],
                               "additionalProperties": false
                             }
@@ -73038,6 +73642,7 @@
                           "flooring",
                           "walls",
                           "notes",
+                          "planWalls",
                           "items"
                         ],
                         "additionalProperties": false
@@ -73394,6 +73999,38 @@
                               "null"
                             ]
                           },
+                          "planWalls": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string"
+                                },
+                                "facing": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "top",
+                                        "right",
+                                        "bottom",
+                                        "left"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "facing"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "items": {
                             "type": "array",
                             "items": {
@@ -73440,6 +74077,66 @@
                                 },
                                 "quantity": {
                                   "type": "string"
+                                },
+                                "wallKey": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "fromCorner": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "footprint": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "points": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "number"
+                                              },
+                                              "y": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "heightUm": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "points",
+                                        "heightUm"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "problems": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
                                 }
                               },
                               "required": [
@@ -73449,7 +74146,11 @@
                                 "width",
                                 "height",
                                 "depth",
-                                "quantity"
+                                "quantity",
+                                "wallKey",
+                                "fromCorner",
+                                "footprint",
+                                "problems"
                               ],
                               "additionalProperties": false
                             }
@@ -73466,6 +74167,7 @@
                           "flooring",
                           "walls",
                           "notes",
+                          "planWalls",
                           "items"
                         ],
                         "additionalProperties": false

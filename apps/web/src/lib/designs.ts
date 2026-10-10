@@ -29,6 +29,13 @@ export interface DesignItem {
   height: string | null;
   depth: string | null;
   quantity: string;
+  /** Where it stands: the wall's key in the floor plan and how far from the room's corner. */
+  wallKey: string | null;
+  fromCorner: string | null;
+  /** Its outline on the floor and its height, in micrometres, when it stands somewhere and has a size. */
+  footprint: { points: { x: number; y: number }[]; heightUm: number | null } | null;
+  /** What is wrong with where it stands, as keys under `designs.problems`. */
+  problems: string[];
 }
 
 export interface DesignRoom {
@@ -42,7 +49,19 @@ export interface DesignRoom {
   flooring: string | null;
   walls: string | null;
   notes: string | null;
+  /** The walls of the room in the floor plan that a module can stand against. */
+  planWalls: { key: string; facing: WallFacing | null }[];
   items: DesignItem[];
+}
+
+export type WallFacing = "top" | "right" | "bottom" | "left";
+/**
+ * What a wall of a room is called: top, right, bottom or left as the drawing shows it, when the room has only
+ * one wall on that side; null for a slanted wall or one of several on a side, which is called by its number.
+ */
+export function sideOfWall(walls: DesignRoom["planWalls"], key: string): WallFacing | null {
+  const facing = walls.find((w) => w.key === key)?.facing ?? null;
+  return facing && walls.filter((w) => w.facing === facing).length === 1 ? facing : null;
 }
 
 export interface DesignView extends DesignSummary {

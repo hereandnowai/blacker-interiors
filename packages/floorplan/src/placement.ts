@@ -79,6 +79,29 @@ export function snapToWall(level: Level, room: Room, point: Pt, module: ModuleSi
   };
 }
 
+/**
+ * Puts a module against a named wall of a room, so far from the room's corner along that wall: where a person
+ * says it stands, typed instead of dropped. Null when that wall does not run along the room. Nothing is moved to
+ * make it fit: `placementProblems` says what is wrong with where it stands.
+ */
+export function placeOnWall(
+  level: Level,
+  room: Room,
+  wallId: string,
+  fromCornerUm: number,
+  module: ModuleSize,
+): Placement | null {
+  const side = wallsOfRoom(level, room).find((s) => s.wall.id === wallId);
+  if (!side) return null;
+  const offsetUm = Math.round(side.fromUm + Math.max(0, fromCornerUm));
+  return {
+    wallId,
+    offsetUm,
+    polygon: boxAt(side, offsetUm, module.widthUm, 0, module.depthUm),
+    angleDeg: wallAngleDeg(side.wall),
+  };
+}
+
 export type PlacementProblem =
   | "not_on_a_wall"
   | "wider_than_wall"
@@ -99,7 +122,7 @@ export interface Clearances {
  * does not fit or blocks a door). Nothing when it fits.
  *
  * - `not_on_a_wall`: the wall it names does not run along this room.
- * - `wider_than_wall`: it is wider than the stretch of wall that faces the room.
+ * - `wider_than_wall`: it is wider than the stretch of wall that faces the room, or runs past its end.
  * - `outside_room`: part of it is outside the room's outline.
  * - `overlaps_module`: it lies over another module.
  * - `blocks_opening`: it stands in front of a door, an arch or a sliding door (the floor a door swings over, or
@@ -120,7 +143,8 @@ export function placementProblems(
   const side = sides.find((s) => s.wall.id === placement.wallId);
   if (!side) return ["not_on_a_wall"];
   const problems: PlacementProblem[] = [];
-  if (module.widthUm > side.toUm - side.fromUm) problems.push("wider_than_wall");
+  if (module.widthUm > side.toUm - side.fromUm || placement.offsetUm + module.widthUm > side.toUm)
+    problems.push("wider_than_wall");
   if (!convexInside(placement.polygon, room.polygon)) problems.push("outside_room");
   if (others.some((other) => convexOverlap(placement.polygon, other.polygon)))
     problems.push("overlaps_module");

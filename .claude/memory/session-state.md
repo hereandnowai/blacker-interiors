@@ -1,54 +1,48 @@
-# Session state — 2026-10-10
+# Session state — 2026-10-10 (late)
 
 ## Where we are
-DesignOS is LIVE at `https://designos.ruthranraghavan.com` on Node A, still on tag `6814589` (S1 only). Phase 1 continues on the branch `feat/phase-1-s1-design-system` (pushed, not merged to `main`).
+DesignOS is LIVE at `https://designos.ruthranraghavan.com` on Node A, still on tag `6814589` (S1 only). **Phase 1 is complete in code** on the branch `feat/phase-1-s1-design-system` (pushed, not merged to `main`). Phases 2 to 6 are not started.
 
-- **S1 design system and app shell:** live.
-- **S2 leads, S3 pipeline:** built, green; images `9365cb1` on Node A, never deployed.
-- **S4 activities and follow-ups:** built in three parts and pushed as `9b793ae`; CI and E2E green.
-  - Part 1: activities and follow-ups on the lead (one timeline with the stage changes), "My day" on the dashboard.
-  - Part 2: first-response timer in working hours, Settings > Working hours, worker job `crm-reminders` every minute.
-  - Part 3: map for site visits (Leaflet; tiles through `packages/integrations/maps` and the API, cached and metered).
-- **S5 duplicates, assignment, score, sources:** built in three parts and pushed as `60973b6`; CI and E2E green.
-  - Duplicate warning on the lead page and "Merge into this lead"; Settings > Lead assignment (rules, then round robin);
-    rule-based score (worked out in SQL, sortable) with Settings > Lead score; Leads > Sources (monthly cost per source).
-- **S6 lead capture:** built in two parts and pushed as `d2c38bd`; CI and E2E green.
-  - Public enquiry form at `/enquiry/<workspace>` (off until switched on under Settings > Enquiry form; proof-of-work captcha, rate limit, embeddable only on the websites the workspace lists); CSV import under Leads > Import (preview, worker job `lead-import`, report of rows with problems).
-- **S7 clients:** built and pushed as `694ba63`; CI and E2E green. Clients (person or company) with contacts and properties; new permissions `clients.*`.
-- Not built: S8 projects and conversion, S9 notifications, S10 exit. Phases 2 to 6 not started.
+- S1 design system, S2 leads, S3 pipeline, S4 activities and follow-ups, S5 duplicates/assignment/score/sources, S6 lead capture (enquiry form, CSV import), S7 clients, S8 projects and conversion: done, green.
+- **S9 notifications:** done, CI and E2E green at `848f264`.
+  - In-app inbox with a bell; the reminder sweep writes notifications; "lead given to you"; allowance at 80%.
+  - E-mail (`packages/integrations/email`, nodemailer over SMTP, mock, fallback route, quotas) and web push (`packages/integrations/push`, web-push with VAPID, mock, `/sw.js`), each off until the owner sets it up; per-person preferences per kind.
+  - WhatsApp click-to-chat on the lead page with message templates (Settings > Message templates, permission `templates.manage`).
+- **S10 exit:** `docs/audits/phase-1-zero-cost-audit.md`, `docs/demo/phase-1-demo.md`, the licence guard now checks every workspace package, CI runs the infrastructure proofs only when infrastructure changes. Look at `git log` for the final commit and whether its CI and E2E are green.
 
 ## Standing instruction from the owner (2026-10-09)
 "Build all the remaining phases and do not stop." So: no stop for plan approval. Write each phase plan with defaults, record decisions and open questions in `docs/plans/phase-N.md`, and keep going slice by slice. Still pause for: deploys (owner runs the command), accounts only the owner can create (Brevo, Oracle, Groq, AI Studio), AI model choices (Rule 3) and Q32 before Phase 3 planning, and anything irreversible.
 
 ## How to work here
 - **Deploy:** push the branch; on Node A `git -C ~/designos/repo fetch`, `git worktree add --detach ~/designos/build-<sha> <sha>`, build the three images with BuildKit (`DOCKER_BUILDKIT=1 docker build -f infra/docker/Dockerfile --target <api|worker|web> -t 127.0.0.1:5000/designos-<t>:<sha> .`), log to `~/designos/build-<sha>.log` (Claude may do this); the owner runs `ssh hn@ai '~/designos/deploy.sh <sha>'` (migrations, health gate, automatic rollback). Claude is blocked from starting containers on Node A and from `tofu apply`.
-- **The running compose file is `~/designos/repo` at `main`**, not the build worktree. Changes to `infra/compose/node-a/app.yml` (for example the `MAP_TILES_*` lines) reach production only after the branch is merged to `main` and that checkout is pulled. Until then maps are off on the live site (address text and coordinates only), which is the safe default.
-- **CI failing in every job with "toomanyrequests"** is Docker Hub's pull limit on GitHub's shared runners, not the code: `gh run rerun <id> --failed` once it has passed.
-- **The dev and E2E stack starts the worker too** (`infra/scripts/dev-run.sh`), so end-to-end tests can cover queued jobs.
-- **Tests locally:** scratch PostgreSQL 14 on port 55432 (see gotchas.md) for `@designos/db`, API and `apps/worker/test-int/reminders.test.ts`; unit tests, typecheck, lint, `next build`. No Valkey or Keycloak locally, so `readyz`, the queue tests and E2E run only in CI: `gh workflow run e2e.yml --ref <branch>` (automatic only on `main`). On a failure, `gh run download <id>` gives the screenshot and page snapshot.
+- **The running compose file is `~/designos/repo` at `main`**, not the build worktree. Changes to `infra/compose/node-a/app.yml` (the `MAP_TILES_*`, `EMAIL_*`, `SMTP_*`, `PUSH_*`, `VAPID_*` lines) reach production only after the branch is merged to `main` and that checkout is pulled. Until then maps, e-mail and push are off on the live site, which is the safe default.
+- **Settings on Node A** live in `~/designos/secrets/prod.sops.env` (dotenv, sops); `~/designos/dc.sh` decrypts it for compose. The owner edits it with `sops --input-type dotenv --output-type dotenv <file>`. An empty setting reads as "not set".
+- **Actions minutes are tight** (about 930 of 2,000 used by 2026-10-10). Batch work into few pushes; run E2E (`gh workflow run e2e.yml --ref <branch>`) only for a push that changes screens or the running services. On a feature branch CI skips the infrastructure proofs unless `infra/`, `.github/`, `tooling/` or `docs/dependencies.md` changed.
+- **CI failing in every job with "toomanyrequests"** is Docker Hub's pull limit on GitHub's shared runners, not the code: `gh run rerun <id> --failed`.
+- **Tests locally:** scratch PostgreSQL 14 on port 55432 (see gotchas.md) for `@designos/db`, the API and the worker's database-only suites (`reminders`, `lead-import`, `notification-emails`, `notification-pushes`); unit tests, typecheck, lint, `pnpm --filter @designos/web run build`. No Valkey or Keycloak locally, so `readyz`, `apps/worker/test-int/worker.test.ts` and E2E run only in CI. On a failure, `gh run download <id>` gives the screenshot and page snapshot.
 - **Hook:** `.claude/hooks/lint-and-commit.sh` commits each file changed with Edit/Write on its own. Stay on the feature branch and squash into conventional commits before pushing (`git reset --soft <base>`). Commit bodies: lines of 100 characters at most.
 - **Owner:** wants simple words, one step per message, exact commands; never paste secrets in chat; uses the Mac Passwords app.
 
 ## Next steps
-1. Owner deploys the newest green tag (`694ba63`; images for it, `d2c38bd`, `60973b6` and `9b793ae` are on Node A) and looks at Leads: list, board, a lead's activity, My day, Sources, Import, and Settings (Working hours, Lead assignment, Lead score, Enquiry form, Pipeline).
-2. S8 projects and "Convert" (a won lead becomes a client, a property and a project), the Phase 1 exit criterion.
-3. Then S9 notifications and S10 exit; S1 part 2 (workspace accent colour) waits for Blacker's brand colour (Q15).
-4. Before real data goes in: backups (onboarding Section 6), then Node B and monitoring.
+1. **Owner:** approve the Tailscale sign-in for Node A (`ssh hn@ai true`, open the link it prints). Until then no images can be built there. Images exist for `845f23b` and older; none yet for `784c8b0`, `848f264` or later.
+2. **Owner:** deploy the newest green tag with `ssh hn@ai '~/designos/deploy.sh <sha>'` and walk through `docs/demo/phase-1-demo.md`. Merging the branch to `main` is what switches maps on and lets e-mail and push be configured.
+3. **Owner, when convenient:** Brevo account (`docs/runbooks/email.md`), web push keys (`docs/runbooks/web-push.md`), answers to Q46 to Q53, the two licence decisions in the Phase 1 audit, a native review of the Tamil and Arabic wording (Q42).
+4. **Phase 2 (quotes, catalogue, prices)**: write `docs/plans/phase-2.md` with defaults and start. Pricing and tax logic only in `packages/calc`, pure functions, fixture `packages/calc/test/fixtures/blacker-216-4.ts` (PRD 12.1). S1 part 2 (workspace accent colour) still waits for Blacker's brand colour (Q15).
+5. Before real data goes in: backups (onboarding Section 6), then Node B and monitoring.
 
 ## Open items
-- Questions for the owner from S4 and S5: Q46 working hours (default 09:30 to 18:30), Q47 Blacker's holidays (only fixed-date ones seeded; the live workspace has none), Q48 reminder lead time (15 minutes), Q49 lead score weights. All in `docs/open-questions.md`.
-- Maps on the live site need the merge to `main` (see above). OpenStreetMap's tile server is then called by the API from Node A.
-- Reminders and the 80% quota mark are recorded (audit log, My day) but not delivered to anyone until S9.
+- Questions for the owner: Q46 working hours, Q47 holidays, Q48 reminder lead time, Q49 score weights, Q50 e-mail sender and limits, Q51 who is told about an unanswered lead, Q52 WhatsApp templates, Q53 web push contact address. All in `docs/open-questions.md`.
 - Tunnel secret exposed in chat; rotation deferred by the owner (TODO in `infra/tofu/cloudflare/main.tf`).
 - Keycloak admin console is publicly reachable; restrict it (Cloudflare Access) before real users.
 - Demo data in production: seeded Blacker and test workspaces, `admin@blacker.example` without MFA.
 - `deploy.yml` uses the classic Docker builder but the Dockerfile needs BuildKit.
 - OpenTofu state lives at `~/designos-keys/tofu/cloudflare.tfstate` on the Mac (not backed up yet); the fallback origin was added in the dashboard and is not in state.
-- Lost-reason starter list and other Phase 1 defaults are recorded in `docs/plans/phase-1.md` for the owner to confirm.
-- Tamil and Arabic strings for the new screens are machine-drafted and need review (Q42).
+- Tamil and Arabic strings, including the built-in WhatsApp templates and the e-mail wording, are machine-drafted and need review (Q42).
+- A CSV import does not notify each new owner per lead (it would bury the inbox); a single "N leads were given to you" summary could be added if the owner wants it.
 
 ## Don't redo
 - Do not regenerate `~/designos/secrets/prod.sops.env` on Node A: the database was initialised with those passwords.
 - Do not run `infra/scripts/harden-node.sh` on Node A (shared with live apps).
 - Do not push many commits in a row: CI cancels the previous run on the same ref, and Actions minutes are limited.
 - Do not start an E2E run before checking that the push went through (a rejected commit message leaves nothing to push).
+- Do not add `sentry` (the Sentry command-line tool) back, and do not loosen `tooling/check-licences.sh` to make a new dependency pass.

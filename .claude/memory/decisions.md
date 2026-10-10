@@ -29,3 +29,21 @@ One `app.activities` row is either done (`done_at`) or still to do (`due_at`, no
 
 ## 2026-10-10: Web forms submit without React's automatic reset
 After a server action React resets the form, which put selects, radios and checkboxes back to their first state while the page still showed the user's choice (a planned site visit was saved as a call). Forms use `useFormSubmit` (`apps/web/src/lib/use-form-submit.ts`): `onSubmit` calls the action in a transition, `action=` stays for no-JavaScript use. Use it for every new form with `useActionState`.
+
+## 2026-10-10: Notifications are rows; the inbox is always on, e-mail and push are opt-out per kind
+`app.notifications` is both the inbox and the delivery queue (`email_state`, `push_state`). The worker claims rows, sends outside the transaction and records the outcome: e-mail is retried a few times and dropped after 24 hours, push is tried once within an hour. Rejected: a separate queue per channel (two sources of truth) and BullMQ jobs per notification (lost on a queue wipe).
+
+## 2026-10-10: One e-mail library, no provider SDK
+Brevo's free relay and the fallback mailbox both speak SMTP, so `packages/integrations/email` uses nodemailer only. Allowances: one shared counter per route per day, one per workspace per day, in `QuotaCounter`. Rejected: `@getbrevo/brevo` (a second dependency for the same job).
+
+## 2026-10-10: WhatsApp is click-to-chat only, logged before the hand-over
+The app never sends a WhatsApp message. The lead page posts the text to our own route, which logs the activity and then answers with a small page that moves on to `wa.me`. Rejected: a redirect (the site's `form-action` policy blocks redirects to other sites after a form post, and loosening the policy for all pages is worse) and a link logged by a click handler (the log could be lost).
+
+## 2026-10-10: A push subscription must point at a known browser push service
+The worker posts to the subscription's address from inside the network, so an address a user could aim elsewhere would be a way to probe the network. Hosts are an allow-list (`DEFAULT_PUSH_HOSTS`, replaceable with `PUSH_ALLOWED_HOSTS`), https only.
+
+## 2026-10-10: Unused non-open-source package removed rather than allow-listed
+The Sentry CLI (`sentry`, Functional Source License) came in through `@sentry/node`. It is left out with a pnpm override. `elkjs` (EPL-2.0, through the Prisma CLI) is allowed: OSI-approved, unmodified, not used at run time. Both await the owner's confirmation (Phase 1 audit, section 5).
+
+## 2026-10-10: Infrastructure proofs in CI only when infrastructure changes (feature branches)
+About 930 of the month's 2,000 Actions minutes were used in ten days. The OpenTofu, compose, replication, backup and failover jobs do not depend on application code, so on a feature branch they run only for pushes that touch `infra/`, `.github/`, `tooling/` or `docs/dependencies.md`; always on `main` and pull requests. The lasting fix is the self-hosted runner on Node A.

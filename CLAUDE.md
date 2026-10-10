@@ -22,8 +22,8 @@
 
 ## Zero recurring cost (PRD 4.5)
 - Only self-hosted open-source software or free tiers. Never add a paid service as a hard dependency. For AI the rule is stricter: Groq and Google AI Studio free tiers only (see AI section).
-- Before adding any dependency or service, record its licence in `docs/dependencies.md`. Reject non-commercial licences (e.g. FLUX.1 dev). AGPL services run unmodified as separate containers.
-- Every external service goes through an adapter in `packages/integrations/*` or `packages/ai` with a mock and a self-hosted or manual fallback.
+- Before adding any dependency or service, record its licence in `docs/dependencies.md`. Reject non-commercial licences (e.g. FLUX.1 dev). AGPL services run unmodified as separate containers. The licence guard (`tooling/check-licences.sh`) checks every workspace package, transitive ones included; a package it refuses is removed or reviewed, never waved through.
+- Every external service goes through an adapter in `packages/integrations/*` or `packages/ai` with a mock and a self-hosted or manual fallback. So far: `maps` (tiles), `email` (SMTP relay with a fallback mailbox), `push` (web push). Each is off by default (`MAP_TILES_PROVIDER`, `EMAIL_PROVIDER`, `PUSH_PROVIDER`) and uses its mock in development and tests.
 - Every free-tier quota is metered in `QuotaCounter`, capped per tenant, and alerted at 80%.
 - Paid adapters, if ever written, are disabled by default behind a feature flag.
 
@@ -65,6 +65,7 @@
 - No hardcoded UI strings; i18n keys for en, ta, ar (complete) and hi (scaffolded, English fallback); every layout works in RTL.
 - Every mutation writes an audit event.
 - Long work (PDF, AI, imports, notifications) runs in the worker, never in request handlers.
+- Lists ordered by creation time page by the exact time text from the database (`packages/db/src/paging.ts`), never by a JavaScript date: rows saved in the same instant would be skipped.
 - Secrets never in git; encrypted with sops + age where they must be committed.
 - Rule guards run locally via lefthook (pre-commit, pre-push) and in CI (`guards` workflow); GitHub Free cannot enforce branch protection on this private repo, so never bypass hooks (`--no-verify` is forbidden).
 - Accessibility: semantic HTML, keyboard navigation, WCAG 2.2 AA.
@@ -93,6 +94,8 @@
 - DB migrate/seed: `DATABASE_URL_OWNER=... pnpm --filter @designos/db run migrate`, then `pnpm --filter @designos/db run seed`; schema drift check `pnpm --filter @designos/db run schema:check`
 - Infrastructure checks (no cloud account needed): `bash infra/scripts/validate-compose.sh`, `bash infra/scripts/validate-obs.sh`, `bash infra/scripts/test-wireguard-config.sh`, `bash infra/scripts/test-systemd-units.sh`, and in `infra/tofu/cloudflare` or `infra/tofu/oracle`: `tofu init -backend=false && tofu validate && tofu test`
 - Proof scripts (Docker; CI runs all of them): `bash infra/scripts/replication-smoke.sh`, `backup-smoke.sh`, `failover-drill-smoke.sh`, `obs-smoke.sh`, `images-smoke.sh`
+- CI minutes are a free-tier quota: on a feature branch the infrastructure proofs run only when a push touches `infra/`, `.github/`, `tooling/` or `docs/dependencies.md`; they always run on `main` and on pull requests. E2E on a feature branch is manual: `gh workflow run e2e.yml --ref <branch>`. Batch work into few pushes.
+- Switching on e-mail and web push (owner's accounts and keys): `docs/runbooks/email.md`, `docs/runbooks/web-push.md`
 - Backup / restore test: `infra/scripts/backup-run.sh <full|diff|incr>` (timers installed by `install-backup-timers.sh a`), `infra/scripts/restore-test.sh` (monthly on Node B); runbook `docs/runbooks/restore-test.md`
 - Failover drill: `infra/scripts/failover.sh` on Node B, `infra/scripts/failback.sh --wipe-node-a-data` on Node A; runbook `docs/runbooks/failover.md`; rehearsal `bash infra/scripts/failover-drill-smoke.sh`
 - Staging (off by default): `infra/scripts/staging.sh up|down|reset|url|status`; deploys: `docs/runbooks/deploy.md`

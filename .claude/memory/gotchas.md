@@ -58,3 +58,27 @@ Vitest orders test files by the last run's duration and failures, so a test must
 - supertest binds a request to the server when it is created: `http().post(...).send({ x: await other() })` fails with "Cannot read properties of null (reading 'address')". Await first, then build the request.
 - In Playwright, assert on the new page's heading after a click before checking other text: the old page may still hold the same words (a filter option, a table cell).
 - gitleaks flags a long hex string in a test as a key. Use an obviously made-up value (`"test-key-".repeat(4)`).
+
+## 2026-10-10: a JavaScript date is not a page boundary
+PostgreSQL keeps microseconds, a JS `Date` milliseconds. A cursor built from `createdAt.toISOString()` falls between rows, so rows saved in the same instant (one import, one sweep, one transaction) are skipped on the next page. Use `exactTime()` / `pageAfter()` from `packages/db/src/paging.ts` and the `createdAtExact` text.
+
+## 2026-10-10: test files share one database and run in an order that changes
+Vitest orders files by size or by the last run's duration, so a new test file can run before an old one. An assertion that counts "all rows of a tenant" (audit events, notifications) breaks when another file writes first. Count your own rows: filter by ids, by a tag, or by the database's clock taken before writing.
+
+## 2026-10-10: Playwright `page.url()` right after a click is the old address
+With client-side navigation the click returns before the new page is there. `await page.waitForURL(...)` first. A spec whose tests build on each other needs `test.describe.configure({ mode: "serial" })`, or a retry starts in a fresh worker without the earlier tests' data.
+
+## 2026-10-10: `form-action` covers redirects after a form post
+Chrome applies the page's `form-action` policy to every redirect that follows a form submission. A form that must end on another site answers with a small page that moves on by itself (`apps/web/src/app/t/[slug]/leads/[id]/whatsapp/route.ts`).
+
+## 2026-10-10: `pnpm licenses list` needs `--recursive` in a workspace
+Without it only the root package's dependencies are listed (212 of 605 here). The guard now passes `--recursive` and fails if the apps' own dependencies are missing from the listing.
+
+## 2026-10-10: compose passes optional settings as empty strings
+`${NAME:-}` arrives as `""`, which a schema field like an e-mail address refuses. `loadEnv` drops empty values before validating.
+
+## 2026-10-10: nodemailer 10 ships no types; `next build` needs `--webpack`
+The few nodemailer calls used are declared in `packages/integrations/email/src/nodemailer.d.ts`, pulled in with a reference comment so that other packages compiling the source find it. Build the web app with `pnpm --filter @designos/web run build` (the script passes `--webpack`); a bare `next build` fails to resolve the workspace packages.
+
+## 2026-10-10: Tailscale SSH to Node A re-asks for a sign-in now and then
+`ssh hn@ai` prints "Tailscale SSH requires an additional check" with a link and waits. Only the owner can approve it. A background ssh then hangs: kill it and tell the owner.

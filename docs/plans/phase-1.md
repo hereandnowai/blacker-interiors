@@ -411,3 +411,22 @@ External services: Brevo free tier (email) and OpenStreetMap tiles (low volume, 
     project when clicked (inside this site only).
 - 2026-10-10, **S9 notifications is complete in code**: in-app, e-mail, web push, per-person preferences, WhatsApp
   click-to-chat with templates. E-mail and web push wait for the owner's accounts and keys; everything else works now.
+- 2026-10-10, S9 part 3b is green: CI and the end-to-end run pass at `848f264`. Images for `784c8b0` and `848f264`
+  are not built yet: the link to Node A asks for a new Tailscale sign-in, which only the owner can approve.
+- 2026-10-10, S10 exit (done): `docs/audits/phase-1-zero-cost-audit.md`, `docs/demo/phase-1-demo.md`, `CLAUDE.md`
+  and the session notes are updated. The audit found and fixed: the licence guard looked at the root package only
+  (now every workspace package, with self-tests); an unused package under a non-open-source licence was installed
+  (the Sentry command-line tool, now left out); Actions minutes were being used too fast (the infrastructure proofs
+  now run on a feature branch only when infrastructure changes).
+- **Phase 1 exit criteria** (section 1):
+  1. Lead to project end to end, both workspaces: `apps/web/e2e/phase1-exit.spec.ts` passes in CI.
+  2. Every new table has `tenant_id`, row-level security and an isolation test (the meta-test in
+     `packages/db/test-int/isolation.test.ts` fails for a table without one); every mutation writes an audit event
+     (the interceptor, in the same transaction; system sweeps write theirs).
+  3. Every new screen has an axe check in English and at least one in Arabic; the translation tests keep English,
+     Tamil and Arabic complete. Tamil and Arabic wording still needs a native review (Q42).
+  4. E-mail goes through the adapter with the mock in development and tests; reminders and notifications work with
+     e-mail switched off (the default).
+  5. Zero-cost audit, demo script and docs are updated.
+- What waits for the owner: the Tailscale sign-in, a deploy of the newest green tag, the merge to `main`, the Brevo
+  account and the web push keys, the answers to Q46 to Q53, and the two licence decisions in the audit.

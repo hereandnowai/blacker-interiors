@@ -128,6 +128,9 @@ code on what is already there. No outside service is called by anything in this 
 | P5-Q33 | How does a change request become a change order? | Anyone on the project writes the request down (what is asked for, and whether the client, the site or the design asks). Whoever writes contracts opens it, chooses "Write a change order" on the signed contract, prices it there as any change order, and saving it marks the request as taken up; or declines the request with the reason. Deleting the draft change order opens the request again. A request is not priced on the site pages: money stays on the contract. |
 | P5-Q34 | Who sees the site pages? | Everyone who sees the project (so also sales and the estimator, when they are on it). Writing stays with the site supervisor and the project manager. |
 | P5-Q35 | What is in the handover pack? | A PDF on your letterhead: what was built (the rooms and lines of the contract's quote), the contract value as signed, each change order the client agreed to and the final value, how many snags were raised and closed and which are still open, the inspections, the warranty as you type it, and two lines to sign. And a zip: the newest printed copy of each contract, change order, invoice, credit note and receipt, the signed copies, and the photos of the site days and snags. Photos go into the zip, not into the PDF. The pack can be taken at any time; the page says what a careful handover would still wait for (open snags, an unfinished inspection, no date). |
+| P5-Q36 | What does the phone keep, and what happens on a phone two people use? | The phone keeps the day's pack and what was entered for one person in one workspace: nobody sees or sends what another person entered on the same phone. Signing out throws away the kept copy of the page; what was entered and not yet sent stays for the person who entered it and goes when they sign in again with a signal. An entry the server refuses for good is shown as refused, is not sent again, and can be removed. |
+| P5-Q37 | Which tasks does the phone show? | The tasks that have started and are not finished, and the ones planned to start within three days, at most twenty per project. One tap says "started today" or "finished today"; other days are entered on the schedule page. |
+| P5-Q38 | What if the phone has no signal past midnight? | The page says which day its entries are for (the day the phone last heard from the server). Entries made after midnight without a signal go to that day; open the page with a signal to move on to the new day. |
 
 ## 6. What I need from you during the phase
 
@@ -292,3 +295,21 @@ code on what is already there. No outside service is called by anything in this 
   file that is missing or is not what was stored is left out. The zip is written by our own code (stored, not
   compressed: PDFs and photos are compressed already), so there is no new dependency (P5-Q35). Migration
   `0052_handover.sql`. **S8 is complete.** Not built: video on the site log (P5-Q13: photos only so far).
+- 2026-10-10, S9, offline (done in code): a page for the phone, **On site today** (`/t/<workspace>/site`,
+  reached from a project's Site page with **Use on the phone**, and installable on the home screen through a
+  web app manifest). It shows, for the projects a person is on, today's log, photos, attendance, the tasks
+  under way, open snags and open inspections. Everything entered goes into the phone's own store first
+  (IndexedDB, written by hand: no new dependency) and is sent in the order it was entered when there is a
+  signal; the bar at the top says how many entries wait. The server takes each entry once however often it is
+  sent: the log and attendance are addressed by project and day, a photo and a snag by an id made on the phone,
+  an inspection's answers by its points, a task's progress by the task. A log written again before it was sent
+  keeps its place, so its photos still go after it. Our own service worker keeps the page and what it is built
+  from, so it opens without a signal from the first visit on; every other page and all data always come from
+  the network. The API gives the day's work in one answer (`GET /site-pack`); the web app takes one entry at a
+  time (`POST /t/<workspace>/site/sync`, this site's pages only) and passes it to the ordinary site endpoints
+  as the signed-in person. Defaults in P5-Q36 to P5-Q38. This meets exit criterion 4
+  (`apps/web/e2e/phase5-site.spec.ts`, "works on site without a signal": log, photo, attendance, snag,
+  inspection and a task entered with the network off, the page reloaded with the network off, all of it on
+  the server once when the network is back). Not offline, as planned (P5-Q14): buying, stock and money.
+  Not built: fixing or closing a snag and adding a photo to a snag from the phone page (they work on the
+  project's own pages, with a signal).

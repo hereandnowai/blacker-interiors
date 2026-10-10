@@ -3656,5 +3656,68 @@
       "date": "That is not a date.",
       "generic": "That did not work. Try again."
     }
+  },
+  "sitePhone": {
+    "appName": "DesignOS on site",
+    "appShortName": "On site",
+    "title": "On site today",
+    "intro": "Today's log, photos, attendance, tasks, snags and inspections of your projects. It also works without a signal: what you enter is kept on this phone and sent when the signal is back.",
+    "openFromSite": "Use on the phone",
+    "openFull": "Open the project's full site pages",
+    "loading": "Opening what this phone has kept…",
+    "nothingKept": "This phone has nothing kept yet. Open this page once with a signal.",
+    "noProjects": "You are not on any project's team yet. Ask the project manager to add you, or open this page from a project's Site page.",
+    "storeBroken": "This phone cannot keep things for later (a private window does not). Use the project's Site page while you have a signal.",
+    "readOnly": "You can read here; writing is for the site supervisor and the project manager.",
+    "project": "Project",
+    "online": "Signal",
+    "offline": "No signal",
+    "waiting": "{count, plural, one {# entry waits to be sent} other {# entries wait to be sent}}",
+    "allSent": "Everything is sent.",
+    "sendNow": "Send now",
+    "sending": "Sending…",
+    "kept": "Kept on this phone.",
+    "sentNotice": "{count, plural, one {# entry was sent.} other {# entries were sent.}}",
+    "pending": "Waiting to be sent",
+    "refused": {
+      "title": "These were refused and are not sent again. Enter them again on the project's Site page:",
+      "remove": "Remove",
+      "removeThis": "Remove from this phone: {what}"
+    },
+    "kinds": {
+      "log": "Today's log",
+      "attendance": "Attendance",
+      "photo": "A photo",
+      "snag": "A snag",
+      "answers": "An inspection's answers",
+      "task": "A task's progress"
+    },
+    "log": {
+      "title": "Today's log"
+    },
+    "photos": {
+      "count": "{count, plural, =0 {No photos today.} one {# photo today.} other {# photos today.}}",
+      "note": "Photos are made smaller, kept on this phone and sent with the rest."
+    },
+    "snags": {
+      "title": "Snags",
+      "none": "No open snags.",
+      "new": "New snag"
+    },
+    "inspection": "Inspection: {title}",
+    "signedOut": "You are signed out, so nothing can be sent.",
+    "signIn": "Sign in again",
+    "refusedCount": "{count, plural, one {# entry was refused} other {# entries were refused}}",
+    "day": "What you enter here is for {date}.",
+    "tasks": {
+      "title": "Tasks now and next",
+      "planned": "Planned: {start} to {end}.",
+      "started": "Started on {date}.",
+      "finished": "Finished on {date}.",
+      "start": "Started today",
+      "finish": "Finished today",
+      "startFor": "{name}: started today",
+      "finishFor": "{name}: finished today"
+    }
   }
 }

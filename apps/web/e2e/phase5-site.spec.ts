@@ -304,3 +304,178 @@ test("the owner enters a client's visit and records what came of it", async ({ p
   await expect(visit.getByText("Call the visit off", { exact: true })).toHaveCount(0);
   await expectNoA11yViolations(page, "visits (en)");
 });
+
+/**
+ * The phone on site, without a signal (Phase 5 S9; exit criterion 4). What is entered while there is no signal
+ * is kept on the phone, the page opens again without one, and when the signal is back everything arrives once.
+ */
+test("the owner works on site without a signal, and it all arrives when the signal is back", async ({
+  page,
+  context,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  const NAME = `No signal ${RUN}-${String(testInfo.retry)}`;
+  const CHECKLIST = `Phone check ${RUN}-${String(testInfo.retry)}`;
+  await signIn(page, USERS.admin);
+  await page.waitForURL(/\/t\/blacker$/);
+  await page.goto("/t/blacker/clients/new");
+  await page.getByLabel("Name", { exact: true }).fill(`${NAME} client`);
+  await page.getByLabel("Phone").fill(`89${RUN}1${String(testInfo.retry)}`);
+  await page.getByRole("button", { name: "Save client" }).click();
+  await page.getByRole("region", { name: "Projects" }).getByRole("link", { name: "Add a project" }).click();
+  await page.getByLabel("Project name").fill(`${NAME} project`);
+  await page.getByRole("button", { name: "Save project" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `${NAME} project` })).toBeVisible();
+  const projectPage = page.url();
+
+  // A schedule that began weeks ago, so that its first task is due whatever day this runs on.
+  await page
+    .getByRole("region", { name: "Schedule" })
+    .getByRole("link", { name: "Open the schedule" })
+    .click();
+  const template = page.getByRole("region", { name: "Start from a template" });
+  await template.getByLabel("First day").fill("2026-09-07");
+  await template.getByRole("button", { name: "Start the schedule" }).click();
+  await expect(
+    page.getByRole("table", { name: "The schedule: every task with its dates" }).getByRole("row"),
+  ).toHaveCount(10);
+
+  await page.goto(projectPage);
+  await page
+    .getByRole("region", { name: "Site", exact: true })
+    .getByRole("link", { name: "Open the site days" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "Site" })).toBeVisible();
+  const sitePage = page.url();
+
+  // An inspection is started at the office, with a signal; its points are looked at on site.
+  await page.getByRole("link", { name: "Inspections", exact: true }).click();
+  const checklists = page.getByRole("region", { name: "Checklists" });
+  await checklists.getByText("Add a checklist", { exact: true }).click();
+  await checklists.getByLabel("Name of the checklist").fill(CHECKLIST);
+  await checklists.getByLabel("Points, one to a line").fill("Shutters line up\nHob is level");
+  await checklists.getByRole("button", { name: "Save the checklist" }).click();
+  await expect(checklists.getByText("The checklist is saved.")).toBeVisible();
+  const starting = page.getByRole("region", { name: "Start an inspection" });
+  await starting.getByLabel("Checklist").selectOption({ label: `${CHECKLIST} (2 points)` });
+  await starting.getByRole("button", { name: "Start the inspection" }).click();
+  await page.waitForURL(/\/site\/inspections\/[0-9a-f-]{36}$/);
+  const inspectionPage = page.url();
+
+  // The page for the phone, opened once with a signal: the phone keeps it.
+  await page.goto(sitePage);
+  await page.getByRole("link", { name: "Use on the phone" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "On site today" })).toBeVisible();
+  await expect(page.getByText("Signal", { exact: true })).toBeVisible();
+  await expect(page.getByText("Everything is sent.")).toBeVisible();
+  // The project asked for is the one shown: its inspection is there to be filled in.
+  await expect(page.getByRole("region", { name: new RegExp(`^Inspection: ${CHECKLIST}`) })).toBeVisible();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () =>
+          Boolean(await (await caches.open("designos-site-v1")).match(location.pathname)),
+        ),
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+
+  await context.setOffline(true);
+  await expect(page.getByText("No signal", { exact: true })).toBeVisible();
+
+  const log = page.getByRole("region", { name: /^Today's log/ });
+  const photos = page.getByRole("region", { name: /^Photos/ });
+  await expect(photos).toContainText("Write the day's log first");
+  await log.getByLabel("What was done").fill("Loft shutters hung");
+  await log.getByLabel("Plan for the next day").fill("Handles");
+  await log.getByRole("button", { name: "Save the log" }).click();
+  await expect(page.getByText("1 entry waits to be sent")).toBeVisible();
+  await expect(log.getByText("Waiting to be sent")).toBeVisible();
+  // Written again before it was sent: the later one takes the place of the first.
+  await log.getByLabel("What was done").fill("Loft shutters hung and aligned");
+  await log.getByRole("button", { name: "Save the log" }).click();
+  await expect(log.getByLabel("What was done")).toHaveValue("Loft shutters hung and aligned");
+  await expect(page.getByText("1 entry waits to be sent")).toBeVisible();
+
+  await photos
+    .getByLabel("Photos to add")
+    .setInputFiles({ name: "Loft.png", mimeType: "image/png", buffer: PNG });
+  await expect(photos.getByText("1 photo today.")).toBeVisible();
+  await expect(page.getByText("2 entries wait to be sent")).toBeVisible();
+
+  const sheet = page.getByRole("region", { name: /^Attendance/ });
+  await sheet.getByLabel("Row 1: name").fill("Murugan");
+  await sheet.getByLabel("Row 1: trade").fill("Carpenter");
+  await sheet.getByLabel("Row 1: attendance").selectOption({ label: "Present" });
+  await sheet.getByRole("button", { name: "Save the attendance" }).click();
+  await expect(page.getByText("3 entries wait to be sent")).toBeVisible();
+
+  const snags = page.getByRole("region", { name: /^Snags/ });
+  await snags.getByLabel("What is not right").fill("Skirting gap");
+  await snags.getByLabel("Where").fill("Hall");
+  await snags.getByRole("button", { name: "Raise a snag" }).click();
+  await expect(snags.getByText("New snag: Skirting gap")).toBeVisible();
+  await expect(page.getByText("4 entries wait to be sent")).toBeVisible();
+
+  const inspection = page.getByRole("region", { name: new RegExp(`^Inspection: ${CHECKLIST}`) });
+  await inspection.getByRole("group", { name: "1. Shutters line up" }).getByLabel("Passes").check();
+  const hob = inspection.getByRole("group", { name: "2. Hob is level" });
+  await hob.getByLabel("Fails").check();
+  await hob.getByLabel("Note on point 2").fill("Tilts to the left");
+  await inspection.getByRole("button", { name: "Save what was found" }).click();
+  await expect(page.getByText("5 entries wait to be sent")).toBeVisible();
+
+  const tasks = page.getByRole("region", { name: /^Tasks now and next/ });
+  await tasks.getByRole("button", { name: "Site measurement: started today" }).click();
+  await expect(tasks.getByRole("button", { name: "Site measurement: finished today" })).toBeVisible();
+  await expect(page.getByText("6 entries wait to be sent")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send now" })).toBeDisabled();
+
+  // The phone is put away and taken out again, still without a signal: the page opens, with what it kept.
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "On site today" })).toBeVisible();
+  await expect(page.getByText("6 entries wait to be sent")).toBeVisible();
+  await expect(log.getByLabel("What was done")).toHaveValue("Loft shutters hung and aligned");
+  await expect(sheet.getByLabel("Row 1: name")).toHaveValue("Murugan");
+  await expect(snags.getByText("New snag: Skirting gap")).toBeVisible();
+  await expect(hob.getByLabel("Fails")).toBeChecked();
+
+  // The signal is back: everything goes, in the order it was entered.
+  await context.setOffline(false);
+  await expect(page.getByText("Everything is sent.")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Signal", { exact: true })).toBeVisible();
+  await expect(snags.getByText("Snag 1: Skirting gap")).toBeVisible();
+  await expect(snags.getByText("New snag: Skirting gap")).toHaveCount(0);
+  await expect(photos.getByText("1 photo today.")).toBeVisible();
+  await expect(page.getByText("Waiting to be sent")).toHaveCount(0);
+  // What the server now says of the task: it has started, and can be finished.
+  await expect(tasks.getByRole("button", { name: "Site measurement: finished today" })).toBeVisible();
+  await expect(tasks.getByRole("button", { name: "Site measurement: started today" })).toHaveCount(0);
+  await expectNoA11yViolations(page, "site on the phone (en)");
+  await page.getByRole("button", { name: "العربية" }).click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("heading", { level: 1, name: "اليوم في الموقع" })).toBeVisible();
+  await expect(page.getByText("أُرسل كل شيء.")).toBeVisible();
+  await expectNoA11yViolations(page, "site on the phone (ar)");
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+  // And it is all on the project's own pages, once.
+  await page.getByRole("link", { name: "Open the project's full site pages" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Site" })).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Site log of / }).getByLabel("What was done")).toHaveValue(
+    "Loft shutters hung and aligned",
+  );
+  await expect(page.getByRole("region", { name: "Photos" }).getByRole("img")).toHaveCount(1);
+  await expect(
+    page.getByRole("region", { name: "Photos" }).getByRole("img", { name: "Photo: Loft.png" }),
+  ).toBeVisible();
+  const saved = page.getByRole("region", { name: "Attendance" });
+  await expect(saved.getByLabel("Row 1: name")).toHaveValue("Murugan");
+  await expect(saved.getByText("1 present", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Snags and issues" }).click();
+  await expect(page.getByRole("link", { name: /Skirting gap/ })).toHaveCount(1);
+  await page.goto(inspectionPage);
+  await expect(page.getByText("1 passed, 1 failed, 0 not applicable, 0 still to look at")).toBeVisible();
+});

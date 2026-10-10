@@ -292,3 +292,90 @@ describe("attendance", () => {
     expect(none.body.attendance).toEqual([]);
   });
 });
+
+describe("the pack for a phone on site", () => {
+  it("holds today's work of the projects the caller is on, in one answer", async () => {
+    await call("put", site(`/${day(0)}/log`), SITE)
+      .send({ workDone: "Shutters fixed" })
+      .expect(200);
+    const mine = await call("get", "/site-pack", SITE).expect(200);
+    expect(mine.body).toMatchObject({ today: day(0), currency: "INR", canWrite: true, canProgress: true });
+    expect(mine.body.projects).toMatchObject([
+      {
+        id: projectId,
+        log: { workDone: "Shutters fixed", problems: null, planNext: null },
+        photos: 0,
+        attendance: [],
+        // Yesterday's workers, offered for today's sheet.
+        known: [
+          { name: "Murugan", trade: "Carpenter", dailyRate: "850.00" },
+          { name: "Selvi", trade: "Helper", dailyRate: "450.50" },
+        ],
+        snags: [],
+        tasks: [],
+        inspections: [],
+      },
+    ]);
+    // Someone who only reads gets no rates and nobody to offer.
+    const read = await call("get", "/site-pack", DESIGNER).expect(200);
+    expect(read.body).toMatchObject({
+      canWrite: false,
+      canProgress: false,
+      projects: [{ id: projectId, known: [] }],
+    });
+  });
+
+  it("holds the tasks that are under way or about to start, until they are finished", async () => {
+    // The first task starts on the first working day from today; the second waits for it, weeks away.
+    const first = await call("post", `/projects/${projectId}/schedule/tasks`, PM)
+      .send({ name: "Installation", durationDays: 30 })
+      .expect(200);
+    const firstId = (first.body.tasks as { id: string; name: string }[]).find(
+      (t) => t.name === "Installation",
+    )?.id;
+    await call("post", `/projects/${projectId}/schedule/tasks`, PM)
+      .send({ name: "Handover", durationDays: 0, dependsOn: [{ taskId: firstId, gapDays: 0 }] })
+      .expect(200);
+    const tasksOf = async (email: string): Promise<Record<string, unknown>[]> =>
+      (
+        (await call("get", "/site-pack", email).expect(200)).body.projects as {
+          id: string;
+          tasks: Record<string, unknown>[];
+        }[]
+      ).find((p) => p.id === projectId)?.tasks ?? [];
+    expect(await tasksOf(SITE)).toMatchObject([
+      { id: firstId, name: "Installation", actualStart: null, actualEnd: null },
+    ]);
+    // Whoever reads the schedule sees them too, without being able to move them.
+    expect(await tasksOf(DESIGNER)).toHaveLength(1);
+    await call("put", `/schedule-tasks/${firstId ?? ""}/progress`, SITE)
+      .send({ actualStart: day(0), actualEnd: null })
+      .expect(200);
+    expect(await tasksOf(SITE)).toMatchObject([{ id: firstId, actualStart: day(0), actualEnd: null }]);
+    // Sent again, as a phone does when it is not sure it arrived: nothing changes.
+    await call("put", `/schedule-tasks/${firstId ?? ""}/progress`, SITE)
+      .send({ actualStart: day(0), actualEnd: null })
+      .expect(200);
+    expect(await tasksOf(SITE)).toHaveLength(1);
+    // Finished: it leaves the pack, and the milestone that waited for it is up next.
+    await call("put", `/schedule-tasks/${firstId ?? ""}/progress`, SITE)
+      .send({ actualStart: day(0), actualEnd: day(0) })
+      .expect(200);
+    expect(await tasksOf(SITE)).toMatchObject([{ name: "Handover", actualStart: null }]);
+  });
+
+  it("adds a project that is asked for only for someone who can see it", async () => {
+    // The project manager sees every project but is on no team here.
+    expect((await call("get", "/site-pack", PM).expect(200)).body.projects).toEqual([]);
+    const asked = await call("get", `/site-pack?project=${otherProjectId}`, PM).expect(200);
+    expect(asked.body.projects).toMatchObject([{ id: otherProjectId, log: null }]);
+    // The site supervisor is not on the other project: asking for it adds nothing.
+    const refused = await call("get", `/site-pack?project=${otherProjectId}`, SITE).expect(200);
+    expect((refused.body.projects as { id: string }[]).map((p) => p.id)).toEqual([projectId]);
+    await call("get", "/site-pack?project=x", SITE).expect(400);
+    const theirs = await call("get", `/site-pack?project=${projectId}`, UAE_ADMIN, "test-interiors").expect(
+      200,
+    );
+    expect((theirs.body.projects as { id: string }[]).some((p) => p.id === projectId)).toBe(false);
+  });
+});

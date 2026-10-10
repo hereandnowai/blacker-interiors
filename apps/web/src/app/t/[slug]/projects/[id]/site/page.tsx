@@ -69,6 +69,7 @@ export default async function SitePage({
   const tc = await getTranslations("changeRequests");
   const tv = await getTranslations("visits");
   const th = await getTranslations("handover");
+  const tph = await getTranslations("sitePhone");
   const locale = (await getLocale()) as Locale;
   const me = await getMe(slug, base);
   if (!me.permissions.includes("site.read")) forbidden();
@@ -137,6 +138,9 @@ export default async function SitePage({
             </Link>
             <Link href={`${base}/handover`} className={buttonClass("secondary")}>
               {th("openFromSite")}
+            </Link>
+            <Link href={`/t/${slug}/site?project=${day.project.id}`} className={buttonClass("secondary")}>
+              {tph("openFromSite")}
             </Link>
           </>
         }

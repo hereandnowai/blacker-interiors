@@ -217,3 +217,37 @@ export async function removeDesignPicture(input: {
     `/t/${slug}/projects/${projectId}`,
   );
 }
+
+/** Saves where lines of a draft design stand, as the furnishing screen leaves them. */
+export async function saveDesignPlaces(input: {
+  slug: unknown;
+  projectId: unknown;
+  designId: unknown;
+  places: unknown;
+}): Promise<DesignPicturesResult> {
+  const slug = typeof input.slug === "string" ? input.slug : "";
+  const projectId = typeof input.projectId === "string" ? input.projectId : "";
+  const designId = typeof input.designId === "string" ? input.designId : "";
+  if (!SLUG.test(slug) || !UUID.test(projectId) || !UUID.test(designId) || !Array.isArray(input.places))
+    return { ok: false, problem: "generic" };
+  const places: { room: number; item: number; wallKey: string | null; fromCornerUm: number | null }[] = [];
+  for (const one of input.places.slice(0, 500) as unknown[]) {
+    const place = one as { room?: unknown; item?: unknown; wallKey?: unknown; fromCornerUm?: unknown };
+    if (!Number.isInteger(place.room) || !Number.isInteger(place.item))
+      return { ok: false, problem: "generic" };
+    const wallKey =
+      typeof place.wallKey === "string" && place.wallKey !== "" ? place.wallKey.slice(0, 64) : null;
+    const from = Number.isInteger(place.fromCornerUm) ? Math.max(0, place.fromCornerUm as number) : 0;
+    places.push({
+      room: place.room as number,
+      item: place.item as number,
+      wallKey,
+      fromCornerUm: wallKey === null ? null : from,
+    });
+  }
+  if (places.length === 0) return { ok: true };
+  return picturesResult(
+    await rawApi<unknown>(`/designs/${designId}/places`, slug, { method: "PUT", body: { places } }),
+    `/t/${slug}/projects/${projectId}`,
+  );
+}

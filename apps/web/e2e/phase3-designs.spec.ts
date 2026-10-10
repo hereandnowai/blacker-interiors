@@ -111,6 +111,17 @@ test("the owner designs on a floor plan, has the design reviewed, and opens it a
   await expect(page.getByRole("heading", { level: 1, name: "The design in 3D" })).toBeVisible();
   await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-modules", "1");
   await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-parts", "10");
+  // The same page moves the lines: ten centimetres farther from the corner, said to fit, and saved on its own.
+  const moved = page.getByLabel("Sliding wardrobe in Bed room: how far from the corner");
+  await expect(moved).toHaveValue(`1'6"`);
+  await page
+    .getByRole("button", { name: "Move Sliding wardrobe in Bed room 10 cm farther from the corner" })
+    .click();
+  await expect(moved).toHaveValue(`1'9.9"`);
+  await expect(page.getByText("It fits where it stands.")).toBeVisible();
+  await page.getByRole("button", { name: "Save where things stand" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-modules", "1");
   // One room from inside it: this bedroom has no door in the plan, so it is first seen from a corner.
   await page.getByLabel("Look at").selectOption({ label: "Bed room" });
   await expect(page.getByTestId("plan-3d")).toHaveAttribute("data-look", /\.corner1$/);
@@ -164,7 +175,7 @@ test("the owner designs on a floor plan, has the design reviewed, and opens it a
   const bedShown = page.getByRole("region", { name: "Bed room" });
   await expect(bedShown).toContainText("Walnut veneer");
   await expect(bedShown).toContainText("1 x Sliding wardrobe");
-  await expect(bedShown).toContainText(`Stands against: Top wall, 1'6" from the corner`);
+  await expect(bedShown).toContainText(`Stands against: Top wall, 1'9.9" from the corner`);
   const picturesShown = page.getByRole("region", { name: "Pictures" });
   await expect(picturesShown.getByRole("img", { name: "Picture: Bedroom – wardrobe" })).toBeVisible();
   await expect(picturesShown).toContainText("Not in the deck");

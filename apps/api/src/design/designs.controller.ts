@@ -78,6 +78,7 @@ import {
   sceneOf,
   um2OfMm2Text,
   umOfMmText,
+  wallFacing,
   wallsOfRoom,
   type FloorPlan,
   type LengthUnit,
@@ -308,15 +309,6 @@ const wrongState = (): ConflictException =>
 /** A quantity without zeros at its end: "2.000" is "2". */
 const tidy = (decimal: string): string => (decimal.includes(".") ? decimal.replace(/\.?0+$/, "") : decimal);
 
-/** On which side of its room a wall is on the drawing (y runs down the page), from the direction into the room. */
-function facingOf(inward: { x: number; y: number }): "top" | "right" | "bottom" | "left" | null {
-  if (inward.y > 0.99) return "top";
-  if (inward.y < -0.99) return "bottom";
-  if (inward.x > 0.99) return "left";
-  if (inward.x < -0.99) return "right";
-  return null;
-}
-
 /**
  * A project's designs (PRD M4; Phase 3 S6). A design has a style, a palette, a budget tier and a brief, and room
  * by room what was chosen and the modules that go in, each with its size and how many. It may stand on one of
@@ -467,7 +459,7 @@ export class DesignsController {
           planWalls: sides
             // A wall is offered once, by the first side of the room it runs along.
             .filter((side, i) => sides.findIndex((other) => other.wall.id === side.wall.id) === i)
-            .map((side) => ({ key: side.wall.id, facing: facingOf(side.inward) })),
+            .map((side) => ({ key: side.wall.id, facing: wallFacing(side.inward) })),
           items: room.items.map((item, i) => ({
             catalogItemId: item.catalogItemId,
             catalogItemName: item.catalogItemName,

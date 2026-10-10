@@ -85,6 +85,18 @@ export interface RoomWall {
 }
 
 /**
+ * On which side of its room a wall is as the drawing shows it (y runs down the page), from the direction into
+ * the room; null for a slanted wall.
+ */
+export function wallFacing(inward: Vec): "top" | "right" | "bottom" | "left" | null {
+  if (inward.y > 0.99) return "top";
+  if (inward.y < -0.99) return "bottom";
+  if (inward.x > 0.99) return "left";
+  if (inward.x < -0.99) return "right";
+  return null;
+}
+
+/**
  * The walls that run along a room's sides: a wall counts when it is parallel to a side, its centre line is within
  * half its thickness (and a tolerance, for a traced plan) of that side, and the two share a stretch. They come in
  * the order of the room's sides.

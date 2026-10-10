@@ -4235,6 +4235,32 @@
         "storage_unavailable": "The picture cannot be kept right now. Please try again in a moment.",
         "title": "Every picture needs a name for its sheet."
       }
+    },
+    "furnish": {
+      "title": "Where things stand",
+      "intro": "Put a line against a wall of its room and move it along, or take it off its wall. The picture follows at once and says what does not fit. With a mouse: press \"Place with the mouse\" on a line, then click the floor near a wall of its room. Nothing is kept until you save.",
+      "inRoom": "in {room}",
+      "wallOf": "{what} in {room}: against which wall",
+      "distanceOf": "{what} in {room}: how far from the corner",
+      "nearer": "Nearer the corner",
+      "farther": "Farther from the corner",
+      "nearerOf": "Move {what} in {room} 10 cm nearer the corner",
+      "fartherOf": "Move {what} in {room} 10 cm farther from the corner",
+      "pick": "Place with the mouse",
+      "pickOf": "Place {what} in {room} with the mouse",
+      "picking": "Click the floor near a wall of {room} to place {what}.",
+      "fits": "It fits where it stands.",
+      "noSize": "It needs a width and a depth before it can stand anywhere. Type them on the design’s page.",
+      "goneWall": "A wall that is no longer there",
+      "unread": "That is not a length. Write it as 2’6\" or 0.75 m.",
+      "save": "Save where things stand",
+      "saved": "Saved.",
+      "unsaved": "Not saved yet.",
+      "errors": {
+        "generic": "That did not work. Please try again.",
+        "lines_changed": "The lines of the design have changed meanwhile. Load the page again.",
+        "design_wrong_state": "The design has moved on. Load the page again."
+      }
     }
   },
   "deckPdf": {

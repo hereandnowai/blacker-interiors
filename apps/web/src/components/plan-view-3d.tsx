@@ -33,6 +33,8 @@ export default function PlanView3d({
   scene: shown,
   labels,
   picture,
+  onFloor,
+  picking = false,
 }: {
   /** The scene as `sceneOf` made it: metres, x right, y down the plan, z up. */
   scene: Scene;
@@ -66,6 +68,9 @@ export default function PlanView3d({
     taken: string;
     failed: string;
   };
+  /** Told where on the floor a click fell, in the plan's own metres; `picking` shows that one is waited for. */
+  onFloor?: (at: { x: number; y: number }) => void;
+  picking?: boolean;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const act = useRef<(what: "corner" | "top" | "left" | "right" | "closer" | "farther") => void>(
@@ -81,6 +86,15 @@ export default function PlanView3d({
   const [spot, setSpot] = useState("");
   const [failed, setFailed] = useState(false);
   const parts = shown.modules.reduce((sum, module) => sum + module.parts.length, 0);
+
+  // What the view is drawn with is made once; the scene's own shapes are put in and taken out as it changes, so
+  // that moving a module does not throw the eye back to where it started.
+  const stage = useRef<{ content: THREE.Group; fit: () => void } | null>(null);
+  const cameras = useRef(shown.cameras);
+  const floorClick = useRef(onFloor);
+  useEffect(() => {
+    floorClick.current = onFloor;
+  }, [onFloor]);
 
   useEffect(() => {
     const el = holder.current;
@@ -98,67 +112,13 @@ export default function PlanView3d({
     const sun = new THREE.DirectionalLight(0xffffff, 1.4);
     sun.position.set(6, 12, 8);
     scene.add(sun);
-
-    const made: { dispose: () => void }[] = [];
-    const wall = new THREE.MeshLambertMaterial({
-      color: new THREE.Color(colour("--color-line-strong", "#cfcabf")),
-    });
-    const floor = new THREE.MeshLambertMaterial({
-      color: new THREE.Color(colour("--color-tint", "#efebe3")),
-      side: THREE.DoubleSide,
-    });
-    made.push(wall, floor);
-    // One material a colour, however many parts wear it.
-    const paints = new Map<string, THREE.MeshLambertMaterial>();
-    const paint = (hex: string): THREE.MeshLambertMaterial => {
-      let material = paints.get(hex);
-      if (!material) {
-        material = new THREE.MeshLambertMaterial({ color: new THREE.Color(hex) });
-        paints.set(hex, material);
-        made.push(material);
-      }
-      return material;
-    };
-    const all = new THREE.Box3();
-    // A box of the scene: its length along its angle on the plan, which lies flat under the eye.
-    const stand = (
-      box: {
-        centre: { x: number; y: number; z: number };
-        size: { length: number; thickness: number; height: number };
-        angleDeg: number;
-      },
-      material: THREE.Material,
-    ): void => {
-      const geometry = new THREE.BoxGeometry(box.size.length, box.size.height, box.size.thickness);
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(box.centre.x, box.centre.z, box.centre.y);
-      mesh.rotation.y = (-box.angleDeg * Math.PI) / 180;
-      scene.add(mesh);
-      all.expandByObject(mesh);
-      made.push(geometry);
-    };
-    for (const room of shown.floors) {
-      if (room.points.length < 3) continue;
-      const shape = new THREE.Shape(room.points.map(([x, y]) => new THREE.Vector2(x, y)));
-      const geometry = new THREE.ShapeGeometry(shape);
-      // The plan lies flat: across stays across, down the picture goes away from the eye.
-      geometry.rotateX(Math.PI / 2);
-      const mesh = new THREE.Mesh(geometry, floor);
-      scene.add(mesh);
-      all.expandByObject(mesh);
-      made.push(geometry);
-    }
-    for (const box of shown.walls) stand(box, wall);
-    for (const module of shown.modules) {
-      const own = module.finish && /^#[0-9a-f]{6}$/i.test(module.finish) ? module.finish : WOOD;
-      for (const part of module.parts) stand(part, paint(FIXED[part.role] ?? own));
-    }
-    const middle = all.isEmpty() ? new THREE.Vector3() : all.getCenter(new THREE.Vector3());
-    const size = all.isEmpty() ? 6 : Math.max(all.getSize(new THREE.Vector3()).length(), 2);
+    const content = new THREE.Group();
+    scene.add(content);
+    const middle = new THREE.Vector3();
+    let size = 6;
 
     const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 1000);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.copy(middle);
     controls.maxPolarAngle = Math.PI / 2 - 0.02;
     const draw = (): void => {
       renderer.render(scene, camera);
@@ -189,8 +149,14 @@ export default function PlanView3d({
       controls.update();
       draw();
     };
+    const dolly = (by: number): void => {
+      const from = camera.position.clone().sub(controls.target).multiplyScalar(by);
+      camera.position.copy(controls.target).add(from);
+      controls.update();
+      draw();
+    };
     look.current = (key) => {
-      const at = shown.cameras.find((one) => one.key === key);
+      const at = cameras.current.find((one) => one.key === key);
       if (!at) return;
       inside = at.kind !== "top";
       camera.fov = at.fovDeg;
@@ -198,12 +164,6 @@ export default function PlanView3d({
       controls.target.set(at.to.x, at.to.z, at.to.y);
       // Straight above its target a camera has no "up" to turn about: a hair to one side gives it one.
       camera.position.set(at.from.x, at.from.z, at.from.y + (at.kind === "top" ? 0.001 : 0));
-      controls.update();
-      draw();
-    };
-    const dolly = (by: number): void => {
-      const from = camera.position.clone().sub(controls.target).multiplyScalar(by);
-      camera.position.copy(controls.target).add(from);
       controls.update();
       draw();
     };
@@ -217,7 +177,26 @@ export default function PlanView3d({
       else if (what === "right") turn(Math.PI / 8);
       else dolly(what === "closer" ? 0.8 : 1.25);
     };
+    // The first scene is looked at from the corner; a later one is drawn where the eye already is.
+    let placed = false;
+    stage.current = {
+      content,
+      fit: () => {
+        const all = new THREE.Box3().setFromObject(content);
+        if (all.isEmpty()) {
+          middle.set(0, 0, 0);
+          size = 6;
+        } else {
+          all.getCenter(middle);
+          size = Math.max(all.getSize(new THREE.Vector3()).length(), 2);
+        }
+        if (placed) draw();
+        else place("corner");
+        placed = true;
+      },
+    };
 
+    const canvas = renderer.domElement;
     // The view as a picture for the deck: drawn once at four to three, larger than the page shows it, and the
     // page's own size put back.
     shoot.current = () =>
@@ -230,7 +209,7 @@ export default function PlanView3d({
         camera.updateProjectionMatrix();
         draw();
         // Read in the same turn as it was drawn, before the browser clears what was drawn.
-        renderer.domElement.toBlob((blob) => {
+        canvas.toBlob((blob) => {
           renderer.setPixelRatio(ratio);
           renderer.setSize(width, HEIGHT);
           camera.aspect = width / HEIGHT;
@@ -239,8 +218,32 @@ export default function PlanView3d({
           resolve(blob);
         }, "image/png");
       });
+    // A click that is not the end of a drag says where on the floor it fell, in the plan's own metres.
+    let down: { x: number; y: number } | null = null;
+    const pressed = (event: PointerEvent): void => {
+      down = { x: event.clientX, y: event.clientY };
+    };
+    const released = (event: PointerEvent): void => {
+      const from = down;
+      down = null;
+      if (!from || !floorClick.current) return;
+      if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > 5) return;
+      const box = canvas.getBoundingClientRect();
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(
+        new THREE.Vector2(
+          ((event.clientX - box.left) / box.width) * 2 - 1,
+          -((event.clientY - box.top) / box.height) * 2 + 1,
+        ),
+        camera,
+      );
+      const at = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+      if (at) floorClick.current({ x: at.x, y: at.z });
+    };
+    canvas.addEventListener("pointerdown", pressed);
+    canvas.addEventListener("pointerup", released);
+
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    const canvas = renderer.domElement;
     canvas.setAttribute("aria-hidden", "true");
     el.appendChild(canvas);
     const measure = (): void => {
@@ -251,19 +254,81 @@ export default function PlanView3d({
       draw();
     };
     measure();
-    place("corner");
     const watcher = new ResizeObserver(measure);
     watcher.observe(el);
     return () => {
       watcher.disconnect();
+      canvas.removeEventListener("pointerdown", pressed);
+      canvas.removeEventListener("pointerup", released);
       controls.removeEventListener("change", draw);
       controls.dispose();
-      for (const thing of made) thing.dispose();
       renderer.dispose();
       canvas.remove();
+      stage.current = null;
       act.current = () => undefined;
       look.current = () => undefined;
       shoot.current = () => Promise.resolve(null);
+    };
+  }, []);
+
+  useEffect(() => {
+    const on = stage.current;
+    if (!on) return;
+    cameras.current = shown.cameras;
+    const made: { dispose: () => void }[] = [];
+    const wall = new THREE.MeshLambertMaterial({
+      color: new THREE.Color(colour("--color-line-strong", "#cfcabf")),
+    });
+    const floor = new THREE.MeshLambertMaterial({
+      color: new THREE.Color(colour("--color-tint", "#efebe3")),
+      side: THREE.DoubleSide,
+    });
+    made.push(wall, floor);
+    // One material a colour, however many parts wear it.
+    const paints = new Map<string, THREE.MeshLambertMaterial>();
+    const paint = (hex: string): THREE.MeshLambertMaterial => {
+      let material = paints.get(hex);
+      if (!material) {
+        material = new THREE.MeshLambertMaterial({ color: new THREE.Color(hex) });
+        paints.set(hex, material);
+        made.push(material);
+      }
+      return material;
+    };
+    // A box of the scene: its length along its angle on the plan, which lies flat under the eye.
+    const stand = (
+      box: {
+        centre: { x: number; y: number; z: number };
+        size: { length: number; thickness: number; height: number };
+        angleDeg: number;
+      },
+      material: THREE.Material,
+    ): void => {
+      const geometry = new THREE.BoxGeometry(box.size.length, box.size.height, box.size.thickness);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(box.centre.x, box.centre.z, box.centre.y);
+      mesh.rotation.y = (-box.angleDeg * Math.PI) / 180;
+      on.content.add(mesh);
+      made.push(geometry);
+    };
+    for (const room of shown.floors) {
+      if (room.points.length < 3) continue;
+      const shape = new THREE.Shape(room.points.map(([x, y]) => new THREE.Vector2(x, y)));
+      const geometry = new THREE.ShapeGeometry(shape);
+      // The plan lies flat: across stays across, down the picture goes away from the eye.
+      geometry.rotateX(Math.PI / 2);
+      on.content.add(new THREE.Mesh(geometry, floor));
+      made.push(geometry);
+    }
+    for (const box of shown.walls) stand(box, wall);
+    for (const module of shown.modules) {
+      const own = module.finish && /^#[0-9a-f]{6}$/i.test(module.finish) ? module.finish : WOOD;
+      for (const part of module.parts) stand(part, paint(FIXED[part.role] ?? own));
+    }
+    on.fit();
+    return () => {
+      on.content.clear();
+      for (const thing of made) thing.dispose();
     };
   }, [shown]);
 
@@ -406,7 +471,7 @@ export default function PlanView3d({
         data-view={view}
         data-look={spot}
         className="overflow-hidden rounded-xl border border-line bg-surface"
-        style={{ height: HEIGHT, touchAction: "none" }}
+        style={{ height: HEIGHT, touchAction: "none", cursor: picking ? "crosshair" : "grab" }}
       />
     </div>
   );

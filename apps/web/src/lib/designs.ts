@@ -87,6 +87,29 @@ export interface DesignView extends DesignSummary {
   steps: DesignStep[];
 }
 
+/** A line of a design as the furnishing screen works with it: its sizes and its place in whole micrometres. */
+export interface FurnishLine {
+  room: number;
+  item: number;
+  roomKey: string;
+  roomName: string;
+  description: string;
+  wallKey: string | null;
+  fromCornerUm: number | null;
+  widthUm: number | null;
+  depthUm: number | null;
+  heightUm: number | null;
+  floorUm: number | null;
+  kind: DesignItemKind;
+  finish: string | null;
+}
+export interface Furnishing {
+  plan: unknown;
+  lengthUnit: "mm" | "cm" | "m" | "in" | "ft";
+  canPlace: boolean;
+  lines: FurnishLine[];
+}
+
 /** A catalogue item as a line of a design picks it: its name, and how it is built and how large it usually is. */
 export interface DesignCatalogueItem {
   id: string;

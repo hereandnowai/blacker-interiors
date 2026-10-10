@@ -218,3 +218,11 @@ Nothing paid, no account, no outside service at run time: the files are fetched 
   `usual_width_mm`, `usual_depth_mm`, `usual_height_mm`; migration `0061_catalog_item_shape.sql`). A line of a
   design that picks the item starts with them, where nothing was typed yet. They change no price. Blacker's
   starter catalogue has none filled in: the sizes are the firm's to say (PV-Q13). V2 is complete in code.
+- 2026-10-10, V3 part 2, furnishing in the view (done in code): on a draft design's 3D page, under the picture,
+  **Where things stand** lists the design's lines. Each is put against a wall of its room, moved along it (typed,
+  or ten centimetres at a press), taken to another wall or off it; with a mouse, "Place with the mouse" and a
+  click on the floor puts the line against the nearest wall of its room (`snapToWall`). The picture follows at
+  once without losing the place the eye is in, and says what does not fit with the same pure functions the
+  server uses. **Save where things stand** saves only the places (`PUT /designs/:id/places`; the screen works
+  from `GET /designs/:id/furnishing`). V3 is complete in code but for one thing the plan named: a module cannot
+  yet be dragged with the mouse held down; it is placed by a click.

@@ -317,15 +317,21 @@ export async function requestBillingPdf(input: {
   kind: unknown;
   id: unknown;
   locale: unknown;
+  /** A design deck only: false leaves out the pages in words that follow the pictures. */
+  appendix?: unknown;
 }): Promise<InvoicePdfState> {
   const slug = text(input.slug);
   const id = text(input.id);
   const locale = text(input.locale);
   const path = typeof input.kind === "string" ? (BILLING_PDF[input.kind] ?? null) : null;
+  const short = input.kind === "design_deck" && input.appendix === false;
   if (!SLUG.test(slug) || !path || !UUID.test(id) || !/^(en|ta|hi|ar)$/.test(locale))
     return { ok: false, problem: "failed" };
   return pdfState(
-    await rawApi<{ id: string }>(`/${path}/${id}/pdf`, slug, { method: "POST", body: { locale } }),
+    await rawApi<{ id: string }>(`/${path}/${id}/pdf`, slug, {
+      method: "POST",
+      body: short ? { locale, appendix: false } : { locale },
+    }),
     true,
   );
 }

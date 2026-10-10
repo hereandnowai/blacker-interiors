@@ -88,6 +88,14 @@ quicker way to fill in the same data.
 | S14 | **Self-serve generator.** The public flow and the embeddable widget on the workspace's address: crop, consent, upload, confirm rooms, pick styles, budget range, contact details, the "Indicative" deck, a lead in the pipeline. Groq steps only for visitors. | A stranger gets a deck; you get a lead. |
 | S15 | **Exit.** End-to-end tests for both workspaces and with AI off; zero-cost audit; demo; docs. | Demo walkthrough. |
 
+**Pictures first (owner's choice of 2026-10-10, after the first demo).** The owner asked for three things: his
+designers' own renders in a deck laid out like the firm's own, a furnished 3D view, and photo-like renders made
+by the app with Blender on our own server. They are planned in `docs/plans/phase-3-visuals.md` as slices V1 to
+V7, and they come before S9 to S14. V1 is the open part of S6 and S8 (pictures on a design, the deck's layout);
+V2 to V4 take in the open part of S5 (sizes and shapes, furnishing in 3D, "take a picture"); V5 to V7 are new (the
+render service). V5 changes the PRD's scope (PRD 13 lists in-house photoreal rendering as out of scope for v1) and
+adds Blender as a separate program: that change is made at the start of V5, once the owner has confirmed it.
+
 ## 4. New dependencies (licences recorded in `docs/dependencies.md` before they are added)
 
 All of these are already listed there as planned; versions are pinned when each is added.
@@ -288,3 +296,7 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   in its own place, pictures or materials on the boxes. Checked on the development machine only (unit, API and
   database tests, production build, the form and the 3D view driven in a real browser); the browser test steps
   are written and have not run, because GitHub starts no jobs until 1 November.
+- 2026-10-10, V1 of `docs/plans/phase-3-visuals.md` (done in code): pictures on a design and the deck in the
+  layout of the firm's own decks. The log is kept there (section 9). This is the open part of S6 ("pictures per
+  room from uploads") and of S8 (the deck's templates); material boards, versions side by side, sharing by link
+  and lockable sections stay open.

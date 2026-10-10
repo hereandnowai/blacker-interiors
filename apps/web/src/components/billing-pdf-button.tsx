@@ -30,6 +30,7 @@ export function BillingPdfButton({
   returnTo,
   label,
   name,
+  withoutWords = false,
 }: {
   slug: string;
   kind: keyof typeof SEGMENT;
@@ -42,6 +43,8 @@ export function BillingPdfButton({
   /** What the button says, and what it is called for someone who cannot see where it stands. */
   label: string;
   name: string;
+  /** A design deck only: its sheets without the pages in words that follow the pictures. */
+  withoutWords?: boolean;
 }) {
   const t = useTranslations("quotes.pdf");
   const current = useLocale();
@@ -59,7 +62,13 @@ export function BillingPdfButton({
 
   const start = async (): Promise<void> => {
     setState({ kind: "preparing" });
-    let latest = await requestBillingPdf({ slug, kind, id, locale });
+    let latest = await requestBillingPdf({
+      slug,
+      kind,
+      id,
+      locale,
+      ...(withoutWords ? { appendix: false } : {}),
+    });
     const began = Date.now();
     while (alive.current && latest.ok && latest.status === "pending" && latest.id) {
       if (Date.now() - began > GIVE_UP_MS) {

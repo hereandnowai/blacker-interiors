@@ -1,9 +1,15 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { forbidden, notFound, redirect } from "next/navigation";
-import { rawApi } from "@/lib/api";
-import type { DesignFormState, DesignProblem } from "@/lib/designs";
+import { rawApi, rawApiUpload } from "@/lib/api";
+import {
+  DESIGN_PICTURE_MAX_BYTES,
+  type DesignFormState,
+  type DesignPicturesResult,
+  type DesignProblem,
+} from "@/lib/designs";
 
 const SLUG = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -128,4 +134,82 @@ export async function estimateDesign(
   if (result.status !== 201) return { error: (result.body as Refusal).error?.code ?? "generic" };
   revalidatePath(base);
   redirect(`/t/${slug}/quotes/${encodeURIComponent((result.body as { id: string }).id)}`);
+}
+
+/** What the API answered to a change of a design's pictures, as the page needs it. */
+function picturesResult(result: Awaited<ReturnType<typeof rawApi>>, base: string): DesignPicturesResult {
+  if (!result || result.status === 401) return { ok: false, signIn: true };
+  if (result.status !== 200) return { ok: false, problem: (result.body as Refusal).error?.code ?? "generic" };
+  revalidatePath(base);
+  return { ok: true };
+}
+
+/**
+ * Adds one picture to a draft design: a JPEG or a PNG, under an id made here, called what its page of the deck
+ * is to be called. The page sends its pictures one after another, so that each fits what one request may carry.
+ */
+export async function addDesignPicture(formData: FormData): Promise<DesignPicturesResult> {
+  const slug = read(formData, "slug");
+  const projectId = read(formData, "projectId");
+  const designId = read(formData, "designId");
+  if (!SLUG.test(slug) || !UUID.test(projectId) || !UUID.test(designId))
+    return { ok: false, problem: "generic" };
+  const file = formData.get("picture");
+  if (!(file instanceof File) || file.size === 0) return { ok: false, problem: "file_missing" };
+  if (file.size > DESIGN_PICTURE_MAX_BYTES) return { ok: false, problem: "too_large" };
+  if (file.type !== "image/png" && file.type !== "image/jpeg") return { ok: false, problem: "file_kind" };
+  return picturesResult(
+    await rawApiUpload<unknown>(
+      `/designs/${designId}/pictures/${randomUUID()}`,
+      slug,
+      { bytes: Buffer.from(await file.arrayBuffer()), contentType: file.type, name: file.name },
+      { "X-Picture-Title": read(formData, "title").slice(0, 120) },
+    ),
+    `/t/${slug}/projects/${projectId}`,
+  );
+}
+
+/** Writes a draft's pictures again as a list: their order, what each is called and whether it goes into the deck. */
+export async function arrangeDesignPictures(input: {
+  slug: unknown;
+  projectId: unknown;
+  designId: unknown;
+  pictures: unknown;
+}): Promise<DesignPicturesResult> {
+  const slug = typeof input.slug === "string" ? input.slug : "";
+  const projectId = typeof input.projectId === "string" ? input.projectId : "";
+  const designId = typeof input.designId === "string" ? input.designId : "";
+  if (!SLUG.test(slug) || !UUID.test(projectId) || !UUID.test(designId) || !Array.isArray(input.pictures))
+    return { ok: false, problem: "generic" };
+  const pictures: { id: string; title: string; inDeck: boolean }[] = [];
+  for (const one of input.pictures.slice(0, 100) as unknown[]) {
+    const picture = one as { id?: unknown; title?: unknown; inDeck?: unknown };
+    if (typeof picture.id !== "string" || !UUID.test(picture.id)) return { ok: false, problem: "generic" };
+    const title = typeof picture.title === "string" ? picture.title.trim().slice(0, 120) : "";
+    if (title === "") return { ok: false, problem: "title" };
+    pictures.push({ id: picture.id, title, inDeck: picture.inDeck === true });
+  }
+  return picturesResult(
+    await rawApi<unknown>(`/designs/${designId}/pictures`, slug, { method: "PUT", body: { pictures } }),
+    `/t/${slug}/projects/${projectId}`,
+  );
+}
+
+/** Takes a picture out of a draft design. */
+export async function removeDesignPicture(input: {
+  slug: unknown;
+  projectId: unknown;
+  designId: unknown;
+  pictureId: unknown;
+}): Promise<DesignPicturesResult> {
+  const slug = typeof input.slug === "string" ? input.slug : "";
+  const projectId = typeof input.projectId === "string" ? input.projectId : "";
+  const designId = typeof input.designId === "string" ? input.designId : "";
+  const pictureId = typeof input.pictureId === "string" ? input.pictureId : "";
+  if (!SLUG.test(slug) || !UUID.test(projectId) || !UUID.test(designId) || !UUID.test(pictureId))
+    return { ok: false, problem: "generic" };
+  return picturesResult(
+    await rawApi<unknown>(`/designs/${designId}/pictures/${pictureId}`, slug, { method: "DELETE" }),
+    `/t/${slug}/projects/${projectId}`,
+  );
 }

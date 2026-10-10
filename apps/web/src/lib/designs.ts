@@ -79,6 +79,7 @@ export interface DesignView extends DesignSummary {
   reviewedAt: string | null;
   reviewNote: string | null;
   rooms: DesignRoom[];
+  pictures: DesignPicture[];
   steps: DesignStep[];
 }
 
@@ -103,6 +104,35 @@ export interface DesignFormState {
 }
 
 /** The errors a design's small forms (start, review steps) can come back with. */
+/** A picture of a design: a render of a room, called what its page of the deck is called. */
+export interface DesignPicture {
+  id: string;
+  title: string;
+  fileName: string;
+  inDeck: boolean;
+  source: "upload" | "view" | "render";
+}
+/** The largest picture that is taken, as for every file that is sent (`UPLOAD_MAX_BYTES`). */
+export const DESIGN_PICTURE_MAX_BYTES = 10_000_000;
+export const DESIGN_PICTURES_MAX = 40;
+/** What a change to a design's pictures came to: done, refused with a reason, or the session has ended. */
+export interface DesignPicturesResult {
+  ok: boolean;
+  problem?: string;
+  signIn?: boolean;
+}
+export const DESIGN_PICTURE_ERRORS = [
+  "generic",
+  "file_kind",
+  "file_missing",
+  "too_large",
+  "too_many_pictures",
+  "pictures_changed",
+  "design_wrong_state",
+  "storage_unavailable",
+  "title",
+] as const;
+
 export const DESIGN_STEP_ERRORS = [
   "generic",
   "name",

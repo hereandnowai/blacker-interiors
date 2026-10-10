@@ -4133,9 +4133,10 @@
     },
     "deck": {
       "title": "The design deck",
-      "note": "The design as a document for the client, on your letterhead: the look, the floor plan and every room.",
-      "draftNote": "The design as a document, on your letterhead. Until the design is approved it says \"Draft\" on it.",
-      "pdf": "Download the design deck (PDF)"
+      "note": "The design as a document for the client: a cover, the floor plan, a sheet for each picture, then the look and every room in words.",
+      "draftNote": "The design as a document: a cover, the floor plan, a sheet for each picture, then the look and every room in words. Until the design is approved it says \"Draft\" on every sheet.",
+      "pdf": "Download the design deck (PDF)",
+      "picturesOnly": "Download the pictures only (PDF)"
     },
     "problems": {
       "title": "Check where these stand:",
@@ -4160,6 +4161,40 @@
       "canvas": "The design in 3D: {rooms, plural, one {# room} other {# rooms}} with {modules, plural, one {# box} other {# boxes}} for what stands in them.",
       "note": "A box is as wide, deep and high as its line says; a line without a height is drawn 0.9 m high. The boxes show where things stand and how much room they take. They are not pictures of the furniture.",
       "back": "Back to the design"
+    },
+    "pictures": {
+      "title": "Pictures",
+      "intro": "Your renders of the rooms, as JPEG or PNG files of up to 10 MB each, at most {max} to a design. Each gets a sheet of the deck with its name at the top. A file is kept as you send it.",
+      "choose": "Choose pictures",
+      "add": "Add the pictures",
+      "adding": "Adding picture {n} of {count}…",
+      "added": "{count, plural, one {# picture} other {# pictures}} added.",
+      "saving": "Saving the pictures…",
+      "saved": "The pictures are saved.",
+      "removing": "Removing the picture…",
+      "removed": "Removed: {title}.",
+      "none": "No pictures yet.",
+      "alt": "Picture: {title}",
+      "name": "Picture {n}: what its sheet is called",
+      "inDeck": "In the deck",
+      "inDeckNamed": "Picture {n}: in the deck",
+      "up": "Move picture {n} up",
+      "down": "Move picture {n} down",
+      "remove": "Remove picture {n}",
+      "save": "Save the pictures",
+      "unsaved": "The order, a name or what is in the deck has changed. Save the pictures to keep it.",
+      "notInDeck": "Not in the deck",
+      "errors": {
+        "generic": "That did not work. Please try again.",
+        "file_kind": "A picture is a JPEG or a PNG file.",
+        "file_missing": "Choose at least one picture.",
+        "too_large": "A picture is at most 10 MB.",
+        "too_many_pictures": "A design carries at most 40 pictures.",
+        "pictures_changed": "The pictures have changed meanwhile. Load the page again.",
+        "design_wrong_state": "The design has moved on. Load the page again.",
+        "storage_unavailable": "The picture cannot be kept right now. Please try again in a moment.",
+        "title": "Every picture needs a name for its sheet."
+      }
     }
   },
   "deckPdf": {

@@ -2,6 +2,11 @@ import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations, signIn, USERS } from "./helpers";
 
 const RUN = String(Date.now()).slice(-6);
+/** A real picture, one pixel large: the worker reads it and makes it ready for a sheet. */
+const PICTURE = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 /**
  * The design studio (Phase 3 S6). A design starts on a floor plan and takes over its rooms; it gets a style with
@@ -105,6 +110,24 @@ test("the owner designs on a floor plan, has the design reviewed, and opens it a
   await expectNoA11yViolations(page, "design in 3D (en)");
   await page.getByRole("link", { name: "Back to the design" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "First look" })).toBeVisible();
+
+  // Pictures: two renders are sent, each named after its file. One is renamed, the other left out of the deck.
+  const pictures = page.getByRole("region", { name: "Pictures" });
+  await expect(pictures).toContainText("No pictures yet.");
+  await pictures.getByLabel("Choose pictures").setInputFiles([
+    { name: "Bed room view.png", mimeType: "image/png", buffer: PICTURE },
+    { name: "Living.png", mimeType: "image/png", buffer: PICTURE },
+  ]);
+  await pictures.getByRole("button", { name: "Add the pictures" }).click();
+  await expect(pictures.getByLabel("Picture 1: what its sheet is called")).toHaveValue("Bed room view");
+  await expect(pictures.getByLabel("Picture 2: what its sheet is called")).toHaveValue("Living");
+  await pictures.getByLabel("Picture 1: what its sheet is called").fill("Bedroom – wardrobe");
+  await pictures.getByLabel("Picture 2: in the deck").uncheck();
+  await pictures.getByRole("button", { name: "Save the pictures" }).click();
+  await expect(pictures.getByRole("status")).toHaveText("The pictures are saved.");
+  // The picture really comes back from the store.
+  const render = pictures.getByRole("img", { name: "Picture: Bedroom – wardrobe" });
+  await expect.poll(() => render.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
   await expectNoA11yViolations(page, "design being made (en)");
   await page.getByRole("button", { name: "العربية" }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
@@ -122,6 +145,10 @@ test("the owner designs on a floor plan, has the design reviewed, and opens it a
   await expect(bedShown).toContainText("Walnut veneer");
   await expect(bedShown).toContainText("1 x Sliding wardrobe");
   await expect(bedShown).toContainText(`Stands against: Top wall, 1'6" from the corner`);
+  const picturesShown = page.getByRole("region", { name: "Pictures" });
+  await expect(picturesShown.getByRole("img", { name: "Picture: Bedroom – wardrobe" })).toBeVisible();
+  await expect(picturesShown).toContainText("Not in the deck");
+  await expect(picturesShown.getByRole("button")).toHaveCount(0);
   await expect(steps).toContainText(/Sent for review by .+ on .+\./);
   await expectNoA11yViolations(page, "design in review (en)");
 
@@ -142,6 +169,10 @@ test("the owner designs on a floor plan, has the design reviewed, and opens it a
   const waiting = page.waitForEvent("download", { timeout: 120_000 });
   await deck.getByRole("button", { name: "Download the design deck (PDF)" }).click();
   expect((await waiting).suggestedFilename()).toBe("design-deck-en.pdf");
+  // And as the firm's own decks are: the sheets alone, without the pages in words.
+  const sheets = page.waitForEvent("download", { timeout: 120_000 });
+  await deck.getByRole("button", { name: "Download the pictures only (PDF)" }).click();
+  expect((await sheets).suggestedFilename()).toBe("design-deck-en.pdf");
 
   // Opened again: version 2, a draft to change.
   await steps.getByRole("button", { name: "Open it again as the next version" }).click();

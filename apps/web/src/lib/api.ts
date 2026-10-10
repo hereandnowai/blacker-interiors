@@ -132,6 +132,8 @@ export async function rawApiUpload<T>(
   path: string,
   tenant: string,
   file: { bytes: Buffer; contentType: string; name: string },
+  /** More about the file, each in a header of its own, percent-encoded like the name. */
+  more: Readonly<Record<string, string>> = {},
 ): Promise<RawResult<T> | null> {
   const token = await accessToken();
   if (!token) return null;
@@ -145,6 +147,7 @@ export async function rawApiUpload<T>(
         Host: e.platformHost,
         Accept: "application/json",
         "X-File-Name": encodeURIComponent(file.name),
+        ...Object.fromEntries(Object.entries(more).map(([key, value]) => [key, encodeURIComponent(value)])),
       },
       undefined,
       { bytes: file.bytes, contentType: file.contentType },

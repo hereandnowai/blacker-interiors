@@ -7,6 +7,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/action-form";
 import { BillingPdfButton } from "@/components/billing-pdf-button";
 import { DesignForm } from "@/components/design-form";
+import { DesignPictures } from "@/components/design-pictures";
 import { apiFetch, getMe, rawApi } from "@/lib/api";
 import { designStep, estimateDesign } from "@/lib/design-actions";
 import {
@@ -224,6 +225,42 @@ export default async function DesignPage({
           </>
         )}
 
+        {can("save") || design.pictures.length > 0 ? (
+          <Card aria-labelledby="design-pictures" className="flex flex-col gap-3">
+            <h2 id="design-pictures" className="text-lg font-bold text-ink">
+              {t("pictures.title")}
+            </h2>
+            {can("save") ? (
+              <DesignPictures
+                key={design.pictures.map((picture) => picture.id).join(":")}
+                slug={slug}
+                projectId={design.project.id}
+                designId={design.id}
+                pictures={design.pictures}
+              />
+            ) : (
+              <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {design.pictures.map((picture) => (
+                  <li key={picture.id} className="flex flex-col gap-1">
+                    <img
+                      src={`${page}/pictures/${picture.id}`}
+                      alt={t("pictures.alt", { title: picture.title })}
+                      loading="lazy"
+                      className="aspect-[4/3] w-full rounded-lg border border-line object-cover"
+                    />
+                    <span className="font-semibold text-ink" dir="auto">
+                      {picture.title}
+                    </span>
+                    {picture.inDeck ? null : (
+                      <span className="text-sm text-ink-soft">{t("pictures.notInDeck")}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        ) : null}
+
         {design.plan && me.permissions.includes("plans.read") ? (
           <Card aria-labelledby="design-3d" className="flex flex-col gap-3">
             <h2 id="design-3d" className="text-lg font-bold text-ink">
@@ -240,7 +277,7 @@ export default async function DesignPage({
           </Card>
         ) : null}
 
-        {design.roomCount > 0 ? (
+        {design.roomCount > 0 || design.pictures.some((picture) => picture.inDeck) ? (
           <Card aria-labelledby="design-deck" className="flex flex-col gap-3">
             <h2 id="design-deck" className="text-lg font-bold text-ink">
               {t("deck.title")}
@@ -258,6 +295,19 @@ export default async function DesignPage({
                 name={t("deck.pdf")}
               />
             </div>
+            {design.pictures.some((picture) => picture.inDeck) ? (
+              <div>
+                <BillingPdfButton
+                  slug={slug}
+                  kind="design_deck"
+                  id={design.id}
+                  returnTo={page}
+                  label={t("deck.picturesOnly")}
+                  name={t("deck.picturesOnly")}
+                  withoutWords
+                />
+              </div>
+            ) : null}
           </Card>
         ) : null}
 

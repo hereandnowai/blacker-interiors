@@ -40,11 +40,14 @@ test("the owner starts a schedule from a template, agrees it, and sees it slip w
   await starting.getByLabel("First day").fill("2026-09-07");
   await starting.getByRole("button", { name: "Start the schedule" }).click();
   const chart = page.getByRole("table", { name: "The schedule: every task with its dates" });
+  // A task's own row: its name also stands in the rows of the tasks that wait for it.
+  const rowOf = (task: string) =>
+    chart.getByRole("row").filter({ has: page.getByText(task, { exact: true }) });
   await expect(chart.getByRole("row")).toHaveCount(10);
-  const handover = chart.getByRole("row").filter({ hasText: "Handover" });
+  const handover = rowOf("Handover");
   await expect(handover).toContainText("Milestone");
   await expect(handover).toContainText("28 Oct 2026");
-  await expect(chart.getByRole("row").filter({ hasText: "Installation" })).toContainText(
+  await expect(rowOf("Installation")).toContainText(
     "Waits for: Site work: civil, electrical, false ceiling, Dispatch to the site",
   );
   await expect(plan).toContainText("28 Oct 2026");
@@ -67,7 +70,7 @@ test("the owner starts a schedule from a template, agrees it, and sees it slip w
   await expect(handover).toContainText("31 Oct 2026");
   await expect(handover).toContainText("28 Oct 2026");
   await expect(handover).toContainText("3 days late");
-  await expect(chart.getByRole("row").filter({ hasText: "Site measurement" })).toContainText("Under way");
+  await expect(rowOf("Site measurement")).toContainText("Under way");
 
   // One more task, after the handover.
   const adding = page.getByRole("region", { name: "Add a task" });
@@ -76,9 +79,7 @@ test("the owner starts a schedule from a template, agrees it, and sees it slip w
   await adding.getByLabel("Waits for, 1").selectOption({ label: "Handover" });
   await adding.getByRole("button", { name: "Add the task" }).click();
   await expect(chart.getByRole("row")).toHaveCount(11);
-  await expect(chart.getByRole("row").filter({ hasText: "Snag clearing" })).toContainText(
-    "Waits for: Handover",
-  );
+  await expect(rowOf("Snag clearing")).toContainText("Waits for: Handover");
 
   // Measuring cannot wait for what waits for it.
   if (!(await measure.getByLabel("Task", { exact: true }).isVisible()))

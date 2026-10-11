@@ -31,9 +31,15 @@ echo "ok: check-licences passes on good-licences.json"
 mkdir -p "$tmp/packages/floorplan/src"
 cp -R "$root/packages/floorplan/schema" "$root/packages/floorplan/scripts" "$tmp/packages/floorplan/"
 cp -R "$root/packages/floorplan/src/generated" "$tmp/packages/floorplan/src/"
+# The same schemas are written for the Python AI worker: its generated models are part of the clean copy.
+mkdir -p "$tmp/apps/ai-worker/src/designos_ai_worker"
+cp -R "$root/apps/ai-worker/src/designos_ai_worker/generated" "$tmp/apps/ai-worker/src/designos_ai_worker/"
 ( cd "$tmp"
   bash tooling/check-schema-freshness.sh >/dev/null || { echo "FAIL: check-schema-freshness refused the clean copy"; exit 1; }
   echo "ok: check-schema-freshness passes on the clean copy"
+  echo "# edited by hand" >> apps/ai-worker/src/designos_ai_worker/generated/plan_reading.py
+  if bash tooling/check-schema-freshness.sh >/dev/null 2>&1; then echo "FAIL: check-schema-freshness accepted a generated Python model edited by hand"; exit 1; else echo "ok: check-schema-freshness fails on a generated Python model edited by hand"; fi
+  node packages/floorplan/scripts/generate.mjs
   echo "// edited by hand" >> packages/floorplan/src/generated/floorplan.ts
   if bash tooling/check-schema-freshness.sh >/dev/null 2>&1; then echo "FAIL: check-schema-freshness accepted a generated file edited by hand"; exit 1; else echo "ok: check-schema-freshness fails on a generated file edited by hand"; fi
   node packages/floorplan/scripts/generate.mjs

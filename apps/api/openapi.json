@@ -7528,6 +7528,1746 @@
         ]
       }
     },
+    "/public/intake-form": {
+      "get": {
+        "operationId": "PublicIntakeController_form",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "workspace": {
+                      "type": "string"
+                    },
+                    "defaultLocale": {
+                      "type": "string"
+                    },
+                    "ai": {
+                      "type": "boolean"
+                    },
+                    "noticeVersion": {
+                      "type": "string"
+                    },
+                    "roomTypes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "living",
+                          "dining",
+                          "kitchen",
+                          "bedroom",
+                          "master_bedroom",
+                          "toilet",
+                          "balcony",
+                          "utility",
+                          "pooja",
+                          "study",
+                          "foyer",
+                          "passage",
+                          "ots",
+                          "other"
+                        ]
+                      }
+                    },
+                    "styles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "modern",
+                              "contemporary",
+                              "minimal",
+                              "scandinavian",
+                              "industrial",
+                              "indian_contemporary",
+                              "traditional",
+                              "luxury",
+                              "arabic_majlis"
+                            ]
+                          },
+                          "palette": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "palette"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "tiers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "essential",
+                          "standard",
+                          "premium"
+                        ]
+                      }
+                    },
+                    "lengthUnit": {
+                      "type": "string",
+                      "enum": [
+                        "mm",
+                        "cm",
+                        "m",
+                        "in",
+                        "ft"
+                      ]
+                    },
+                    "areaUnit": {
+                      "type": "string",
+                      "enum": [
+                        "sqft",
+                        "sqm"
+                      ]
+                    },
+                    "currency": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "workspace",
+                    "defaultLocale",
+                    "ai",
+                    "noticeVersion",
+                    "roomTypes",
+                    "styles",
+                    "tiers",
+                    "lengthUnit",
+                    "areaUnit",
+                    "currency"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/intake-challenge": {
+      "get": {
+        "operationId": "PublicIntakeController_challenge",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "algorithm": {
+                      "type": "string",
+                      "const": "SHA-256"
+                    },
+                    "challenge": {
+                      "type": "string"
+                    },
+                    "salt": {
+                      "type": "string"
+                    },
+                    "signature": {
+                      "type": "string"
+                    },
+                    "maxNumber": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "algorithm",
+                    "challenge",
+                    "salt",
+                    "signature",
+                    "maxNumber"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/intakes": {
+      "post": {
+        "operationId": "PublicIntakeController_start",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "captcha": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "consent": {
+                    "type": "string",
+                    "enum": [
+                      "granted",
+                      "declined"
+                    ]
+                  },
+                  "locale": {
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "ta",
+                      "hi",
+                      "ar"
+                    ]
+                  },
+                  "website": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "captcha",
+                  "consent",
+                  "locale"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/intakes/{id}": {
+      "get": {
+        "operationId": "PublicIntakeController_state",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "step": {
+                      "type": "string",
+                      "enum": [
+                        "plan",
+                        "preparing",
+                        "ready",
+                        "reading",
+                        "rooms",
+                        "details",
+                        "done"
+                      ]
+                    },
+                    "ai": {
+                      "type": "boolean"
+                    },
+                    "byHand": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "rooms": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rows": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  },
+                                  "width": {
+                                    "type": "string"
+                                  },
+                                  "length": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "type",
+                                  "width",
+                                  "length"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "unsure": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "from": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "ai",
+                                    "typed"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "rows",
+                            "unsure",
+                            "from"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "budget": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string"
+                            },
+                            "total": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "to": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "total"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "deck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "ready",
+                                "failed"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "step",
+                    "ai",
+                    "byHand",
+                    "rooms",
+                    "budget",
+                    "deck"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/intakes/{id}/picture": {
+      "post": {
+        "operationId": "PublicIntakeController_picture",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "step": {
+                      "type": "string",
+                      "enum": [
+                        "plan",
+                        "preparing",
+                        "ready",
+                        "reading",
+                        "rooms",
+                        "details",
+                        "done"
+                      ]
+                    },
+                    "ai": {
+                      "type": "boolean"
+                    },
+                    "byHand": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "rooms": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rows": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  },
+                                  "width": {
+                                    "type": "string"
+                                  },
+                                  "length": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "type",
+                                  "width",
+                                  "length"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "unsure": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "from": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "ai",
+                                    "typed"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "rows",
+                            "unsure",
+                            "from"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "budget": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string"
+                            },
+                            "total": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "to": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "total"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "deck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "ready",
+                                "failed"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "step",
+                    "ai",
+                    "byHand",
+                    "rooms",
+                    "budget",
+                    "deck"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/intakes/{id}/read": {
+      "post": {
+        "operationId": "PublicIntakeController_read",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "step": {
+                      "type": "string",
+                      "enum": [
+                        "plan",
+                        "preparing",
+                        "ready",
+                        "reading",
+                        "rooms",
+                        "details",
+                        "done"
+                      ]
+                    },
+                    "ai": {
+                      "type": "boolean"
+                    },
+                    "byHand": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "rooms": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rows": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  },
+                                  "width": {
+                                    "type": "string"
+                                  },
+                                  "length": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "type",
+                                  "width",
+                                  "length"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "unsure": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "from": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "ai",
+                                    "typed"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "rows",
+                            "unsure",
+                            "from"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "budget": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string"
+                            },
+                            "total": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "to": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "total"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "deck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "ready",
+                                "failed"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "step",
+                    "ai",
+                    "byHand",
+                    "rooms",
+                    "budget",
+                    "deck"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/intakes/{id}/rooms": {
+      "put": {
+        "operationId": "PublicIntakeController_rooms",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "rooms": {
+                    "minItems": 1,
+                    "maxItems": 40,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "type": {
+                          "type": "string",
+                          "pattern": "^[a-z_]{1,40}$"
+                        },
+                        "width": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "length": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "type",
+                        "width",
+                        "length"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "rooms"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "step": {
+                      "type": "string",
+                      "enum": [
+                        "plan",
+                        "preparing",
+                        "ready",
+                        "reading",
+                        "rooms",
+                        "details",
+                        "done"
+                      ]
+                    },
+                    "ai": {
+                      "type": "boolean"
+                    },
+                    "byHand": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "rooms": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rows": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  },
+                                  "width": {
+                                    "type": "string"
+                                  },
+                                  "length": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "type",
+                                  "width",
+                                  "length"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "unsure": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "from": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "ai",
+                                    "typed"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "rows",
+                            "unsure",
+                            "from"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "budget": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string"
+                            },
+                            "total": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "to": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "total"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "deck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "ready",
+                                "failed"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "step",
+                    "ai",
+                    "byHand",
+                    "rooms",
+                    "budget",
+                    "deck"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/intakes/{id}/finish": {
+      "post": {
+        "operationId": "PublicIntakeController_finish",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "style": {
+                    "type": "string",
+                    "enum": [
+                      "modern",
+                      "contemporary",
+                      "minimal",
+                      "scandinavian",
+                      "industrial",
+                      "indian_contemporary",
+                      "traditional",
+                      "luxury",
+                      "arabic_majlis"
+                    ]
+                  },
+                  "budgetTier": {
+                    "type": "string",
+                    "enum": [
+                      "essential",
+                      "standard",
+                      "premium"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "phone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 30
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "city": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "marketingConsent": {
+                    "default": false,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "style",
+                  "budgetTier",
+                  "name",
+                  "phone",
+                  "marketingConsent"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "step": {
+                      "type": "string",
+                      "enum": [
+                        "plan",
+                        "preparing",
+                        "ready",
+                        "reading",
+                        "rooms",
+                        "details",
+                        "done"
+                      ]
+                    },
+                    "ai": {
+                      "type": "boolean"
+                    },
+                    "byHand": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "rooms": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rows": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  },
+                                  "width": {
+                                    "type": "string"
+                                  },
+                                  "length": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "type",
+                                  "width",
+                                  "length"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "unsure": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "from": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "ai",
+                                    "typed"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "rows",
+                            "unsure",
+                            "from"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "budget": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string"
+                            },
+                            "total": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "to": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "total"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "deck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "pending",
+                                "ready",
+                                "failed"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "step",
+                    "ai",
+                    "byHand",
+                    "rooms",
+                    "budget",
+                    "deck"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/intakes/{id}/deck": {
+      "get": {
+        "operationId": "PublicIntakeController_deck",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The indicative deck"
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/intake-settings": {
+      "get": {
+        "operationId": "IntakeSettingsController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "settings": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "belowPercent": {
+                          "type": "string",
+                          "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                        },
+                        "abovePercent": {
+                          "type": "string",
+                          "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                        },
+                        "roundTo": {
+                          "type": "string",
+                          "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                        },
+                        "rates": {
+                          "type": "object",
+                          "properties": {
+                            "essential": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "pattern": "^[a-z_]{1,40}$"
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                              }
+                            },
+                            "standard": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "pattern": "^[a-z_]{1,40}$"
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                              }
+                            },
+                            "premium": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "pattern": "^[a-z_]{1,40}$"
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                              }
+                            }
+                          },
+                          "required": [
+                            "essential",
+                            "standard",
+                            "premium"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "belowPercent",
+                        "abovePercent",
+                        "roundTo",
+                        "rates"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "areaUnit": {
+                      "type": "string",
+                      "enum": [
+                        "sqft",
+                        "sqm"
+                      ]
+                    },
+                    "roomTypes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "living",
+                          "dining",
+                          "kitchen",
+                          "bedroom",
+                          "master_bedroom",
+                          "toilet",
+                          "balcony",
+                          "utility",
+                          "pooja",
+                          "study",
+                          "foyer",
+                          "passage",
+                          "ots",
+                          "other"
+                        ]
+                      }
+                    },
+                    "tiers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "essential",
+                          "standard",
+                          "premium"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "settings",
+                    "currency",
+                    "areaUnit",
+                    "roomTypes",
+                    "tiers"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "operationId": "IntakeSettingsController_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "belowPercent": {
+                    "type": "string",
+                    "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                  },
+                  "abovePercent": {
+                    "type": "string",
+                    "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                  },
+                  "roundTo": {
+                    "type": "string",
+                    "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                  },
+                  "rates": {
+                    "type": "object",
+                    "properties": {
+                      "essential": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-z_]{1,40}$"
+                        },
+                        "additionalProperties": {
+                          "type": "string",
+                          "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                        }
+                      },
+                      "standard": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-z_]{1,40}$"
+                        },
+                        "additionalProperties": {
+                          "type": "string",
+                          "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                        }
+                      },
+                      "premium": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-z_]{1,40}$"
+                        },
+                        "additionalProperties": {
+                          "type": "string",
+                          "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                        }
+                      }
+                    },
+                    "required": [
+                      "essential",
+                      "standard",
+                      "premium"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "belowPercent",
+                  "abovePercent",
+                  "roundTo",
+                  "rates"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "settings": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "belowPercent": {
+                          "type": "string",
+                          "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                        },
+                        "abovePercent": {
+                          "type": "string",
+                          "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                        },
+                        "roundTo": {
+                          "type": "string",
+                          "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                        },
+                        "rates": {
+                          "type": "object",
+                          "properties": {
+                            "essential": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "pattern": "^[a-z_]{1,40}$"
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                              }
+                            },
+                            "standard": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "pattern": "^[a-z_]{1,40}$"
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                              }
+                            },
+                            "premium": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "pattern": "^[a-z_]{1,40}$"
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "pattern": "^\\d{1,9}(\\.\\d{1,2})?$"
+                              }
+                            }
+                          },
+                          "required": [
+                            "essential",
+                            "standard",
+                            "premium"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "belowPercent",
+                        "abovePercent",
+                        "roundTo",
+                        "rates"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "areaUnit": {
+                      "type": "string",
+                      "enum": [
+                        "sqft",
+                        "sqm"
+                      ]
+                    },
+                    "roomTypes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "living",
+                          "dining",
+                          "kitchen",
+                          "bedroom",
+                          "master_bedroom",
+                          "toilet",
+                          "balcony",
+                          "utility",
+                          "pooja",
+                          "study",
+                          "foyer",
+                          "passage",
+                          "ots",
+                          "other"
+                        ]
+                      }
+                    },
+                    "tiers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "essential",
+                          "standard",
+                          "premium"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "settings",
+                    "currency",
+                    "areaUnit",
+                    "roomTypes",
+                    "tiers"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/lead-imports": {
       "get": {
         "operationId": "ImportsController_list",

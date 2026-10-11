@@ -50,6 +50,7 @@ import {
   renderInvoiceHtml,
   renderDeckHtml,
   renderHandoverHtml,
+  renderIndicativeDeckHtml,
   renderPurchaseOrderHtml,
   renderQuoteHtml,
   renderReceiptHtml,
@@ -58,6 +59,7 @@ import {
   type InvoiceDocumentInput,
   type DeckDocumentInput,
   type HandoverDocumentInput,
+  type IndicativeDeckInput,
   type PurchaseOrderDocumentInput,
   type QuoteDocumentInput,
   type ReceiptDocumentInput,
@@ -598,6 +600,14 @@ const PAGES: Record<
         planPicture: document.planPicture ? { src: received ?? null } : null,
         pictures: document.pictures.map((picture, i) => ({ ...picture, src: rest[i] ?? null })),
       }),
+      locale: document.locale,
+      unnumbered: true,
+    };
+  },
+  indicative_deck: (input, logo) => {
+    const { document } = input as { document: IndicativeDeckInput };
+    return {
+      html: renderIndicativeDeckHtml({ ...document, letterhead: { ...document.letterhead, logo } }),
       locale: document.locale,
       unnumbered: true,
     };

@@ -570,6 +570,12 @@ export const FIXTURES: Record<string, Builder> = {
       [t, job],
     );
   },
+  plan_intakes: (ctx, t) =>
+    one(
+      ctx,
+      "INSERT INTO app.plan_intakes(tenant_id,token_hash,locale,consent) VALUES ($1,repeat('f',64),'en','declined')",
+      [t],
+    ),
   plan_readings: (ctx, t) =>
     one(
       ctx,

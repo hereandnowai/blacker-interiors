@@ -22,6 +22,8 @@ import { PipelineController } from "./pipeline/pipeline.controller.js";
 import { MeController, PlatformController } from "./platform/platform.controller.js";
 import { ProjectsController } from "./projects/projects.controller.js";
 import { PublicEnquiryController } from "./public/enquiry.controller.js";
+import { IntakeSettingsController } from "./public/intake-settings.controller.js";
+import { PublicIntakeController } from "./public/intake.controller.js";
 import { BillingSettingsController } from "./billing/billing-settings.controller.js";
 import { ExportsController } from "./billing/exports.controller.js";
 import { InvoicesController } from "./billing/invoices.controller.js";
@@ -80,6 +82,8 @@ import { requestContext } from "./tenancy/tenant-context.js";
     CrmSettingsController,
     MapController,
     PublicEnquiryController,
+    PublicIntakeController,
+    IntakeSettingsController,
     ImportsController,
     ClientsController,
     ProjectsController,

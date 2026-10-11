@@ -6,6 +6,7 @@ import type {
   ChangeOrderDocumentInput,
   ContractDocumentInput,
   DeckDocumentInput,
+  IndicativeDeckInput,
   HandoverDocumentInput,
   InvoiceDocumentInput,
   PurchaseOrderDocumentInput,
@@ -718,4 +719,81 @@ describe("document-pdf", () => {
     expect(raw).not.toMatch(/\/Width 3200\b/);
     expect(raw).toMatch(/\/Width 1200\b/);
   }, 120_000);
+
+  it("prints an indicative deck: a cover and the pages with the rooms and the range, Indicative across each", async () => {
+    const document: IndicativeDeckInput = {
+      locale: "en",
+      letterhead: {
+        name: "Blacker Interiors",
+        logo: null,
+        bandColour: "#1f3a4d",
+        footerColour: null,
+        address: "12 Example Road, Chennai",
+        phone: "+91 98765 00000",
+        email: null,
+        website: null,
+        signatoryName: null,
+        signatoryTitle: null,
+      },
+      name: "Lakshmi Narayanan",
+      madeOn: "2026-10-11",
+      style: "indian_contemporary",
+      palette: ["#fbf3e4", "#e8c9a0", "#b8693d"],
+      budgetTier: "standard",
+      areaUnit: "sqft",
+      currency: "INR",
+      roomsFrom: "ai",
+      rooms: [
+        {
+          name: "Bed room",
+          type: "bedroom",
+          size: `10'0" x 12'0"`,
+          area: "120.00",
+          range: { from: 16_200_000, to: 20_700_000 },
+        },
+        {
+          name: "Kitchen",
+          type: "kitchen",
+          size: `9'0" x 10'0"`,
+          area: "90.00",
+          range: { from: 19_400_000, to: 24_900_000 },
+        },
+        { name: "Toilet", type: "toilet", size: `5'0" x 8'0"`, area: "40.00", range: null },
+      ],
+      totalArea: "250.00",
+      total: { from: 35_600_000, to: 45_600_000 },
+    };
+    const entity = randomUUID();
+    const made = await pool.query(
+      "INSERT INTO app.documents(tenant_id,kind,entity_id,locale,input,input_hash) VALUES ($1,'indicative_deck',$2,'en',$3::jsonb,$4) RETURNING id",
+      [tenantId, entity, JSON.stringify({ document, logo: null }), sha(Buffer.from(randomUUID()))],
+    );
+    const id = made.rows[0].id as string;
+    const result = (await print(id)) as { status: string; pages?: number };
+    expect(result).toMatchObject({ status: "printed" });
+    const row = await pool.query("SELECT status, object_key, pages FROM app.documents WHERE id = $1", [id]);
+    expect(row.rows[0]).toMatchObject({ status: "ready" });
+    const file = await store.get(row.rows[0].object_key as string);
+    const pdf = file?.body ?? new Uint8Array();
+    const sheets =
+      Buffer.from(pdf)
+        .toString("latin1")
+        .match(/\/MediaBox\s*\[[^\]]*\]/g) ?? [];
+    // A cover and at least one page in words, every one a landscape sheet, four to three, without page numbers.
+    expect(sheets.length).toBeGreaterThanOrEqual(2);
+    for (const box of sheets) expect(box).toMatch(/\[\s*0 0 720 540\s*\]/);
+    const text = await textOf(pdf);
+    expect(text).toMatch(/INDICATIVE PROPOSAL/i);
+    expect(text).toContain("Prepared for Lakshmi Narayanan");
+    expect(text).toContain("Indicative, subject to site measurement");
+    expect(text).toContain("11 October 2026");
+    for (const said of ["Bed room", "120.00", "250.00", "Indian contemporary", "Budget: Standard"])
+      expect(text).toContain(said);
+    // Ranges only, the rupee sign and Indian grouping; what has no rate is named, not priced.
+    expect(text).toContain("₹1,62,000 to ₹2,07,000");
+    expect(text).toContain("₹3,56,000 to ₹4,56,000");
+    expect(text).toContain("After a site visit");
+    expect(text).toContain("This is a range, not a quote.");
+    expect(text).not.toMatch(/Page \d/);
+  }, 60_000);
 });

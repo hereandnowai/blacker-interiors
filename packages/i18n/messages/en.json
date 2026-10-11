@@ -4458,5 +4458,35 @@
       "invalid_output": "Not what was asked for",
       "error": "Failed"
     }
+  },
+  "indicativePdf": {
+    "docTitle": "Indicative proposal for {name}",
+    "heading": "Indicative proposal",
+    "forName": "Prepared for {name}",
+    "mark": "Indicative",
+    "subject": "Indicative, subject to site measurement",
+    "rooms": "Your rooms",
+    "room": "Room",
+    "kind": "Kind of room",
+    "size": "Size as given",
+    "area": "Area ({unit})",
+    "allRooms": "All rooms together",
+    "roomsRead": "The rooms were read from the plan you sent and confirmed by you. We measure the site ourselves before any quote.",
+    "roomsTyped": "The rooms are as you typed them. We measure the site ourselves before any quote.",
+    "look": "The look you chose",
+    "tier": "Budget: {tier}",
+    "colours": "Colours to start from",
+    "lookNote": "These colours are where we would start. Materials, finishes and every piece are chosen with you.",
+    "budget": "What it may come to",
+    "mayCome": "May come to",
+    "range": "{from} to {to}",
+    "afterVisit": "After a site visit",
+    "pricedRooms": "The rooms priced above",
+    "noBudget": "We will give you a range after a site visit.",
+    "budgetNote": "This is a range, not a quote. It is worked out from the size of each room and what rooms of that kind usually come to with us at this budget. Taxes are not included. A quote follows once we have measured your home and you have chosen what goes in.",
+    "next": "What happens next",
+    "next1": "We call you to fix a visit and measure your home.",
+    "next2": "A designer works out the design with you, room by room.",
+    "next3": "You get a detailed quote, item by item, before anything is ordered."
   }
 }

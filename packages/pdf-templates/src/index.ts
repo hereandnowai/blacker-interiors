@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ChangeOrderDocument, type ChangeOrderDocumentInput } from "./change-order.js";
 import { ContractDocument, type ContractDocumentInput } from "./contract.js";
 import { DeckDocument, type DeckDocumentInput } from "./deck.js";
+import { IndicativeDeckDocument, type IndicativeDeckInput } from "./indicative.js";
 import { InvoiceDocument, type InvoiceDocumentInput } from "./invoice.js";
 import { HandoverDocument, type HandoverDocumentInput } from "./handover.js";
 import { PurchaseOrderDocument, type PurchaseOrderDocumentInput } from "./purchase-order.js";
@@ -14,6 +15,7 @@ export { ChangeOrderDocument, type ChangeOrderDocumentInput } from "./change-ord
 export { safeColour, textOn } from "./colour.js";
 export { ContractDocument, type ContractDocumentInput } from "./contract.js";
 export { DeckDocument, type DeckDocumentInput } from "./deck.js";
+export { IndicativeDeckDocument, type IndicativeDeckInput } from "./indicative.js";
 export { InvoiceDocument, type InvoiceDocumentInput } from "./invoice.js";
 export { HandoverDocument, type HandoverDocumentInput } from "./handover.js";
 export { PurchaseOrderDocument, type PurchaseOrderDocumentInput } from "./purchase-order.js";
@@ -67,6 +69,11 @@ export function renderHandoverHtml(input: HandoverDocumentInput): string {
 /** The design deck as one self-contained HTML page. */
 export function renderDeckHtml(input: DeckDocumentInput): string {
   return `<!doctype html>${renderToStaticMarkup(createElement(DeckDocument, { input }))}`;
+}
+
+/** The indicative deck as one self-contained HTML page. */
+export function renderIndicativeDeckHtml(input: IndicativeDeckInput): string {
+  return `<!doctype html>${renderToStaticMarkup(createElement(IndicativeDeckDocument, { input }))}`;
 }
 
 /** "Page 2 of 3" for the foot of each printed page, with the two numbers left for the printer to fill in. */

@@ -1,3 +1,4 @@
+import { BUDGET_TIERS, DESIGN_STYLES } from "@designos/config";
 import { formatMoney, INTL_TAG, type Locale } from "@designos/i18n";
 import {
   Badge,
@@ -510,6 +511,47 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
                       ))}
                     </select>
                   </Field>
+                  <Field label={td("start.style")} htmlFor="design-new-style">
+                    <select id="design-new-style" name="style" defaultValue="" className={inputClass}>
+                      <option value="">{td("start.anyStyle")}</option>
+                      {DESIGN_STYLES.map((style) => (
+                        <option key={style} value={style}>
+                          {td(`styles.${style}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label={td("start.budget")} htmlFor="design-new-budget">
+                    <select
+                      id="design-new-budget"
+                      name="budgetTier"
+                      defaultValue="standard"
+                      className={inputClass}
+                    >
+                      {BUDGET_TIERS.map((tier) => (
+                        <option key={tier} value={tier}>
+                          {td(`tiers.${tier}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  {designs.plans.length > 0 ? (
+                    <div className="flex basis-full flex-col gap-1">
+                      <label className="flex min-h-11 items-center gap-3 font-semibold text-ink">
+                        <input
+                          type="checkbox"
+                          name="furnish"
+                          value="1"
+                          defaultChecked
+                          aria-describedby="design-new-furnish-hint"
+                        />
+                        {td("start.furnish")}
+                      </label>
+                      <p id="design-new-furnish-hint" className="max-w-3xl text-sm text-ink-soft">
+                        {td("start.furnishHint")}
+                      </p>
+                    </div>
+                  ) : null}
                   <button type="submit" className={buttonClass("secondary")}>
                     {td("start.submit")}
                   </button>

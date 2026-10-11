@@ -75887,10 +75887,44 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "furnish": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "style": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "modern",
+                          "contemporary",
+                          "minimal",
+                          "scandinavian",
+                          "industrial",
+                          "indian_contemporary",
+                          "traditional",
+                          "luxury",
+                          "arabic_majlis"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "budgetTier": {
+                    "type": "string",
+                    "enum": [
+                      "essential",
+                      "standard",
+                      "premium"
+                    ]
                   }
                 },
                 "required": [
-                  "name"
+                  "name",
+                  "furnish"
                 ],
                 "additionalProperties": false
               }

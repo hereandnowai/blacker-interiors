@@ -31,7 +31,22 @@ describe("a design as it is saved", () => {
       palette: [],
       rooms: [],
     });
-    expect(createDesignSchema.parse({ name: "First look" })).toEqual({ name: "First look" });
+    expect(createDesignSchema.parse({ name: "First look" })).toEqual({ name: "First look", furnish: false });
+    // Furnished to start with: that needs a floor plan to furnish; the look and the budget may be said at once.
+    const plan = "0b0f3c1e-6f0f-4f5e-9a55-0d6a3f1f2a10";
+    expect(
+      createDesignSchema.parse({
+        name: "x",
+        floorPlanId: plan,
+        furnish: true,
+        style: "minimal",
+        budgetTier: "premium",
+      }),
+    ).toEqual({ name: "x", floorPlanId: plan, furnish: true, style: "minimal", budgetTier: "premium" });
+    expect(createDesignSchema.safeParse({ name: "x", furnish: true }).success).toBe(false);
+    expect(createDesignSchema.safeParse({ name: "x", floorPlanId: plan, style: "baroque" }).success).toBe(
+      false,
+    );
   });
 
   it("takes rooms with what was chosen for them and the modules in them", () => {

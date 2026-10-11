@@ -1,4 +1,4 @@
-import type { CatalogCategory, PricingKind, QuantityUnit } from "@designos/config";
+import type { CatalogCategory, DesignItemKind, PricingKind, QuantityUnit } from "@designos/config";
 import type { TenantTx } from "./client.js";
 
 /**
@@ -15,15 +15,18 @@ interface StarterItem {
   /** Rupees per unit as on the reference estimate; absent where the estimate prints no rate. */
   rate?: number;
   tags?: string[];
+  /** What kind of piece it is in the 3D view; a design that is furnished by rule takes the item of each kind. */
+  shapeKind?: DesignItemKind;
 }
 
-const module_ = (code: string, name: string, rate: number): StarterItem => ({
+const module_ = (code: string, name: string, rate: number, shapeKind?: DesignItemKind): StarterItem => ({
   code,
   name,
   category: "module",
   pricing: "area",
   unit: "sqft",
   rate,
+  ...(shapeKind ? { shapeKind } : {}),
 });
 const plain = (code: string, name: string, category: CatalogCategory): StarterItem => ({
   code,
@@ -34,20 +37,20 @@ const plain = (code: string, name: string, category: CatalogCategory): StarterIt
 });
 
 export const BLACKER_CATALOGUE: readonly StarterItem[] = [
-  module_("K-LOFT", "Loft", 950),
-  module_("K-WALL", "Wall unit", 1350),
-  module_("K-BASE", "Base unit", 1650),
-  module_("K-TALL", "Tall unit", 1650),
-  module_("WARDROBE", "Wardrobe", 1500),
-  module_("TV-UNIT", "TV unit", 1350),
+  module_("K-LOFT", "Loft", 950, "loft"),
+  module_("K-WALL", "Wall unit", 1350, "wall_unit"),
+  module_("K-BASE", "Base unit", 1650, "base_unit"),
+  module_("K-TALL", "Tall unit", 1650, "tall_unit"),
+  module_("WARDROBE", "Wardrobe", 1500, "wardrobe"),
+  module_("TV-UNIT", "TV unit", 1350, "tv_unit"),
   module_("POOJA", "Pooja unit", 1500),
-  module_("SHOE-RACK", "Shoe rack", 1350),
+  module_("SHOE-RACK", "Shoe rack", 1350, "shoe_rack"),
   module_("PASSAGE", "Passage unit", 1500),
   module_("FOYER", "Foyer unit", 1350),
   module_("HANGER", "Used cloth hanger", 1250),
   module_("SIDE-TABLE", "Side table", 1500),
   module_("DRESSING", "Dressing mirror storage", 1500),
-  module_("STUDY", "Study unit", 1500),
+  module_("STUDY", "Study unit", 1500, "study_table"),
   module_("SEAT-SIDE", "Seater side storage", 1350),
   module_("SEAT-STORE", "Seater cum storage", 1500),
   module_("VANITY", "Bathroom vanity unit", 1650),
@@ -180,6 +183,7 @@ export async function seedBlackerCatalogue(tx: TenantTx, tenantId: string): Prom
         category: item.category,
         pricing: item.pricing,
         unit: item.unit,
+        shape_kind: item.shapeKind ?? null,
         tags: item.tags ?? [],
       },
       select: { id: true },

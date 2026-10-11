@@ -39,9 +39,20 @@ export async function startDesign(_previous: DesignFormState, formData: FormData
   if (name === "") return { error: "name" };
   const floorPlanId = read(formData, "floorPlanId");
   if (floorPlanId !== "" && !UUID.test(floorPlanId)) notFound();
+  // A first furnishing by rule, the look and the budget: all optional, and a furnishing needs a plan.
+  // The box is ticked to begin with; without a plan there is nothing to furnish, and the design starts empty.
+  const furnish = read(formData, "furnish") === "1" && floorPlanId !== "";
+  const style = read(formData, "style");
+  const budgetTier = read(formData, "budgetTier");
   const result = await rawApi<{ id: string }>(`/projects/${projectId}/designs`, slug, {
     method: "POST",
-    body: { name, ...(floorPlanId === "" ? {} : { floorPlanId }) },
+    body: {
+      name,
+      ...(floorPlanId === "" ? {} : { floorPlanId }),
+      ...(furnish ? { furnish: true } : {}),
+      ...(style === "" ? {} : { style }),
+      ...(budgetTier === "" ? {} : { budgetTier }),
+    },
   });
   if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(base)}`);
   if (result.status === 403) forbidden();

@@ -4024,7 +4024,12 @@
       "plan": "On the floor plan",
       "noPlan": "No plan (rooms are typed)",
       "planOption": "{name} ({count, plural, one {# room} other {# rooms}})",
-      "submit": "Start a design"
+      "submit": "Start a design",
+      "furnish": "Furnish every room for me to start with",
+      "furnishHint": "Each room of the plan gets what a room of its kind usually gets (a wardrobe, a cot, kitchen units…), placed where it fits. You change it afterwards. Needs a floor plan.",
+      "style": "Look",
+      "anyStyle": "Not chosen yet",
+      "budget": "Budget"
     },
     "ofProject": "Design for {project}",
     "version": "Version {n}",
@@ -4198,7 +4203,9 @@
         "other": "cannot be read"
       },
       "plan_not_verified": "The floor plan under this design has not been checked by a person yet. Check the plan first.",
-      "design_nothing_to_estimate": "Nothing goes into any room of the design yet."
+      "design_nothing_to_estimate": "Nothing goes into any room of the design yet.",
+      "furnish_needs_plan": "Choose a floor plan with rooms to furnish.",
+      "plan_empty": "Choose a floor plan with rooms to furnish."
     },
     "deck": {
       "title": "The design deck",

@@ -573,3 +573,24 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   list the kinds, the count in `phase1-notifications.spec.ts`).
   - Checked: the worker's wording test (17), the config test against the new migration, the database and API
     preference tests, and `portal-design.test.ts` (who is told, once each, and what their inbox says).
+- 2026-10-11, "give a plan, get a design" (PRD 8, step 5; the owner, with the client: "I need the design output
+  when a floor plan is given", without manual work). A first furnishing by rule:
+  `packages/floorplan/src/furnish.ts` (`ROOM_STARTERS`: what a room of each kind usually gets, most important
+  first; `furnishRoom`: each piece against the longest wall it fits, corners first, inside the room, clear of
+  doors and windows, with floor in front, over nothing else, and not on the floor an earlier piece needs; cut
+  narrower in steps of 150 mm down to its least width, left out if it fits nowhere; a loft over its wardrobe and
+  a wall unit over its base unit; a rug and a dining table free in the middle). No model and no chance. The API:
+  `POST /projects/:id/designs` takes `furnish`, `style` and `budgetTier`; each piece takes the firm's own
+  catalogue item of its kind where there is one (so the first estimate has its rate), and is named in plain
+  words otherwise. The design view no longer calls a piece that hangs clear above another "in the way". The
+  starter catalogue's modules say their kind (seed, and migration `0073_starter_catalogue_shapes.sql` for
+  workspaces that have it already). Web: the project's "Start a design" form has the look, the budget and
+  "Furnish every room for me to start with" (ticked).
+  - Checked: `packages/floorplan` (99 tests, `furnish.ts` at 100% of lines: a bedroom, a kitchen, a living and
+    a dining room, doors, small rooms, the reference plan 213/4), `designs.test.ts` (a furnished design has no
+    line with a fault, links the firm's wardrobe, and its 3D scene has every piece), typecheck, lint.
+  - What it is not: a designer's design. It is the start the PRD asks for, and a person still checks the plan
+    and the design before a firm deck or a quote (PRD D6). The rooms of a plan that was read as a list stand
+    side by side, not in their real places.
+  - Next for "no manual work": one press from a plan's page (read the rooms, confirm, design, deck); the
+    furnished top view of each room in the deck and in the visitor's indicative proposal.

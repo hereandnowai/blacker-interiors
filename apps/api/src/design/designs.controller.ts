@@ -64,6 +64,7 @@ import {
   findAttachments,
   findDesignPictures,
   findDesignRenders,
+  findCatalogItems,
   findDesigns,
   findSameRender,
   findFloorPlans,
@@ -79,6 +80,7 @@ import {
   type DesignRow,
   type TenantTx,
 } from "@designos/db";
+import { loadMessages } from "@designos/i18n";
 import { LOCALES } from "@designos/i18n/locales";
 import type { ObjectStore } from "@designos/integrations-storage";
 import type { DeckDocumentInput } from "@designos/pdf-templates";
@@ -90,6 +92,7 @@ import {
   FloorPlanError,
   LENGTH_UNITS,
   lengthText,
+  furnishRoom,
   mmText,
   parseLength,
   placementProblems,
@@ -98,6 +101,7 @@ import {
   readFloorPlan,
   roomCorner,
   sceneOf,
+  SHAPE_USUAL,
   um2OfMm2Text,
   umOfMmText,
   wallFacing,
@@ -536,8 +540,13 @@ export class DesignsController {
         const planRoom = level?.rooms.find((r) => r.id === room.roomKey);
         const sides = level && planRoom ? wallsOfRoom(level, planRoom) : [];
         // Every line that stands somewhere, in the order of the lines: each is checked against the ones before it.
-        const standing: { polygon: Pt[] }[] = [];
+        // What hangs clear above a piece is not in its way (a loft over a wardrobe, a wall unit over a base unit).
+        const standing: { polygon: Pt[]; footUm: number; topUm: number }[] = [];
         const placed = room.items.map((item) => {
+          const usual = SHAPE_USUAL[item.shapeKind];
+          const footUm = item.floorMm === null ? usual.floorUm : umOfMmText(item.floorMm);
+          const topUm = footUm + (item.heightMm === null ? usual.heightUm : umOfMmText(item.heightMm));
+          const inTheWay = standing.filter((other) => other.footUm < topUm && footUm < other.topUm);
           const onFloor = item.floorXMm !== null && item.floorYMm !== null && item.turnDeg !== null;
           if (!level || !planRoom || (!onFloor && (item.wallKey === null || item.offsetMm === null)))
             return null;
@@ -557,15 +566,15 @@ export class DesignsController {
             );
             // A rug lies under things: it is not in the way of what stands on it, nor they in its way.
             const rug = item.shapeKind === "rug";
-            const problems: string[] = floorProblems(planRoom, on.polygon, rug ? [] : standing);
-            if (!rug) standing.push({ polygon: on.polygon });
+            const problems: string[] = floorProblems(planRoom, on.polygon, rug ? [] : inTheWay);
+            if (!rug) standing.push({ polygon: on.polygon, footUm, topUm });
             return { footprint: { points: on.polygon, heightUm: height }, problems };
           }
           if (item.wallKey === null || item.offsetMm === null) return null;
           const at = placeOnWall(level, planRoom, item.wallKey, umOfMmText(item.offsetMm), module);
           if (!at) return { footprint: null, problems: ["not_on_a_wall"] };
-          const problems: string[] = placementProblems(level, planRoom, at, module, standing);
-          standing.push({ polygon: at.polygon });
+          const problems: string[] = placementProblems(level, planRoom, at, module, inTheWay);
+          standing.push({ polygon: at.polygon, footUm, topUm });
           return {
             footprint: {
               points: at.polygon,
@@ -746,25 +755,85 @@ export class DesignsController {
           code: "no_such_plan",
           message: "That floor plan is not this project's",
         });
+      const rooms = (plan?.rooms ?? []).map((room) => ({
+        roomKey: room.key,
+        name: room.name,
+        type: room.type,
+        finishes: null,
+        lighting: null,
+        ceiling: null,
+        flooring: null,
+        walls: null,
+        notes: null,
+        items: [],
+      })) as DesignRoomWrite[];
+      if (body.furnish && plan) {
+        let level: FloorPlan["levels"][number] | undefined;
+        try {
+          level = readFloorPlan(plan.data).levels[0];
+        } catch (err) {
+          if (!(err instanceof FloorPlanError)) throw err;
+        }
+        if (!level || level.rooms.length === 0)
+          throw new ConflictException({
+            code: "plan_empty",
+            message: "A plan without rooms has nothing to furnish",
+          });
+        // The firm's own catalogue item for each kind of piece, where it has one: the estimate then has its rate.
+        const catalogue = new Map<string, { id: string; name: string }>();
+        for (const item of await findCatalogItems(tx, { activeOnly: true }))
+          if (item.shapeKind && item.shapeKind !== "box" && !catalogue.has(item.shapeKind))
+            catalogue.set(item.shapeKind, { id: item.id, name: item.name });
+        const tenant = await tx.tenants.findUnique({
+          where: { id: v.tenantId },
+          select: { default_locale: true },
+        });
+        const names = loadMessages(LOCALES.find((l) => l === tenant?.default_locale) ?? "en").designs.items
+          .kinds;
+        for (const room of rooms) {
+          const planRoom = level.rooms.find((r) => r.id === room.roomKey);
+          if (!planRoom) continue;
+          room.items = furnishRoom(level, planRoom).placed.map((piece) => ({
+            catalogItemId: catalogue.get(piece.kind)?.id ?? null,
+            description: catalogue.get(piece.kind)?.name ?? names[piece.kind],
+            widthMm: mmText(piece.widthUm),
+            heightMm: null,
+            depthMm: mmText(piece.depthUm),
+            quantity: "1",
+            wallKey: piece.wall?.wallId ?? null,
+            offsetMm: piece.wall ? mmText(piece.wall.fromCornerUm) : null,
+            floorXMm: piece.floor ? mmText(piece.floor.xUm) : null,
+            floorYMm: piece.floor ? mmText(piece.floor.yUm) : null,
+            turnDeg: piece.floor ? piece.floor.turnDeg : null,
+            shapeKind: piece.kind,
+            floorMm: null,
+            finish: null,
+          }));
+        }
+      }
       const designId = await createDesign(tx, {
         tenantId: v.tenantId,
         userId: v.userId,
         projectId: id,
         floorPlanId: plan?.id ?? null,
         name: body.name,
-        rooms: (plan?.rooms ?? []).map((room) => ({
-          roomKey: room.key,
-          name: room.name,
-          type: room.type,
-          finishes: null,
-          lighting: null,
-          ceiling: null,
-          flooring: null,
-          walls: null,
-          notes: null,
-          items: [],
-        })),
+        rooms,
       });
+      // The look and the budget, when they were said at once: the style brings its own palette.
+      if (body.style !== undefined || body.budgetTier !== undefined)
+        await saveDesign(tx, {
+          tenantId: v.tenantId,
+          userId: v.userId,
+          id: designId,
+          design: {
+            name: body.name,
+            style: body.style ?? null,
+            budgetTier: body.budgetTier ?? "standard",
+            palette: body.style ? [...STYLE_PALETTES[body.style]] : [],
+            brief: null,
+            rooms,
+          },
+        });
       return this.view(tx, designId);
     });
   }

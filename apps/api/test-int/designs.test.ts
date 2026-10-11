@@ -581,6 +581,67 @@ describe("a project's designs", () => {
       .expect(200);
   });
 
+  it("can start furnished: every room gets what a room of its kind usually gets, placed where it fits", async () => {
+    // The firm's own item for a kind of piece is used where there is one: its name, and later its rate.
+    const own = (
+      await call("post", "/catalog/items", ESTIMATOR)
+        .send({
+          name: `Sliding wardrobe ${RUN}`,
+          category: "module",
+          pricing: "area",
+          unit: "sqft",
+          shapeKind: "wardrobe",
+        })
+        .expect(201)
+    ).body.id as string;
+    const made = await call("post", `/projects/${projectId}/designs`, DESIGNER)
+      .send({
+        name: "A first look",
+        floorPlanId: planId,
+        furnish: true,
+        style: "indian_contemporary",
+        budgetTier: "premium",
+      })
+      .expect(201);
+    expect(made.body).toMatchObject({ status: "draft", style: "indian_contemporary", budgetTier: "premium" });
+    expect(made.body.palette.length).toBeGreaterThan(0);
+    interface Line {
+      description: string;
+      kind: string;
+      catalogItemId: string | null;
+      wallKey: string | null;
+      floor: { x: string; y: string; turn: number } | null;
+      problems: string[];
+    }
+    const [bed, living] = made.body.rooms as { name: string; items: Line[] }[];
+    expect(bed?.items.map((i) => i.kind)).toEqual(["wardrobe", "loft", "cot", "study_table"]);
+    expect(living?.items.map((i) => i.kind)).toEqual(["tv_unit", "sofa", "rug", "shoe_rack"]);
+    // Nothing stands where it does not fit, and a loft over its wardrobe is not called "in the way".
+    for (const item of [...(bed?.items ?? []), ...(living?.items ?? [])])
+      expect(item.problems, item.description).toEqual([]);
+    const wardrobe = bed?.items[0];
+    expect(wardrobe).toMatchObject({ catalogItemId: own, description: `Sliding wardrobe ${RUN}` });
+    expect(bed?.items[1]).toMatchObject({ kind: "loft", wallKey: wardrobe?.wallKey });
+    // A kind the firm has no item for is named in plain words and has no catalogue item (and so no price yet).
+    expect(bed?.items[2]).toMatchObject({ description: "Cot", catalogItemId: null });
+    // The rug lies free in the middle of the living room.
+    expect(living?.items[2]).toMatchObject({ kind: "rug", wallKey: null });
+    expect(living?.items[2]?.floor).not.toBeNull();
+    // The 3D scene has every piece of it.
+    const scene = (await call("get", `/designs/${made.body.id as string}/scene`, DESIGNER).expect(200)).body;
+    expect((scene.modules as unknown[]).length).toBe(8);
+
+    // It needs a plan to furnish, and one of this project.
+    await call("post", `/projects/${projectId}/designs`, DESIGNER)
+      .send({ name: "No plan", furnish: true })
+      .expect(400);
+    await call("post", `/projects/${projectId}/designs`, DESIGNER)
+      .send({ name: "Not ours", floorPlanId: otherPlanId, furnish: true })
+      .expect(400);
+    await call("delete", `/designs/${made.body.id as string}`, DESIGNER).expect(204);
+    await call("patch", `/catalog/items/${own}`, ESTIMATOR).send({ active: false }).expect(200);
+  });
+
   it("can start without a plan; an empty one has nothing to review and can be removed", async () => {
     const bare = await call("post", `/projects/${projectId}/designs`, DESIGNER)
       .send({ name: "No plan yet" })

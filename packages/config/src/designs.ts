@@ -160,8 +160,22 @@ export type DesignRoomInput = z.infer<typeof designRoomSchema>;
 
 /** A new design: its name and, if there is one, the floor plan it stands on (its rooms are taken over). */
 export const createDesignSchema = z
-  .object({ name: text(120), floorPlanId: z.uuid().nullable().optional() })
-  .strict();
+  .object({
+    name: text(120),
+    floorPlanId: z.uuid().nullable().optional(),
+    /**
+     * Start with a first furnishing: every room of the plan gets what a room of its kind usually gets, placed
+     * by rule where it fits (PRD 8, step 5). Needs a floor plan. The look and the budget may be said at once.
+     */
+    furnish: z.boolean().default(false),
+    style: z.enum(DESIGN_STYLES).nullable().optional(),
+    budgetTier: z.enum(BUDGET_TIERS).optional(),
+  })
+  .strict()
+  .refine((v) => !v.furnish || Boolean(v.floorPlanId), {
+    message: "A furnishing needs a floor plan",
+    path: ["floorPlanId"],
+  });
 
 /** A design written again as a whole: what the studio's page saves. */
 export const saveDesignSchema = z

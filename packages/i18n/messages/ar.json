@@ -865,7 +865,15 @@
       "memberInvalid": "اختر عضوًا نشطًا في مساحة العمل هذه.",
       "tooLong": "أحد النصوص طويل جدًا.",
       "generic": "تعذّر الحفظ. حاول مرة أخرى."
-    }
+    },
+    "addProject": "أضف مشروعًا",
+    "pickClient": "لمن هذا المشروع؟",
+    "pickClientIntro": "المشروع يخص عميلًا. اختر العميل، أو أضف عميلًا جديدًا أولًا.",
+    "pickClientNone": "لم يُعثر على عميل. أضف العميل أولًا.",
+    "pickClientSearch": "اسم العميل أو هاتفه أو بريده",
+    "pickClientFind": "ابحث",
+    "pickClientFor": "أضف مشروعًا للعميل {name}",
+    "pickClientNew": "أضف عميلًا جديدًا"
   },
   "notifications": {
     "title": "الإشعارات",

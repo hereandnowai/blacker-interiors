@@ -865,7 +865,15 @@
       "memberInvalid": "Choose an active member of this workspace.",
       "tooLong": "A text is too long.",
       "generic": "This could not be saved. Please try again."
-    }
+    },
+    "addProject": "Add a project",
+    "pickClient": "Whose project is it?",
+    "pickClientIntro": "A project belongs to a client. Choose the client, or add a new one first.",
+    "pickClientNone": "No client was found. Add the client first.",
+    "pickClientSearch": "Client's name, phone or e-mail",
+    "pickClientFind": "Find",
+    "pickClientFor": "Add a project for {name}",
+    "pickClientNew": "Add a new client"
   },
   "notifications": {
     "title": "Notifications",

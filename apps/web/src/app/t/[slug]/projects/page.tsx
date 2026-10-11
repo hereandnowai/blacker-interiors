@@ -15,7 +15,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getMe } from "@/lib/api";
 import { PROJECT_STATUS_TONE, projectBudget, propertyAddress, type ProjectPage } from "@/lib/projects";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -45,6 +45,7 @@ export default async function ProjectsPage({
     }
   }
   if (q.cursor) query.set("cursor", q.cursor);
+  const me = await getMe(slug, base);
   const page = await apiFetch<ProjectPage>(`/projects?${query.toString()}`, { tenant: slug, returnTo: base });
   const date = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium" });
   const older = new URLSearchParams(filters);
@@ -52,7 +53,17 @@ export default async function ProjectsPage({
 
   return (
     <>
-      <PageHeader title={t("title")} description={t("subtitle")} />
+      <PageHeader
+        title={t("title")}
+        description={t("subtitle")}
+        actions={
+          me.permissions.includes("projects.write") && me.permissions.includes("clients.read") ? (
+            <Link href={`${base}/new`} className={buttonClass("primary")}>
+              {t("addProject")}
+            </Link>
+          ) : undefined
+        }
+      />
       <form method="get" role="search" className="mb-6 flex flex-wrap items-end gap-4">
         <div className="min-w-56 flex-1">
           <Field label={t("search")} htmlFor="q">

@@ -2,6 +2,7 @@ import { loadEnv } from "@designos/config";
 import { createDb } from "@designos/db";
 import { createEmailRoutes } from "@designos/integrations-email";
 import { createPushProvider } from "@designos/integrations-push";
+import { createOcrProvider, OCR_LANGUAGES } from "@designos/integrations-redact";
 import { createRenderProvider } from "@designos/integrations-render";
 import { createS3Store } from "@designos/integrations-storage";
 import { flushErrorReporting, initErrorReporting, initTracing } from "@designos/observability";
@@ -63,11 +64,18 @@ const renderer = createRenderProvider({
   timeoutMs: env.RENDER_TIMEOUT_SECONDS * 1000,
   threads: env.RENDER_THREADS,
 });
+// The reader of a picture's text starts with the first plan, not with the worker. It is a file of this
+// installation (ADR-0011): nothing is fetched, and no picture leaves this machine through it.
+const ocr = createOcrProvider({
+  provider: env.OCR_PROVIDER === "off" ? "mock" : env.OCR_PROVIDER,
+  languages: OCR_LANGUAGES,
+});
 const deps = {
   db,
   storage,
   pdf: printer,
   render: renderer,
+  ocr: env.OCR_PROVIDER === "off" ? null : ocr,
   push: pushProvider ? { provider: pushProvider, publicUrl: env.publicUrl } : null,
   email: routes ? { routes, publicUrl: env.publicUrl, tenantDailyCap: env.EMAIL_TENANT_DAILY_CAP } : null,
   warn: (details: Record<string, unknown>, message: string) => {

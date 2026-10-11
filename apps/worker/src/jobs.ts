@@ -49,6 +49,11 @@ export const jobSchemas = {
    * `render` queue, which only a worker with Blender beside it takes work from.
    */
   "design-render": tenantEnvelope.extend({ renderId: uuid }),
+  /**
+   * Finds what is personal on a floor plan's picture and makes the covered copy, on this machine (Phase 3 S12,
+   * ADR-0011). It runs again after a person has said what to cover.
+   */
+  "plan-redact": tenantEnvelope.extend({ readingId: uuid }),
   /** Creates the leads of a CSV import that the API has checked and queued (Phase 1 S6). */
   "lead-import": tenantEnvelope.extend({ importId: uuid }),
 } as const;

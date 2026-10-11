@@ -11,6 +11,7 @@ import {
   OCR_LANGUAGES,
   PictureError,
   prepare,
+  redactSelfTest,
 } from "../src/index.js";
 
 /** A made-up plan: two rooms with their labels and sizes, and a title block with a person's details. */
@@ -146,6 +147,14 @@ describe("the four scripts", () => {
     } finally {
       await all.close();
     }
+  }, 120_000);
+});
+
+describe("the self-test an installation runs", () => {
+  it("draws, reads, covers and reads again", async () => {
+    expect(await redactSelfTest()).toMatch(
+      /^redact selftest ok: \d+ box\(es\), reading \d+% sure, 4 scripts$/,
+    );
   }, 120_000);
 });
 

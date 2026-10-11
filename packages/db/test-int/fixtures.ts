@@ -570,6 +570,13 @@ export const FIXTURES: Record<string, Builder> = {
       [t, job],
     );
   },
+  plan_readings: (ctx, t) =>
+    one(
+      ctx,
+      `INSERT INTO app.plan_readings(tenant_id,audience,source_key,source_type,source_sha256)
+       VALUES ($1,'staff','tenants/x/floor_plan_source/y/z.png','image/png',repeat('d',64))`,
+      [t],
+    ),
   design_renders: async (ctx, t, tag) => {
     const design = await one(
       ctx,

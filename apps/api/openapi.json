@@ -70394,6 +70394,1135 @@
         ]
       }
     },
+    "/floor-plans/{id}/reading": {
+      "get": {
+        "operationId": "PlanReadingsController_current",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "reading": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "floorPlanId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "waiting",
+                                "review",
+                                "ready",
+                                "reading",
+                                "read",
+                                "by_hand",
+                                "failed"
+                              ]
+                            },
+                            "width": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "height": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "crop": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "left": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "top": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "width": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "height": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "left",
+                                    "top",
+                                    "width",
+                                    "height"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "found": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "phone",
+                                      "email",
+                                      "id_number",
+                                      "name",
+                                      "address",
+                                      "by_hand"
+                                    ]
+                                  },
+                                  "box": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x0": {
+                                        "type": "integer",
+                                        "minimum": -50,
+                                        "maximum": 10050
+                                      },
+                                      "y0": {
+                                        "type": "integer",
+                                        "minimum": -50,
+                                        "maximum": 10050
+                                      },
+                                      "x1": {
+                                        "type": "integer",
+                                        "minimum": -50,
+                                        "maximum": 10050
+                                      },
+                                      "y1": {
+                                        "type": "integer",
+                                        "minimum": -50,
+                                        "maximum": 10050
+                                      }
+                                    },
+                                    "required": [
+                                      "x0",
+                                      "y0",
+                                      "x1",
+                                      "y1"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "box"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "boxes": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "phone",
+                                      "email",
+                                      "id_number",
+                                      "name",
+                                      "address",
+                                      "by_hand"
+                                    ]
+                                  },
+                                  "box": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x0": {
+                                        "type": "integer",
+                                        "minimum": -50,
+                                        "maximum": 10050
+                                      },
+                                      "y0": {
+                                        "type": "integer",
+                                        "minimum": -50,
+                                        "maximum": 10050
+                                      },
+                                      "x1": {
+                                        "type": "integer",
+                                        "minimum": -50,
+                                        "maximum": 10050
+                                      },
+                                      "y1": {
+                                        "type": "integer",
+                                        "minimum": -50,
+                                        "maximum": 10050
+                                      }
+                                    },
+                                    "required": [
+                                      "x0",
+                                      "y0",
+                                      "x1",
+                                      "y1"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "box"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "covered": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "enum": [
+                                  "phone",
+                                  "email",
+                                  "id_number",
+                                  "name",
+                                  "address",
+                                  "by_hand"
+                                ]
+                              },
+                              "additionalProperties": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "required": [
+                                "phone",
+                                "email",
+                                "id_number",
+                                "name",
+                                "address",
+                                "by_hand"
+                              ]
+                            },
+                            "confidence": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "reviewWhy": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "little_text",
+                                    "low_confidence",
+                                    "unsure_personal",
+                                    "dense_text"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "reviewed": {
+                              "type": "boolean"
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "canCover": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "floorPlanId",
+                            "status",
+                            "width",
+                            "height",
+                            "crop",
+                            "found",
+                            "boxes",
+                            "covered",
+                            "confidence",
+                            "reviewWhy",
+                            "reviewed",
+                            "reason",
+                            "canCover"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "reading"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "floor-plans"
+        ]
+      }
+    },
+    "/floor-plans/{id}/readings": {
+      "post": {
+        "operationId": "PlanReadingsController_start",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "crop": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "left": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "top": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "width": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "height": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "left",
+                          "top",
+                          "width",
+                          "height"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "crop"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "floorPlanId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "waiting",
+                        "review",
+                        "ready",
+                        "reading",
+                        "read",
+                        "by_hand",
+                        "failed"
+                      ]
+                    },
+                    "width": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "height": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "crop": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "left": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "top": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "width": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "height": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "left",
+                            "top",
+                            "width",
+                            "height"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "found": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "phone",
+                              "email",
+                              "id_number",
+                              "name",
+                              "address",
+                              "by_hand"
+                            ]
+                          },
+                          "box": {
+                            "type": "object",
+                            "properties": {
+                              "x0": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "y0": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "x1": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "y1": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              }
+                            },
+                            "required": [
+                              "x0",
+                              "y0",
+                              "x1",
+                              "y1"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "box"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "boxes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "phone",
+                              "email",
+                              "id_number",
+                              "name",
+                              "address",
+                              "by_hand"
+                            ]
+                          },
+                          "box": {
+                            "type": "object",
+                            "properties": {
+                              "x0": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "y0": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "x1": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "y1": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              }
+                            },
+                            "required": [
+                              "x0",
+                              "y0",
+                              "x1",
+                              "y1"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "box"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "covered": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "enum": [
+                          "phone",
+                          "email",
+                          "id_number",
+                          "name",
+                          "address",
+                          "by_hand"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "required": [
+                        "phone",
+                        "email",
+                        "id_number",
+                        "name",
+                        "address",
+                        "by_hand"
+                      ]
+                    },
+                    "confidence": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reviewWhy": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "little_text",
+                            "low_confidence",
+                            "unsure_personal",
+                            "dense_text"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reviewed": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "canCover": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "floorPlanId",
+                    "status",
+                    "width",
+                    "height",
+                    "crop",
+                    "found",
+                    "boxes",
+                    "covered",
+                    "confidence",
+                    "reviewWhy",
+                    "reviewed",
+                    "reason",
+                    "canCover"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "floor-plans"
+        ]
+      }
+    },
+    "/plan-readings/{id}/cover": {
+      "put": {
+        "operationId": "PlanReadingsController_cover",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "boxes": {
+                    "maxItems": 300,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "phone",
+                            "email",
+                            "id_number",
+                            "name",
+                            "address",
+                            "by_hand"
+                          ]
+                        },
+                        "box": {
+                          "type": "object",
+                          "properties": {
+                            "x0": {
+                              "type": "integer",
+                              "minimum": -50,
+                              "maximum": 10050
+                            },
+                            "y0": {
+                              "type": "integer",
+                              "minimum": -50,
+                              "maximum": 10050
+                            },
+                            "x1": {
+                              "type": "integer",
+                              "minimum": -50,
+                              "maximum": 10050
+                            },
+                            "y1": {
+                              "type": "integer",
+                              "minimum": -50,
+                              "maximum": 10050
+                            }
+                          },
+                          "required": [
+                            "x0",
+                            "y0",
+                            "x1",
+                            "y1"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "box"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "boxes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "floorPlanId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "waiting",
+                        "review",
+                        "ready",
+                        "reading",
+                        "read",
+                        "by_hand",
+                        "failed"
+                      ]
+                    },
+                    "width": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "height": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "crop": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "left": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "top": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "width": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "height": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "left",
+                            "top",
+                            "width",
+                            "height"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "found": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "phone",
+                              "email",
+                              "id_number",
+                              "name",
+                              "address",
+                              "by_hand"
+                            ]
+                          },
+                          "box": {
+                            "type": "object",
+                            "properties": {
+                              "x0": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "y0": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "x1": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "y1": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              }
+                            },
+                            "required": [
+                              "x0",
+                              "y0",
+                              "x1",
+                              "y1"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "box"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "boxes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "phone",
+                              "email",
+                              "id_number",
+                              "name",
+                              "address",
+                              "by_hand"
+                            ]
+                          },
+                          "box": {
+                            "type": "object",
+                            "properties": {
+                              "x0": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "y0": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "x1": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "y1": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              }
+                            },
+                            "required": [
+                              "x0",
+                              "y0",
+                              "x1",
+                              "y1"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "box"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "covered": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "enum": [
+                          "phone",
+                          "email",
+                          "id_number",
+                          "name",
+                          "address",
+                          "by_hand"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "required": [
+                        "phone",
+                        "email",
+                        "id_number",
+                        "name",
+                        "address",
+                        "by_hand"
+                      ]
+                    },
+                    "confidence": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reviewWhy": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "little_text",
+                            "low_confidence",
+                            "unsure_personal",
+                            "dense_text"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reviewed": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "canCover": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "floorPlanId",
+                    "status",
+                    "width",
+                    "height",
+                    "crop",
+                    "found",
+                    "boxes",
+                    "covered",
+                    "confidence",
+                    "reviewWhy",
+                    "reviewed",
+                    "reason",
+                    "canCover"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "floor-plans"
+        ]
+      }
+    },
+    "/plan-readings/{id}/picture": {
+      "get": {
+        "operationId": "PlanReadingsController_picture",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The picture as it was worked on"
+          }
+        },
+        "tags": [
+          "floor-plans"
+        ]
+      }
+    },
+    "/plan-readings/{id}/covered": {
+      "get": {
+        "operationId": "PlanReadingsController_covered",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The covered copy"
+          }
+        },
+        "tags": [
+          "floor-plans"
+        ]
+      }
+    },
+    "/plan-readings/{id}": {
+      "delete": {
+        "operationId": "PlanReadingsController_remove",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          }
+        },
+        "tags": [
+          "floor-plans"
+        ]
+      }
+    },
     "/projects/{id}/designs": {
       "get": {
         "operationId": "DesignsController_list",

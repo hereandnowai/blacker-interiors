@@ -50,6 +50,13 @@ selftest=$(docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-op
 [[ "$selftest" == *"pdf selftest ok: en"* && "$selftest" == *"pdf selftest ok: ar"* ]] \
   && ok "worker image prints a PDF, in English and Arabic, on a read-only file system" || bad "worker pdf selftest: $selftest"
 
+# The worker image can cover personal text on a plan with nothing but what is in the image (ADR-0011): Tesseract,
+# its language data and a font to draw the test picture with, on a read-only file system and without a network.
+redacttest=$(docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+  --memory 1g --network none designos-worker:smoke node --import tsx src/redact-selftest.ts 2>&1)
+[[ "$redacttest" == *"redact selftest ok"* ]] \
+  && ok "worker image covers personal text without a network" || bad "redact selftest: $redacttest"
+
 # The AI worker's image can start under the restrictions it runs with in production (ADR-0012): the allow-list,
 # every prompt and the pinned LangChain packages are in place. It calls no model and needs no key.
 aitest=$(docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \

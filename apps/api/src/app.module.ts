@@ -37,6 +37,7 @@ import { ProductionOrdersController } from "./production/production-orders.contr
 import { ScheduleController } from "./schedule/schedule.controller.js";
 import { DesignsController } from "./design/designs.controller.js";
 import { FloorPlansController } from "./floorplan/floor-plans.controller.js";
+import { PlanReadingsController } from "./floorplan/plan-readings.controller.js";
 import { HandoverController } from "./site/handover.controller.js";
 import { InspectionsController } from "./site/inspections.controller.js";
 import { SiteItemsController } from "./site/site-items.controller.js";
@@ -102,6 +103,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     SiteRequestsController,
     HandoverController,
     FloorPlansController,
+    PlanReadingsController,
     DesignsController,
     SitePackController,
     ContractTemplatesController,

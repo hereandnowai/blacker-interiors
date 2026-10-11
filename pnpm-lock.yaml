@@ -459,6 +459,9 @@ importers:
       '@designos/integrations-push':
         specifier: workspace:*
         version: link:../../packages/integrations/push
+      '@designos/integrations-redact':
+        specifier: workspace:*
+        version: link:../../packages/integrations/redact
       '@designos/integrations-render':
         specifier: workspace:*
         version: link:../../packages/integrations/render
@@ -505,6 +508,9 @@ importers:
       pg:
         specifier: 8.23.1
         version: 8.23.1
+      sharp:
+        specifier: 0.35.5
+        version: 0.35.5(@types/node@26.6.4)
       typescript:
         specifier: 6.0.3
         version: 6.0.3

@@ -40,6 +40,7 @@ import {
 import { EmailError, type EmailRoute, type EmailRoutes } from "@designos/integrations-email";
 import { PushError, type PushProvider } from "@designos/integrations-push";
 import { RENDER_QUALITIES, RenderError, type RenderProvider } from "@designos/integrations-render";
+import type { OcrProvider } from "@designos/integrations-redact";
 import type { ObjectStore } from "@designos/integrations-storage";
 import type { Locale } from "@designos/i18n/locales";
 import {
@@ -89,6 +90,8 @@ export interface Deps {
   pdf?: PdfPrinter | null;
   /** The painter of photo-like renders (Blender, or its stand-in); absent or null: this worker makes none. */
   render?: RenderProvider | null;
+  /** The reader of a picture's text (Tesseract on this machine, or its stand-in); without it no plan is covered. */
+  ocr?: OcrProvider | null;
   /** Things an operator should see, such as the shared allowance running low. */
   warn?: (details: Record<string, unknown>, message: string) => void;
 }
@@ -102,7 +105,7 @@ export interface Deps {
 export class NotCommittedYetError extends Error {}
 const COMMIT_WAIT_MS = 300;
 
-async function onceCommitted<T>(
+export async function onceCommitted<T>(
   look: () => Promise<T>,
   missing: (found: T) => boolean,
   o: { lastAttempt: boolean; what: string },

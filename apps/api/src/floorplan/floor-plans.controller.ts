@@ -26,6 +26,7 @@ import {
   createFloorPlan,
   deleteAttachment,
   deleteFloorPlan,
+  deletePlanReadings,
   findAttachments,
   findFloorPlans,
   findProjects,
@@ -476,6 +477,8 @@ export class FloorPlansController {
         const key = await deleteAttachment(tx, { kind: "floor_plan_source", entityId: id, id: file.id });
         if (key) keys.push(key);
       }
+      // So do the copies made of it for reading (the rows go with the plan).
+      keys.push(...(await deletePlanReadings(tx, { floorPlanId: id })));
       if (!(await deleteFloorPlan(tx, id))) throw notFound();
       return keys;
     });
@@ -538,6 +541,8 @@ export class FloorPlansController {
           const gone = await deleteAttachment(tx, { kind: "floor_plan_source", entityId: id, id: old.id });
           if (gone) stale.push(gone);
         }
+        // A reading was of the old picture: it and its copies go with it.
+        stale.push(...(await deletePlanReadings(tx, { floorPlanId: id })));
         await addAttachment(tx, {
           id: pictureId,
           tenantId: v.tenantId,
@@ -620,7 +625,11 @@ export class FloorPlansController {
       const { row, data } = await this.plan(tx, id);
       const [file] = await findAttachments(tx, { kind: "floor_plan_source", entityId: id });
       if (!file) throw notFound("Picture");
-      const stale = await deleteAttachment(tx, { kind: "floor_plan_source", entityId: id, id: file.id });
+      const stale = [
+        await deleteAttachment(tx, { kind: "floor_plan_source", entityId: id, id: file.id }),
+        // A reading was of this picture: it and its copies go with it.
+        ...(await deletePlanReadings(tx, { floorPlanId: id })),
+      ].filter((key): key is string => typeof key === "string");
       const drawn: FloorPlan = {
         ...data,
         source: { kind: "manual" },
@@ -636,7 +645,7 @@ export class FloorPlansController {
       });
       return { view: await this.view(tx, id), stale };
     });
-    if (stale) await this.storage.delete(stale).catch(() => undefined);
+    for (const key of stale) await this.storage.delete(key).catch(() => undefined);
     return view;
   }
 }

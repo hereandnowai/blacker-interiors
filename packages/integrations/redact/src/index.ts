@@ -12,6 +12,7 @@ export {
   type OcrResult,
 } from "./ocr.js";
 export { coverBoxes, MAX_SIDE, PictureError, prepare, type Crop, type Picture } from "./picture.js";
+export { redactSelfTest } from "./selftest.js";
 export {
   assess,
   flagPersonalText,

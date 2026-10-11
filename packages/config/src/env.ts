@@ -172,6 +172,12 @@ export const envSchema = z
     RENDER_DRAFT_DAILY_CAP: z.coerce.number().int().min(0).max(10_000).default(60),
     RENDER_FINAL_DAILY_CAP: z.coerce.number().int().min(0).max(10_000).default(20),
     /**
+     * Who reads the text of a floor plan's picture to find what is personal on it (ADR-0011): `tesseract` is the
+     * OCR engine installed with the app, on this machine; `mock` reads nothing (tests); `off` covers no plan, and
+     * then no plan picture can be sent to AI at all.
+     */
+    OCR_PROVIDER: z.enum(["off", "mock", "tesseract"]).default("tesseract"),
+    /**
      * What the Python AI worker shows the API to be let in (`/internal/ai`). Without it those addresses do not
      * exist. A long random text, the same in the worker's settings; it is not a provider's key.
      */

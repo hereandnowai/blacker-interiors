@@ -20,6 +20,7 @@
     "@designos/i18n": "workspace:*",
     "@designos/integrations-email": "workspace:*",
     "@designos/integrations-push": "workspace:*",
+    "@designos/integrations-redact": "workspace:*",
     "@designos/integrations-render": "workspace:*",
     "@designos/integrations-storage": "workspace:*",
     "@designos/observability": "workspace:*",
@@ -37,6 +38,7 @@
     "@designos/floorplan": "workspace:*",
     "@types/pg": "8.23.1",
     "pg": "8.23.1",
+    "sharp": "0.35.5",
     "typescript": "6.0.3",
     "unpdf": "1.8.1",
     "vitest": "5.0.3"

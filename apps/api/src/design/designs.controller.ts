@@ -24,6 +24,7 @@ import {
   arrangeDesignPicturesSchema,
   BUDGET_TIERS,
   createDesignSchema,
+  DESIGN_CLIENT_DECISIONS,
   DESIGN_ITEM_KINDS,
   DESIGN_PICTURE_SOURCES,
   DESIGN_PICTURE_TITLE_MAX,
@@ -68,6 +69,7 @@ import {
   findFloorPlans,
   findProjects,
   moveDesign,
+  shareDesign,
   notifyQuotaWarning,
   placeDesignItems,
   saveDesign,
@@ -174,6 +176,20 @@ const designView = summary.extend({
   reviewedAt: z.iso.datetime().nullable(),
   /** Why it was sent back, while it is the draft that came back. */
   reviewNote: z.string().nullable(),
+  /**
+   * The client's side (Phase 3 S9): whether the design is shown to them in the portal now, and their last answer
+   * with the version it was about. `canShare` and `canUnshare` say what the caller may do about it.
+   */
+  client: z.object({
+    shared: z.boolean(),
+    sharedAt: z.iso.datetime().nullable(),
+    decision: z.enum(DESIGN_CLIENT_DECISIONS).nullable(),
+    decidedAt: z.iso.datetime().nullable(),
+    decisionVersion: z.number().int().nullable(),
+    note: z.string().nullable(),
+    canShare: z.boolean(),
+    canUnshare: z.boolean(),
+  }),
   rooms: z.array(
     z.object({
       roomKey: z.string().nullable(),
@@ -473,6 +489,7 @@ export class DesignsController {
 
   private async view(tx: TenantTx, id: string): Promise<DesignView> {
     const row = await this.design(tx, id);
+    const v = this.viewer();
     const project = await this.project(tx, row.projectId);
     const units = await this.units(tx);
     const [plan] = row.floorPlanId ? await findFloorPlans(tx, { id: row.floorPlanId }) : [];
@@ -504,6 +521,16 @@ export class DesignsController {
       reviewedBy: row.reviewedByName,
       reviewedAt: row.reviewedAt?.toISOString() ?? null,
       reviewNote: row.status === "draft" ? row.reviewNote : null,
+      client: {
+        shared: row.client.sharedAt !== null,
+        sharedAt: row.client.sharedAt?.toISOString() ?? null,
+        decision: row.client.decision,
+        decidedAt: row.client.decidedAt?.toISOString() ?? null,
+        decisionVersion: row.client.decisionVersion,
+        note: row.client.note,
+        canShare: v.canReview && row.status === "approved" && row.client.sharedAt === null,
+        canUnshare: v.canReview && row.client.sharedAt !== null,
+      },
       rooms: row.rooms.map((room) => {
         const area = room.roomKey ? areas.get(room.roomKey) : undefined;
         const planRoom = level?.rooms.find((r) => r.id === room.roomKey);
@@ -1167,6 +1194,39 @@ export class DesignsController {
   @ApiZodResponse(200, designView)
   async reopen(@Param("id", idParam) id: string): Promise<DesignView> {
     return this.move(id, "reopen");
+  }
+
+  /**
+   * Shows an approved design to the project's client in the portal (Phase 3 S9), for them to approve or to ask
+   * for changes. Only a design that was approved inside the firm can be shown. Showing it starts a new round:
+   * an earlier answer of the client's no longer stands.
+   */
+  @RequirePermissions("designs.review")
+  @AuditEntity({ type: "design" })
+  @Post("designs/:id/share")
+  @HttpCode(200)
+  @ApiZodResponse(200, designView)
+  async share(@Param("id", idParam) id: string): Promise<DesignView> {
+    return this.shown(id, true);
+  }
+
+  /** Takes a design back from the client's view. Their answer, if they gave one, stays on record. */
+  @RequirePermissions("designs.review")
+  @AuditEntity({ type: "design" })
+  @Post("designs/:id/unshare")
+  @HttpCode(200)
+  @ApiZodResponse(200, designView)
+  async unshare(@Param("id", idParam) id: string): Promise<DesignView> {
+    return this.shown(id, false);
+  }
+
+  private shown(id: string, shared: boolean): Promise<DesignView> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      await this.design(tx, id);
+      if (!(await shareDesign(tx, { id, userId: v.userId, shared }))) throw wrongState();
+      return this.view(tx, id);
+    });
   }
 
   /** Removes a draft. A design that went to review stays on record. */

@@ -27,6 +27,7 @@ interface PortalProject {
     amountMinor: number;
     pdf: boolean;
   }[];
+  designs: { id: string; name: string; version: number; decision: "approved" | "changes_requested" | null }[];
   invoices: {
     id: string;
     number: string;
@@ -67,9 +68,10 @@ export default async function PortalProjectPage({
     if (answer?.status === 404) notFound();
     redirect(home);
   }
-  const { project, quotes, invoices } = answer.body as PortalProject;
+  const { project, quotes, invoices, designs } = answer.body as PortalProject;
   const t = await getTranslations("portal.project");
   const tpay = await getTranslations("portal.pay");
+  const td = await getTranslations("portal.design");
   const locale = (await getLocale()) as Locale;
   const day = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium", timeZone: "UTC" });
   const date = (value: string | null): string =>
@@ -100,6 +102,42 @@ export default async function PortalProjectPage({
         <LanguageSwitcher />
       </div>
       <div className="flex flex-col gap-6">
+        <Card aria-labelledby="portal-designs">
+          <h2 id="portal-designs" className="mb-3 text-lg font-bold text-ink">
+            {td("title")}
+          </h2>
+          {designs.length === 0 ? (
+            <p className="text-muted">{td("none")}</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-line">
+              {designs.map((design) => (
+                <li
+                  key={design.id}
+                  className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3"
+                >
+                  <Link
+                    href={`${base}/designs/${design.id}`}
+                    aria-label={td("open", { name: design.name })}
+                    className={`inline-flex min-h-11 items-center rounded font-semibold text-ink underline underline-offset-4 ${focusRing}`}
+                  >
+                    <bdi>{design.name}</bdi>
+                  </Link>
+                  <span className="text-ink-soft">
+                    {td("version", { version: design.version })}
+                    {" · "}
+                    {td(
+                      design.decision === "approved"
+                        ? "approved"
+                        : design.decision === "changes_requested"
+                          ? "changes"
+                          : "waiting",
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
         <Card aria-labelledby="portal-quotes">
           <h2 id="portal-quotes" className="mb-3 text-lg font-bold text-ink">
             {t("quotes.title")}

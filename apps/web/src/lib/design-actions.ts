@@ -92,7 +92,10 @@ export async function designStep(_previous: DesignFormState, formData: FormData)
   const { slug, base } = place(formData);
   const designId = read(formData, "designId");
   const step = read(formData, "step");
-  if (!UUID.test(designId) || !["submit", "approve", "send_back", "reopen", "delete"].includes(step))
+  if (
+    !UUID.test(designId) ||
+    !["submit", "approve", "send_back", "reopen", "delete", "share", "unshare"].includes(step)
+  )
     notFound();
   const page = `${base}/designs/${designId}`;
   const note = read(formData, "note").slice(0, 1000);

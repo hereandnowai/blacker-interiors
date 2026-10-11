@@ -38,8 +38,27 @@ used yet. Make a new link when they should come back in.
   on the day the invoice was issued. The portal takes no money itself: the client pays with their own app or
   bank, and you record the payment on the invoice as before; the client's page then shows it.
 
-A client never sees another client's projects, quotes or invoices. Designs to approve follow in the next steps
-of Phase 3 S9.
+- **Designs you have shown them**, with their answer. See "Showing a design to the client" below.
+
+A client never sees another client's projects, quotes, invoices or designs.
+
+## Showing a design to the client
+
+1. The design must be **approved** inside the firm first (the usual review).
+2. On the design's page, in the card **The client**, press **Show it to the client**. This needs the right to
+   review designs.
+3. The client sees it on their project's page: the look, the colours, each room in your words, what goes into
+   it, the pictures you put into the deck, and the deck as a PDF if you have made it. **No price is shown**; a
+   design has none.
+4. The client answers once: **I approve this design**, or **I would like changes** with what should change.
+   Their answer, with their words, appears in the same card on the design's page.
+5. If they ask for changes: open the design again (it becomes the next version), change it, have it approved,
+   and show it again. Their earlier words stay in the card while you revise; showing the new version starts a
+   new round.
+
+**Take it back from the client** hides the design from them again; an answer they gave stays on record.
+Nobody is told by a notification yet when a client answers: look at the design's page (a notification is the
+next step).
 
 ## What is kept
 

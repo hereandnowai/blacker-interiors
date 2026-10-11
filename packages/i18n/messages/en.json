@@ -4343,6 +4343,19 @@
       "slow": "AI is taking long. Write the words yourself, or try again later.",
       "signIn": "Sign in again to ask AI.",
       "named": "Words for {room}"
+    },
+    "client": {
+      "title": "The client",
+      "intro": "Show an approved design to the client on their own page. They see the rooms in your words and the pictures you put into the deck, never a price, and answer: approve, or ask for changes.",
+      "notApproved": "A design can be shown to the client once it is approved here.",
+      "notShown": "The client does not see this design.",
+      "shown": "The client sees this design since {date}.",
+      "share": "Show it to the client",
+      "unshare": "Take it back from the client",
+      "waiting": "The client has not answered yet.",
+      "approved": "The client approved version {version} on {date}.",
+      "changes": "The client asked for changes to version {version} on {date}:",
+      "older": "That answer was about an earlier version."
     }
   },
   "deckPdf": {
@@ -4841,6 +4854,50 @@
         "reference": "Write this as the reference"
       },
       "after": "After you pay, we record the payment and this page shows it. That can take a working day."
+    },
+    "design": {
+      "title": "Designs",
+      "none": "No design has been shown to you yet.",
+      "open": "Open {name}",
+      "version": "Version {version}",
+      "waiting": "Waiting for your answer",
+      "approved": "You approved it",
+      "changes": "You asked for changes",
+      "back": "Back to the project",
+      "style": "Look",
+      "brief": "What we understood",
+      "palette": "Colours",
+      "rooms": "Room by room",
+      "aspects": {
+        "finishes": "Finishes",
+        "lighting": "Lighting",
+        "ceiling": "Ceiling",
+        "flooring": "Flooring",
+        "walls": "Walls"
+      },
+      "items": "What goes in",
+      "pictures": "Pictures",
+      "pictureAlt": "Picture: {title}",
+      "deck": "Download the design (PDF)",
+      "noPrice": "A design has no prices. What it costs is in our quote.",
+      "answer": {
+        "heading": "Your answer",
+        "intro": "Tell us whether this design is right for you. You answer once; if something should change, say what, and we will send you the next version.",
+        "approve": "I approve this design",
+        "changes": "I would like changes",
+        "note": "What should change?",
+        "noteHint": "Needed when you ask for changes. Up to 1,000 characters.",
+        "send": "Send my answer",
+        "approved": "You approved this design on {date}.",
+        "changesRequested": "You asked for changes on {date}:",
+        "thanks": "Thank you. We have your answer."
+      },
+      "errors": {
+        "generic": "That did not work. Please try again.",
+        "note": "Please say what should change.",
+        "design_answered": "This design has been answered already.",
+        "gone": "This design is being revised. We will show you the next version."
+      }
     }
   },
   "portalAccess": {

@@ -26,6 +26,7 @@ import { IntakeSettingsController } from "./public/intake-settings.controller.js
 import { LeadPlanVisitController } from "./public/lead-plan-visit.controller.js";
 import { PortalAccessController } from "./portal/portal-access.controller.js";
 import { PortalController } from "./portal/portal.controller.js";
+import { PortalDesignController } from "./portal/portal-design.controller.js";
 import { PortalProjectController } from "./portal/portal-project.controller.js";
 import { PublicIntakeController } from "./public/intake.controller.js";
 import { BillingSettingsController } from "./billing/billing-settings.controller.js";
@@ -91,6 +92,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     LeadPlanVisitController,
     PortalAccessController,
     PortalController,
+    PortalDesignController,
     PortalProjectController,
     ImportsController,
     ClientsController,

@@ -477,12 +477,15 @@ export {
   createDesign,
   deleteDesign,
   findDesigns,
+  decideDesignAsClient,
   moveDesign,
+  shareDesign,
   placeDesignItems,
   saveDesign,
   type DesignItemRow,
   type DesignRoomRow,
   type DesignRoomWrite,
+  type DesignClientDecision,
   type DesignRow,
 } from "./designs.js";
 export {

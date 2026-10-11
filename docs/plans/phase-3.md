@@ -549,3 +549,19 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
     asked for), `packages/pdf-templates` (49, the invoice's snapshot unchanged), the API suite, typecheck, lint,
     the production build. The page was rendered on its own (something due in English and Tamil, paid in full,
     and a request that is not a UPI one).
+- 2026-10-11, S9 part 4, the client approves a design: migration `0071_design_client.sql` (on `app.designs`:
+  when it was shown, by whom, and the client's last answer with the version it was about); `shareDesign` and
+  `decideDesignAsClient` in `packages/db/src/designs.ts`; staff `POST /designs/:id/share` and `/unshare`
+  (`designs.review`; only an approved design; the view's `client` block); the client
+  `GET public/portal/projects/:id/designs/:designId`, its pictures (those in the deck) and deck (if printed),
+  and `POST .../decision` (`apps/api/src/portal/portal-design.controller.ts`, `designClientDecisionSchema`);
+  web: the card "The client" on the design's page, the Designs card on the client's project page and the
+  design page with the answer form (`answerPortalDesign`). A design carries no price, and none is shown.
+  Opening the design again un-shows it and keeps the client's words for whoever revises it; showing the next
+  version starts a new round.
+  - Checked: `apps/api/test-int/portal-design.test.ts` (six stories: not before approval; what the client sees,
+    to the last field, with no price; nobody else's; one answer, changes need words, the audit entry; the next
+    version; taking it back), the config tests, typecheck, lint. The client's design page was rendered on its
+    own (waiting for an answer in English and Arabic, and after asking for changes).
+  - Not yet (PRD M6): approval room by room, comments pinned on a picture, options per room with a live price;
+    and nobody is told by a notification when a client answers.

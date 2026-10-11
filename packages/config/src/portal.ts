@@ -27,3 +27,20 @@ export type PortalSignInInput = z.infer<typeof portalSignInSchema>;
  * approval inside the firm, and one that a later version replaced are not shown.
  */
 export const PORTAL_QUOTE_STATUSES: readonly QuoteStatus[] = ["issued", "accepted", "declined", "expired"];
+
+/** A client's answer to a design that was shown to them. Asking for changes says what should change. */
+export const DESIGN_CLIENT_DECISIONS = ["approved", "changes_requested"] as const;
+export const designClientDecisionSchema = z
+  .object({
+    decision: z.enum(DESIGN_CLIENT_DECISIONS),
+    note: z.preprocess(
+      (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+      z.string().trim().min(1).max(1000).nullable().default(null),
+    ),
+  })
+  .strict()
+  .refine((v) => v.decision === "approved" || v.note !== null, {
+    message: "Say what should change",
+    path: ["note"],
+  });
+export type DesignClientDecisionInput = z.infer<typeof designClientDecisionSchema>;

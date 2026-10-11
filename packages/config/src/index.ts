@@ -505,6 +505,8 @@ export {
 } from "./intake.js";
 export {
   clientOfSubject,
+  DESIGN_CLIENT_DECISIONS,
+  designClientDecisionSchema,
   PORTAL_LINK_HOURS_INVITED,
   PORTAL_LINK_MINUTES_REQUESTED,
   PORTAL_LINK_PURPOSE,
@@ -512,5 +514,6 @@ export {
   PORTAL_SESSION_DAYS,
   portalSignInSchema,
   portalSubject,
+  type DesignClientDecisionInput,
   type PortalSignInInput,
 } from "./portal.js";

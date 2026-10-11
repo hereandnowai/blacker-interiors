@@ -15,8 +15,9 @@ import {
 } from "@nestjs/common";
 import { ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { InvoiceError, upiPaymentUri } from "@designos/calc";
-import { invoiceDetailsSchema, PORTAL_QUOTE_STATUSES } from "@designos/config";
+import { DESIGN_CLIENT_DECISIONS, invoiceDetailsSchema, PORTAL_QUOTE_STATUSES } from "@designos/config";
 import {
+  findDesigns,
   findInvoiceBalances,
   findInvoices,
   findProjects,
@@ -60,6 +61,15 @@ const projectView = z.object({
       amountMinor: z.number().int(),
       /** Whether its PDF has been printed and can be downloaded. */
       pdf: z.boolean(),
+    }),
+  ),
+  /** The designs the firm has shown to the client, each with the client's answer to that version, if given. */
+  designs: z.array(
+    z.object({
+      id: z.uuid(),
+      name: z.string(),
+      version: z.number().int(),
+      decision: z.enum(DESIGN_CLIENT_DECISIONS).nullable(),
     }),
   ),
   /** The tax invoices that were issued, with what was paid and what is still to pay. */
@@ -183,6 +193,9 @@ export class PortalProjectController {
           (d) => d.entityId,
         ),
       );
+      const designs = (await findDesigns(tx, { projectId: project.id })).filter(
+        (d) => d.client.sharedAt !== null,
+      );
       return {
         project: {
           id: project.id,
@@ -190,6 +203,12 @@ export class PortalProjectController {
           status: project.status,
           since: project.createdAt.toISOString(),
         },
+        designs: designs.map((d) => ({
+          id: d.id,
+          name: d.name,
+          version: d.version,
+          decision: d.client.decisionVersion === d.version ? d.client.decision : null,
+        })),
         quotes: quotes.map((q) => ({
           id: q.id,
           number: q.number,

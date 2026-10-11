@@ -327,6 +327,48 @@ export default async function DesignPage({
           </Card>
         ) : null}
 
+        <Card aria-labelledby="design-client" className="flex flex-col gap-3">
+          <h2 id="design-client" className="text-lg font-bold text-ink">
+            {t("client.title")}
+          </h2>
+          <p className="max-w-3xl text-ink-soft">{t("client.intro")}</p>
+          <p className="font-semibold text-ink">
+            {design.client.shared && design.client.sharedAt
+              ? t("client.shown", { date: when.format(new Date(design.client.sharedAt)) })
+              : design.status === "approved"
+                ? t("client.notShown")
+                : t("client.notApproved")}
+          </p>
+          {design.client.decision && design.client.decidedAt ? (
+            <div role="note" className="max-w-3xl rounded-lg border border-line bg-surface p-3 text-ink">
+              <p className="font-semibold">
+                {t(design.client.decision === "approved" ? "client.approved" : "client.changes", {
+                  version: design.client.decisionVersion ?? design.version,
+                  date: when.format(new Date(design.client.decidedAt)),
+                })}
+              </p>
+              {design.client.note ? (
+                <p dir="auto" className="mt-1 whitespace-pre-line">
+                  {design.client.note}
+                </p>
+              ) : null}
+              {design.client.decisionVersion !== design.version ? (
+                <p className="mt-1 text-sm text-ink-soft">{t("client.older")}</p>
+              ) : null}
+            </div>
+          ) : design.client.shared ? (
+            <p className="text-ink-soft">{t("client.waiting")}</p>
+          ) : null}
+          {design.client.canShare || design.client.canUnshare ? (
+            <ActionForm action={designStep} messages={messages}>
+              {hidden(design.client.canShare ? "share" : "unshare")}
+              <button type="submit" className={buttonClass(design.client.canShare ? "primary" : "ghost")}>
+                {t(design.client.canShare ? "client.share" : "client.unshare")}
+              </button>
+            </ActionForm>
+          ) : null}
+        </Card>
+
         {design.steps.some((step) => step !== "save") || canEstimate ? (
           <Card aria-labelledby="design-steps" className="flex flex-col gap-4">
             <h2 id="design-steps" className="text-lg font-bold text-ink">

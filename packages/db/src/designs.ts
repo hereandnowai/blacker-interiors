@@ -42,6 +42,8 @@ export interface DesignRoomRow {
   items: DesignItemRow[];
 }
 
+export type DesignClientDecision = "approved" | "changes_requested";
+
 export interface DesignRow {
   id: string;
   projectId: string;
@@ -60,6 +62,17 @@ export interface DesignRow {
   reviewedByName: string | null;
   reviewedAt: Date | null;
   reviewNote: string | null;
+  /**
+   * The client's side (Phase 3 S9): when the design was shown to them, and their last answer with the version it
+   * was about. An answer stays when the design is opened again, for whoever revises it.
+   */
+  client: {
+    sharedAt: Date | null;
+    decision: DesignClientDecision | null;
+    decidedAt: Date | null;
+    decisionVersion: number | null;
+    note: string | null;
+  };
   roomCount: number;
   itemCount: number;
   /** Empty in a list, where the rooms are not read. */
@@ -96,6 +109,11 @@ export async function findDesigns(
       reviewed_by_name: string | null;
       reviewed_at: Date | null;
       review_note: string | null;
+      client_shared_at: Date | null;
+      client_decision: DesignClientDecision | null;
+      client_decided_at: Date | null;
+      client_decision_version: number | null;
+      client_note: string | null;
       room_count: number;
       item_count: number;
       created_at: Date;
@@ -106,6 +124,7 @@ export async function findDesigns(
            d.name, d.style, d.budget_tier, d.palette, d.brief, d.status, d.version,
            coalesce(su.display_name, su.email) AS submitted_by_name, d.submitted_at,
            coalesce(ru.display_name, ru.email) AS reviewed_by_name, d.reviewed_at, d.review_note,
+           d.client_shared_at, d.client_decision, d.client_decided_at, d.client_decision_version, d.client_note,
            (SELECT count(*)::int FROM app.design_rooms r WHERE r.design_id = d.id) AS room_count,
            (SELECT count(*)::int FROM app.design_items i
               JOIN app.design_rooms r ON r.id = i.design_room_id WHERE r.design_id = d.id) AS item_count,
@@ -184,6 +203,13 @@ export async function findDesigns(
     reviewedByName: d.reviewed_by_name,
     reviewedAt: d.reviewed_at,
     reviewNote: d.review_note,
+    client: {
+      sharedAt: d.client_shared_at,
+      decision: d.client_decision,
+      decidedAt: d.client_decided_at,
+      decisionVersion: d.client_decision_version,
+      note: d.client_note,
+    },
     roomCount: d.room_count,
     itemCount: d.item_count,
     rooms: rooms.map((room) => ({
@@ -412,9 +438,50 @@ export async function moveDesign(
           : await tx.$executeRaw`
               UPDATE app.designs
                  SET status = 'draft', version = version + 1, submitted_by = NULL, submitted_at = NULL,
-                     reviewed_by = NULL, reviewed_at = NULL, review_note = NULL, updated_by = ${by}
+                     reviewed_by = NULL, reviewed_at = NULL, review_note = NULL, updated_by = ${by},
+                     client_shared_at = NULL, client_shared_by = NULL
                WHERE id = ${o.id}::uuid AND status = 'approved'`;
   return changed > 0;
+}
+
+/**
+ * Shows an approved design to the client, or takes it back. Showing starts a new round: an earlier answer of the
+ * client's is cleared (the audit log keeps it). False when the design is not approved, or is (not) shown already.
+ */
+export async function shareDesign(
+  tx: TenantTx,
+  o: { id: string; userId: string | null; shared: boolean },
+): Promise<boolean> {
+  assertUuid(o.id, "design id");
+  if (o.userId) assertUuid(o.userId, "user id");
+  const changed = o.shared
+    ? await tx.$executeRaw`
+        UPDATE app.designs
+           SET client_shared_at = now(), client_shared_by = ${o.userId}::uuid, client_decision = NULL,
+               client_decided_at = NULL, client_decision_version = NULL, client_note = NULL
+         WHERE id = ${o.id}::uuid AND status = 'approved' AND client_shared_at IS NULL`
+    : await tx.$executeRaw`
+        UPDATE app.designs SET client_shared_at = NULL, client_shared_by = NULL
+         WHERE id = ${o.id}::uuid AND client_shared_at IS NOT NULL`;
+  return changed > 0;
+}
+
+/**
+ * The client's answer to the design that was shown to them: once per showing. False when the design is not shown
+ * (any more) or was answered already. Returns the version the answer is about.
+ */
+export async function decideDesignAsClient(
+  tx: TenantTx,
+  o: { id: string; decision: DesignClientDecision; note: string | null },
+): Promise<number | null> {
+  assertUuid(o.id, "design id");
+  const rows = await tx.$queryRaw<{ version: number }[]>`
+    UPDATE app.designs
+       SET client_decision = ${o.decision}, client_decided_at = now(), client_decision_version = version,
+           client_note = ${o.note}
+     WHERE id = ${o.id}::uuid AND status = 'approved' AND client_shared_at IS NOT NULL AND client_decision IS NULL
+    RETURNING version`;
+  return rows[0]?.version ?? null;
 }
 
 /** Removes a draft with its rooms and items. False when it is not there or is no longer a draft. */

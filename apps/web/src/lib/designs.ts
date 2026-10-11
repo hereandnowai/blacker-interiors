@@ -84,6 +84,17 @@ export interface DesignView extends DesignSummary {
   reviewedBy: string | null;
   reviewedAt: string | null;
   reviewNote: string | null;
+  /** The client's side: whether the design is shown to them in the portal, and their last answer. */
+  client: {
+    shared: boolean;
+    sharedAt: string | null;
+    decision: "approved" | "changes_requested" | null;
+    decidedAt: string | null;
+    decisionVersion: number | null;
+    note: string | null;
+    canShare: boolean;
+    canUnshare: boolean;
+  };
   rooms: DesignRoom[];
   pictures: DesignPicture[];
   steps: DesignStep[];

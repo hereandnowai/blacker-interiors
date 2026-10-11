@@ -588,9 +588,8 @@ describe("asking AI", () => {
     expect(
       calls.find((c) => c.model === first && c.outcome === "rate_limited")?.calls,
     ).toBeGreaterThanOrEqual(1);
-    expect(calls.find((c) => c.model === second && c.outcome === "ok")?.inputTokens).toBeGreaterThanOrEqual(
-      120,
-    );
+    const answered = calls.filter((c) => c.model === second && c.outcome === "ok");
+    expect(answered.reduce((n, c) => n + c.inputTokens, 0)).toBeGreaterThanOrEqual(120);
     const jobs = usage.body.jobs as {
       status: string;
       outcome: string | null;
@@ -600,7 +599,9 @@ describe("asking AI", () => {
     // One answered from an earlier answer for each of the two tasks that were asked twice.
     const cached = jobs.filter((j) => j.outcome === "cached").reduce((n, j) => n + j.jobs, 0);
     expect(cached).toBeGreaterThanOrEqual(2);
-    expect(jobs.find((j) => j.reason === "consent_declined")?.jobs).toBeGreaterThanOrEqual(2);
+    // Added up over the tasks: other test files ask about other tasks in the same workspace.
+    const declined = jobs.filter((j) => j.reason === "consent_declined").reduce((n, j) => n + j.jobs, 0);
+    expect(declined).toBeGreaterThanOrEqual(2);
     const recent = usage.body.recent as Record<string, unknown>[];
     expect(recent.length).toBeGreaterThan(0);
     // The list says what happened, not what was answered.

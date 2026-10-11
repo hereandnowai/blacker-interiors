@@ -14,6 +14,10 @@ import httpx
 class ApiError(RuntimeError):
     """The API did not take a call; the message has the status and the API's own code, never a secret."""
 
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+
 
 class Api:
     def __init__(
@@ -45,7 +49,7 @@ class Api:
                     code = str(response.json().get("error", {}).get("code", ""))
                 except ValueError:
                     pass
-                failure = ApiError(f"the API answered {response.status_code} {code}".strip())
+                failure = ApiError(f"the API answered {response.status_code} {code}".strip(), response.status_code)
                 if response.status_code < 500:
                     # Asking again would get the same answer.
                     raise failure
@@ -68,6 +72,21 @@ class Api:
         """Hands back a job that broke; it waits again or is given up."""
         body = {"tenantId": tenant_id, "error": (error or "error")[:500]}
         return self._post(f"/jobs/{job_id}/release", body).get("status")
+
+    def picture(self, job_id: str, tenant_id: str) -> bytes:
+        """The covered copy of the picture a job is about: the only picture the API hands out.
+
+        What is personal on it was covered on our own server before the job could be asked for at all.
+        """
+        try:
+            response = self._client.get(
+                f"{self._base}/jobs/{job_id}/picture", params={"tenantId": tenant_id}, headers=self._headers
+            )
+        except httpx.HTTPError as err:
+            raise ApiError(f"the API could not be reached: {type(err).__name__}") from err
+        if response.status_code != 200:
+            raise ApiError(f"the API answered {response.status_code} for the picture", response.status_code)
+        return response.content
 
     def take(self, provider: str) -> bool:
         """One call's worth of a provider's daily allowance, which every workspace shares.

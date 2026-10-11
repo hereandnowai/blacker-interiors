@@ -26,6 +26,8 @@ class Prompt:
     version: str
     task: str
     template: ChatPromptTemplate
+    # The messages as they are written in the file: (role, text), for a task that adds something to one of them.
+    messages: tuple[tuple[str, str], ...] = ()
 
     @property
     def variables(self) -> tuple[str, ...]:
@@ -70,7 +72,7 @@ def parse(version: str, text: str) -> Prompt:
         template = ChatPromptTemplate.from_messages(messages)
     except ValueError as err:
         raise PromptError(f"{version}: {err}") from err
-    return Prompt(version=version, task=task.group(1), template=template)
+    return Prompt(version=version, task=task.group(1), template=template, messages=tuple(messages))
 
 
 def load(version: str, directory: Path | None = None) -> Prompt:
@@ -83,3 +85,21 @@ def load(version: str, directory: Path | None = None) -> Prompt:
     except OSError as err:
         raise PromptError(f"{version}: there is no such prompt") from err
     return parse(version, text)
+
+
+def with_picture(prompt: Prompt, variable: str = "picture") -> ChatPromptTemplate:
+    """The prompt with a picture after the words of its last human message (PRD 7.7).
+
+    The picture is given as base64 PNG in `variable`, as an image block of the message: it is never uploaded to a
+    provider's file store.
+    """
+    messages: list = list(prompt.messages)
+    last = max(i for i, (role, _) in enumerate(messages) if role == "human")
+    messages[last] = (
+        "human",
+        [
+            {"type": "text", "text": messages[last][1]},
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64,{" + variable + "}"}},
+        ],
+    )
+    return ChatPromptTemplate.from_messages(messages)

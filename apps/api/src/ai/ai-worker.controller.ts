@@ -1,10 +1,16 @@
 import {
   Controller,
+  Get,
   HttpCode,
   Inject,
   Logger,
+  NotFoundException,
   Param,
   Post,
+  Query,
+  Res,
+  ServiceUnavailableException,
+  StreamableFile,
   UnprocessableEntityException,
 } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
@@ -21,13 +27,23 @@ import {
   type ReleaseAiJobInput,
   type TakeAiPoolInput,
 } from "@designos/config";
-import { claimNextAiJob, consumePoolQuota, finishAiJob, releaseAiJob, type Db } from "@designos/db";
+import {
+  claimNextAiJob,
+  consumePoolQuota,
+  findPlanReadingForJob,
+  finishAiJob,
+  releaseAiJob,
+  type Db,
+} from "@designos/db";
+import type { ObjectStore } from "@designos/integrations-storage";
+import { createHash } from "node:crypto";
+import type { Response } from "express";
 import { z } from "zod";
 import { AiWorkerOnly } from "../auth/access.js";
 import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
 import { ZodValidationPipe } from "../common/zod.js";
 import { requestContext } from "../tenancy/tenant-context.js";
-import { AI_ALLOWLIST, DB, ENV } from "../tokens.js";
+import { AI_ALLOWLIST, DB, ENV, STORAGE } from "../tokens.js";
 
 const idParam = new ZodValidationPipe(z.uuid());
 
@@ -68,6 +84,7 @@ export class AiWorkerController {
     @Inject(DB) private readonly db: Db,
     @Inject(AI_ALLOWLIST) approved: Allowlist,
     @Inject(ENV) private readonly env: Env,
+    @Inject(STORAGE) private readonly storage: ObjectStore,
   ) {
     this.refs = approvedModelRefs(approved);
   }
@@ -95,6 +112,32 @@ export class AiWorkerController {
       return taken;
     });
     return { job };
+  }
+
+  /**
+   * The picture a job is about: the covered copy of a floor plan's picture, and never anything else (ADR-0011).
+   * It is handed out only while the reading it belongs to is being read, and only if the stored bytes are the
+   * ones that were recorded when it was covered. The picture as it was received has no address here at all.
+   */
+  @Get("jobs/:id/picture")
+  async picture(
+    @Param("id", idParam) id: string,
+    @Query("tenantId", idParam) tenantId: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const gone = (): NotFoundException => new NotFoundException({ code: "not_found", message: "No picture" });
+    const reading = await this.db.withTenant(tenantId, (tx) => findPlanReadingForJob(tx, id));
+    if (reading?.status !== "reading" || !reading.coveredKey || !reading.coveredSha256) throw gone();
+    const file = await this.storage.get(reading.coveredKey).catch(() => {
+      throw new ServiceUnavailableException({
+        code: "storage_unavailable",
+        message: "The picture cannot be read right now",
+      });
+    });
+    if (!file || createHash("sha256").update(file.body).digest("hex") !== reading.coveredSha256) throw gone();
+    res.setHeader("Content-Type", "image/png");
+    res.setHeader("Cache-Control", "no-store");
+    return new StreamableFile(file.body);
   }
 
   /**

@@ -36,6 +36,7 @@ def wire(settings: Settings) -> tuple[Api, Deps]:
         prompts_dir=settings.prompts_dir,
         calls=calls.load(settings.tasks_path),
         pool=Pool(per_minute=settings.per_minute, take_daily=api.take),
+        picture=lambda job: api.picture(job.id, job.tenant_id),
     )
     return api, deps
 
@@ -49,7 +50,7 @@ async def serve(settings: Settings) -> None:  # pragma: no cover  (a process's l
         loop.add_signal_handler(sig, stop.set)
 
     async def on_message(job, token):  # noqa: ARG001  (the shape BullMQ calls)
-        await waker.wake()
+        await waker.woken()
         return {"woken": True}
 
     queue = Worker(settings.queue, on_message, {"connection": settings.valkey_url})

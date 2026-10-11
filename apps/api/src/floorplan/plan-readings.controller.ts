@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   Inject,
   NotFoundException,
@@ -30,16 +31,27 @@ import {
   coverPlanReading,
   createPlanReading,
   deletePlanReadings,
+  findAiJob,
   findAttachments,
   findFloorPlans,
   findPlanReadings,
   findProjects,
+  finishPlanRead,
+  startPlanRead,
   type PlanReadingRow,
   type TenantTx,
 } from "@designos/db";
+import {
+  checkReading,
+  LENGTH_UNITS,
+  parsePlanReading,
+  ROOM_TYPES,
+  type LengthUnit,
+} from "@designos/floorplan";
 import type { ObjectStore } from "@designos/integrations-storage";
 import type { Response } from "express";
 import { z } from "zod";
+import { AiJobs, countryOf } from "../ai/ai-jobs.service.js";
 import { RequirePermissions } from "../auth/access.js";
 import { AuditEntity } from "../audit/audit.decorators.js";
 import { ApiZodBody, ApiZodResponse, ZodBody } from "../common/api-zod.js";
@@ -76,10 +88,40 @@ export const planReadingView = z.object({
   reason: z.string().nullable(),
   /** Whether the boxes can still be changed: not once the covered copy is on its way. */
   canCover: z.boolean(),
+  /**
+   * What AI read, as the room list a person checks and corrects before it becomes the plan: the lines, which of
+   * them need a second look, and the unit bare numbers are read in. Null until something was read.
+   */
+  rooms: z
+    .object({
+      rows: z.array(
+        z.object({ name: z.string(), type: z.enum(ROOM_TYPES), width: z.string(), length: z.string() }),
+      ),
+      unsure: z.array(z.number().int()),
+      bareUnit: z.enum(LENGTH_UNITS),
+    })
+    .nullable(),
 });
 export type PlanReadingView = z.infer<typeof planReadingView>;
 
-export function toPlanReadingView(row: PlanReadingRow, canWrite: boolean): PlanReadingView {
+/** The prompt and its version for reading a plan's rooms (`packages/ai/prompts`). */
+export const PLAN_READ_PROMPT = "floorplan-read.v1";
+
+const UNIT_WORDS: Record<LengthUnit, string> = {
+  ft: "feet and inches",
+  in: "inches",
+  m: "metres",
+  cm: "centimetres",
+  mm: "millimetres",
+};
+
+export function toPlanReadingView(
+  row: PlanReadingRow,
+  canWrite: boolean,
+  workspaceUnit: LengthUnit = "mm",
+): PlanReadingView {
+  const read = row.status === "read" ? parsePlanReading(row.rooms) : null;
+  const checked = read ? checkReading(read, workspaceUnit) : null;
   const covered: Partial<Record<(typeof COVER_KINDS)[number], number>> = {};
   for (const box of row.boxes) covered[box.kind] = (covered[box.kind] ?? 0) + 1;
   return {
@@ -97,6 +139,13 @@ export function toPlanReadingView(row: PlanReadingRow, canWrite: boolean): PlanR
     reviewed: row.reviewedAt !== null,
     reason: row.reason,
     canCover: canWrite && (row.status === "review" || row.status === "ready") && row.preparedKey !== null,
+    rooms: checked
+      ? {
+          rows: checked.rows.map((r) => ({ ...r, type: ROOM_TYPES.find((t) => t === r.type) ?? "other" })),
+          unsure: checked.unsure,
+          bareUnit: checked.bareUnit,
+        }
+      : null,
   };
 }
 
@@ -123,7 +172,47 @@ export class PlanReadingsController {
     @Inject(STORAGE) private readonly storage: ObjectStore,
     @Inject(JOB_QUEUE) private readonly queue: JobQueue,
     @Inject(ENV) private readonly env: Env,
+    @Inject(AiJobs) private readonly ai: AiJobs,
   ) {}
+
+  /** The unit the workspace writes lengths in: a bare number on a drawing is read in it unless the drawing says. */
+  private async unit(tx: TenantTx): Promise<LengthUnit> {
+    const tenant = await tx.tenants.findUnique({
+      where: { id: requestContext.requireTenant().id },
+      select: { length_unit: true },
+    });
+    return LENGTH_UNITS.find((unit) => unit === tenant?.length_unit) ?? "mm";
+  }
+
+  /**
+   * Brings a reading up to date with the AI job it waits for: the rooms when the job was answered with what was
+   * asked for, "by hand" with the reason when it was not answered. Nothing changes while the job is still open.
+   */
+  private async settle(tx: TenantTx, row: PlanReadingRow): Promise<PlanReadingRow> {
+    if (row.status !== "reading" || !row.aiJobId) return row;
+    const job = await findAiJob(tx, row.aiJobId);
+    if (job && (job.status === "waiting" || job.status === "running")) return row;
+    const rooms = job?.status === "done" ? parsePlanReading(job.result) : null;
+    const reason = rooms ? null : job?.status === "done" ? "invalid_answer" : (job?.reason ?? "failed");
+    const changed = await finishPlanRead(
+      tx,
+      rooms ? { id: row.id, rooms } : { id: row.id, reason: reason ?? "failed" },
+    );
+    if (changed)
+      await tx.audit_events.create({
+        data: {
+          tenant_id: requestContext.requireTenant().id,
+          actor_kind: "system",
+          action: rooms ? "system.plan_reading.read" : "system.plan_reading.by_hand",
+          entity_type: "plan_reading",
+          entity_id: row.id,
+          // How it ended and how many rooms, never the rooms themselves.
+          after: rooms ? { rooms: rooms.rooms.length } : { reason },
+        },
+      });
+    const [now] = await findPlanReadings(tx, { id: row.id });
+    return now ?? row;
+  }
 
   private viewer() {
     const ctx = requestContext.require();
@@ -180,10 +269,11 @@ export class PlanReadingsController {
     const v = this.viewer();
     return this.tdb.run(async (tx) => {
       await this.plan(tx, id);
-      const [row] = await findPlanReadings(tx, { floorPlanId: id });
+      const [found] = await findPlanReadings(tx, { floorPlanId: id });
+      const row = found ? await this.settle(tx, found) : null;
       return {
         enabled: this.env.OCR_PROVIDER !== "off",
-        reading: row ? toPlanReadingView(row, v.canWrite) : null,
+        reading: row ? toPlanReadingView(row, v.canWrite, await this.unit(tx)) : null,
       };
     });
   }
@@ -257,6 +347,55 @@ export class PlanReadingsController {
         });
       await this.wake(v.tenantId, id);
       return toPlanReadingView(row, v.canWrite);
+    });
+  }
+
+  /**
+   * Asks AI to read the rooms from the covered copy (Phase 3 S13). Only a reading that is ready has one; the
+   * picture as received is never sent. The answer is a job: answered at once from an earlier answer to the same
+   * covered picture, waiting for the worker, or ended "by hand" with the reason (AI not on, the notice not
+   * accepted, the month's allowance used up). What comes back is a room list for a person to check.
+   */
+  @RequirePermissions("plans.write", "ai.use")
+  @AuditEntity({ type: "plan_reading" })
+  @Post("plan-readings/:id/read")
+  @HttpCode(202)
+  @ApiZodResponse(202, planReadingView, "Accepted")
+  async read(
+    @Param("id", idParam) id: string,
+    @Headers("x-actor-country") country?: string,
+  ): Promise<PlanReadingView> {
+    const v = this.viewer();
+    const { row, unit } = await this.tdb.run(async (tx) => ({
+      row: await this.reading(tx, id),
+      unit: await this.unit(tx),
+    }));
+    if (row.status !== "ready" || !row.coveredSha256)
+      throw new ConflictException({
+        code: "reading_wrong_state",
+        message: "There is no covered copy to read yet",
+      });
+    const hint = `Where a size has no unit mark, this firm's drawings are usually in ${UNIT_WORDS[unit]}.`;
+    const job = await this.ai.ask({
+      task: "floorplan.read",
+      audience: row.audience,
+      promptVersion: PLAN_READ_PROMPT,
+      input: { readingId: id, hint },
+      // The same covered picture read again is the same question, whichever reading it belongs to.
+      sameAs: { picture: row.coveredSha256, hint },
+      subject: { kind: "plan_reading", id },
+      actorCountry: countryOf(country),
+    });
+    return this.tdb.run(async (tx) => {
+      if (!(await startPlanRead(tx, { id, aiJobId: job.id })))
+        throw new ConflictException({
+          code: "reading_wrong_state",
+          message: "There is no covered copy to read yet",
+        });
+      const [asked] = await findPlanReadings(tx, { id });
+      // Answered already (from an earlier answer), or ended at once: the reading says so straight away.
+      const now = asked ? await this.settle(tx, asked) : row;
+      return toPlanReadingView(now, v.canWrite, unit);
     });
   }
 

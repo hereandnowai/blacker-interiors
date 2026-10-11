@@ -30,6 +30,8 @@ addopts = "--cov=designos_ai_worker --cov-report=term-missing --cov-fail-under=9
 [tool.ruff]
 line-length = 115
 target-version = "py312"
+# Written by packages/floorplan/scripts/generate.mjs from the JSON Schemas; never edited or reformatted here.
+extend-exclude = ["src/designos_ai_worker/generated"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "TID"]

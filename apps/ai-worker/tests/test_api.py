@@ -106,3 +106,27 @@ def test_asks_for_a_call_s_worth_of_the_shared_allowance():
     assert api.take("groq") is False
     assert seen[0].url.path == "/internal/ai/pool"
     assert json.loads(seen[0].content) == {"provider": "groq"}
+
+
+def test_fetches_the_covered_picture_of_a_job_and_says_when_there_is_none():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "job-1" in request.url.path:
+            return httpx.Response(200, content=b"\x89PNG covered")
+        return httpx.Response(404, json={"error": {"code": "not_found"}})
+
+    api, seen = api_with(handler)
+    assert api.picture("job-1", "tenant-1") == b"\x89PNG covered"
+    assert seen[0].method == "GET"
+    assert str(seen[0].url) == "http://backend:3001/internal/ai/jobs/job-1/picture?tenantId=tenant-1"
+    assert seen[0].headers["authorization"] == f"Bearer {TOKEN}"
+    with pytest.raises(ApiError, match="404 for the picture") as raised:
+        api.picture("job-2", "tenant-1")
+    assert raised.value.status == 404
+
+    def down(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused")
+
+    api, _ = api_with(down)
+    with pytest.raises(ApiError, match="could not be reached") as raised:
+        api.picture("job-1", "tenant-1")
+    assert raised.value.status is None

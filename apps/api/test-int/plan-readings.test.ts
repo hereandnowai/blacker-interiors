@@ -137,6 +137,7 @@ describe("reading a plan's picture: covering what is personal first", () => {
       reviewed: false,
       reason: null,
       canCover: false,
+      rooms: null,
     });
     expect(queued).toEqual([{ name: "plan-redact", data: { tenantId, readingId }, queue: undefined }]);
     // Nothing to look at yet.

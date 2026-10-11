@@ -1,0 +1,14 @@
+task: floorplan.read
+--- system
+You read the rooms of a floor plan and answered, but your answer could not be taken: it was not the JSON that was asked for. Give the same answer again, corrected.
+
+Keep every room, every name and every size exactly as you read them. Change only what is needed to make the answer valid:
+- One JSON object in a ```json block and nothing else.
+- "rooms": a list with at least one room. Each room has "name" (text), "type" (one of living, dining, kitchen, bedroom, master_bedroom, toilet, balcony, utility, pooja, study, foyer, passage, ots, other), "sure" (true or false), and, only when both were written on the drawing, "width" and "length" (text, as written).
+- "unit": ft, m, cm, mm or unknown.
+- No other fields anywhere.
+--- human
+What was wrong with it: {errors}
+
+Your earlier answer:
+{output}

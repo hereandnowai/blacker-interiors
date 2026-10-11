@@ -69516,6 +69516,282 @@
         ]
       }
     },
+    "/floor-plans/{id}/read-rooms": {
+      "put": {
+        "operationId": "FloorPlansController_saveReadRooms",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "rooms": {
+                    "default": [],
+                    "maxItems": 60,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "default": "",
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "type": {
+                          "default": "other",
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "width": {
+                          "default": "",
+                          "type": "string",
+                          "maxLength": 60
+                        },
+                        "length": {
+                          "default": "",
+                          "type": "string",
+                          "maxLength": 60
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "type",
+                        "width",
+                        "length"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "rooms"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "sourceKind": {
+                      "type": "string",
+                      "enum": [
+                        "image",
+                        "pdf",
+                        "dxf",
+                        "manual",
+                        "form"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "ai_unverified",
+                        "verified"
+                      ]
+                    },
+                    "roomCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "area": {
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "project": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "areaUnit": {
+                      "type": "string",
+                      "enum": [
+                        "sqft",
+                        "sqm"
+                      ]
+                    },
+                    "lengthUnit": {
+                      "type": "string",
+                      "enum": [
+                        "mm",
+                        "cm",
+                        "m",
+                        "in",
+                        "ft"
+                      ]
+                    },
+                    "roomTypes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "verifiedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "verifiedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rooms": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "area": {
+                            "type": "string"
+                          },
+                          "stated": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name",
+                          "type",
+                          "area",
+                          "stated"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "picture": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "fileName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "fileName"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "data": {},
+                    "actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "edit",
+                          "edit_rooms",
+                          "picture",
+                          "verify",
+                          "unverify",
+                          "delete"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "sourceKind",
+                    "status",
+                    "roomCount",
+                    "area",
+                    "updatedAt",
+                    "project",
+                    "areaUnit",
+                    "lengthUnit",
+                    "roomTypes",
+                    "verifiedBy",
+                    "verifiedAt",
+                    "rooms",
+                    "picture",
+                    "data",
+                    "actions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "floor-plans"
+        ]
+      }
+    },
     "/floor-plans/{id}/verify": {
       "post": {
         "operationId": "FloorPlansController_verify",
@@ -70685,6 +70961,85 @@
                             },
                             "canCover": {
                               "type": "boolean"
+                            },
+                            "rooms": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "rows": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "name": {
+                                            "type": "string"
+                                          },
+                                          "type": {
+                                            "type": "string",
+                                            "enum": [
+                                              "living",
+                                              "dining",
+                                              "kitchen",
+                                              "bedroom",
+                                              "master_bedroom",
+                                              "toilet",
+                                              "balcony",
+                                              "utility",
+                                              "pooja",
+                                              "study",
+                                              "foyer",
+                                              "passage",
+                                              "ots",
+                                              "other"
+                                            ]
+                                          },
+                                          "width": {
+                                            "type": "string"
+                                          },
+                                          "length": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "name",
+                                          "type",
+                                          "width",
+                                          "length"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "unsure": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "bareUnit": {
+                                      "type": "string",
+                                      "enum": [
+                                        "mm",
+                                        "cm",
+                                        "m",
+                                        "in",
+                                        "ft"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "rows",
+                                    "unsure",
+                                    "bareUnit"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -70701,7 +71056,8 @@
                             "reviewWhy",
                             "reviewed",
                             "reason",
-                            "canCover"
+                            "canCover",
+                            "rooms"
                           ],
                           "additionalProperties": false
                         },
@@ -71066,6 +71422,85 @@
                     },
                     "canCover": {
                       "type": "boolean"
+                    },
+                    "rooms": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rows": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "living",
+                                      "dining",
+                                      "kitchen",
+                                      "bedroom",
+                                      "master_bedroom",
+                                      "toilet",
+                                      "balcony",
+                                      "utility",
+                                      "pooja",
+                                      "study",
+                                      "foyer",
+                                      "passage",
+                                      "ots",
+                                      "other"
+                                    ]
+                                  },
+                                  "width": {
+                                    "type": "string"
+                                  },
+                                  "length": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "type",
+                                  "width",
+                                  "length"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "unsure": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "bareUnit": {
+                              "type": "string",
+                              "enum": [
+                                "mm",
+                                "cm",
+                                "m",
+                                "in",
+                                "ft"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "rows",
+                            "unsure",
+                            "bareUnit"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -71082,7 +71517,8 @@
                     "reviewWhy",
                     "reviewed",
                     "reason",
-                    "canCover"
+                    "canCover",
+                    "rooms"
                   ],
                   "additionalProperties": false
                 }
@@ -71452,6 +71888,85 @@
                     },
                     "canCover": {
                       "type": "boolean"
+                    },
+                    "rooms": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rows": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "living",
+                                      "dining",
+                                      "kitchen",
+                                      "bedroom",
+                                      "master_bedroom",
+                                      "toilet",
+                                      "balcony",
+                                      "utility",
+                                      "pooja",
+                                      "study",
+                                      "foyer",
+                                      "passage",
+                                      "ots",
+                                      "other"
+                                    ]
+                                  },
+                                  "width": {
+                                    "type": "string"
+                                  },
+                                  "length": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "type",
+                                  "width",
+                                  "length"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "unsure": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "bareUnit": {
+                              "type": "string",
+                              "enum": [
+                                "mm",
+                                "cm",
+                                "m",
+                                "in",
+                                "ft"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "rows",
+                            "unsure",
+                            "bareUnit"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -71468,7 +71983,400 @@
                     "reviewWhy",
                     "reviewed",
                     "reason",
-                    "canCover"
+                    "canCover",
+                    "rooms"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "floor-plans"
+        ]
+      }
+    },
+    "/plan-readings/{id}/read": {
+      "post": {
+        "operationId": "PlanReadingsController_read",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "floorPlanId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "waiting",
+                        "review",
+                        "ready",
+                        "reading",
+                        "read",
+                        "by_hand",
+                        "failed"
+                      ]
+                    },
+                    "width": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "height": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "crop": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "left": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "top": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "width": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "height": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            }
+                          },
+                          "required": [
+                            "left",
+                            "top",
+                            "width",
+                            "height"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "found": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "phone",
+                              "email",
+                              "id_number",
+                              "name",
+                              "address",
+                              "by_hand"
+                            ]
+                          },
+                          "box": {
+                            "type": "object",
+                            "properties": {
+                              "x0": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "y0": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "x1": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "y1": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              }
+                            },
+                            "required": [
+                              "x0",
+                              "y0",
+                              "x1",
+                              "y1"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "box"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "boxes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "phone",
+                              "email",
+                              "id_number",
+                              "name",
+                              "address",
+                              "by_hand"
+                            ]
+                          },
+                          "box": {
+                            "type": "object",
+                            "properties": {
+                              "x0": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "y0": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "x1": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              },
+                              "y1": {
+                                "type": "integer",
+                                "minimum": -50,
+                                "maximum": 10050
+                              }
+                            },
+                            "required": [
+                              "x0",
+                              "y0",
+                              "x1",
+                              "y1"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "box"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "covered": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "enum": [
+                          "phone",
+                          "email",
+                          "id_number",
+                          "name",
+                          "address",
+                          "by_hand"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "required": [
+                        "phone",
+                        "email",
+                        "id_number",
+                        "name",
+                        "address",
+                        "by_hand"
+                      ]
+                    },
+                    "confidence": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reviewWhy": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "little_text",
+                            "low_confidence",
+                            "unsure_personal",
+                            "dense_text"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "reviewed": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "canCover": {
+                      "type": "boolean"
+                    },
+                    "rooms": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "rows": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "living",
+                                      "dining",
+                                      "kitchen",
+                                      "bedroom",
+                                      "master_bedroom",
+                                      "toilet",
+                                      "balcony",
+                                      "utility",
+                                      "pooja",
+                                      "study",
+                                      "foyer",
+                                      "passage",
+                                      "ots",
+                                      "other"
+                                    ]
+                                  },
+                                  "width": {
+                                    "type": "string"
+                                  },
+                                  "length": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "type",
+                                  "width",
+                                  "length"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "unsure": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "bareUnit": {
+                              "type": "string",
+                              "enum": [
+                                "mm",
+                                "cm",
+                                "m",
+                                "in",
+                                "ft"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "rows",
+                            "unsure",
+                            "bareUnit"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "floorPlanId",
+                    "status",
+                    "width",
+                    "height",
+                    "crop",
+                    "found",
+                    "boxes",
+                    "covered",
+                    "confidence",
+                    "reviewWhy",
+                    "reviewed",
+                    "reason",
+                    "canCover",
+                    "rooms"
                   ],
                   "additionalProperties": false
                 }
@@ -89328,6 +90236,20 @@
                 }
               }
             }
+          }
+        },
+        "tags": [
+          "ai-worker"
+        ]
+      }
+    },
+    "/internal/ai/jobs/{id}/picture": {
+      "get": {
+        "operationId": "AiWorkerController_picture",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
           }
         },
         "tags": [

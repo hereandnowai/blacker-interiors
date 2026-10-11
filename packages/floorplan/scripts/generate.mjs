@@ -5,7 +5,11 @@
 //
 // It reads the part of JSON Schema that our schemas use and stops at anything else, so that nothing a schema
 // says is silently left out of the checks.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+//
+// A schema that the Python AI worker needs is also written as Pydantic models (ADR-0012: both sides are generated
+// from the one schema, never written by hand). Which schemas, and where to, is the PYTHON list below.
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -37,6 +41,11 @@ const KNOWN = new Set([
   "exclusiveMaximum",
 ]);
 const FORMATS = { uuid: "z.uuid()", "date-time": "z.iso.datetime({ offset: true })" };
+/** Schemas the AI worker reads answers with, and the module each is written to (from the repository's root). */
+const PYTHON = {
+  "plan-reading.schema.json": "apps/ai-worker/src/designos_ai_worker/generated/plan_reading.py",
+};
+const repo = fileURLToPath(new URL("../../..", import.meta.url));
 
 const lower = (name) => name.charAt(0).toLowerCase() + name.slice(1);
 const fail = (where, message) => {
@@ -141,22 +150,106 @@ function generate(file) {
   return `// GENERATED from schema/${file} by scripts/generate.mjs. Do not edit: change the schema and run\n// \`pnpm --filter @designos/floorplan run generate\`.\nimport { z } from "zod";\n\n/** The JSON Schema itself, for prompts and for other languages. */\nexport const ${lower(title)}JsonSchema = ${JSON.stringify(schema, null, 2)} as const;\n\n${parts.join("\n")}`;
 }
 
+const py = (value) => JSON.stringify(value);
+const docstring = (text, pad) => (text ? `${pad}"""${text.replaceAll('"', "'")}"""\n` : "");
+
+/** The Python type for one schema node, for a Pydantic model. */
+function pydantic(node, where) {
+  if (node.$ref !== undefined) return /^#\/\$defs\/([A-Za-z][A-Za-z0-9]*)$/.exec(node.$ref)[1];
+  if (node.const !== undefined) return `Literal[${py(node.const)}]`;
+  if (node.enum !== undefined) return `Literal[${node.enum.map(py).join(", ")}]`;
+  switch (node.type) {
+    case "string": {
+      if (node.format !== undefined) fail(where, "a format is not written for Python yet");
+      const limits = [
+        node.minLength !== undefined ? `min_length=${node.minLength}` : "",
+        node.maxLength !== undefined ? `max_length=${node.maxLength}` : "",
+        node.pattern !== undefined ? `pattern=${py(node.pattern)}` : "",
+      ].filter(Boolean);
+      return limits.length > 0 ? `Annotated[str, StringConstraints(${limits.join(", ")})]` : "str";
+    }
+    case "integer":
+    case "number": {
+      const limits = [
+        node.minimum !== undefined ? `ge=${node.minimum}` : "",
+        node.maximum !== undefined ? `le=${node.maximum}` : "",
+        node.exclusiveMinimum !== undefined ? `gt=${node.exclusiveMinimum}` : "",
+        node.exclusiveMaximum !== undefined ? `lt=${node.exclusiveMaximum}` : "",
+      ].filter(Boolean);
+      const base = node.type === "integer" ? "int" : "float";
+      return limits.length > 0 ? `Annotated[${base}, Field(${limits.join(", ")})]` : base;
+    }
+    case "boolean":
+      return "bool";
+    case "array": {
+      const limits = [
+        node.minItems !== undefined ? `min_length=${node.minItems}` : "",
+        node.maxItems !== undefined ? `max_length=${node.maxItems}` : "",
+      ].filter(Boolean);
+      const base = `list[${pydantic(node.items, `${where}[]`)}]`;
+      return limits.length > 0 ? `Annotated[${base}, Field(${limits.join(", ")})]` : base;
+    }
+    default:
+      return fail(where, "an object inside an object is given a name under $defs for Python");
+  }
+}
+
+/** A schema as Pydantic models: one class for each definition and one for the schema itself. */
+function generatePython(file) {
+  const schema = JSON.parse(readFileSync(`${root}schema/${file}`, "utf8"));
+  const defs = schema.$defs ?? {};
+  const classes = [...ordered(defs).map((name) => [name, defs[name]]), [schema.title, schema]].map(
+    ([name, node]) => {
+      if (node.type !== "object") fail(`${file}#${name}`, "only objects are written as Python classes");
+      const required = new Set(node.required ?? []);
+      const fields = Object.entries(node.properties ?? {}).map(([field, child]) => {
+        if (!/^[a-z][a-z0-9_]*$/.test(field))
+          fail(`${file}#${name}.${field}`, "a field name Python can take");
+        const type = pydantic(child, `${file}#${name}.${field}`);
+        const note = child.description ? `    # ${child.description}\n` : "";
+        return `${note}    ${field}: ${required.has(field) ? type : `${type} | None = None`}`;
+      });
+      return `class ${name}(BaseModel):\n${docstring(node.description, "    ")}\n    model_config = ConfigDict(extra="forbid")\n\n${fields.join("\n")}\n`;
+    },
+  );
+  const names = [...Object.keys(defs), schema.title].sort().map(py).join(", ");
+  return [
+    `# GENERATED from packages/floorplan/schema/${file} by packages/floorplan/scripts/generate.mjs.`,
+    "# Do not edit: change the schema and run `pnpm --filter @designos/floorplan run generate`.",
+    "from __future__ import annotations",
+    "",
+    "from typing import Annotated, Literal",
+    "",
+    "from pydantic import BaseModel, ConfigDict, Field, StringConstraints",
+    "",
+    `__all__ = [${names}]`,
+    "# Not every schema uses every one of these.",
+    "_ = (Annotated, Literal, Field, StringConstraints)",
+    "",
+    "",
+    classes.join("\n\n"),
+  ].join("\n");
+}
+
 let stale = 0;
 for (const file of readdirSync(`${root}schema`)
   .filter((f) => f.endsWith(".schema.json"))
   .sort()) {
-  const target = `${root}src/generated/${file.replace(/\.schema\.json$/, "")}.ts`;
-  const wanted = generate(file);
-  if (!check) {
-    writeFileSync(target, wanted);
-    continue;
-  }
-  const have = existsSync(target) ? readFileSync(target, "utf8") : "";
-  if (have !== wanted) {
-    stale += 1;
-    console.error(
-      `${target} is not what schema/${file} generates: run "pnpm --filter @designos/floorplan run generate".`,
-    );
+  const outputs = [[`${root}src/generated/${file.replace(/\.schema\.json$/, "")}.ts`, generate(file)]];
+  if (PYTHON[file]) outputs.push([`${repo}${PYTHON[file]}`, generatePython(file)]);
+  for (const [target, wanted] of outputs) {
+    if (!check) {
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, wanted);
+      continue;
+    }
+    const have = existsSync(target) ? readFileSync(target, "utf8") : "";
+    if (have !== wanted) {
+      stale += 1;
+      console.error(
+        `${target} is not what schema/${file} generates: run "pnpm --filter @designos/floorplan run generate".`,
+      );
+    }
   }
 }
 if (stale > 0) process.exit(1);

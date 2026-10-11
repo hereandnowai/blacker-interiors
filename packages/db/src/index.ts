@@ -522,6 +522,7 @@ export {
   createPlanReading,
   deletePlanReadings,
   failPlanReading,
+  findPlanReadingForJob,
   findPlanReadings,
   finishPlanRead,
   planKnownNames,

@@ -27,6 +27,7 @@ import {
   deleteAttachment,
   deleteFloorPlan,
   deletePlanReadings,
+  findPlanReadings,
   findAttachments,
   findFloorPlans,
   findProjects,
@@ -40,12 +41,14 @@ import {
 } from "@designos/db";
 import {
   areaIn,
+  checkReading,
   FLOOR_PLAN_SCHEMA_VERSION,
   FloorPlanError,
   LENGTH_UNITS,
   levelAreaUm2,
   mm2Text,
   mmText,
+  parsePlanReading,
   planFromRoomList,
   readFloorPlan,
   readRoomList,
@@ -415,6 +418,59 @@ export class FloorPlansController {
         userId: v.userId,
         id,
         plan: this.written(body.name, data),
+      });
+      return this.view(tx, id);
+    });
+  }
+
+  /**
+   * Makes the plan from the rooms AI read off its picture, as the person corrected them (Phase 3 S13). The list
+   * is checked like any typed list. The plan is then one whose rooms came from AI and that nobody has checked
+   * against the drawing yet: it says so (`ai_unverified`) until someone who may verifies it, and until then it
+   * feeds no estimate. Its rooms stand side by side, as for any typed list; the picture stays with it.
+   */
+  @RequirePermissions("plans.write")
+  @AuditEntity({ type: "floor_plan" })
+  @Put("floor-plans/:id/read-rooms")
+  @ApiZodBody(createFloorPlanSchema)
+  @ApiZodResponse(200, planView)
+  async saveReadRooms(
+    @Param("id", idParam) id: string,
+    @ZodBody(createFloorPlanSchema) body: z.infer<typeof createFloorPlanSchema>,
+  ): Promise<PlanView> {
+    const v = this.viewer();
+    return this.tdb.run(async (tx) => {
+      const { row } = await this.plan(tx, id);
+      const [reading] = await findPlanReadings(tx, { floorPlanId: id });
+      const read = reading?.status === "read" ? parsePlanReading(reading.rooms) : null;
+      if (!read)
+        throw new ConflictException({
+          code: "no_reading",
+          message: "Nothing was read from this plan's picture",
+        });
+      if (row.roomCount > 0 && row.sourceKind !== "form")
+        throw new ConflictException({
+          code: "plan_has_rooms",
+          message: "Rooms are drawn on this plan already: change them in the editor",
+        });
+      if ((await countDesignsOnPlan(tx, id)) > 0)
+        throw new ConflictException({
+          code: "plan_in_use",
+          message: "A design stands on this plan: its rooms cannot be replaced",
+        });
+      // Bare numbers are read in the unit the drawing showed, if it showed one.
+      const { bareUnit } = checkReading(read, (await this.units(tx)).lengthUnit);
+      const data = this.fromRooms(id, body.rooms, bareUnit);
+      if (data.source.kind !== "form")
+        throw new BadRequestException({
+          code: "room_list_empty",
+          message: "A room list has at least one room",
+        });
+      await saveFloorPlan(tx, {
+        tenantId: v.tenantId,
+        userId: v.userId,
+        id,
+        plan: this.written(body.name, { ...data, verification: { status: "ai_unverified" } }),
       });
       return this.view(tx, id);
     });

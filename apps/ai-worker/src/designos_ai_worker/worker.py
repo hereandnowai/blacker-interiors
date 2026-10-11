@@ -7,6 +7,7 @@ allow-list's business.
 
 from __future__ import annotations
 
+import base64
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -19,6 +20,7 @@ from . import prompts
 from .allowlist import AllowList, Step
 from .api import Api, ApiError
 from .breaker import CircuitBreaker
+from .generated.plan_reading import PlanReading
 from .metering import Call
 from .models import CallSettings
 from .policy import JobContext
@@ -72,6 +74,8 @@ class Deps:
     # How each task calls its models (config/ai-tasks.json), and the providers' shared allowances.
     calls: dict[str, CallSettings] = field(default_factory=dict)
     pool: Pool | None = None
+    # The covered copy of the picture a job is about, from the API. Without it no picture task is run.
+    picture: Callable[[ClaimedJob], bytes] | None = None
 
 
 def _text(job: ClaimedJob, deps: Deps, prompt: prompts.Prompt) -> RouterResult:
@@ -88,8 +92,50 @@ def _text(job: ClaimedJob, deps: Deps, prompt: prompts.Prompt) -> RouterResult:
     )
 
 
+class PictureMissing(Exception):
+    """There is no covered picture for the job: it cannot be read, now or later."""
+
+
+# The prompt that is tried once, with the same model, when the rooms did not come back as asked (PRD 7.7).
+FLOORPLAN_REPAIR = "floorplan-repair.v1"
+
+
+def _floorplan(job: ClaimedJob, deps: Deps, prompt: prompts.Prompt) -> RouterResult:
+    """`floorplan.read`: the rooms of a plan, from the covered copy of its picture and from nothing else.
+
+    The picture goes in the message as a base64 block. The answer must be the generated `PlanReading`; when it
+    is not, the same model is asked once to correct it, and then the next model is tried.
+    """
+    if deps.picture is None:
+        raise PictureMissing
+    try:
+        picture = deps.picture(job)
+    except ApiError as err:
+        if err.status == 404:
+            raise PictureMissing from err
+        raise
+    if not picture:
+        raise PictureMissing
+    repair = prompts.load(FLOORPLAN_REPAIR, deps.prompts_dir)
+    return run_task(
+        approved=deps.approved,
+        job=job.context,
+        prompt=prompts.with_picture(prompt),
+        inputs={**job.input, "picture": base64.b64encode(picture).decode("ascii")},
+        model_for=lambda step: deps.model_for(step, deps.calls.get(job.task, CallSettings())),
+        has_key=deps.has_key,
+        breaker=deps.breaker,
+        pool=deps.pool,
+        schema=PlanReading,
+        repair=repair.template,
+    )
+
+
 # What each task does with a job. A task of the allow-list that is not here yet ends on its final path.
-TASKS: dict[str, Callable[[ClaimedJob, Deps, prompts.Prompt], RouterResult]] = {"text.generate": _text}
+TASKS: dict[str, Callable[[ClaimedJob, Deps, prompts.Prompt], RouterResult]] = {
+    "text.generate": _text,
+    "floorplan.read": _floorplan,
+}
 
 
 def _call(call: Call) -> dict[str, Any]:
@@ -128,14 +174,18 @@ def process(job: ClaimedJob, deps: Deps) -> dict[str, Any]:
         return _final(job, deps, "prompt_unknown")
     if any(job.input.get(name) is None for name in prompt.variables):
         return _final(job, deps, "input_incomplete")
-    result = run(job, deps, prompt)
+    try:
+        result = run(job, deps, prompt)
+    except PictureMissing:
+        return _final(job, deps, "picture_missing")
     if result.outcome == "final" or result.step is None:
         return _final(job, deps, result.blocked or "all_failed", result)
     value = result.value
     return {
         "tenantId": job.tenant_id,
         "outcome": result.outcome,
-        "result": {"text": value} if isinstance(value, str) else value.model_dump(mode="json"),
+        # What was not said is left out, not sent as "nothing": the other side reads the same schema.
+        "result": {"text": value} if isinstance(value, str) else value.model_dump(mode="json", exclude_none=True),
         "provider": result.step.provider,
         "model": result.step.model,
         "regionExcluded": result.region_excluded,

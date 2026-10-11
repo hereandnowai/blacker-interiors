@@ -131,6 +131,13 @@ export async function findPlanReadings(
   return rows.map(toRow);
 }
 
+/** The reading that an AI job was asked about, if there is one. */
+export async function findPlanReadingForJob(tx: TenantTx, aiJobId: string): Promise<PlanReadingRow | null> {
+  assertUuid(aiJobId, "job id");
+  const rows = await tx.$queryRaw<Raw[]>`SELECT * FROM app.plan_readings WHERE ai_job_id = ${aiJobId}::uuid`;
+  return rows[0] ? toRow(rows[0]) : null;
+}
+
 /**
  * What the worker found on a waiting reading. Clear: the covered copy is there and the reading is ready. Not
  * clear: a person has to look, and nothing is covered yet. False when the reading was not waiting any more.

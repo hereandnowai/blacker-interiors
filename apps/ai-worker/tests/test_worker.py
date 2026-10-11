@@ -1,4 +1,5 @@
 import asyncio
+import base64
 
 import httpx
 import pytest
@@ -136,8 +137,8 @@ def test_a_job_that_cannot_be_run_ends_on_its_final_path(tmp_path):
     assert run(groq, input={"room": "Living"})["reason"] == "input_incomplete"
     assert run(groq, input="not a set of fields")["reason"] == "input_incomplete"
     # A task of the allow-list that the worker does not do yet: its own final path.
-    report = run(groq, task="floorplan.read")
-    assert (report["finalPath"], report["reason"]) == ("manual", "task_not_built")
+    report = run(groq, task="moderation.check")
+    assert (report["finalPath"], report["reason"]) == ("staff_review", "task_not_built")
     # A prompt that is for another task.
     (tmp_path / "other.v1").write_text("task: moderation.check\n--- human\nHi", encoding="utf-8")
     report = process(ClaimedJob.from_api(raw_job(promptVersion="other.v1")), deps_with(groq, prompts_dir=tmp_path))
@@ -349,3 +350,113 @@ def test_a_job_is_handed_back_when_the_allowance_cannot_be_asked_about():
     # Not sent to the manual path for something that is the API's trouble: handed back to be tried again.
     assert api.finished == [] and api.released == [("a", "tenant-1", "ApiError")]
     assert groq.seen == []
+
+
+PICTURE = b"\x89PNG covered copy"
+ROOMS = (
+    '```json\n{"rooms": ['
+    '{"name": "BED ROOM", "type": "bedroom", "width": "10\'0\\"", "length": "12\'0\\"", "sure": true}, '
+    '{"name": "BALCONY", "type": "balcony", "sure": false}], "unit": "ft"}\n```'
+)
+
+
+def plan_job(**over):
+    return raw_job(
+        task="floorplan.read",
+        promptVersion="floorplan-read.v1",
+        input={"readingId": "reading-1", "hint": "Bare numbers are usually feet."},
+        **over,
+    )
+
+
+def test_reads_a_plan_s_rooms_from_the_covered_picture_and_nothing_else():
+    asked = []
+
+    def picture(job):
+        asked.append(job.id)
+        return PICTURE
+
+    vision = scripted(ROOMS)
+    report = process(ClaimedJob.from_api(plan_job()), deps_with(vision, picture=picture))
+    assert report["outcome"] == "ok" and asked == ["job-1"]
+    # What was not written on the drawing is left out, not sent as nothing.
+    assert report["result"] == {
+        "rooms": [
+            {"name": "BED ROOM", "type": "bedroom", "width": "10'0\"", "length": "12'0\"", "sure": True},
+            {"name": "BALCONY", "type": "balcony", "sure": False},
+        ],
+        "unit": "ft",
+    }
+    system, human = vision.seen[0]
+    assert "covered with plain grey boxes on purpose" in system.content
+    words, image = human.content
+    assert words == {"type": "text", "text": "Read the rooms of this floor plan. Bare numbers are usually feet."}
+    # The picture is in the message itself, as base64: never uploaded to a provider's file store.
+    assert image == {
+        "type": "image_url",
+        "image_url": {"url": "data:image/png;base64," + base64.b64encode(PICTURE).decode()},
+    }
+
+
+def test_an_answer_that_is_not_the_rooms_asked_for_is_corrected_once_by_the_same_model():
+    vision = scripted('{"rooms": [{"name": "BED ROOM", "type": "garage", "sure": true}]}', ROOMS)
+    report = process(ClaimedJob.from_api(plan_job()), deps_with(vision, picture=lambda job: PICTURE))
+    assert report["outcome"] == "repaired" and len(report["result"]["rooms"]) == 2
+    assert [c["outcome"] for c in report["calls"]] == ["invalid_output", "ok"]
+    # The second time it is told what was wrong and shown its own answer; the picture is not sent again.
+    system, human = vision.seen[1]
+    assert "could not be taken" in system.content
+    assert "What was wrong with it:" in human.content and '"garage"' in human.content
+    assert isinstance(human.content, str)
+
+
+def test_without_a_covered_picture_a_plan_is_not_read_at_all():
+    vision = scripted(ROOMS)
+    # A worker that was given no way to fetch pictures, a job whose picture is not there, an empty file.
+    assert process(ClaimedJob.from_api(plan_job()), deps_with(vision))["reason"] == "picture_missing"
+
+    def gone(job):
+        raise ApiError("the API answered 404 for the picture", 404)
+
+    report = process(ClaimedJob.from_api(plan_job()), deps_with(vision, picture=gone))
+    assert (report["outcome"], report["finalPath"], report["reason"]) == ("final", "manual", "picture_missing")
+    assert process(ClaimedJob.from_api(plan_job()), deps_with(vision, picture=lambda job: b""))["reason"] == (
+        "picture_missing"
+    )
+    assert vision.seen == []
+
+    # The API being away is another matter: the job is handed back and tried again.
+    def away(job):
+        raise ApiError("the API could not be reached: ConnectError")
+
+    api = StubApi([plan_job(id="p")])
+    assert drain(api, deps_with(vision, picture=away)) == 1
+    assert api.finished == [] and api.released == [("p", "tenant-1", "ApiError")]
+
+
+def test_a_visitor_s_plan_never_reaches_google():
+    groq, google = scripted(ProviderError(429)), scripted(ROOMS)
+    report = process(
+        ClaimedJob.from_api(plan_job(audience="visitor")), deps_with(groq, google, picture=lambda job: PICTURE)
+    )
+    assert (report["outcome"], report["reason"]) == ("final", "all_failed")
+    assert google.seen == []
+
+
+def test_a_wake_up_that_comes_before_the_job_is_saved_looks_again_shortly_after():
+    async def scenario(there_from: int):
+        looks = 0
+
+        def look() -> int:
+            nonlocal looks
+            looks += 1
+            # The job is saved a moment after the wake-up was sent.
+            return 1 if looks >= there_from else 0
+
+        await asyncio.wait_for(Waker(look, look_again_after=(0.01, 0.02)).woken(), timeout=5)
+        return looks
+
+    # There at once: one look. There after the first pause: two. Never there: three looks, then it lets go.
+    assert asyncio.run(scenario(1)) == 1
+    assert asyncio.run(scenario(2)) == 2
+    assert asyncio.run(scenario(99)) == 3

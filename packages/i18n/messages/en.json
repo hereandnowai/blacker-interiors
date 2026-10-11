@@ -3838,7 +3838,10 @@
       "file_kind": "That file is not a picture. Choose a JPEG or a PNG.",
       "too_large": "The picture is too large. A picture is at most 10 MB.",
       "storage_unavailable": "The picture cannot be kept right now. Please try again in a moment.",
-      "plan_in_use": "A design stands on this plan, so it cannot be removed."
+      "plan_in_use": "A design stands on this plan, so it cannot be removed.",
+      "plan_has_rooms": "Rooms are drawn on this plan already: change them in the editor.",
+      "no_reading": "Nothing was read from this plan's drawing.",
+      "rooms_in_use": "A design stands on this plan, so its rooms cannot be replaced."
     },
     "rooms": {
       "title": "Rooms",
@@ -4625,5 +4628,86 @@
       "rates": "Every budget needs at least one rate before the page can be switched on.",
       "generic": "Could not save. Try again."
     }
+  },
+  "planReading": {
+    "title": "Read the rooms from the drawing",
+    "intro": "AI can read the rooms and their sizes from the drawing. First, on our own server, names, phone numbers, addresses and other personal details on it are covered. Only the covered copy is ever sent.",
+    "off": "Covering personal details is switched off on this server, so drawings are not read here.",
+    "noAi": "AI is not on for this workspace. You can still cover the drawing; the rooms are typed or traced by hand.",
+    "notice": "AI can read the rooms once you have read and accepted the notice.",
+    "noticeLink": "Read the notice",
+    "crop": {
+      "heading": "Keep only the drawing",
+      "hint": "Cut away the edges that show names, addresses or anything else that is not the plan.",
+      "left": "Cut from the left (%)",
+      "right": "Cut from the right (%)",
+      "top": "Cut from the top (%)",
+      "bottom": "Cut from the bottom (%)",
+      "preview": "The drawing; the greyed part is cut away"
+    },
+    "start": "Cover personal details",
+    "waiting": "Looking for personal details on the drawing…",
+    "reading": "AI is reading the rooms…",
+    "review": {
+      "heading": "Please look before anything is sent",
+      "little_text": "Hardly any text could be read on this drawing, so we cannot be sure nothing personal is on it.",
+      "low_confidence": "The text on this drawing was hard to read, so something personal may have been missed.",
+      "unsure_personal": "Something that may be a number or an address was hard to read.",
+      "dense_text": "There is a lot of text on this drawing that is not plan information."
+    },
+    "ready": "Personal details are covered. This is exactly what would be sent.",
+    "boxes": {
+      "heading": "What is covered",
+      "none": "Nothing is covered.",
+      "remove": "Uncover box {n}",
+      "picture": "The drawing as it was worked on, with what is covered",
+      "addHeading": "Cover something else",
+      "addHint": "Drag on the picture, or type where the box is, in percent of the picture.",
+      "x": "From the left (%)",
+      "y": "From the top (%)",
+      "w": "Width (%)",
+      "h": "Height (%)",
+      "add": "Add this box",
+      "save": "Cover exactly these",
+      "seeCovered": "See the covered copy"
+    },
+    "kinds": {
+      "phone": "Phone number",
+      "email": "E-mail address",
+      "id_number": "Identity number",
+      "name": "Name",
+      "address": "Address",
+      "by_hand": "Covered by hand"
+    },
+    "read": "Read the rooms with AI",
+    "rooms": {
+      "intro": "AI read these rooms from the covered drawing. Check each against the drawing and correct what is wrong. The plan will say that it was read by AI until someone verifies it.",
+      "save": "Make the plan from these rooms",
+      "unsure": "check this line"
+    },
+    "byHand": {
+      "heading": "The rooms were not read",
+      "consent_declined": "You have not accepted the notice about AI.",
+      "allowance_used": "This month's allowance for reading plans is used up.",
+      "all_failed": "No model could read the drawing just now.",
+      "ai_not_enabled": "AI is not switched on for this workspace.",
+      "policy_off": "The workspace has AI switched off.",
+      "ai_not_set_up": "AI is not set up on this server.",
+      "picture_missing": "The covered copy could not be found.",
+      "invalid_answer": "What came back was not a list of rooms.",
+      "not_a_picture": "The drawing is not a picture that can be read.",
+      "covering_off": "Covering personal details is switched off.",
+      "other": "The drawing could not be read."
+    },
+    "again": "Start again",
+    "errors": {
+      "generic": "That did not work. Try again.",
+      "signIn": "Sign in again.",
+      "covering_off": "Covering personal details is switched off on this server.",
+      "no_picture": "This plan has no picture that can be read. Add a JPEG or a PNG.",
+      "reading_wrong_state": "That cannot be done now: the drawing has moved on. Load the page again.",
+      "queue_unavailable": "The server cannot take this just now. Try again in a moment."
+    },
+    "slow": "This is taking longer than usual. Come back to this page in a moment."
   }
 }

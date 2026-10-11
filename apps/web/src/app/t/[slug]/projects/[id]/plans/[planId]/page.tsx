@@ -6,10 +6,12 @@ import { forbidden } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/action-form";
 import { PlanDrawing } from "@/components/plan-drawing";
+import { PlanReading, type AiForReading } from "@/components/plan-reading";
 import { PlanRoomsForm } from "@/components/plan-rooms-form";
-import { apiFetch, getMe } from "@/lib/api";
+import { apiFetch, getMe, rawApi } from "@/lib/api";
 import { addPlanPicture, planStep } from "@/lib/floor-plan-actions";
 import { PLAN_STATUS_TONE, PLAN_STEP_ERRORS, rowsOf, type PlanView } from "@/lib/floor-plans";
+import type { PlanReading as Reading } from "@/lib/plan-reading-actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("plans"))("title") };
@@ -31,6 +33,7 @@ export default async function PlanPage({
   const project = `/t/${slug}/projects/${id}`;
   const page = `${project}/plans/${planId}`;
   const t = await getTranslations("plans");
+  const tr = await getTranslations("planReading");
   const locale = (await getLocale()) as Locale;
   const me = await getMe(slug, page);
   if (!me.permissions.includes("plans.read")) forbidden();
@@ -39,6 +42,27 @@ export default async function PlanPage({
     returnTo: page,
   });
   const can = (action: PlanView["actions"][number]): boolean => plan.actions.includes(action);
+  // Reading the rooms from the drawing: only for a plan that has one. If the answer does not come, the page is
+  // simply as it always was, and the rooms are typed or traced.
+  const canWrite = me.permissions.includes("plans.write");
+  const asked = plan.picture
+    ? ((await rawApi<{ enabled: boolean; reading: Reading | null }>(`/floor-plans/${plan.id}/reading`, slug))
+        ?.body as Partial<{ enabled: boolean; reading: Reading | null }> | undefined)
+    : undefined;
+  const reading = asked?.reading ?? null;
+  // Rooms that were drawn are changed in the editor, not replaced by a list.
+  const replaceable = plan.roomCount === 0 || plan.sourceKind === "form";
+  const showReading =
+    plan.picture !== null && (reading !== null || (asked?.enabled === true && canWrite && replaceable));
+  const aiStatus =
+    showReading && canWrite
+      ? ((await rawApi<AiForReading>("/ai/status", slug))?.body as Partial<AiForReading> | undefined)
+      : undefined;
+  const ai: AiForReading = {
+    available: aiStatus?.available === true,
+    consent: aiStatus?.consent ?? "none",
+    canUse: aiStatus?.canUse === true,
+  };
   const unit = t(`areaUnits.${plan.areaUnit}`);
   const withUnit = (area: string): string => t("area", { area, unit });
   const roomType = (type: string): string => (t.has(`roomTypes.${type}`) ? t(`roomTypes.${type}`) : type);
@@ -188,6 +212,27 @@ export default async function PlanPage({
                 </div>
               </ActionForm>
             )}
+          </Card>
+        ) : null}
+
+        {showReading && plan.picture ? (
+          <Card aria-labelledby="plan-reading" className="flex flex-col gap-3">
+            <h2 id="plan-reading" className="text-lg font-bold text-ink">
+              {tr("title")}
+            </h2>
+            <PlanReading
+              key={reading ? `${reading.id}:${reading.status}` : "none"}
+              slug={slug}
+              projectId={plan.project.id}
+              planId={plan.id}
+              planName={plan.name}
+              page={page}
+              pictureUrl={`${page}/picture?v=${encodeURIComponent(plan.picture.id)}`}
+              canWrite={canWrite && replaceable}
+              ai={ai}
+              roomTypes={plan.roomTypes}
+              initial={reading}
+            />
           </Card>
         ) : null}
 

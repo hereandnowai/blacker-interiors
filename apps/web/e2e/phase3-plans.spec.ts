@@ -205,6 +205,10 @@ test("the owner draws a blank plan in the editor, from the keyboard and with the
   await expect(shown).toBeVisible();
   // The picture really comes back from the store.
   await expect.poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+  // The rooms can be read from the drawing, but only after what is personal on it has been covered here.
+  const reading = page.getByRole("region", { name: "Read the rooms from the drawing" });
+  await expect(reading.getByText(/Only the covered copy is ever sent/)).toBeVisible();
+  await expect(reading.getByRole("button", { name: "Cover personal details" })).toBeVisible();
   await page
     .getByRole("region", { name: "What next" })
     .getByRole("link", { name: "Open the editor" })

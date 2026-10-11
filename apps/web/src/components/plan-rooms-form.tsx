@@ -29,6 +29,7 @@ export function PlanRoomsForm({
   rows,
   roomTypes,
   lengthUnit,
+  reading,
 }: {
   slug: string;
   projectId: string;
@@ -38,6 +39,11 @@ export function PlanRoomsForm({
   rows: PlanRoomRow[];
   roomTypes: string[];
   lengthUnit: LengthUnitCode;
+  /**
+   * Set when the lines are what AI read from the plan's drawing: the plan made from them says so until a person
+   * verifies it. `unsure` are the lines to look at twice.
+   */
+  reading?: { unsure: number[]; unsureLabel: string; saveLabel: string };
 }) {
   const t = useTranslations("plans");
   const [state, dispatch, pending] = useActionState<PlanFormState, FormData>(savePlanRooms, {});
@@ -46,7 +52,16 @@ export function PlanRoomsForm({
     Math.min(PLAN_ROWS_MAX, Math.max(PLAN_ROWS_START, rows.length + PLAN_ROWS_STEP)),
   );
   const wrong = new Set((state.problems ?? []).map((p) => `${String(p.index)}:${p.field}`));
-  const known = ["name", "room_list_invalid", "room_list_empty", "plan_not_from_list"];
+  const known = [
+    "name",
+    "room_list_invalid",
+    "room_list_empty",
+    "plan_not_from_list",
+    "plan_has_rooms",
+    "no_reading",
+    "rooms_in_use",
+  ];
+  const unsure = new Set(reading?.unsure ?? []);
   const id = planId ?? "new";
 
   return (
@@ -54,6 +69,7 @@ export function PlanRoomsForm({
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="projectId" value={projectId} />
       {planId ? <input type="hidden" name="planId" value={planId} /> : null}
+      {reading ? <input type="hidden" name="from" value="reading" /> : null}
       {state.error ? (
         <div role="alert" className="rounded-lg bg-bad-tint p-3 text-sm text-bad">
           <p className="font-semibold">
@@ -149,6 +165,11 @@ export function PlanRoomsForm({
                 placeholder={t("form.cols.length")}
                 className={`${inputClass} w-32`}
               />
+              {unsure.has(i) ? (
+                <span data-unsure className="rounded bg-warn-tint px-2 py-1 text-sm font-semibold text-ink">
+                  {reading?.unsureLabel}
+                </span>
+              ) : null}
             </div>
           );
         })}
@@ -168,7 +189,7 @@ export function PlanRoomsForm({
       </fieldset>
       <div>
         <button type="submit" className={buttonClass("primary")}>
-          {t(planId ? "form.saveRooms" : "form.save")}
+          {reading ? reading.saveLabel : t(planId ? "form.saveRooms" : "form.save")}
         </button>
       </div>
     </form>

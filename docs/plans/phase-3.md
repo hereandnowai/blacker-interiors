@@ -452,7 +452,21 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
     printed and downloaded as a PDF; and on coming back the visit was where it was left. Also rehearsed in a
     browser with a stand-in server: the two ways of typing rooms instead, and the page where plans are not
     read.
-  - Not yet: the staff screens for a reading on a plan's page (crop, boxes, read, room list; the API is
-    there); a queue for staff of visitors' plans whose covering was unsure (they type their rooms meanwhile);
+  - Not yet: a queue for staff of visitors' plans whose covering was unsure (they type their rooms meanwhile);
     the page inside another website (embedding, as the enquiry form has); P3-Q20 (how long pictures are kept);
     the browser test `phase3-plan-page.spec.ts` has not run anywhere.
+- 2026-10-11, S12 and S13 for the firm's own people: the screen. On a plan that has a drawing and no drawn
+  rooms, the card "Read the rooms from the drawing" (`apps/web/src/components/plan-reading.tsx`, client; actions
+  in `apps/web/src/lib/plan-reading-actions.ts`; the two copies come through the route
+  `plans/<planId>/reading/<readingId>/<picture|covered>`). Step by step: the edges are cut away in percent, with
+  the cut shown over the drawing; "Cover personal details" starts the worker; what was found is drawn over the
+  picture as it was worked on and listed by kind; a box is uncovered, typed in percent or drawn with the mouse;
+  "Cover exactly these" makes the covered copy again; only a ready reading offers "See the covered copy" and
+  "Read the rooms with AI" (or the way to the notice, or the note that AI is not on); what was read is the
+  ordinary room list form (`plan-rooms-form.tsx`, now with `reading`: the doubtful lines marked, bare numbers
+  read in the unit the drawing showed), which saves through `PUT /floor-plans/:id/read-rooms`, so the plan says
+  "read by AI" until a person verifies it. Someone who may only read sees what is covered and no buttons.
+  - Checked: typecheck, lint, unit tests, guards, the production build. Rehearsed in a browser with a stand-in
+    server (nine steps: crop, review, the three ways of changing boxes with the exact pixels that are sent,
+    ready, read, the room list with a refused line, the notice, AI off, read-only, "by hand" and start again).
+    One step was added to `phase3-plans.spec.ts`; like the other new browser tests it has not run anywhere.

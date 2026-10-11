@@ -55,8 +55,12 @@ export async function savePlanRooms(_previous: PlanFormState, formData: FormData
   const name = read(formData, "name").slice(0, 120);
   if (name === "") return { error: "name" };
   const page = planId === "" ? `${base}/plans/new` : `${base}/plans/${planId}`;
+  // The lines AI read from the plan's drawing, as a person corrected them: the plan says so until it is verified.
+  const fromReading = planId !== "" && read(formData, "from") === "reading";
   const result = await rawApi<{ id: string }>(
-    planId === "" ? `/projects/${projectId}/floor-plans` : `/floor-plans/${planId}/rooms`,
+    planId === ""
+      ? `/projects/${projectId}/floor-plans`
+      : `/floor-plans/${planId}/${fromReading ? "read-rooms" : "rooms"}`,
     slug,
     { method: planId === "" ? "POST" : "PUT", body: { name, rooms: rowsOfForm(formData) } },
   );
@@ -66,7 +70,11 @@ export async function savePlanRooms(_previous: PlanFormState, formData: FormData
   if (result.status !== 200 && result.status !== 201) {
     const refusal = result.body as Refusal;
     const details = Array.isArray(refusal.error?.details) ? (refusal.error.details as PlanRoomProblem[]) : [];
-    return { error: refusal.error?.code ?? "generic", problems: details.slice(0, 20) };
+    const code = refusal.error?.code ?? "generic";
+    return {
+      error: fromReading && code === "plan_in_use" ? "rooms_in_use" : code,
+      problems: details.slice(0, 20),
+    };
   }
   const id = planId === "" ? (result.body as { id: string }).id : planId;
   revalidatePath(base);

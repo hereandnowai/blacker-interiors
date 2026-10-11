@@ -18,7 +18,10 @@ const RUN = String(Date.now()).slice(-6);
 const ADMIN = "admin@blacker.example";
 const DESIGNER = `intake-designer-${RUN}@blacker.example`;
 const SELLER = `intake-seller-${RUN}@blacker.example`;
+const ACCOUNTS = `intake-accounts-${RUN}@blacker.example`;
 const store = createMemoryStore();
+/** The visit of the first story, for the stories that follow from it. */
+let visitId = "";
 const counts = new Map<string, number>();
 const seen = new Set<string>();
 const limiter: RateLimiter = {
@@ -126,6 +129,7 @@ beforeAll(async () => {
   model = h.app.get<Allowlist>(AI_ALLOWLIST).providers.groq.models[1] ?? "";
   await h.addUser(DESIGNER, "Deepa Designer", "blacker", "designer");
   await h.addUser(SELLER, "Selvi Seller", "blacker", "sales_executive");
+  await h.addUser(ACCOUNTS, "Anu Accounts", "blacker", "accounts");
   await staff("put", "/intake-settings", ADMIN).send(DEFAULT_INTAKE).expect(200);
   await h.pool.query("DELETE FROM platform.quota_counters WHERE scope = 'ai' AND key = 'floorplan.read'");
   for (;;) if ((await worker("post", "/claim").expect(200)).body.job === null) break;
@@ -178,6 +182,9 @@ describe("the settings of the public plan page", () => {
 describe("a visitor sends a plan and gets an indicative deck", () => {
   let id = "";
   let token = "";
+  afterAll(() => {
+    visitId = id;
+  });
   let readingId = "";
   const covered = png("covered");
 
@@ -474,6 +481,66 @@ describe("a visitor sends a plan and gets an indicative deck", () => {
     });
     await staff("get", `/leads/${walkIn}/plan-visit/proposal`, ADMIN).expect(404);
     await staff("get", `/leads/${walkIn}/plan-visit/picture`, ADMIN).expect(404);
+  });
+});
+
+describe("the visitor becomes a client: their rooms start the project's floor plan", () => {
+  const admin = (method: "get" | "post" | "put", path: string) =>
+    h.http()[method](`/t/blacker${path}`).set("Host", PLATFORM).set(h.as(ADMIN));
+  let projectId = "";
+
+  it("offers the rooms they gave when a floor plan is added to their project", async () => {
+    const leadId = (await h.pool.query("SELECT lead_id FROM app.plan_intakes WHERE id = $1", [visitId]))
+      .rows[0].lead_id as string;
+    const pipeline = (await admin("get", "/pipeline").expect(200)).body as {
+      stages: { id: string; kind: string }[];
+    };
+    const won = pipeline.stages.find((stage) => stage.kind === "won");
+    await admin("post", `/leads/${leadId}/move`).send({ stageId: won?.id }).expect(200);
+    projectId = (
+      await admin("post", `/leads/${leadId}/convert`)
+        .send({ projectName: `Plan page flat ${RUN}` })
+        .expect(200)
+    ).body.projectId as string;
+    const list = (await admin("get", `/projects/${projectId}/floor-plans`).expect(200)).body;
+    expect(list.visit).toEqual({ rows: ROOMS, from: "ai", bareUnit: "ft", picture: true });
+    // Someone who reads plans but may not write them is not shown them.
+    expect(
+      (await staff("get", `/projects/${projectId}/floor-plans`, ACCOUNTS).expect(200)).body.visit,
+    ).toBeNull();
+  });
+
+  it("makes the plan from the list as a person corrected it, with the plan they sent as its picture", async () => {
+    const rooms = [ROOMS[0], { ...ROOMS[1], width: "9" }, ROOMS[2]];
+    const made = (
+      await admin("post", `/projects/${projectId}/floor-plans`)
+        .send({ name: "From the plan page", rooms, fromVisit: true })
+        .expect(201)
+    ).body as { id: string; picture: { fileName: string } | null };
+    // A person saved it, so it is a draft of theirs: not "read by AI", and not verified.
+    expect(made).toMatchObject({ status: "draft", sourceKind: "form", roomCount: 3, area: "250.00" });
+    expect(made.picture).toMatchObject({ fileName: "plan-page.png" });
+    const file = await admin("get", `/floor-plans/${made.id}/picture/file`).expect(200);
+    expect(Buffer.from(file.body as Buffer).equals(png("prepared"))).toBe(true);
+    // A copy: removing the plan's picture leaves the visit's own where it was.
+    const copies = store.keys().filter((key) => key.includes(made.id));
+    expect(copies).toHaveLength(1);
+    expect(store.keys()).toContain(planReadingKey(tenantId, await readingOf(visitId), "prepared"));
+  });
+
+  it("is refused for a project whose client gave nothing on the plan page", async () => {
+    const other = (
+      await h.pool.query(
+        "SELECT id FROM app.projects WHERE tenant_id = $1 AND source_lead_id IS DISTINCT FROM (SELECT lead_id FROM app.plan_intakes WHERE id = $2) LIMIT 1",
+        [tenantId, visitId],
+      )
+    ).rows[0]?.id as string | undefined;
+    if (!other) return;
+    expect((await admin("get", `/projects/${other}/floor-plans`).expect(200)).body.visit).toBeNull();
+    const refused = await admin("post", `/projects/${other}/floor-plans`)
+      .send({ name: "Not theirs", rooms: ROOMS, fromVisit: true })
+      .expect(409);
+    expect(refused.body.error.code).toBe("no_visit");
   });
 });
 

@@ -13,6 +13,10 @@ look and budget they chose, the range they were shown (as it was kept, not worke
 a PDF, and the plan they sent (the part of it they chose to keep). If their plan could not be checked for
 personal details it was never sent to AI; the card says so, and you read the plan yourself.
 
+When that lead is won and becomes a project, **Add a floor plan** on the project starts with the rooms the
+client gave, already filled in. Check each line against their plan, correct what is wrong, and save: the plan
+they sent is kept with the new floor plan as its picture.
+
 The page is **off** until you switch it on.
 
 ## Switching it on

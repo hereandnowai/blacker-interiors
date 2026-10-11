@@ -62,7 +62,15 @@ export async function savePlanRooms(_previous: PlanFormState, formData: FormData
       ? `/projects/${projectId}/floor-plans`
       : `/floor-plans/${planId}/${fromReading ? "read-rooms" : "rooms"}`,
     slug,
-    { method: planId === "" ? "POST" : "PUT", body: { name, rooms: rowsOfForm(formData) } },
+    {
+      method: planId === "" ? "POST" : "PUT",
+      body: {
+        name,
+        rooms: rowsOfForm(formData),
+        // The lines began as what the project's client gave on the public plan page.
+        ...(planId === "" && read(formData, "from") === "visit" ? { fromVisit: true } : {}),
+      },
+    },
   );
   if (!result || result.status === 401) redirect(`/auth/login?returnTo=${encodeURIComponent(page)}`);
   if (result.status === 403) forbidden();

@@ -25,6 +25,13 @@ interface PlanSetting {
 export interface PlanList extends PlanSetting {
   canWrite: boolean;
   items: PlanSummary[];
+  /** What the project's client gave on the public plan page, to start a plan from; none for most projects. */
+  visit?: {
+    rows: PlanRoomRow[];
+    from: "ai" | "typed" | null;
+    bareUnit: LengthUnitCode;
+    picture: boolean;
+  } | null;
 }
 
 export interface PlanView extends PlanSummary, PlanSetting {

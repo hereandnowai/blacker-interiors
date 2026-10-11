@@ -140,6 +140,7 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
 | P3-Q19 | How much AI may one workspace use in a month? | 60 floor plans read, 300 texts written, 600 uploads checked (`AI_FLOORPLAN_MONTHLY_CAP`, `AI_TEXT_MONTHLY_CAP`, `AI_MODERATION_MONTHLY_CAP`), the same for every workspace for now. At 80% and at 100% those who look after the workspace are told; after that the task is done by hand until the next month. An answer that is reused costs nothing. Plans with different allowances per subscription come with the platform owner's pages (Phase 6 S11). |
 | P3-Q20 | How long is a visitor's plan picture kept (the picture as sent, as worked on, and the covered copy)? | Until you say: they stay with the visit. A sensible rule would be to remove the three pictures 90 days after the visit unless the lead became a client; nothing removes them yet. |
 | P3-Q21 | What does a room usually come to with you, per square foot, for each kind of room and budget? | Nothing is assumed: the public plan page cannot be switched on until you type these rates in Settings, Plan page. A kind of room without a rate is shown as "After a site visit". |
+| P3-Q22 | May the plan page be shown inside your own website (in a frame), as the enquiry form can? | No: it is linked, and opens as its own page. A visit is kept in a cookie, and browsers do not send a cookie to a page framed by another website, so a framed visit would be lost at every step. Settings, Plan page gives the address to put behind a button on your website. |
 
 ## 6. What I need from you during the phase
 
@@ -452,7 +453,7 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
     printed and downloaded as a PDF; and on coming back the visit was where it was left. Also rehearsed in a
     browser with a stand-in server: the two ways of typing rooms instead, and the page where plans are not
     read.
-  - Not yet: the page inside another website (embedding, as the enquiry form has); P3-Q20 (how long pictures are kept);
+  - Not yet: P3-Q20 (how long pictures are kept). Not planned: the page inside another website (P3-Q22);
     the browser test `phase3-plan-page.spec.ts` has not run anywhere.
 - 2026-10-11, S12 and S13 for the firm's own people: the screen. On a plan that has a drawing and no drawn
   rooms, the card "Read the rooms from the drawing" (`apps/web/src/components/plan-reading.tsx`, client; actions
@@ -483,3 +484,13 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
     `intake.test.ts`: the view, both files, a role without leads, a seller who does not own the lead, another
     workspace, a lead from elsewhere), guards, the production build. The card was rendered on its own in
     English, Tamil and Arabic. A step was added to `phase3-plan-page.spec.ts` (never run).
+- 2026-10-11, the visitor becomes a client: `GET /projects/:id/floor-plans` now says what the project's client
+  gave on the plan page (`visit`: the rows, how they came, the unit their bare numbers were read in, whether
+  their plan is kept; only for someone who may write plans), and `POST /projects/:id/floor-plans` takes
+  `fromVisit`: bare numbers are read as the client's were, and the plan they sent is copied to the new plan as
+  its picture. The page "Add a floor plan" then starts with their rooms filled in and a note that says where
+  they come from; a person checks, corrects and saves, so the plan is their draft (not "read by AI"). Refused
+  with `no_visit` for any other project. No migration.
+  - Checked: the API suite (384, with three new cases in `intake.test.ts`: the lead is won and converted, the
+    offer, the plan with its picture as a copy, the refusal), typecheck, lint, unit tests, guards, the
+    production build; the form was rendered with the client's rooms to see the fields it sends.

@@ -3767,7 +3767,12 @@
     },
     "new": {
       "title": "New floor plan",
-      "intro": "For {project}. Type the rooms with their sizes as the drawing states them. Leave the list empty to start a blank plan."
+      "intro": "For {project}. Type the rooms with their sizes as the drawing states them. Leave the list empty to start a blank plan.",
+      "visitTitle": "From the plan page",
+      "visitAi": "These are the rooms this client gave on your plan page: read from their plan by AI and confirmed by them. Check each line against their plan, correct what is wrong, and save. Their plan is kept with the new plan as its picture.",
+      "visitTyped": "These are the rooms this client typed on your plan page. Check them, correct what is wrong, and save.",
+      "visitPicture": "The plan they sent is kept with the new plan as its picture.",
+      "visitName": "From the plan page"
     },
     "form": {
       "name": "Name of the plan",
@@ -3841,7 +3846,8 @@
       "plan_in_use": "A design stands on this plan, so it cannot be removed.",
       "plan_has_rooms": "Rooms are drawn on this plan already: change them in the editor.",
       "no_reading": "Nothing was read from this plan's drawing.",
-      "rooms_in_use": "A design stands on this plan, so its rooms cannot be replaced."
+      "rooms_in_use": "A design stands on this plan, so its rooms cannot be replaced.",
+      "no_visit": "This project's client gave no rooms on the plan page."
     },
     "rooms": {
       "title": "Rooms",

@@ -18,7 +18,7 @@ import {
   StreamableFile,
 } from "@nestjs/common";
 import { ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
-import { safeFileName, sniffUploadType } from "@designos/config";
+import { INTAKE_ROOM_SOURCES, safeFileName, sniffUploadType } from "@designos/config";
 import {
   addAttachment,
   attachmentKey,
@@ -27,6 +27,7 @@ import {
   deleteAttachment,
   deleteFloorPlan,
   deletePlanReadings,
+  findPlanIntakeOfLead,
   findPlanReadings,
   findAttachments,
   findFloorPlans,
@@ -87,7 +88,15 @@ const roomRow = z
   .strict();
 /** A new plan: its name and a typed list of rooms. Without rooms it starts blank, to be drawn. */
 export const createFloorPlanSchema = z
-  .object({ name: text(120), rooms: z.array(roomRow).max(ROOM_LIST_MAX).default([]) })
+  .object({
+    name: text(120),
+    rooms: z.array(roomRow).max(ROOM_LIST_MAX).default([]),
+    /**
+     * A new plan only: the list began as what the project's client gave on the public plan page. Bare numbers
+     * are then read in the unit theirs were read in, and the plan they sent goes with the plan as its picture.
+     */
+    fromVisit: z.boolean().default(false),
+  })
   .strict();
 /** A plan written again as a whole: its name and its document, in the shape of the floor plan schema. */
 export const saveFloorPlanSchema = z.object({ name: text(120), data: z.unknown() }).strict();
@@ -111,6 +120,19 @@ const list = z.object({
   roomTypes: z.array(z.string()),
   canWrite: z.boolean(),
   items: z.array(summary),
+  /**
+   * What the project's client gave on the public plan page, if the project began as such a lead: the rooms as
+   * they settled them, to start a plan from. Only for someone who may write plans.
+   */
+  visit: z
+    .object({
+      rows: z.array(z.object({ name: z.string(), type: z.string(), width: z.string(), length: z.string() })),
+      from: z.enum(INTAKE_ROOM_SOURCES).nullable(),
+      /** The unit their bare numbers were read in. */
+      bareUnit: z.enum(LENGTH_UNITS),
+      picture: z.boolean(),
+    })
+    .nullable(),
 });
 const planView = summary.extend({
   project: z.object({ id: z.uuid(), name: z.string() }),
@@ -189,6 +211,25 @@ export class FloorPlansController {
     return {
       areaUnit: tenant?.area_unit === "sqm" ? "sqm" : "sqft",
       lengthUnit: LENGTH_UNITS.find((unit) => unit === tenant?.length_unit) ?? "mm",
+    };
+  }
+
+  /**
+   * What the client of a project gave on the public plan page, if the project began as a lead from there: their
+   * rooms, the unit their bare numbers were read in (the one their drawing showed, if it was read), and where
+   * the plan they sent is kept (the part they chose to keep, as our server worked on it).
+   */
+  private async visitOf(tx: TenantTx, sourceLeadId: string | null) {
+    const visit = sourceLeadId ? await findPlanIntakeOfLead(tx, sourceLeadId) : null;
+    if (!visit?.rooms || visit.rooms.length === 0) return null;
+    const [reading] = visit.readingId ? await findPlanReadings(tx, { id: visit.readingId }) : [];
+    const read = reading?.status === "read" ? parsePlanReading(reading.rooms) : null;
+    const workspace = (await this.units(tx)).lengthUnit;
+    return {
+      rows: visit.rooms,
+      from: visit.roomsFrom,
+      bareUnit: read ? checkReading(read, workspace).bareUnit : workspace,
+      pictureKey: reading?.preparedKey ?? null,
     };
   }
 
@@ -306,17 +347,31 @@ export class FloorPlansController {
       const project = await this.project(tx, id);
       const units = await this.units(tx);
       const rows = await findFloorPlans(tx, { projectId: id });
+      const visit = v.canWrite ? await this.visitOf(tx, project.sourceLeadId) : null;
       return {
         project: { id: project.id, name: project.name },
         ...units,
         roomTypes: [...ROOM_TYPES],
         canWrite: v.canWrite,
         items: rows.map((row) => this.summary(row, units.areaUnit)),
+        visit: visit
+          ? {
+              rows: visit.rows,
+              from: visit.from,
+              bareUnit: visit.bareUnit,
+              picture: visit.pictureKey !== null,
+            }
+          : null,
       };
     });
   }
 
-  /** Starts a plan from a typed list of rooms; without rooms, a blank one to draw on. */
+  /**
+   * Starts a plan from a typed list of rooms; without rooms, a blank one to draw on. With `fromVisit`, the list
+   * began as what the project's client gave on the public plan page: the person has checked and corrected it,
+   * bare numbers are read in the unit the client's were, and the plan the client sent is kept with the new plan
+   * as its picture (a copy: the visit keeps its own).
+   */
   @RequirePermissions("plans.write")
   @AuditEntity({ type: "floor_plan" })
   @Post("projects/:id/floor-plans")
@@ -327,19 +382,57 @@ export class FloorPlansController {
     @ZodBody(createFloorPlanSchema) body: z.infer<typeof createFloorPlanSchema>,
   ): Promise<PlanView> {
     const v = this.viewer();
-    return this.tdb.run(async (tx) => {
-      await this.project(tx, id);
-      const planId = randomUUID();
-      const data = this.fromRooms(planId, body.rooms, (await this.units(tx)).lengthUnit);
-      await createFloorPlan(tx, {
-        tenantId: v.tenantId,
-        userId: v.userId,
-        projectId: id,
-        id: planId,
-        plan: this.written(body.name, data),
+    const planId = randomUUID();
+    const visit = body.fromVisit
+      ? await this.tdb.run(async (tx) => this.visitOf(tx, (await this.project(tx, id)).sourceLeadId))
+      : null;
+    if (body.fromVisit && !visit)
+      throw new ConflictException({
+        code: "no_visit",
+        message: "This project's client gave no rooms on the plan page",
       });
-      return this.view(tx, planId);
-    });
+    // The client's plan, copied before the plan is written: a row never points at nothing. If the store cannot
+    // be read just now, the plan is still made, without its picture.
+    const sent = visit?.pictureKey ? await this.storage.get(visit.pictureKey).catch(() => null) : null;
+    const pictureId = randomUUID();
+    const key = attachmentKey(v.tenantId, "floor_plan_source", planId, pictureId, "image/png");
+    const copied = sent
+      ? await this.storage.put(key, sent.body, "image/png").then(
+          () => true,
+          () => false,
+        )
+      : false;
+    try {
+      return await this.tdb.run(async (tx) => {
+        await this.project(tx, id);
+        const data = this.fromRooms(planId, body.rooms, visit?.bareUnit ?? (await this.units(tx)).lengthUnit);
+        await createFloorPlan(tx, {
+          tenantId: v.tenantId,
+          userId: v.userId,
+          projectId: id,
+          id: planId,
+          plan: this.written(body.name, data),
+        });
+        if (sent && copied)
+          await addAttachment(tx, {
+            id: pictureId,
+            tenantId: v.tenantId,
+            userId: v.userId,
+            kind: "floor_plan_source",
+            entityId: planId,
+            fileName: safeFileName("plan-page", "image/png"),
+            contentType: "image/png",
+            bytes: sent.body.length,
+            sha256: createHash("sha256").update(sent.body).digest("hex"),
+            objectKey: key,
+            max: 1,
+          });
+        return this.view(tx, planId);
+      });
+    } catch (err) {
+      if (copied) await this.storage.delete(key).catch(() => undefined);
+      throw err;
+    }
   }
 
   @RequirePermissions("plans.read")

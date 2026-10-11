@@ -30,6 +30,7 @@ export function PlanRoomsForm({
   roomTypes,
   lengthUnit,
   reading,
+  fromVisit,
 }: {
   slug: string;
   projectId: string;
@@ -44,6 +45,11 @@ export function PlanRoomsForm({
    * verifies it. `unsure` are the lines to look at twice.
    */
   reading?: { unsure: number[]; unsureLabel: string; saveLabel: string };
+  /**
+   * A new plan only: the lines began as what the project's client gave on the public plan page. The server then
+   * reads bare numbers as theirs were read, and keeps the plan they sent with the new plan.
+   */
+  fromVisit?: boolean;
 }) {
   const t = useTranslations("plans");
   const [state, dispatch, pending] = useActionState<PlanFormState, FormData>(savePlanRooms, {});
@@ -60,6 +66,7 @@ export function PlanRoomsForm({
     "plan_has_rooms",
     "no_reading",
     "rooms_in_use",
+    "no_visit",
   ];
   const unsure = new Set(reading?.unsure ?? []);
   const id = planId ?? "new";
@@ -70,6 +77,7 @@ export function PlanRoomsForm({
       <input type="hidden" name="projectId" value={projectId} />
       {planId ? <input type="hidden" name="planId" value={planId} /> : null}
       {reading ? <input type="hidden" name="from" value="reading" /> : null}
+      {fromVisit && !planId ? <input type="hidden" name="from" value="visit" /> : null}
       {state.error ? (
         <div role="alert" className="rounded-lg bg-bad-tint p-3 text-sm text-bad">
           <p className="font-semibold">

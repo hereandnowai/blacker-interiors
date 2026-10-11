@@ -13,3 +13,4 @@ export * from "./plan.js";
 export * from "./edit.js";
 export * from "./drawing.js";
 export * from "./scene.js";
+export * from "./furnish.js";

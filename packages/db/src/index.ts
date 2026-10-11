@@ -103,6 +103,7 @@ export {
   documentToPrint,
   failDocument,
   finishDocument,
+  findReadyDocuments,
   getDocument,
   requestDocument,
   type DocumentKind,
@@ -158,6 +159,7 @@ export {
 export {
   failQuoteDocument,
   finishQuoteDocument,
+  findReadyQuoteDocuments,
   getQuoteDocument,
   quoteDocumentKey,
   quoteDocumentKeys,

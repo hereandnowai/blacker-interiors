@@ -4772,11 +4772,48 @@
       "none": "There is no project here yet.",
       "projects": "Your projects",
       "since": "Since {date}",
-      "signOut": "Sign out"
+      "signOut": "Sign out",
+      "open": "Open {name}"
     },
     "signedOut": {
       "heading": "You are signed out",
       "text": "Open the link we sent you again. If it no longer works, ask us for a new one."
+    },
+    "project": {
+      "back": "All your projects",
+      "quotes": {
+        "title": "Quotes",
+        "none": "No quote has been sent to you yet.",
+        "caption": "The quotes we sent you",
+        "quote": "Quote",
+        "date": "Date",
+        "validUntil": "Valid until",
+        "amount": "Amount",
+        "status": "Where it stands",
+        "statuses": {
+          "issued": "Waiting for your answer",
+          "accepted": "Accepted",
+          "declined": "Declined",
+          "expired": "No longer valid"
+        }
+      },
+      "invoices": {
+        "title": "Invoices",
+        "none": "No invoice yet.",
+        "caption": "Your invoices",
+        "invoice": "Invoice",
+        "for": "For",
+        "date": "Date",
+        "due": "Due",
+        "amount": "Amount",
+        "paid": "Paid",
+        "toPay": "Still to pay",
+        "paidInFull": "Paid in full"
+      },
+      "pdf": "Download (PDF)",
+      "pdfOf": "Download {what} (PDF)",
+      "noPdf": "Ask us for the PDF",
+      "notSet": "Not set"
     }
   },
   "portalAccess": {

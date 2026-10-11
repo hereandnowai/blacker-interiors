@@ -3,6 +3,7 @@ import {
   clientOfSubject,
   PORTAL_LINK_HOURS_INVITED,
   PORTAL_LINK_MINUTES_REQUESTED,
+  PORTAL_QUOTE_STATUSES,
   PORTAL_SESSION_DAYS,
   portalSignInSchema,
   portalSubject,
@@ -29,5 +30,9 @@ describe("a client's way into the portal", () => {
   it("gives a link that staff send longer than one that was asked for, and a session a month", () => {
     expect(PORTAL_LINK_HOURS_INVITED * 60).toBeGreaterThan(PORTAL_LINK_MINUTES_REQUESTED);
     expect(PORTAL_SESSION_DAYS).toBe(30);
+  });
+
+  it("shows a client only the quote versions that went out to them", () => {
+    expect([...PORTAL_QUOTE_STATUSES].sort()).toEqual(["accepted", "declined", "expired", "issued"]);
   });
 });

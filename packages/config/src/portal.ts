@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { QuoteStatus } from "./quotes.js";
 
 /**
  * The client portal (PRD M6; Phase 3 S9; ADR-0002). A client signs in with a link that is good once. How long
@@ -20,3 +21,9 @@ export const clientOfSubject = (subject: string): string | null => SUBJECT.exec(
 /** What the sign-in page sends: the secret from the link. */
 export const portalSignInSchema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict();
 export type PortalSignInInput = z.infer<typeof portalSignInSchema>;
+
+/**
+ * The states in which a quote's version is the client's to see: it went out to them. A draft, one waiting for
+ * approval inside the firm, and one that a later version replaced are not shown.
+ */
+export const PORTAL_QUOTE_STATUSES: readonly QuoteStatus[] = ["issued", "accepted", "declined", "expired"];

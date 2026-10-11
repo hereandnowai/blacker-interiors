@@ -20,7 +20,6 @@ import {
   money,
   moneySummary,
   payableNow,
-  paymentState,
   retentionOn,
   splitValue,
   subMoney,
@@ -75,6 +74,7 @@ import { ZodValidationPipe } from "../common/zod.js";
 import type { JobQueue } from "../imports/job-queue.js";
 import { readLetterhead } from "../letterhead/letterhead.controller.js";
 import { hashStable } from "../quotes/quote-pdf.js";
+import { standingOf } from "./invoice-balance.js";
 import { JOB_QUEUE, STORAGE } from "../tokens.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
@@ -420,12 +420,7 @@ export class InvoicesController {
         all: q.all === "true",
       });
       const items = rows.map((r) => {
-        const of = (minor: number) => money(BigInt(minor), r.currency);
-        const state = paymentState(
-          subMoney(of(r.totalMinor), of(r.creditedMinor)),
-          r.paidMinor > 0 ? [of(r.paidMinor)] : [],
-        );
-        const dueNow = payableNow(state.outstanding, of(r.retentionHeldMinor));
+        const { outstanding, dueNow } = standingOf(r);
         // An invoice with nothing due now (paid, or only its retention left) is not overdue, whatever its date.
         const age =
           dueNow.minor > 0n ? ageing(r.dueDate, today) : { daysOverdue: 0, bucket: "not_due" as const };
@@ -445,7 +440,7 @@ export class InvoicesController {
           totalMinor: r.totalMinor,
           creditedMinor: r.creditedMinor,
           paidMinor: r.paidMinor,
-          outstandingMinor: Number(state.outstanding.minor),
+          outstandingMinor: Number(outstanding.minor),
           dueNowMinor: Number(dueNow.minor),
           ...age,
         };

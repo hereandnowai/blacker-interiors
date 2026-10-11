@@ -113,6 +113,23 @@ export async function requestDocument(
   return { document: toRow(found[0]), queued: false };
 }
 
+/**
+ * The printed documents of these things that are ready to be handed out, newest first. For a reader who may only
+ * take what is already there (a client in the portal), never ask for a printing.
+ */
+export async function findReadyDocuments(
+  tx: TenantTx,
+  o: { kind: DocumentKind; entityIds: readonly string[] },
+): Promise<DocumentRow[]> {
+  for (const id of o.entityIds) assertUuid(id, "entity id");
+  if (o.entityIds.length === 0) return [];
+  const rows = await tx.$queryRaw<Raw[]>`
+    SELECT * FROM app.documents
+     WHERE kind = ${o.kind} AND entity_id = ANY(${[...o.entityIds]}::uuid[]) AND status = 'ready'
+     ORDER BY updated_at DESC, id`;
+  return rows.map(toRow);
+}
+
 export async function getDocument(tx: TenantTx, id: string): Promise<DocumentRow | null> {
   assertUuid(id, "document id");
   const rows = await tx.$queryRaw<Raw[]>`SELECT * FROM app.documents WHERE id = ${id}::uuid`;

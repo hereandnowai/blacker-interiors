@@ -1,6 +1,7 @@
 import { INTL_TAG, type Locale } from "@designos/i18n";
-import { buttonClass, Card } from "@designos/ui";
+import { buttonClass, Card, focusRing } from "@designos/ui";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { LanguageSwitcher } from "@/components/language-switcher";
@@ -66,9 +67,13 @@ export default async function PortalHomePage({ params }: { params: Promise<{ slu
                     key={project.id}
                     className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3"
                   >
-                    <span className="font-semibold text-ink">
+                    <Link
+                      href={`/portal/${slug}/projects/${project.id}`}
+                      aria-label={t("home.open", { name: project.name })}
+                      className={`inline-flex min-h-11 items-center rounded font-semibold text-ink underline underline-offset-4 ${focusRing}`}
+                    >
                       <bdi>{project.name}</bdi>
-                    </span>
+                    </Link>
                     <span className="text-ink-soft">
                       {tp.has(`statuses.${project.status}`)
                         ? tp(`statuses.${project.status}`)

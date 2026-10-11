@@ -22,8 +22,18 @@ used yet. Make a new link when they should come back in.
 
 ## What the client sees
 
-Today: their name, and their projects with you (name, stage, since when). Quotes, invoices, designs to approve
-and how to pay follow in the next steps of Phase 3 S9. A client never sees another client's projects.
+- Their name and their projects with you (name, stage, since when).
+- For each project, the **quotes that went out to them**: the newest version that was issued, with its date,
+  until when it is valid, the amount and where it stands. A draft, a version waiting for approval inside the
+  firm and a version that a later one replaced are never shown.
+- For each project, the **invoices that were issued**, with the amount, what was paid and what is still to pay
+  (the same figures as your own list under Invoices).
+- **Download (PDF)** beside a quote or an invoice, once its PDF has been made: press the PDF button on the quote
+  or the invoice yourself once, and the client can download it from then on. Until then the client reads "Ask
+  us for the PDF".
+
+A client never sees another client's projects, quotes or invoices. Designs to approve and how to pay follow in
+the next steps of Phase 3 S9.
 
 ## What is kept
 

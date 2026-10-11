@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import {
   Controller,
   Delete,
@@ -27,9 +27,7 @@ import {
   endPortalSession,
   findClients,
   findProjects,
-  usePortalSession,
   type Db,
-  type TenantTx,
 } from "@designos/db";
 import type { Request } from "express";
 import { z } from "zod";
@@ -39,8 +37,7 @@ import type { RateLimiter } from "../public/rate-limiter.js";
 import { requestContext } from "../tenancy/tenant-context.js";
 import { TenantDb } from "../tenancy/tenant-db.service.js";
 import { DB, RATE_LIMITER } from "../tokens.js";
-
-const sha256 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
+import { PORTAL_SECRET, portalSession, sha256, signedOut } from "./portal-session.js";
 
 const signedInView = z.object({
   /** The session's secret, for the cookie. Handed out here once; only its hash is kept. */
@@ -74,16 +71,6 @@ export class PortalController {
   private address(req: Request, forwarded: string | undefined): string {
     const first = (forwarded ?? req.ip ?? "").split(",")[0]?.trim().slice(0, 64) ?? "";
     return first === "" ? "unknown" : first;
-  }
-
-  /** The session behind the request, or "sign in again". The same answer whatever was wrong with it. */
-  private async session(tx: TenantTx, req: Request, secret: string | undefined) {
-    const found =
-      secret && /^[A-Za-z0-9_-]{43}$/.test(secret)
-        ? await usePortalSession(tx, { tokenHash: sha256(secret), host: req.hostname })
-        : null;
-    if (!found) throw new UnauthorizedException({ code: "portal_signed_out", message: "Sign in again" });
-    return found;
   }
 
   /** Whose portal this is: what the sign-in page says before anyone is signed in. */
@@ -170,11 +157,10 @@ export class PortalController {
   me(@Req() req: Request, @Headers("x-portal-session") secret?: string): Promise<MeView> {
     const tenantId = requestContext.requireTenant().id;
     return this.tdb.run(async (tx) => {
-      const session = await this.session(tx, req, secret);
+      const session = await portalSession(tx, req, secret);
       const [client] = await findClients(tx, { id: session.clientId });
       const tenant = await tx.tenants.findUnique({ where: { id: tenantId }, select: { name: true } });
-      if (!client || !tenant)
-        throw new UnauthorizedException({ code: "portal_signed_out", message: "Sign in again" });
+      if (!client || !tenant) throw signedOut();
       const projects = await findProjects(tx, { clientId: client.id, limit: 100 });
       return {
         workspace: { name: tenant.name },
@@ -194,7 +180,7 @@ export class PortalController {
   @Delete("sessions/current")
   @HttpCode(204)
   async signOut(@Headers("x-portal-session") secret?: string): Promise<void> {
-    if (!secret || !/^[A-Za-z0-9_-]{43}$/.test(secret)) return;
+    if (!secret || !PORTAL_SECRET.test(secret)) return;
     await this.tdb.run((tx) => endPortalSession(tx, { tokenHash: sha256(secret) }));
   }
 }

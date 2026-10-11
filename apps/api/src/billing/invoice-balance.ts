@@ -1,6 +1,14 @@
-import { money, paymentState, sumAmounts, type InvoiceAmounts, type Money } from "@designos/calc";
+import {
+  money,
+  payableNow,
+  paymentState,
+  subMoney,
+  sumAmounts,
+  type InvoiceAmounts,
+  type Money,
+} from "@designos/calc";
 import type { InvoiceStatus } from "@designos/config";
-import type { CreditNoteRow, InvoiceRow, PaymentRow } from "@designos/db";
+import type { CreditNoteRow, InvoiceBalanceRow, InvoiceRow, PaymentRow } from "@designos/db";
 import { toAmounts } from "./amounts.js";
 
 /**
@@ -45,5 +53,27 @@ export function balanceOf(
         : state.state === "unpaid"
           ? "issued"
           : state.state,
+  };
+}
+
+/**
+ * How an issued invoice stands when all that is known of it are its sums (`findInvoiceBalances`): what is still
+ * to be paid on it, and how much of that can be asked for now (its share of a retention that is still held is
+ * not due yet). The same rule for the firm's list of what is due and for the client's own page.
+ */
+export function standingOf(
+  row: Pick<
+    InvoiceBalanceRow,
+    "currency" | "totalMinor" | "creditedMinor" | "paidMinor" | "retentionHeldMinor"
+  >,
+): { outstanding: Money; dueNow: Money } {
+  const of = (minor: number): Money => money(BigInt(minor), row.currency);
+  const state = paymentState(
+    subMoney(of(row.totalMinor), of(row.creditedMinor)),
+    row.paidMinor > 0 ? [of(row.paidMinor)] : [],
+  );
+  return {
+    outstanding: state.outstanding,
+    dueNow: payableNow(state.outstanding, of(row.retentionHeldMinor)),
   };
 }

@@ -45,7 +45,16 @@ test("staff send a client a link; the client signs in with it once and sees thei
   const projects = client.getByRole("region", { name: "Your projects" });
   await expect(projects.getByRole("listitem")).toHaveCount(1);
   await expect(projects).toContainText(`${NAME} project`);
-  await expectNoA11yViolations(client);
+  await expectNoA11yViolations(client, "the client's own page (en)");
+  // Their project: nothing has gone out to them yet, and the page says so rather than showing the firm's drafts.
+  await projects.getByRole("link", { name: `Open ${NAME} project` }).click();
+  await expect(client.getByRole("heading", { level: 1, name: `${NAME} project` })).toBeVisible();
+  await expect(client.getByRole("region", { name: "Quotes" })).toContainText(
+    "No quote has been sent to you yet.",
+  );
+  await expect(client.getByRole("region", { name: "Invoices" })).toContainText("No invoice yet.");
+  await client.getByRole("link", { name: "All your projects" }).click();
+  await expect(client.getByRole("heading", { level: 1, name: `Hello, ${NAME} client` })).toBeVisible();
 
   // The link is spent: opened again elsewhere, it signs nobody in.
   const again = await browser.newContext();

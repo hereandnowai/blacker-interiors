@@ -99,6 +99,20 @@ export async function requestQuoteDocument(
   return { document: toRow(found[0]), queued: false };
 }
 
+/** The printed PDFs of these quote versions that are ready to be handed out, newest first. */
+export async function findReadyQuoteDocuments(
+  tx: TenantTx,
+  versionIds: readonly string[],
+): Promise<QuoteDocumentRow[]> {
+  for (const id of versionIds) assertUuid(id, "version id");
+  if (versionIds.length === 0) return [];
+  const rows = await tx.$queryRaw<Raw[]>`
+    SELECT * FROM app.quote_documents
+     WHERE version_id = ANY(${[...versionIds]}::uuid[]) AND status = 'ready'
+     ORDER BY updated_at DESC, id`;
+  return rows.map(toRow);
+}
+
 export async function getQuoteDocument(tx: TenantTx, id: string): Promise<QuoteDocumentRow | null> {
   assertUuid(id, "document id");
   const rows = await tx.$queryRaw<Raw[]>`SELECT * FROM app.quote_documents WHERE id = ${id}::uuid`;

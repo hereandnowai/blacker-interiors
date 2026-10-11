@@ -522,3 +522,18 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
     with a stand-in server. `phase3-portal.spec.ts` written, never run.
   - Next in S9: what the client came for. Their quotes and invoices with the PDFs, the design deck, approving
     a design, how to pay; then a link by e-mail on request (needs e-mail switched on).
+- 2026-10-11, S9 part 2, what the client came for: `GET public/portal/projects/:id` and the PDFs
+  `.../quotes/:quoteId/pdf`, `.../invoices/:invoiceId/pdf` (`apps/api/src/portal/portal-project.controller.ts`;
+  the session check moved to `portal-session.ts`). A quote is shown as the newest version that went out
+  (`PORTAL_QUOTE_STATUSES`: issued, accepted, declined, expired), with the amount that was kept; an invoice with
+  what is still to pay by `standingOf` in `apps/api/src/billing/invoice-balance.ts`, the rule the firm's own
+  list of what is due now uses too. A PDF is handed out only if it was printed already and is what was stored
+  (`findReadyDocuments`, `findReadyQuoteDocuments`): the portal never starts a printing. Web: the project page
+  `portal/<slug>/projects/<id>` and the file route beside it.
+  - Checked: `apps/api/test-int/portal-project.test.ts` (the accepted quote with the reference estimate's
+    amount and an invoice with a payment, against the firm's own list; drafts never shown; a PDF only once
+    printed, byte for byte, and not when the file was changed; another client's project, quote or invoice not
+    found, also when named under a project of one's own), the API suite, typecheck, lint, the production build.
+    The page was rendered on its own in English and Arabic.
+  - Next in S9: the design deck and approving a design; how to pay (UPI, bank details); printing a PDF when
+    the client asks and none is there; a link by e-mail on request.

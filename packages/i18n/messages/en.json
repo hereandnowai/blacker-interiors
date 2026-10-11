@@ -4753,5 +4753,49 @@
       "alt": "The floor plan this person sent",
       "open": "Open the plan in full size"
     }
+  },
+  "portal": {
+    "title": "{workspace}: your projects",
+    "signIn": {
+      "heading": "Sign in",
+      "intro": "Press the button to open your page with {workspace}.",
+      "button": "Sign in",
+      "busy": "Signing you in…",
+      "noToken": "This page opens from the link we sent you. Open the link again, or ask us for a new one.",
+      "notGood": "This link cannot be used: it was already used, or it is too old. Ask us for a new one.",
+      "tooMany": "Too many tries. Wait a few minutes and try again.",
+      "unavailable": "That did not work just now. Try again in a moment."
+    },
+    "home": {
+      "hello": "Hello, {name}",
+      "intro": "Your projects with {workspace}.",
+      "none": "There is no project here yet.",
+      "projects": "Your projects",
+      "since": "Since {date}",
+      "signOut": "Sign out"
+    },
+    "signedOut": {
+      "heading": "You are signed out",
+      "text": "Open the link we sent you again. If it no longer works, ask us for a new one."
+    }
+  },
+  "portalAccess": {
+    "title": "Their own page",
+    "intro": "This client can see their projects on a page of their own, without a password. Make a link and send it to them yourself (on WhatsApp, for example). It works once, for three days, and keeps them signed in on that device for 30 days.",
+    "notSignedIn": "Not signed in anywhere.",
+    "signedIn": "Signed in on this many devices: {count}.",
+    "lastSeen": "Last there on {date}.",
+    "openLinks": "Links made and not used yet: {count}.",
+    "make": "Make a sign-in link",
+    "link": "The link, shown only now",
+    "linkHint": "Send it to the client only. Whoever opens it first is signed in as them. Good until {date}.",
+    "copy": "Copy the link",
+    "copied": "Copied.",
+    "end": "End their access",
+    "endHint": "Signs them out everywhere and spoils the links that were not used.",
+    "ended": "Their access is ended.",
+    "errors": {
+      "generic": "That did not work. Please try again."
+    }
   }
 }

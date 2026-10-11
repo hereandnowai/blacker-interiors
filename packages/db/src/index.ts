@@ -547,3 +547,11 @@ export {
   type IntakeRoomRow,
   type PlanIntakeRow,
 } from "./plan-intakes.js";
+export {
+  createPortalSession,
+  endPortalAccess,
+  endPortalSession,
+  portalAccessOf,
+  usePortalSession,
+  type PortalSessionRow,
+} from "./portal.js";

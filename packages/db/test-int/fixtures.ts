@@ -570,6 +570,17 @@ export const FIXTURES: Record<string, Builder> = {
       [t, job],
     );
   },
+  portal_sessions: async (ctx, t, tag) => {
+    const client = await one(ctx, "INSERT INTO app.clients(tenant_id,name) VALUES ($1,$2)", [
+      t,
+      `Portal ${tag}`,
+    ]);
+    return one(
+      ctx,
+      "INSERT INTO app.portal_sessions(tenant_id,client_id,token_hash,host,expires_at) VALUES ($1,$2,encode(sha256($3::bytea),'hex'),'portal.iso.example',now() + interval '1 day')",
+      [t, client, `portal-${tag}-${t}`],
+    );
+  },
   plan_intakes: (ctx, t) =>
     one(
       ctx,

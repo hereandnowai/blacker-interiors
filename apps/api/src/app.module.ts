@@ -24,6 +24,8 @@ import { ProjectsController } from "./projects/projects.controller.js";
 import { PublicEnquiryController } from "./public/enquiry.controller.js";
 import { IntakeSettingsController } from "./public/intake-settings.controller.js";
 import { LeadPlanVisitController } from "./public/lead-plan-visit.controller.js";
+import { PortalAccessController } from "./portal/portal-access.controller.js";
+import { PortalController } from "./portal/portal.controller.js";
 import { PublicIntakeController } from "./public/intake.controller.js";
 import { BillingSettingsController } from "./billing/billing-settings.controller.js";
 import { ExportsController } from "./billing/exports.controller.js";
@@ -86,6 +88,8 @@ import { requestContext } from "./tenancy/tenant-context.js";
     PublicIntakeController,
     IntakeSettingsController,
     LeadPlanVisitController,
+    PortalAccessController,
+    PortalController,
     ImportsController,
     ClientsController,
     ProjectsController,

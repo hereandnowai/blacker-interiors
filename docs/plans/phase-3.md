@@ -141,6 +141,7 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
 | P3-Q20 | How long is a visitor's plan picture kept (the picture as sent, as worked on, and the covered copy)? | For a visit that ended as a lead: until you say; they stay with the lead. A sensible rule would be to remove the three pictures 90 days after the visit unless the lead became a client; nothing removes those yet. For a visit that was never finished: the visitor can come back to it for 7 days; a day later it is removed with its pictures (the worker's `intake-sweep`, every six hours). |
 | P3-Q21 | What does a room usually come to with you, per square foot, for each kind of room and budget? | Nothing is assumed: the public plan page cannot be switched on until you type these rates in Settings, Plan page. A kind of room without a rate is shown as "After a site visit". |
 | P3-Q22 | May the plan page be shown inside your own website (in a frame), as the enquiry form can? | No: it is linked, and opens as its own page. A visit is kept in a cookie, and browsers do not send a cookie to a page framed by another website, so a framed visit would be lost at every step. Settings, Plan page gives the address to put behind a button on your website. |
+| P3-Q23 | How long is a sign-in link good that your staff send to a client? | 72 hours, once. (A link the client asks for by e-mail, when that is built, is good for 15 minutes.) The client then stays signed in on that device for 30 days. |
 
 ## 6. What I need from you during the phase
 
@@ -505,3 +506,19 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
     workspaces; recent stays; finished stays however old; a second run does nothing; no store, nothing
     removed), the new case in the API's `intake.test.ts`, the scheduler list in `worker.test.ts` (that file
     needs Valkey and has not run here).
+- 2026-10-11, S9 part 1, the way in: migration `0070_portal_sessions.sql`; `packages/config/src/portal.ts`;
+  `packages/db/src/portal.ts`; `apps/api/src/portal/portal-access.controller.ts` (staff: `GET /clients/:id/portal`,
+  `POST /clients/:id/portal-links`, `DELETE /clients/:id/portal-sessions`) and `portal.controller.ts` (the
+  client: `GET public/portal/workspace`, `POST public/portal/sessions`, `GET public/portal/me`,
+  `DELETE public/portal/sessions/current`, known by the header `X-Portal-Session`); web: `/portal/<slug>`
+  and `/portal/<slug>/sign-in` (`components/portal-sign-in.tsx`, `lib/portal.ts`, `lib/portal-actions.ts`),
+  and the card "Their own page" on a client's page (`components/portal-access.tsx`,
+  `lib/portal-access-actions.ts`). ADR-0002 addendum; runbook `docs/runbooks/client-portal.md`; P3-Q23.
+  The magic links of Phase 0 are used as they were built. What a client sees so far is their projects.
+  - Checked: `apps/api/test-int/portal.test.ts` (nine cases: the link is handed out once and is in no log;
+    one use; made up, too old, another address, another workspace; a session only on its own address and
+    workspace; sign-out; staff end access; a client never sees another's projects), the database suite with
+    the new table's isolation test, typecheck, lint, the production build. Both screens rehearsed in a browser
+    with a stand-in server. `phase3-portal.spec.ts` written, never run.
+  - Next in S9: what the client came for. Their quotes and invoices with the PDFs, the design deck, approving
+    a design, how to pay; then a link by e-mail on request (needs e-mail switched on).

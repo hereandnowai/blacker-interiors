@@ -116,7 +116,7 @@ export function publicSend(
   slug: string,
   path: string,
   init: {
-    method?: "GET" | "POST" | "PUT";
+    method?: "GET" | "POST" | "PUT" | "DELETE";
     json?: unknown;
     raw?: { bytes: Uint8Array; contentType: string };
     headers?: Record<string, string>;

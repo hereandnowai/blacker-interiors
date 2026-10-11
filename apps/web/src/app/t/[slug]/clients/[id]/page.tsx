@@ -14,7 +14,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/action-form";
-import { apiFetch, getMe } from "@/lib/api";
+import { PortalAccess, type PortalAccessView } from "@/components/portal-access";
+import { apiFetch, getMe, rawApi } from "@/lib/api";
 import {
   deleteClient,
   deleteContact,
@@ -50,6 +51,10 @@ export default async function ClientPage({ params }: { params: Promise<{ slug: s
     ? await apiFetch<ProjectPage>(`/projects?clientId=${client.id}&limit=50`, { tenant: slug, returnTo })
     : null;
   const when = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium", timeStyle: "short" });
+  // The client's own page (the portal): how they stand with it. If the answer does not come, the card is left out.
+  const tpa = await getTranslations("portalAccess");
+  const portalAnswer = await rawApi<PortalAccessView>(`/clients/${client.id}/portal`, slug);
+  const portal = portalAnswer?.status === 200 ? (portalAnswer.body as PortalAccessView) : null;
   const notSet = <span className="font-normal text-muted">{t("notSet")}</span>;
   const ltr = (value: string | null) => (value ? <span dir="ltr">{value}</span> : notSet);
   const messages = {
@@ -267,6 +272,21 @@ export default async function ClientPage({ params }: { params: Promise<{ slug: s
                   ))}
                 </ul>
               )}
+            </Card>
+          ) : null}
+          {portal ? (
+            <Card aria-labelledby="client-portal">
+              <h2 id="client-portal" className="mb-2 text-lg font-bold text-ink">
+                {tpa("title")}
+              </h2>
+              <PortalAccess
+                key={`${String(portal.sessions)}:${String(portal.openLinks)}`}
+                slug={slug}
+                clientId={client.id}
+                access={portal}
+                canWrite={canWrite}
+                lastSeen={portal.lastSeenAt ? when.format(new Date(portal.lastSeenAt)) : null}
+              />
             </Card>
           ) : null}
           <Card aria-labelledby="client-contacts">

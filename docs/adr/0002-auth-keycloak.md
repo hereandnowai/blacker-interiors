@@ -19,3 +19,19 @@ Source: PRD.md, CLAUDE.md, reference/
 **Alternatives.** Realm per tenant (operationally heavy, SSO per realm anyway); Authentik/Zitadel (fine, but PRD chose Keycloak and its Organizations feature fits); Keycloak for clients too (email-only users bloat the realm and complicate custom-hostname cookies); NextAuth with its own DB users (no SAML, no MFA policy).
 
 **Verification.** Phase 0 exit: Blacker user signs in (en and ar), MFA enforced for Admin, a user of tenant A cannot be granted a role in tenant B via API, magic link single-use and host-bound tests.
+
+**Addendum, 2026-10-11 (Phase 3 S9, the client portal).** Built as decided, with three points made exact:
+
+- A link that the client asked for by e-mail is good for 15 minutes, as above. A link that staff make and send
+  themselves (WhatsApp, usually) is good for 72 hours, because the client opens it when they next look at
+  their phone; it is still good once, bound to the workspace and the hostname, and kept only as a hash
+  (`PORTAL_LINK_HOURS_INVITED` in `packages/config/src/portal.ts`; question P3-Q23).
+- The link's secret travels after the "#" of the address, which a browser sends to no server and puts into no
+  "Referer", so it is in no access log. The page takes it out of the address bar and trades it for a session
+  only when the client presses "Sign in": a chat program or a scanner that merely opens the link does not
+  spend it.
+- The session is a row in `app.portal_sessions` (30 days, the hash of its secret only, bound to the client and
+  the hostname), not an entry in Valkey: it must survive a restart, staff must be able to end it, and row-level
+  security covers it like every other table. The secret is in an HttpOnly cookie scoped to `/portal/<slug>`.
+  A link is spent in a transaction of its own, so a refusal later in the request never hands it back.
+

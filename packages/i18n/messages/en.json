@@ -4709,5 +4709,43 @@
       "queue_unavailable": "The server cannot take this just now. Try again in a moment."
     },
     "slow": "This is taking longer than usual. Come back to this page in a moment."
+  },
+  "leadPlanVisit": {
+    "title": "From the plan page",
+    "intro": "What this person sent on your public plan page on {date}.",
+    "look": "Look",
+    "budget": "Budget",
+    "rooms": "Rooms",
+    "language": "Their language",
+    "from": {
+      "ai": "Read from their plan by AI and confirmed by them",
+      "typed": "Typed by them"
+    },
+    "notRead": {
+      "needs_a_person": "They sent a plan, but it was not read by AI: its text could not be checked for personal details, so nothing was sent. They typed the rooms. Look at the plan yourself.",
+      "other": "They sent a plan, but it could not be read by AI. They typed the rooms. Look at the plan yourself."
+    },
+    "table": {
+      "caption": "The rooms as they gave them",
+      "room": "Room",
+      "kind": "Kind of room",
+      "size": "Size as written",
+      "range": "Range they were shown",
+      "afterVisit": "After a site visit"
+    },
+    "rangeOf": "{from} to {to}",
+    "total": "In all they were shown {from} to {to}.",
+    "noTotal": "They were shown no amount: none of their rooms has a rate.",
+    "notAQuote": "This is the indicative range the visitor saw. It is not a quote; price the work in a quote.",
+    "proposal": {
+      "ready": "Download their proposal (PDF)",
+      "pending": "Their proposal is still being made.",
+      "failed": "Their proposal could not be made."
+    },
+    "plan": {
+      "heading": "The plan they sent",
+      "alt": "The floor plan this person sent",
+      "open": "Open the plan in full size"
+    }
   }
 }

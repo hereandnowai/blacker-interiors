@@ -162,3 +162,13 @@ export async function finishPlanIntake(
      WHERE id = ${o.id}::uuid AND finished_at IS NULL AND rooms IS NOT NULL`;
   return changed > 0;
 }
+
+/** What a visitor sent on the plan page that ended as this lead, if the lead came from there. */
+export async function findPlanIntakeOfLead(tx: TenantTx, leadId: string): Promise<PlanIntakeRow | null> {
+  assertUuid(leadId, "lead id");
+  const rows = await tx.$queryRaw<Raw[]>`
+    SELECT * FROM app.plan_intakes
+     WHERE lead_id = ${leadId}::uuid AND finished_at IS NOT NULL
+     ORDER BY finished_at DESC, id LIMIT 1`;
+  return rows[0] ? toRow(rows[0]) : null;
+}

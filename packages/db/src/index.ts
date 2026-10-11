@@ -534,6 +534,7 @@ export {
 export {
   createPlanIntake,
   findPlanIntake,
+  findPlanIntakeOfLead,
   finishPlanIntake,
   INTAKE_KEY,
   intakeSettings,

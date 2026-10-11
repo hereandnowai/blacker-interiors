@@ -23,6 +23,7 @@ import { MeController, PlatformController } from "./platform/platform.controller
 import { ProjectsController } from "./projects/projects.controller.js";
 import { PublicEnquiryController } from "./public/enquiry.controller.js";
 import { IntakeSettingsController } from "./public/intake-settings.controller.js";
+import { LeadPlanVisitController } from "./public/lead-plan-visit.controller.js";
 import { PublicIntakeController } from "./public/intake.controller.js";
 import { BillingSettingsController } from "./billing/billing-settings.controller.js";
 import { ExportsController } from "./billing/exports.controller.js";
@@ -84,6 +85,7 @@ import { requestContext } from "./tenancy/tenant-context.js";
     PublicEnquiryController,
     PublicIntakeController,
     IntakeSettingsController,
+    LeadPlanVisitController,
     ImportsController,
     ClientsController,
     ProjectsController,

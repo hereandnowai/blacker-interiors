@@ -8,6 +8,10 @@ the rooms, picks a look and a budget, says who they are, and at once gets:
 - a PDF that says "Indicative, subject to site measurement" on every sheet.
 
 You get a **lead** in the pipeline, marked as coming from the plan page, assigned by your usual rules.
+On that lead's page the card **From the plan page** shows what the visitor gave: the rooms with their sizes, the
+look and budget they chose, the range they were shown (as it was kept, not worked out again), their proposal as
+a PDF, and the plan they sent (the part of it they chose to keep). If their plan could not be checked for
+personal details it was never sent to AI; the card says so, and you read the plan yourself.
 
 The page is **off** until you switch it on.
 

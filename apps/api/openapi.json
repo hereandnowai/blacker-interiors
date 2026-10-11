@@ -9268,6 +9268,237 @@
         ]
       }
     },
+    "/leads/{id}/plan-visit": {
+      "get": {
+        "operationId": "LeadPlanVisitController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "visit": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "finishedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "locale": {
+                              "type": "string"
+                            },
+                            "style": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "budgetTier": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "roomsFrom": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "ai",
+                                    "typed"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "rooms": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "type": "string"
+                                  },
+                                  "width": {
+                                    "type": "string"
+                                  },
+                                  "length": {
+                                    "type": "string"
+                                  },
+                                  "range": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "from": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "to": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "from",
+                                          "to"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "type",
+                                  "width",
+                                  "length",
+                                  "range"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "currency": {
+                              "type": "string"
+                            },
+                            "total": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "to": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "proposal": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "pending",
+                                    "ready",
+                                    "failed"
+                                  ]
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "picture": {
+                              "type": "boolean"
+                            },
+                            "notRead": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "finishedAt",
+                            "locale",
+                            "style",
+                            "budgetTier",
+                            "roomsFrom",
+                            "rooms",
+                            "currency",
+                            "total",
+                            "proposal",
+                            "picture",
+                            "notRead"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "visit"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "leads"
+        ]
+      }
+    },
+    "/leads/{id}/plan-visit/proposal": {
+      "get": {
+        "operationId": "LeadPlanVisitController_proposal",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The indicative proposal the visitor got"
+          }
+        },
+        "tags": [
+          "leads"
+        ]
+      }
+    },
+    "/leads/{id}/plan-visit/picture": {
+      "get": {
+        "operationId": "LeadPlanVisitController_picture",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The plan the visitor sent"
+          }
+        },
+        "tags": [
+          "leads"
+        ]
+      }
+    },
     "/lead-imports": {
       "get": {
         "operationId": "ImportsController_list",

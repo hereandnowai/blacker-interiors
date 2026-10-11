@@ -17,6 +17,7 @@ const TOKEN = "made-up-worker-token-".repeat(3);
 const RUN = String(Date.now()).slice(-6);
 const ADMIN = "admin@blacker.example";
 const DESIGNER = `intake-designer-${RUN}@blacker.example`;
+const SELLER = `intake-seller-${RUN}@blacker.example`;
 const store = createMemoryStore();
 const counts = new Map<string, number>();
 const seen = new Set<string>();
@@ -124,6 +125,7 @@ beforeAll(async () => {
     .id as string;
   model = h.app.get<Allowlist>(AI_ALLOWLIST).providers.groq.models[1] ?? "";
   await h.addUser(DESIGNER, "Deepa Designer", "blacker", "designer");
+  await h.addUser(SELLER, "Selvi Seller", "blacker", "sales_executive");
   await staff("put", "/intake-settings", ADMIN).send(DEFAULT_INTAKE).expect(200);
   await h.pool.query("DELETE FROM platform.quota_counters WHERE scope = 'ai' AND key = 'floorplan.read'");
   for (;;) if ((await worker("post", "/claim").expect(200)).body.job === null) break;
@@ -405,6 +407,74 @@ describe("a visitor sends a plan and gets an indicative deck", () => {
     ).toBe(0);
     await visitor("put", `/intakes/${id}/rooms`, { token }).send({ rooms: ROOMS }).expect(409);
   });
+
+  it("shows the person who calls back what the visitor sent: rooms, choices, the range, the proposal, the plan", async () => {
+    const leadId = (await h.pool.query("SELECT lead_id FROM app.plan_intakes WHERE id = $1", [id])).rows[0]
+      .lead_id as string;
+    const seen = await staff("get", `/leads/${leadId}/plan-visit`, ADMIN).expect(200);
+    expect(seen.body.visit).toMatchObject({
+      id,
+      locale: "en",
+      style: "indian_contemporary",
+      budgetTier: "standard",
+      roomsFrom: "ai",
+      currency: "INR",
+      // Exactly what the visitor was shown, as it was kept: nothing is priced again.
+      total: { from: 35_600_000, to: 45_600_000 },
+      rooms: [
+        { name: "Bed room", width: `10'0"`, length: `12'0"`, range: { from: 16_200_000, to: 20_700_000 } },
+        { name: "Kitchen", type: "kitchen", range: { from: 19_400_000, to: 24_900_000 } },
+        { name: "Toilet", range: null },
+      ],
+      proposal: "ready",
+      picture: true,
+      notRead: null,
+    });
+    const proposal = await staff("get", `/leads/${leadId}/plan-visit/proposal`, ADMIN).expect(200);
+    expect(proposal.headers["content-type"]).toBe("application/pdf");
+    expect(Buffer.from(proposal.body as Buffer).toString()).toBe(`%PDF-1.7 indicative ${RUN}`);
+    // The plan as the visitor chose to send it, not the copy that was covered for AI.
+    const picture = await staff("get", `/leads/${leadId}/plan-visit/picture`, ADMIN).expect(200);
+    expect(picture.headers["content-type"]).toBe("image/png");
+    expect(Buffer.from(picture.body as Buffer).equals(png("prepared"))).toBe(true);
+
+    // Only for someone who may see the lead: not a role without leads, not a seller it does not belong to, and
+    // not another workspace. A lead that did not come from the plan page has no visit.
+    await staff("get", `/leads/${leadId}/plan-visit`, DESIGNER).expect(403);
+    const userId = async (email: string): Promise<string> =>
+      (await h.pool.query("SELECT id FROM platform.users WHERE email = $1", [email])).rows[0].id as string;
+    const give = async (email: string): Promise<void> => {
+      await h.pool.query("UPDATE app.leads SET owner_user_id = $2 WHERE id = $1", [
+        leadId,
+        await userId(email),
+      ]);
+    };
+    await give(ADMIN);
+    for (const path of ["", "/proposal", "/picture"])
+      await staff("get", `/leads/${leadId}/plan-visit${path}`, SELLER).expect(404);
+    await give(SELLER);
+    expect((await staff("get", `/leads/${leadId}/plan-visit`, SELLER).expect(200)).body.visit.id).toBe(id);
+    await staff("get", `/leads/${leadId}/plan-visit/picture`, SELLER).expect(200);
+    await staff(
+      "get",
+      `/leads/${leadId}/plan-visit`,
+      "admin@test-interiors.example",
+      "test-interiors",
+    ).expect(404);
+    const typed = await h
+      .http()
+      .post("/t/blacker/leads")
+      .set("Host", PLATFORM)
+      .set(h.as(ADMIN))
+      .send({ name: `Walk-in ${RUN}`, phone: "98765 11111" })
+      .expect(201);
+    const walkIn = typed.body.id as string;
+    expect((await staff("get", `/leads/${walkIn}/plan-visit`, ADMIN).expect(200)).body).toEqual({
+      visit: null,
+    });
+    await staff("get", `/leads/${walkIn}/plan-visit/proposal`, ADMIN).expect(404);
+    await staff("get", `/leads/${walkIn}/plan-visit/picture`, ADMIN).expect(404);
+  });
 });
 
 describe("a visitor types the rooms instead", () => {
@@ -450,6 +520,18 @@ describe("a visitor types the rooms instead", () => {
       (await visitor("put", `/intakes/${id}/rooms`, { token }).send({ rooms: ROOMS }).expect(200)).body.rooms
         .from,
     ).toBe("typed");
+    // Whoever calls back is told that the plan was sent but not read, and can look at it.
+    await visitor("post", `/intakes/${id}/finish`, { token })
+      .send({ ...WHO, name: `Faint ${RUN}`, phone: "98765 43222" })
+      .expect(200);
+    const leadId = (await h.pool.query("SELECT lead_id FROM app.plan_intakes WHERE id = $1", [id])).rows[0]
+      .lead_id as string;
+    expect((await staff("get", `/leads/${leadId}/plan-visit`, ADMIN).expect(200)).body.visit).toMatchObject({
+      roomsFrom: "typed",
+      notRead: "needs_a_person",
+      picture: true,
+      proposal: "pending",
+    });
   });
 
   it("when one address has sent its plans for the day", async () => {

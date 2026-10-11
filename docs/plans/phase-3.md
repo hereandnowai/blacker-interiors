@@ -452,8 +452,7 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
     printed and downloaded as a PDF; and on coming back the visit was where it was left. Also rehearsed in a
     browser with a stand-in server: the two ways of typing rooms instead, and the page where plans are not
     read.
-  - Not yet: a queue for staff of visitors' plans whose covering was unsure (they type their rooms meanwhile);
-    the page inside another website (embedding, as the enquiry form has); P3-Q20 (how long pictures are kept);
+  - Not yet: the page inside another website (embedding, as the enquiry form has); P3-Q20 (how long pictures are kept);
     the browser test `phase3-plan-page.spec.ts` has not run anywhere.
 - 2026-10-11, S12 and S13 for the firm's own people: the screen. On a plan that has a drawing and no drawn
   rooms, the card "Read the rooms from the drawing" (`apps/web/src/components/plan-reading.tsx`, client; actions
@@ -470,3 +469,17 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
     server (nine steps: crop, review, the three ways of changing boxes with the exact pixels that are sent,
     ready, read, the room list with a refused line, the notice, AI off, read-only, "by hand" and start again).
     One step was added to `phase3-plans.spec.ts`; like the other new browser tests it has not run anywhere.
+
+- 2026-10-11, S14 for whoever calls the visitor back: `GET /leads/:id/plan-visit` with `/proposal` and
+  `/picture` (`apps/api/src/public/lead-plan-visit.controller.ts`; `findPlanIntakeOfLead`; migration
+  `0069_plan_intakes_lead.sql`, an index). Only for someone who may see the lead (`leads.read`, and a seller
+  only their own). The amounts are the ones kept when the visit ended; nothing is priced again. The plan shown
+  is the copy as our server worked on it (the part the visitor kept), not the covered one: it is the firm's own
+  enquiry. The lead page shows it as the card "From the plan page" (`apps/web/src/components/lead-plan-visit.tsx`,
+  a server component; files through `leads/<id>/plan-visit/<proposal|picture>`). A plan whose covering was
+  unsure is named there ("not read by AI ... look at the plan yourself"), which takes the place of the separate
+  queue for staff that this log listed as not built.
+  - Checked: typecheck, lint, unit tests, the database suite (721) and the API suite (381, with the new cases in
+    `intake.test.ts`: the view, both files, a role without leads, a seller who does not own the lead, another
+    workspace, a lead from elsewhere), guards, the production build. The card was rendered on its own in
+    English, Tamil and Arabic. A step was added to `phase3-plan-page.spec.ts` (never run).

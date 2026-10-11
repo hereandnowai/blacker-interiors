@@ -1207,6 +1207,7 @@ model plan_intakes {
   plan_readings plan_readings? @relation(fields: [tenant_id, reading_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([tenant_id, id])
+  @@index([tenant_id, lead_id], map: "plan_intakes_lead", where: raw("(lead_id IS NOT NULL)"))
   @@index([tenant_id, reading_id], map: "plan_intakes_reading", where: raw("(reading_id IS NOT NULL)"))
   @@index([tenant_id, created_at(sort: Desc)], map: "plan_intakes_recent")
   @@schema("app")

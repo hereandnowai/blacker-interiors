@@ -6,6 +6,7 @@ import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ActionForm } from "@/components/action-form";
 import { ActivityForm } from "@/components/activity-form";
+import { LeadPlanVisit } from "@/components/lead-plan-visit";
 import { LeadTimeline } from "@/components/lead-timeline";
 import { WhatsAppForm } from "@/components/whatsapp-form";
 import { ACTIVITY_KINDS, type ActivityList, type MapConfig } from "@/lib/activities";
@@ -394,6 +395,7 @@ export default async function LeadPage({
             <h2 className="mb-2 text-lg font-bold text-ink">{t("notes")}</h2>
             {lead.notes ? <p className="whitespace-pre-line text-ink">{lead.notes}</p> : <p>{notSet}</p>}
           </Card>
+          {lead.source === "self_serve" ? <LeadPlanVisit slug={slug} leadId={lead.id} /> : null}
           {canWrite ? (
             <Card aria-labelledby="lead-whatsapp">
               <h2 id="lead-whatsapp" className="text-lg font-bold text-ink">

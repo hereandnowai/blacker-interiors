@@ -94,7 +94,14 @@ test("the owner switches the plan page on, a visitor gets an indicative proposal
 
   // The firm finds the visitor as a lead; then the page is switched off again, and is gone for visitors.
   await page.goto("/t/blacker/leads");
-  await expect(page.getByRole("link", { name: NAME })).toBeVisible();
+  await page.getByRole("link", { name: NAME }).click();
+  await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
+  // Whoever calls back sees what the visitor gave and the range they were shown, exactly as it was kept.
+  const sent = page.getByRole("region", { name: "From the plan page" });
+  await expect(sent.getByText("Typed by them")).toBeVisible();
+  await expect(sent.getByRole("row", { name: /Bed room/ })).toContainText("₹1,62,000 to ₹2,07,000");
+  await expect(sent.getByText("In all they were shown ₹1,62,000 to ₹2,07,000.")).toBeVisible();
+  await expect(sent.getByRole("link", { name: "Download their proposal (PDF)" })).toBeVisible();
   await page.goto("/t/blacker/settings/plan-page");
   await page.getByRole("checkbox", { name: "The public plan page is switched on" }).uncheck();
   await page.getByRole("button", { name: "Save", exact: true }).click();

@@ -4488,5 +4488,142 @@
     "next1": "We call you to fix a visit and measure your home.",
     "next2": "A designer works out the design with you, room by room.",
     "next3": "You get a detailed quote, item by item, before anything is ordered."
+  },
+  "planStart": {
+    "title": "Send {workspace} your plan, get a first proposal",
+    "intro": "It takes a few minutes: your rooms, a look you like, and what it may come to. It is a first idea, not a quote.",
+    "notice": {
+      "heading": "Before you start",
+      "withAi": "You can send a picture of your floor plan and have its rooms read for you by an AI service, or type your rooms yourself.",
+      "covered": "Before the picture is read, names, phone numbers, e-mail and street addresses on it are covered on our own server, and only the covered picture is sent. It goes to Groq, which does not use it to train its models, may keep it for up to 30 days, and stores it in the United States.",
+      "withoutAi": "Type your rooms with their sizes, and we work out the rest.",
+      "choice": "How would you like to give us your rooms?",
+      "accept": "Read my plan for me",
+      "decline": "I will type my rooms",
+      "start": "Start",
+      "checking": "One moment: checking that you are a person…"
+    },
+    "plan": {
+      "heading": "Your plan",
+      "choose": "A picture of your floor plan (JPEG or PNG, up to 10 MB)",
+      "cropHeading": "Keep only the drawing",
+      "cropHint": "Cut away the edges that show names, addresses or anything else that is not the plan.",
+      "cutLeft": "Cut from the left (%)",
+      "cutRight": "Cut from the right (%)",
+      "cutTop": "Cut from the top (%)",
+      "cutBottom": "Cut from the bottom (%)",
+      "preview": "Your plan; the part outside the frame is not sent",
+      "send": "Send my plan",
+      "typeInstead": "Type my rooms instead",
+      "tooLarge": "The picture is larger than 10 MB. Choose a smaller one.",
+      "notPicture": "That file is not a JPEG or PNG picture.",
+      "noPreview": "The picture cannot be shown here, but it can still be sent."
+    },
+    "waiting": {
+      "preparing": "Covering personal details on your plan…",
+      "reading": "Reading the rooms of your plan…",
+      "sending": "Sending your plan…"
+    },
+    "rooms": {
+      "heading": "Your rooms",
+      "read": "We read these rooms from your plan. Please check them and correct what is wrong.",
+      "typed": "Type each room with its two sizes, as on your plan.",
+      "byHand": "Your plan could not be read automatically, so please type your rooms.",
+      "hint": "Write a size as on a drawing (10'6\"), with its unit (3.2 m), or as a plain number in {unit}.",
+      "room": "Room {n}",
+      "name": "Name",
+      "kind": "Kind of room",
+      "width": "Width",
+      "length": "Length",
+      "check": "Please check this room",
+      "add": "Add a room",
+      "remove": "Remove room {n}",
+      "save": "These are my rooms",
+      "problem": "Room {n}, {field}: {why}",
+      "fields": {
+        "name": "name",
+        "type": "kind of room",
+        "width": "width",
+        "length": "length"
+      },
+      "whys": {
+        "missing": "is missing",
+        "too_long": "is too long",
+        "unknown_type": "is not a kind of room we know",
+        "not_a_length": "is not a length",
+        "too_small": "is too small",
+        "too_large": "is too large"
+      }
+    },
+    "details": {
+      "heading": "Your choices",
+      "style": "The look you like",
+      "tier": "Your budget",
+      "name": "Your name",
+      "phone": "Phone",
+      "email": "E-mail (optional)",
+      "city": "City (optional)",
+      "marketing": "You may also send me news and offers. I can withdraw this at any time.",
+      "finish": "Get my proposal"
+    },
+    "done": {
+      "heading": "Your indicative proposal",
+      "range": "For the rooms you gave us, it may come to {from} to {to}.",
+      "noRange": "We will give you a range after a visit to your home.",
+      "notQuote": "This is a range, not a quote, and taxes are not included. We measure your home ourselves before any quote.",
+      "making": "Your proposal is being made…",
+      "download": "Download your proposal (PDF)",
+      "failed": "The proposal could not be made just now. We have your details and will send it to you.",
+      "next": "We will call you to fix a visit.",
+      "again": "Start again with another plan"
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again.",
+      "rateLimited": "Too many tries from here. Please try again later.",
+      "captcha": "The check that you are a person did not pass. Please try again.",
+      "phone": "Enter a valid phone number, with the country code if it is outside this country.",
+      "required": "Please fill in your name and phone number.",
+      "fileKind": "The picture is a JPEG or a PNG.",
+      "expired": "This visit has ended. Please start again."
+    },
+    "units": {
+      "mm": "millimetres",
+      "cm": "centimetres",
+      "m": "metres",
+      "in": "inches",
+      "ft": "feet"
+    }
+  },
+  "planPage": {
+    "open": "Plan page",
+    "title": "Public plan page",
+    "subtitle": "The page where a visitor sends a floor plan, or types their rooms, and gets an indicative proposal with a price range. You get a lead.",
+    "saved": "Saved.",
+    "state": "The page",
+    "enabled": "The public plan page is switched on",
+    "enabledHint": "It can only be switched on once every budget has at least one rate below.",
+    "link": "Its address, to put on your website or send to people:",
+    "off": "The page is switched off: nobody outside can open it.",
+    "range": "How the price is shown",
+    "rangeIntro": "A visitor never sees one figure, only a range around what the rooms come to at your rates.",
+    "below": "The range starts this far below (%)",
+    "above": "The range ends this far above (%)",
+    "roundTo": "Round both ends to ({currency})",
+    "roundHint": "For example 1000. Type 0 to leave the amounts as they are.",
+    "rates": "What a room usually comes to",
+    "ratesIntro": "For each kind of room and each budget: what one {unit} of floor usually comes to with you, in {currency}, everything included. These are your own figures; the program works nothing out for you. Leave a field empty for a kind of room you would rather price after a visit.",
+    "ratesTable": "Rates for each kind of room and budget, in {currency} for one {unit}",
+    "roomKind": "Kind of room",
+    "save": "Save",
+    "units": {
+      "sqft": "square foot",
+      "sqm": "square metre"
+    },
+    "errors": {
+      "number": "An amount is a number with up to two decimals.",
+      "percent": "A percentage below is a number from 0 to 100.",
+      "rates": "Every budget needs at least one rate before the page can be switched on.",
+      "generic": "Could not save. Try again."
+    }
   }
 }

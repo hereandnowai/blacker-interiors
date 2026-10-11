@@ -138,6 +138,8 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
 | P3-Q17 | Who makes a design, and who approves it before the client sees it? | Everyone who sees a project sees its designs. The designer, the project manager and the owner make and change them. The sales manager, the project manager and the owner approve one or send it back with a reason; the designer's own role does not approve. An approved design is opened again as its next version (version 2, 3, ...); what earlier versions held is in the audit log, not yet side by side on screen. |
 | P3-Q18 | How many calls do your free accounts at Groq and Google AI Studio really allow? | Until you say: at most 20 calls a minute and 800 a day to Groq, 10 a minute and 800 a day to Google AI Studio, for all workspaces together (`AI_GROQ_MINUTE_CALLS`, `AI_GROQ_DAILY_CALLS` and the two for Google). The real numbers are on each provider's console under "limits"; the settings should stay a little below them. |
 | P3-Q19 | How much AI may one workspace use in a month? | 60 floor plans read, 300 texts written, 600 uploads checked (`AI_FLOORPLAN_MONTHLY_CAP`, `AI_TEXT_MONTHLY_CAP`, `AI_MODERATION_MONTHLY_CAP`), the same for every workspace for now. At 80% and at 100% those who look after the workspace are told; after that the task is done by hand until the next month. An answer that is reused costs nothing. Plans with different allowances per subscription come with the platform owner's pages (Phase 6 S11). |
+| P3-Q20 | How long is a visitor's plan picture kept (the picture as sent, as worked on, and the covered copy)? | Until you say: they stay with the visit. A sensible rule would be to remove the three pictures 90 days after the visit unless the lead became a client; nothing removes them yet. |
+| P3-Q21 | What does a room usually come to with you, per square foot, for each kind of room and budget? | Nothing is assumed: the public plan page cannot be switched on until you type these rates in Settings, Plan page. A kind of room without a rate is shown as "After a site visit". |
 
 ## 6. What I need from you during the phase
 
@@ -426,3 +428,31 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   sizes still can. The rules lean towards covering. Not yet: the worker's job and the record of the boxes,
   the screens to crop and to adjust the boxes, the notice's new text. Until those exist no picture is sent to
   AI at all.
+- 2026-10-11, the owner's priority: "upload a plan, get an indicative deck", built as the real feature. Done
+  in code that day, in this order, each part tested before the next:
+  - **S12 part 2** (`fb34d34`): a reading of a plan's picture as a record (`app.plan_readings`, 0067), the
+    worker job `plan-redact` (reads with Tesseract on our machine, covers, and makes the covered copy at once
+    when the reading can be trusted; otherwise a person looks first), and the API to start a reading, change
+    the boxes and look at both copies. The database itself refuses "on its way" without a covered copy.
+  - **S13 part 2** (`c849811`): the answer's shape as one JSON Schema, generated for both sides (Zod and
+    Pydantic); prompts `floorplan-read.v1` and `floorplan-repair.v1`; the Python task that fetches nothing but
+    the covered copy; `POST /plan-readings/:id/read`; what was read becomes the typed room list with the
+    doubtful lines marked; a plan made from it is `ai_unverified` until a person verifies it.
+  - **S14** (`6fa5867` and the commit after it): the range arithmetic in `packages/calc/src/indicative.ts`; the
+    settings (the firm's own rates per kind of room and budget; the page cannot be switched on without them);
+    `app.plan_intakes` (0068) and the public API (`/public/intakes`: proof of work, rate limits, the visit's
+    secret as a hash); the "Indicative" deck (`packages/pdf-templates/src/indicative.tsx`, document kind
+    `indicative_deck`); the public page `/start/<slug>` (a step-by-step client component, the visit's secret
+    in a cookie scripts cannot read) and Settings, Plan page. Runbook: `docs/runbooks/plan-page.md`.
+  - **Proved with nothing stubbed** on the Mac: the real web server, API, TypeScript worker, Python worker and
+    the Groq key; a real browser opened the public page, did the proof of work, sent a made-up plan with a
+    title block; it was covered on this machine and read by the approved vision model (about 3 s for both);
+    five rooms came back exactly as lettered; a look and a budget were chosen; the range appeared
+    (9,49,000 to 12,18,000 rupees at the made-up rates); a lead was made (source `self_serve`); the deck was
+    printed and downloaded as a PDF; and on coming back the visit was where it was left. Also rehearsed in a
+    browser with a stand-in server: the two ways of typing rooms instead, and the page where plans are not
+    read.
+  - Not yet: the staff screens for a reading on a plan's page (crop, boxes, read, room list; the API is
+    there); a queue for staff of visitors' plans whose covering was unsure (they type their rooms meanwhile);
+    the page inside another website (embedding, as the enquiry form has); P3-Q20 (how long pictures are kept);
+    the browser test `phase3-plan-page.spec.ts` has not run anywhere.

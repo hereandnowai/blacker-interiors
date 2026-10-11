@@ -103,6 +103,7 @@
 - Proof scripts (Docker; CI runs all of them): `bash infra/scripts/replication-smoke.sh`, `backup-smoke.sh`, `failover-drill-smoke.sh`, `obs-smoke.sh`, `images-smoke.sh`
 - CI minutes are a free-tier quota: on a feature branch the infrastructure proofs run only when a push touches `infra/`, `.github/`, `tooling/` or the pgBackRest line of `docs/dependencies.md`; they always run on `main` and on pull requests. E2E on a feature branch is manual: `gh workflow run e2e.yml --ref <branch>`. Batch work into few pushes.
 - Switching on e-mail and web push (owner's accounts and keys): `docs/runbooks/email.md`, `docs/runbooks/web-push.md`
+- The public plan page (`/start/<slug>`: a visitor's plan or typed rooms, an "Indicative" deck with a price range, a lead): `docs/runbooks/plan-page.md`. Its range is `indicativeBudget` in `packages/calc` on the workspace's own rates; never AI.
 - Backup / restore test: `infra/scripts/backup-run.sh <full|diff|incr>` (timers installed by `install-backup-timers.sh a`), `infra/scripts/restore-test.sh` (monthly on Node B); runbook `docs/runbooks/restore-test.md`
 - Failover drill: `infra/scripts/failover.sh` on Node B, `infra/scripts/failback.sh --wipe-node-a-data` on Node A; runbook `docs/runbooks/failover.md`; rehearsal `bash infra/scripts/failover-drill-smoke.sh`
 - Staging (off by default): `infra/scripts/staging.sh up|down|reset|url|status`; deploys: `docs/runbooks/deploy.md`

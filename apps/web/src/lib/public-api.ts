@@ -97,3 +97,100 @@ export function clientAddress(headers: { get(name: string): string | null }): st
   const address = direct.trim().slice(0, 64);
   return address === "" ? "unknown" : address;
 }
+
+export interface PublicSendResult {
+  status: number;
+  /** The answer as JSON, or an empty object when it was something else. */
+  body: unknown;
+  /** The answer's bytes, when they were asked for (a file). */
+  bytes: Buffer | null;
+  contentType: string;
+}
+
+/**
+ * A call to the API's public routes that needs more than `publicApi` offers: other methods, headers of its own
+ * (a visit's secret, the country the edge reports), a file as the body, or a file as the answer. Still no session
+ * and no token; the API is never reachable from outside, so what is set here cannot be forged past this app.
+ */
+export function publicSend(
+  slug: string,
+  path: string,
+  init: {
+    method?: "GET" | "POST" | "PUT";
+    json?: unknown;
+    raw?: { bytes: Uint8Array; contentType: string };
+    headers?: Record<string, string>;
+    clientIp?: string;
+    /** Give the answer's bytes back instead of reading it as JSON. */
+    wantBytes?: boolean;
+  } = {},
+): Promise<PublicSendResult | null> {
+  const api = process.env.API_INTERNAL_URL;
+  const site = process.env.PUBLIC_URL;
+  if (!api || !site) return Promise.resolve(null);
+  const url = new URL(`/t/${encodeURIComponent(slug)}/public${path}`, api);
+  const send = url.protocol === "https:" ? httpsRequest : httpRequest;
+  const data =
+    init.raw !== undefined
+      ? Buffer.from(init.raw.bytes)
+      : init.json === undefined
+        ? undefined
+        : Buffer.from(JSON.stringify(init.json), "utf8");
+  return new Promise((resolve) => {
+    const req = send(
+      url,
+      {
+        method: init.method ?? "GET",
+        timeout: 30_000,
+        headers: {
+          Host: new URL(site).host,
+          Accept: init.wantBytes ? "*/*" : "application/json",
+          ...(init.clientIp ? { "X-Client-IP": init.clientIp } : {}),
+          ...(init.headers ?? {}),
+          ...(data
+            ? {
+                "Content-Type": init.raw?.contentType ?? "application/json",
+                "Content-Length": String(data.length),
+              }
+            : {}),
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => {
+          const all = Buffer.concat(chunks);
+          const contentType = res.headers["content-type"] ?? "";
+          let body: unknown = {};
+          if (!init.wantBytes || !contentType.startsWith("application/pdf")) {
+            try {
+              body = JSON.parse(all.toString("utf8") || "{}");
+            } catch {
+              // not JSON: leave empty
+            }
+          }
+          resolve({
+            status: res.statusCode ?? 0,
+            body,
+            bytes: init.wantBytes && (res.statusCode ?? 0) === 200 ? all : null,
+            contentType,
+          });
+        });
+      },
+    );
+    req.on("timeout", () => {
+      req.destroy(new Error("API request timed out"));
+    });
+    req.on("error", () => {
+      resolve(null);
+    });
+    if (data) req.write(data);
+    req.end();
+  });
+}
+
+/** The country the edge reports for the visitor (Cloudflare), if it is a country code. */
+export function clientCountry(headers: { get(name: string): string | null }): Record<string, string> {
+  const country = headers.get("cf-ipcountry") ?? "";
+  return /^[A-Za-z]{2}$/.test(country) ? { "X-Actor-Country": country.toUpperCase() } : {};
+}

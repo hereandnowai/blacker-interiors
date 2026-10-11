@@ -537,3 +537,15 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
     The page was rendered on its own in English and Arabic.
   - Next in S9: the design deck and approving a design; how to pay (UPI, bank details); printing a PDF when
     the client asks and none is there; a link by e-mail on request.
+- 2026-10-11, S9 part 3, how to pay: `GET public/portal/projects/:id/invoices/:invoiceId/pay` (what is due
+  now by `standingOf`; a UPI request from `upiPaymentUri` for exactly that amount with the invoice number as
+  its reference, from the UPI ID the invoice fixed when it was issued; its QR code drawn by `qrCodeDataUri`,
+  now one function in `packages/pdf-templates/src/qr.ts` for the invoice PDF and the portal; the bank account
+  the invoice named). The page `portal/<slug>/projects/<id>/pay/<invoiceId>` shows them; it only puts a
+  request behind its button that starts with `upi://pay?`. No payment gateway: the client pays with their own
+  app or bank and the firm records it (PRD M6 "pay (UPI QR / bank transfer details)").
+  - Checked: two new cases in `portal-project.test.ts` (the amount in the request is what is due now, to the
+    paisa, against the firm's own list; another client and a draft are not found; once paid, nothing more is
+    asked for), `packages/pdf-templates` (49, the invoice's snapshot unchanged), the API suite, typecheck, lint,
+    the production build. The page was rendered on its own (something due in English and Tamil, paid in full,
+    and a request that is not a UPI one).

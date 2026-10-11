@@ -217,6 +217,38 @@ describe("a client looks at their project in the portal", () => {
     await store.put(quoteKey, quoteBytes, "application/pdf");
   });
 
+  it("is told how to pay what is due now: a UPI request for exactly that amount, with the invoice as its reference", async () => {
+    const pay = `/projects/${asha.projectId}/invoices/${invoiceId}/pay`;
+    const seen = (await portal(pay, ashaSecret).expect(200)).body;
+    const due = (await call("get", "/invoices?all=true", ACCOUNTS).expect(200)).body.items.find(
+      (i: { id: string }) => i.id === invoiceId,
+    ) as { number: string; dueNowMinor: number; outstandingMinor: number };
+    expect(seen).toMatchObject({
+      number: due.number,
+      currency: "INR",
+      outstandingMinor: due.outstandingMinor,
+      dueNowMinor: due.dueNowMinor,
+      // The firm had named no bank account when the invoice was issued.
+      bank: null,
+    });
+    expect(seen.upi).toMatchObject({ address: "blacker@okbank", payeeName: "Blacker Interiors" });
+    const asked = new URL(seen.upi.uri as string);
+    expect(asked.protocol).toBe("upi:");
+    expect(asked.searchParams.get("pa")).toBe("blacker@okbank");
+    expect(asked.searchParams.get("cu")).toBe("INR");
+    // Rupees with two decimals, worked out from what is due now and nothing else.
+    expect(asked.searchParams.get("am")).toBe((due.dueNowMinor / 100).toFixed(2));
+    expect(asked.searchParams.get("tn") ?? asked.searchParams.get("tr")).toContain(
+      due.number.replace(/[^A-Za-z0-9./-]/g, "-"),
+    );
+    expect(seen.upi.qr).toMatch(/^data:image\/svg\+xml;base64,/);
+
+    await portal(pay).expect(401);
+    await portal(pay, raviSecret).expect(404);
+    await portal(`/projects/${ravi.projectId}/invoices/${invoiceId}/pay`, raviSecret).expect(404);
+    await portal(`/projects/${asha.projectId}/invoices/${draftInvoiceId}/pay`, ashaSecret).expect(404);
+  });
+
   it("reaches nothing that is not their own: another client's project, quote or invoice is not found", async () => {
     await portal(`/projects/${asha.projectId}`).expect(401);
     await portal(`/projects/${asha.projectId}`, raviSecret).expect(404);
@@ -230,5 +262,25 @@ describe("a client looks at their project in the portal", () => {
     await portal(`/projects/${asha.projectId}/invoices/${draftInvoiceId}/pdf`, ashaSecret).expect(404);
     const empty = (await portal(`/projects/${ravi.projectId}`, raviSecret).expect(200)).body;
     expect(empty).toMatchObject({ quotes: [], invoices: [] });
+  });
+
+  it("is asked for nothing more once the invoice is paid", async () => {
+    const before = (
+      await portal(`/projects/${asha.projectId}/invoices/${invoiceId}/pay`, ashaSecret).expect(200)
+    ).body as { outstandingMinor: number };
+    await call("post", `/invoices/${invoiceId}/payments`, ACCOUNTS)
+      .send({
+        amount: (before.outstandingMinor / 100).toFixed(2),
+        method: "bank_transfer",
+        paidOn: today(),
+        reference: `NEFT${RUN}`,
+      })
+      .expect(201);
+    const after = (
+      await portal(`/projects/${asha.projectId}/invoices/${invoiceId}/pay`, ashaSecret).expect(200)
+    ).body;
+    expect(after).toMatchObject({ outstandingMinor: 0, dueNowMinor: 0, upi: null, bank: null });
+    const listed = (await portal(`/projects/${asha.projectId}`, ashaSecret).expect(200)).body.invoices[0];
+    expect(listed).toMatchObject({ status: "paid", outstandingMinor: 0 });
   });
 });

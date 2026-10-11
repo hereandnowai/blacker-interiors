@@ -32,8 +32,14 @@ used yet. Make a new link when they should come back in.
   or the invoice yourself once, and the client can download it from then on. Until then the client reads "Ask
   us for the PDF".
 
-A client never sees another client's projects, quotes or invoices. Designs to approve and how to pay follow in
-the next steps of Phase 3 S9.
+- **How to pay** beside an invoice that has something due: the amount to pay now, a UPI code to scan (or a
+  button that opens the UPI app on a phone) made out for exactly that amount with the invoice number as its
+  reference, and your bank account. These are the UPI ID and the bank account that stood in Settings, Billing
+  on the day the invoice was issued. The portal takes no money itself: the client pays with their own app or
+  bank, and you record the payment on the invoice as before; the client's page then shows it.
+
+A client never sees another client's projects, quotes or invoices. Designs to approve follow in the next steps
+of Phase 3 S9.
 
 ## What is kept
 

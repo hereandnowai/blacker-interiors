@@ -69,6 +69,7 @@ export default async function PortalProjectPage({
   }
   const { project, quotes, invoices } = answer.body as PortalProject;
   const t = await getTranslations("portal.project");
+  const tpay = await getTranslations("portal.pay");
   const locale = (await getLocale()) as Locale;
   const day = new Intl.DateTimeFormat(INTL_TAG[locale], { dateStyle: "medium", timeZone: "UTC" });
   const date = (value: string | null): string =>
@@ -197,6 +198,15 @@ export default async function PortalProjectPage({
                       {invoice.outstandingMinor > 0
                         ? formatMoney(invoice.outstandingMinor, invoice.currency, locale)
                         : t("invoices.paidInFull")}
+                      {invoice.dueNowMinor > 0 ? (
+                        <Link
+                          href={`${base}/pay/${invoice.id}`}
+                          aria-label={tpay("linkOf", { number: invoice.number })}
+                          className={`mt-1 block rounded font-semibold text-ink underline underline-offset-4 ${focusRing}`}
+                        >
+                          {tpay("link")}
+                        </Link>
+                      ) : null}
                     </Td>
                     <Td>
                       {invoice.pdf ? (

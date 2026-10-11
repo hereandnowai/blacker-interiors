@@ -19,6 +19,7 @@ export { IndicativeDeckDocument, type IndicativeDeckInput } from "./indicative.j
 export { InvoiceDocument, type InvoiceDocumentInput } from "./invoice.js";
 export { HandoverDocument, type HandoverDocumentInput } from "./handover.js";
 export { PurchaseOrderDocument, type PurchaseOrderDocumentInput } from "./purchase-order.js";
+export { qrCodeDataUri } from "./qr.js";
 export { ReceiptDocument, type ReceiptDocumentInput } from "./receipt.js";
 export {
   QuoteDocument,

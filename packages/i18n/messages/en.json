@@ -4814,6 +4814,33 @@
       "pdfOf": "Download {what} (PDF)",
       "noPdf": "Ask us for the PDF",
       "notSet": "Not set"
+    },
+    "pay": {
+      "link": "How to pay",
+      "linkOf": "How to pay {number}",
+      "title": "How to pay {number}",
+      "back": "Back to the project",
+      "dueNow": "To pay now: {amount}",
+      "dueOn": "Due on {date}.",
+      "nothingDue": "Nothing is to be paid on this invoice now.",
+      "noWay": "Ask us how to pay this invoice.",
+      "upi": {
+        "heading": "By UPI",
+        "scan": "Scan this code with your UPI app. The amount and the reference are filled in for you.",
+        "alt": "QR code to pay {amount} by UPI",
+        "open": "Pay with a UPI app on this phone",
+        "id": "UPI ID",
+        "payee": "Name your app will show"
+      },
+      "bank": {
+        "heading": "By bank transfer",
+        "accountName": "Account name",
+        "accountNumber": "Account number",
+        "bankName": "Bank",
+        "code": "IFSC or bank code",
+        "reference": "Write this as the reference"
+      },
+      "after": "After you pay, we record the payment and this page shows it. That can take a working day."
     }
   },
   "portalAccess": {

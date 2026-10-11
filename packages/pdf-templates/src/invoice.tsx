@@ -2,9 +2,9 @@
 /** @jsxImportSource react */
 // The two lines above fix how this file's JSX is compiled, whatever runs it (see quote.tsx).
 import { directionOf, formatMoney, INTL_TAG, loadMessages, type Locale } from "@designos/i18n";
-import { renderSVG } from "uqr";
 import { fontFaceCss } from "./fonts.js";
 import { Band, DOCUMENT_CSS, Foot, type Letterhead } from "./letterhead.js";
+import { qrCodeDataUri } from "./qr.js";
 
 /**
  * Everything an invoice document shows (PRD M10, Phase 4 S5): a proforma or a tax invoice for a milestone of a
@@ -108,9 +108,7 @@ export function InvoiceDocument({ input }: { input: InvoiceDocumentInput }) {
       : []),
   ];
   // The code as a picture inside the page: nothing is fetched to draw it.
-  const qr = input.upi
-    ? `data:image/svg+xml;base64,${Buffer.from(renderSVG(input.upi.uri, { ecc: "M", border: 2 })).toString("base64")}`
-    : null;
+  const qr = input.upi ? qrCodeDataUri(input.upi.uri) : null;
   const bankRows: [string, string][] = input.bank
     ? [
         [t.accountName, input.bank.accountName],

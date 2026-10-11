@@ -14,9 +14,11 @@ import {
   StreamableFile,
 } from "@nestjs/common";
 import { ApiProduces, ApiResponse, ApiTags } from "@nestjs/swagger";
-import { PORTAL_QUOTE_STATUSES } from "@designos/config";
+import { InvoiceError, upiPaymentUri } from "@designos/calc";
+import { invoiceDetailsSchema, PORTAL_QUOTE_STATUSES } from "@designos/config";
 import {
   findInvoiceBalances,
+  findInvoices,
   findProjects,
   findQuotes,
   findReadyDocuments,
@@ -26,6 +28,7 @@ import {
   type TenantTx,
 } from "@designos/db";
 import type { ObjectStore } from "@designos/integrations-storage";
+import { qrCodeDataUri } from "@designos/pdf-templates";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { Public } from "../auth/access.js";
@@ -80,6 +83,28 @@ const projectView = z.object({
   ),
 });
 type ProjectView = z.infer<typeof projectView>;
+
+const payView = z.object({
+  number: z.string(),
+  label: z.string(),
+  currency: z.string(),
+  outstandingMinor: z.number().int(),
+  /** What is asked for now: the outstanding amount less a retention that is still held. */
+  dueNowMinor: z.number().int(),
+  dueDate: z.string().nullable(),
+  /** A UPI request for what is due now (India, rupees), with its QR code as a picture carried in the answer. */
+  upi: z.object({ uri: z.string(), qr: z.string(), address: z.string(), payeeName: z.string() }).nullable(),
+  /** The bank account the invoice named when it was issued. */
+  bank: z
+    .object({
+      accountName: z.string(),
+      accountNumber: z.string(),
+      bankName: z.string(),
+      branch: z.string().nullable().optional(),
+      code: z.string().nullable().optional(),
+    })
+    .nullable(),
+});
 
 const notFound = (what: string): NotFoundException =>
   new NotFoundException({ code: "not_found", message: `${what} not found` });
@@ -240,6 +265,64 @@ export class PortalProjectController {
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     return new StreamableFile(file.body);
+  }
+
+  /**
+   * How to pay an invoice: what can be asked for now, and the ways the invoice itself named when it was issued
+   * (a UPI ID, a bank account). The UPI request is for exactly what is due now, with the invoice number as its
+   * reference so that the payment can be matched; its QR code is drawn here and travels inside the answer. The
+   * portal takes no money: the client pays with their own bank or UPI app, and the firm records it.
+   */
+  @Public()
+  @Get(":id/invoices/:invoiceId/pay")
+  @ApiZodResponse(200, payView)
+  pay(
+    @Param("id", idParam) id: string,
+    @Param("invoiceId", idParam) invoiceId: string,
+    @Req() req: Request,
+    @Headers("x-portal-session") secret?: string,
+  ): Promise<z.infer<typeof payView>> {
+    return this.tdb.run(async (tx) => {
+      const project = await this.project(tx, req, secret, id);
+      const sums = (await findInvoiceBalances(tx, { projectId: project.id, all: true })).find(
+        (i) => i.id === invoiceId,
+      );
+      const [invoice] = sums ? await findInvoices(tx, { id: invoiceId }) : [];
+      if (!sums || !invoice) throw notFound("Invoice");
+      const { outstanding, dueNow } = standingOf(sums);
+      const named = invoiceDetailsSchema.safeParse(invoice.details);
+      const details = named.success ? named.data : null;
+      let upi: { uri: string; qr: string; address: string; payeeName: string } | null = null;
+      if (details?.upi && dueNow.minor > 0n && dueNow.currency === "INR") {
+        try {
+          const uri = upiPaymentUri({
+            payeeAddress: details.upi.address,
+            payeeName: details.upi.payeeName,
+            amount: dueNow,
+            reference: sums.number,
+          });
+          upi = {
+            uri,
+            qr: qrCodeDataUri(uri),
+            address: details.upi.address,
+            payeeName: details.upi.payeeName,
+          };
+        } catch (err) {
+          // Something the UPI text cannot carry: the invoice is then paid by bank transfer.
+          if (!(err instanceof InvoiceError)) throw err;
+        }
+      }
+      return {
+        number: sums.number,
+        label: sums.label,
+        currency: sums.currency,
+        outstandingMinor: Number(outstanding.minor),
+        dueNowMinor: Number(dueNow.minor),
+        dueDate: sums.dueDate,
+        upi,
+        bank: dueNow.minor > 0n && details?.bank ? details.bank : null,
+      };
+    });
   }
 
   /** The PDF of an invoice that was issued: one that was printed already. */

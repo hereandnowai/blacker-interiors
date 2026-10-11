@@ -23,6 +23,8 @@ export const NOTIFICATION_KINDS = [
   "milestone_payment_due",
   /** A photo-like render this person asked for is ready, or could not be made. */
   "render_done",
+  /** A client answered a design that was shown to them: they approved it, or asked for changes. */
+  "design_answered",
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

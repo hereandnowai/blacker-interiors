@@ -351,3 +351,37 @@ describe("a render that someone asked for and that is finished", () => {
     expect(low.body).toContain("Final renders today: 16 of 20 used.");
   });
 });
+
+describe("a client's answer to a design that was shown to them", () => {
+  const DESIGN = "8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d";
+  const answered = (note: string, locale = "en") =>
+    renderNotificationEmail(
+      job({
+        kind: "design_answered",
+        subject: "Warm and plain",
+        leadId: null,
+        projectId: PROJECT,
+        activityKind: null,
+        dueAt: null,
+        note,
+        designId: DESIGN,
+        to: { address: "deepa@blacker.example", name: "Deepa", locale },
+      }),
+      at,
+    );
+
+  it("says what the client answered, and leads to the design, where their words are", () => {
+    const yes = answered("approved");
+    expect(yes.subject).toBe("The client answered: Warm and plain");
+    expect(yes.body).toBe("Warm and plain: the client approved the design.");
+    expect(yes.url).toBe(`https://designos.example.test/t/blacker/projects/${PROJECT}/designs/${DESIGN}`);
+    expect(answered("changes_requested").body).toBe(
+      "Warm and plain: the client asked for changes. Their words are on the design’s page.",
+    );
+  });
+
+  it("is written in the reader's language", () => {
+    expect(answered("approved", "ta").body).toContain("ஏற்றார்");
+    expect(answered("changes_requested", "ar").body).toContain("تعديلات");
+  });
+});

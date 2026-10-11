@@ -897,7 +897,8 @@
       "invoice_due": "An invoice is due",
       "dispatch_payment_due": "Goods dispatched: a payment is to be invoiced",
       "milestone_payment_due": "A milestone is reached: a payment is to be invoiced",
-      "render_done": "A render you asked for is finished"
+      "render_done": "A render you asked for is finished",
+      "design_answered": "A client answered a design"
     },
     "quota": {
       "maps_tiles": "Map views today: {used} of {cap} used. When they run out, addresses still show as text.",
@@ -920,7 +921,8 @@
         "invoice_due": "Invoice due: {name}",
         "dispatch_payment_due": "Dispatched, payment to invoice: {name}",
         "milestone_payment_due": "Finished, payment to invoice: {name}",
-        "render_done": "Render finished: {name}"
+        "render_done": "Render finished: {name}",
+        "design_answered": "The client answered: {name}"
       },
       "hello": "Hello {name},",
       "body": {
@@ -971,6 +973,10 @@
     "renderDone": {
       "done": "{name}: the render is ready. It is among the design’s pictures.",
       "failed": "{name}: the render could not be made. The design’s 3D page says why."
+    },
+    "designAnswered": {
+      "approved": "{name}: the client approved the design.",
+      "changes_requested": "{name}: the client asked for changes. Their words are on the design’s page."
     }
   },
   "templates": {

@@ -27,6 +27,7 @@ import {
   findDesigns,
   findProjects,
   findReadyDocuments,
+  notifyDesignAnswered,
   type DesignRow,
   type TenantTx,
 } from "@designos/db";
@@ -204,6 +205,8 @@ export class PortalDesignController {
           after: { clientId, version, withNote: body.note !== null },
         },
       });
+      // Whoever showed it, and the designer, are told; in the same transaction, so an answer never goes unnoticed.
+      await notifyDesignAnswered(tx, { designId: row.id });
       const [now] = await findDesigns(tx, { id: row.id });
       return this.view(tx, now ?? row);
     });

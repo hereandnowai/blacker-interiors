@@ -563,5 +563,13 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
     to the last field, with no price; nobody else's; one answer, changes need words, the audit entry; the next
     version; taking it back), the config tests, typecheck, lint. The client's design page was rendered on its
     own (waiting for an answer in English and Arabic, and after asking for changes).
-  - Not yet (PRD M6): approval room by room, comments pinned on a picture, options per room with a live price;
-    and nobody is told by a notification when a client answers.
+  - Not yet (PRD M6): approval room by room, comments pinned on a picture, options per room with a live price.
+- 2026-10-11, the firm is told when a client answers a design: notification kind `design_answered` (migration
+  `0072_design_answered_notifications.sql`; `notifyDesignAnswered` in `packages/db/src/notifications.ts`, called
+  in the transaction that records the answer). Told: whoever showed the design to the client and the designer who
+  sent it for review, each once, if they still work here; in the app, and by e-mail or push by their own choice.
+  It leads to the design's page, where the client's words are. Everything a notification kind touches was
+  followed (config, both CHECKs, the worker's wording, the web's lists and page, three languages, the tests that
+  list the kinds, the count in `phase1-notifications.spec.ts`).
+  - Checked: the worker's wording test (17), the config test against the new migration, the database and API
+    preference tests, and `portal-design.test.ts` (who is told, once each, and what their inbox says).

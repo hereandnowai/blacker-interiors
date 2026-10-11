@@ -897,7 +897,8 @@
       "invoice_due": "فاتورة مستحقة",
       "dispatch_payment_due": "شُحنت البضاعة: دفعة تحتاج إلى فاتورة",
       "milestone_payment_due": "بُلغت مرحلة: دفعة تحتاج إلى فاتورة",
-      "render_done": "اكتمل الإخراج الذي طلبته"
+      "render_done": "اكتمل الإخراج الذي طلبته",
+      "design_answered": "أجاب عميل عن تصميم"
     },
     "quota": {
       "maps_tiles": "مرات عرض الخريطة اليوم: تم استخدام {used} من {cap}. عند نفادها تظل العناوين معروضة كنص.",
@@ -920,7 +921,8 @@
         "invoice_due": "فاتورة مستحقة: {name}",
         "dispatch_payment_due": "تم الشحن، دفعة تحتاج إلى فاتورة: {name}",
         "milestone_payment_due": "انتهت، دفعة تحتاج إلى فاتورة: {name}",
-        "render_done": "اكتمل الإخراج: {name}"
+        "render_done": "اكتمل الإخراج: {name}",
+        "design_answered": "أجاب العميل: {name}"
       },
       "hello": "مرحبًا {name}،",
       "body": {
@@ -971,6 +973,10 @@
     "renderDone": {
       "done": "{name}: الصورة المُخرَجة جاهزة، وهي بين صور التصميم.",
       "failed": "{name}: تعذّر إخراج الصورة. صفحة العرض ثلاثي الأبعاد للتصميم تذكر السبب."
+    },
+    "designAnswered": {
+      "approved": "{name}: وافق العميل على التصميم.",
+      "changes_requested": "{name}: طلب العميل تعديلات. كلماته في صفحة التصميم."
     }
   },
   "templates": {

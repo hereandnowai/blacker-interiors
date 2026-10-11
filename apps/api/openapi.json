@@ -16827,7 +16827,8 @@
                               "invoice_due",
                               "dispatch_payment_due",
                               "milestone_payment_due",
-                              "render_done"
+                              "render_done",
+                              "design_answered"
                             ]
                           },
                           "subject": {
@@ -17136,7 +17137,8 @@
                               "invoice_due",
                               "dispatch_payment_due",
                               "milestone_payment_due",
-                              "render_done"
+                              "render_done",
+                              "design_answered"
                             ]
                           },
                           "email": {
@@ -17211,7 +17213,7 @@
                 "properties": {
                   "items": {
                     "minItems": 1,
-                    "maxItems": 10,
+                    "maxItems": 11,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -17228,7 +17230,8 @@
                             "invoice_due",
                             "dispatch_payment_due",
                             "milestone_payment_due",
-                            "render_done"
+                            "render_done",
+                            "design_answered"
                           ]
                         },
                         "email": {
@@ -17279,7 +17282,8 @@
                               "invoice_due",
                               "dispatch_payment_due",
                               "milestone_payment_due",
-                              "render_done"
+                              "render_done",
+                              "design_answered"
                             ]
                           },
                           "email": {
@@ -17568,7 +17572,8 @@
                         "invoice_due",
                         "dispatch_payment_due",
                         "milestone_payment_due",
-                        "render_done"
+                        "render_done",
+                        "design_answered"
                       ]
                     },
                     "subject": {

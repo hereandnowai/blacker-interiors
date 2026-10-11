@@ -40,7 +40,10 @@ export interface NotificationRow {
    */
   contractId: string | null;
   productionOrderId: string | null;
-  /** For a render that is done: the design it is of. How it went ("done" or "failed") is in `note`. */
+  /**
+   * For a render that is done: the design it is of; how it went ("done" or "failed") is in `note`. For a design
+   * a client answered: that design; the answer ("approved" or "changes_requested") is in `note`.
+   */
   designId: string | null;
   readAt: Date | null;
   createdAt: Date;
@@ -304,6 +307,24 @@ export function notifyRenderDone(tx: TenantTx, o: { renderId: string; failed: bo
       FROM app.design_renders r
       JOIN app.designs d ON d.tenant_id = r.tenant_id AND d.id = r.design_id
      WHERE r.id = ${o.renderId}::uuid AND r.created_by IS NOT NULL`;
+}
+
+/**
+ * Tells the firm that a client answered a design: the person who showed it to the client and the designer who
+ * sent it for review (once, if they are the same), as long as they still work here. The answer is in `note`.
+ * Nothing is written for a design that has no answer. Returns how many people were told.
+ */
+export function notifyDesignAnswered(tx: TenantTx, o: { designId: string }): Promise<number> {
+  assertUuid(o.designId, "design id");
+  return tx.$executeRaw`
+    INSERT INTO app.notifications(tenant_id, user_id, kind, project_id, subject, detail)
+    SELECT d.tenant_id, m.user_id, 'design_answered', d.project_id, left(d.name, 300),
+           jsonb_build_object('designId', d.id, 'note', d.client_decision)
+      FROM app.designs d
+      JOIN app.memberships m ON m.tenant_id = d.tenant_id AND m.status = 'active'
+                            AND m.user_id IN (d.client_shared_by, d.submitted_by)
+      JOIN platform.users u ON u.id = m.user_id AND u.status = 'active'
+     WHERE d.id = ${o.designId}::uuid AND d.client_decision IS NOT NULL`;
 }
 
 /**

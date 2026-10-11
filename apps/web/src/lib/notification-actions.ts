@@ -61,6 +61,7 @@ const KINDS = [
   "dispatch_payment_due",
   "milestone_payment_due",
   "render_done",
+  "design_answered",
 ];
 
 /**

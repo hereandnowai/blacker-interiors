@@ -81,10 +81,10 @@ test("a due follow-up arrives as a notification, which opens the lead and can be
   const byEmail = how.getByRole("group", { name: "E-mail" });
   const byPush = how.getByRole("group", { name: "Push" });
   // A sales manager is told about follow-ups, leads, quotes (waiting for approval, and decided), invoices that
-  // are due, and payments that are to be invoiced when goods are dispatched or a milestone is reached; not about
-  // allowances.
-  await expect(byEmail.getByRole("checkbox")).toHaveCount(8);
-  await expect(byPush.getByRole("checkbox")).toHaveCount(8);
+  // are due, payments that are to be invoiced when goods are dispatched or a milestone is reached, and a
+  // client's answer to a design; not about allowances.
+  await expect(byEmail.getByRole("checkbox")).toHaveCount(9);
+  await expect(byPush.getByRole("checkbox")).toHaveCount(9);
   await expect(byEmail.getByLabel("A lead was given to you")).toBeChecked();
   await byEmail.getByLabel("A lead was given to you").uncheck();
   await byPush.getByLabel("Follow-up due").uncheck();

@@ -92,6 +92,10 @@ export default async function NotificationsPage({
       return t("milestonePaymentDue", { name: n.subject, line: n.note ?? "" });
     if (n.kind === "render_done")
       return t(`renderDone.${n.note === "failed" ? "failed" : "done"}`, { name: n.subject });
+    if (n.kind === "design_answered")
+      return t(`designAnswered.${n.note === "approved" ? "approved" : "changes_requested"}`, {
+        name: n.subject,
+      });
     return n.kind === "follow_up_due" && n.activityKind
       ? `${ta(`kinds.${n.activityKind}`)}: ${n.subject}`
       : n.subject;

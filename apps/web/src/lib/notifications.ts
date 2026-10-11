@@ -14,6 +14,7 @@ export const NOTIFICATION_KINDS = [
   "dispatch_payment_due",
   "milestone_payment_due",
   "render_done",
+  "design_answered",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -73,7 +74,9 @@ export const kindsFor = (permissions: readonly string[]): NotificationKind[] =>
               ? permissions.includes("invoices.write")
               : kind === "render_done"
                 ? permissions.includes("designs.write")
-                : permissions.includes("leads.read"),
+                : kind === "design_answered"
+                  ? permissions.includes("designs.write") || permissions.includes("designs.review")
+                  : permissions.includes("leads.read"),
   );
 
 /**

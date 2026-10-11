@@ -222,6 +222,30 @@ describe("a design is shown to the client, and the client answers", () => {
       decisionVersion: 1,
       note: "A lighter wardrobe, please.",
     });
+    // The firm is told: the person who showed it and the designer who sent it for review, each once.
+    const told = await h.pool.query(
+      `SELECT u.email, n.subject, n.project_id, n.detail FROM app.notifications n
+         JOIN platform.users u ON u.id = n.user_id
+        WHERE n.kind = 'design_answered' AND n.detail->>'designId' = $1 ORDER BY u.email`,
+      [designId],
+    );
+    expect(told.rows).toEqual(
+      [DESIGNER, MANAGER].sort().map((email) => ({
+        email,
+        subject: "Warm and plain",
+        project_id: asha.projectId,
+        detail: { designId, note: "changes_requested" },
+      })),
+    );
+    const inbox = (await call("get", "/notifications", DESIGNER).expect(200)).body.items as {
+      kind: string;
+      designId: string | null;
+      note: string | null;
+    }[];
+    expect(inbox.find((n) => n.kind === "design_answered")).toMatchObject({
+      designId,
+      note: "changes_requested",
+    });
     // Written down as the client's own doing: who and which version, not what they wrote.
     const audit = await h.pool.query(
       "SELECT actor_kind, action, after FROM app.audit_events WHERE entity_type = 'design' AND entity_id = $1 AND action LIKE 'portal.design.%'",

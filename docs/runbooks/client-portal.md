@@ -57,8 +57,8 @@ A client never sees another client's projects, quotes, invoices or designs.
    new round.
 
 **Take it back from the client** hides the design from them again; an answer they gave stays on record.
-Nobody is told by a notification yet when a client answers: look at the design's page (a notification is the
-next step).
+When a client answers, the person who showed them the design and the designer who sent it for review are told:
+in Notifications, and by e-mail or push if they chose so under "How you are told".
 
 ## What is kept
 

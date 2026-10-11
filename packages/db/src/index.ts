@@ -533,6 +533,8 @@ export {
 } from "./plan-readings.js";
 export {
   createPlanIntake,
+  deleteAbandonedIntakes,
+  findAbandonedIntakes,
   findPlanIntake,
   findPlanIntakeOfLead,
   finishPlanIntake,
@@ -541,6 +543,7 @@ export {
   saveIntakeSettings,
   setIntakeReading,
   setIntakeRooms,
+  type AbandonedIntake,
   type IntakeRoomRow,
   type PlanIntakeRow,
 } from "./plan-intakes.js";

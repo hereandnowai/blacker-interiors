@@ -1,4 +1,5 @@
 import "server-only";
+import { INTAKE_VISIT_DAYS } from "@designos/config";
 import { cookies } from "next/headers";
 import { clientAddress, clientCountry, publicSend, type PublicSendResult } from "@/lib/public-api";
 
@@ -9,7 +10,6 @@ import { clientAddress, clientCountry, publicSend, type PublicSendResult } from 
  */
 export const SLUG = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const VISIT_DAYS = 7;
 
 const cookieName = (slug: string): string => `designos_visit_${slug.replaceAll("-", "_")}`;
 
@@ -32,7 +32,7 @@ export async function keepVisit(slug: string, visit: Visit): Promise<void> {
     sameSite: "lax",
     secure: (process.env.PUBLIC_URL ?? "").startsWith("https:"),
     path: `/start/${slug}`,
-    maxAge: VISIT_DAYS * 86_400,
+    maxAge: INTAKE_VISIT_DAYS * 86_400,
   });
 }
 

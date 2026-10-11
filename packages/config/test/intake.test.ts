@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_INTAKE,
   finishIntakeSchema,
+  INTAKE_ABANDONED_DAYS,
+  INTAKE_VISIT_DAYS,
   intakeRoomsSchema,
   intakeSettingsSchema,
   intakeUploadKey,
@@ -98,5 +100,12 @@ describe("what a visitor sends", () => {
   it("keeps an upload under the workspace and the visit", () => {
     expect(intakeUploadKey("t-1", "i-1", "image/png")).toBe("tenants/t-1/plan_intakes/i-1/upload.png");
     expect(intakeUploadKey("t-1", "i-1", "image/jpeg")).toBe("tenants/t-1/plan_intakes/i-1/upload.jpg");
+  });
+});
+
+describe("how long an unfinished visit lasts", () => {
+  it("is removed only once nobody can come back to it", () => {
+    expect(INTAKE_VISIT_DAYS).toBe(7);
+    expect(INTAKE_ABANDONED_DAYS).toBeGreaterThan(INTAKE_VISIT_DAYS);
   });
 });

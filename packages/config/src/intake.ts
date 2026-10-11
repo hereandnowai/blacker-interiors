@@ -84,6 +84,13 @@ export const finishIntakeSchema = z
   .strict();
 export type FinishIntakeInput = z.infer<typeof finishIntakeSchema>;
 
+/**
+ * How long a visit that was not finished can be picked up again (the life of the visitor's cookie), and after
+ * how long such a visit is removed with the plan that was sent: a day later, when nobody can come back to it.
+ */
+export const INTAKE_VISIT_DAYS = 7;
+export const INTAKE_ABANDONED_DAYS = INTAKE_VISIT_DAYS + 1;
+
 /** Where a visitor's uploaded plan is kept: under the workspace and the visit, never under a name they chose. */
 export const intakeUploadKey = (
   tenantId: string,

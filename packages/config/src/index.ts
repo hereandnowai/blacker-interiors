@@ -489,7 +489,9 @@ export {
 } from "./plan-readings.js";
 export {
   DEFAULT_INTAKE,
+  INTAKE_ABANDONED_DAYS,
   INTAKE_ROOM_SOURCES,
+  INTAKE_VISIT_DAYS,
   finishIntakeSchema,
   intakeRoomsSchema,
   intakeSettingsSchema,

@@ -40,6 +40,11 @@ export const jobSchemas = {
    * every workspace (Phase 4 S7). Runs on a schedule and carries no tenant; each workspace's "today" is its own.
    */
   "invoice-reminders": z.object({}),
+  /**
+   * Removes the visits to the public plan page that were never finished and can no longer be picked up, with the
+   * plans that were sent, in every workspace (Phase 3 S14). Runs on a schedule and carries no tenant.
+   */
+  "intake-sweep": z.object({}),
   /** Prints a quote's PDF that the API has put together and queued, and stores it (Phase 2 S8). */
   "quote-pdf": tenantEnvelope.extend({ documentId: uuid }),
   /** Prints a document other than a quote (a contract) that the API has put together and queued (Phase 4 S3). */
@@ -65,6 +70,7 @@ export const RECURRING_JOBS = [
   { name: "notification-pushes", everyMs: 60_000, data: {} },
   { name: "quote-expiry", everyMs: 900_000, data: {} },
   { name: "invoice-reminders", everyMs: 900_000, data: {} },
+  { name: "intake-sweep", everyMs: 21_600_000, data: {} },
 ] as const satisfies readonly {
   name: keyof typeof jobSchemas;
   everyMs: number;

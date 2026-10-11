@@ -26,6 +26,7 @@ import {
   CONSENT_TEXT_VERSIONS,
   DESIGN_STYLES,
   finishIntakeSchema,
+  INTAKE_VISIT_DAYS,
   INTAKE_ROOM_SOURCES,
   intakeRoomsSchema,
   intakeUploadKey,
@@ -218,6 +219,10 @@ export class PublicIntakeController {
     const row =
       token && token.length <= 200 ? await findPlanIntake(tx, { id, tokenHash: sha256(token) }) : null;
     if (!row) throw notFound();
+    // A visit that was not finished can be picked up for as long as the visitor's cookie lives; after that it is
+    // as if it had never been, and the worker removes it with the plan that was sent.
+    if (!row.finishedAt && Date.now() - row.createdAt.getTime() > INTAKE_VISIT_DAYS * 86_400_000)
+      throw notFound();
     return row;
   }
 

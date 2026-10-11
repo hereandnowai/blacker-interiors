@@ -138,7 +138,7 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
 | P3-Q17 | Who makes a design, and who approves it before the client sees it? | Everyone who sees a project sees its designs. The designer, the project manager and the owner make and change them. The sales manager, the project manager and the owner approve one or send it back with a reason; the designer's own role does not approve. An approved design is opened again as its next version (version 2, 3, ...); what earlier versions held is in the audit log, not yet side by side on screen. |
 | P3-Q18 | How many calls do your free accounts at Groq and Google AI Studio really allow? | Until you say: at most 20 calls a minute and 800 a day to Groq, 10 a minute and 800 a day to Google AI Studio, for all workspaces together (`AI_GROQ_MINUTE_CALLS`, `AI_GROQ_DAILY_CALLS` and the two for Google). The real numbers are on each provider's console under "limits"; the settings should stay a little below them. |
 | P3-Q19 | How much AI may one workspace use in a month? | 60 floor plans read, 300 texts written, 600 uploads checked (`AI_FLOORPLAN_MONTHLY_CAP`, `AI_TEXT_MONTHLY_CAP`, `AI_MODERATION_MONTHLY_CAP`), the same for every workspace for now. At 80% and at 100% those who look after the workspace are told; after that the task is done by hand until the next month. An answer that is reused costs nothing. Plans with different allowances per subscription come with the platform owner's pages (Phase 6 S11). |
-| P3-Q20 | How long is a visitor's plan picture kept (the picture as sent, as worked on, and the covered copy)? | Until you say: they stay with the visit. A sensible rule would be to remove the three pictures 90 days after the visit unless the lead became a client; nothing removes them yet. |
+| P3-Q20 | How long is a visitor's plan picture kept (the picture as sent, as worked on, and the covered copy)? | For a visit that ended as a lead: until you say; they stay with the lead. A sensible rule would be to remove the three pictures 90 days after the visit unless the lead became a client; nothing removes those yet. For a visit that was never finished: the visitor can come back to it for 7 days; a day later it is removed with its pictures (the worker's `intake-sweep`, every six hours). |
 | P3-Q21 | What does a room usually come to with you, per square foot, for each kind of room and budget? | Nothing is assumed: the public plan page cannot be switched on until you type these rates in Settings, Plan page. A kind of room without a rate is shown as "After a site visit". |
 | P3-Q22 | May the plan page be shown inside your own website (in a frame), as the enquiry form can? | No: it is linked, and opens as its own page. A visit is kept in a cookie, and browsers do not send a cookie to a page framed by another website, so a framed visit would be lost at every step. Settings, Plan page gives the address to put behind a button on your website. |
 
@@ -494,3 +494,14 @@ is added in S14. Nothing paid, and no AI provider other than the two approved.
   - Checked: the API suite (384, with three new cases in `intake.test.ts`: the lead is won and converted, the
     offer, the plan with its picture as a copy, the refusal), typecheck, lint, unit tests, guards, the
     production build; the form was rendered with the client's rooms to see the fields it sends.
+- 2026-10-11, what visitors leave unfinished: a visit that did not end as a lead can be picked up for 7 days
+  (the life of its cookie; the API now refuses an older one as not found), and a day later the worker's
+  `intake-sweep` (every six hours; `apps/worker/src/intake-sweep.ts`, `findAbandonedIntakes` and
+  `deleteAbandonedIntakes` in `packages/db/src/plan-intakes.ts`, `INTAKE_VISIT_DAYS` and
+  `INTAKE_ABANDONED_DAYS` in `packages/config/src/intake.ts`) removes it with every copy of the plan that was
+  sent: the files first, the rows after, and an audit event per workspace that says how many. A finished visit
+  is never touched (P3-Q20 stays open for those). A worker without an object store removes nothing.
+  - Checked: `apps/worker/test-int/intake-sweep.test.ts` (old and unfinished goes with its three files in two
+    workspaces; recent stays; finished stays however old; a second run does nothing; no store, nothing
+    removed), the new case in the API's `intake.test.ts`, the scheduler list in `worker.test.ts` (that file
+    needs Valkey and has not run here).

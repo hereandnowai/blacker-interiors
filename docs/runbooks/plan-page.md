@@ -73,8 +73,13 @@ Every start needs a small proof of work done by the visitor's browser (no outsid
   cannot read.
 - The picture as it was sent, the picture as it was worked on and the covered copy, in our own file store.
 - The consent records: one for the notice about AI (accepted or not), one for news and offers if ticked.
+- A visit that was **not finished** can be picked up again on the same device for 7 days. A day after that the
+  worker removes it together with the plan that was sent (the picture as sent, as worked on and the covered
+  copy). Nothing of it is kept, and the audit log says how many were removed. A visit that ended as a lead is
+  never removed this way.
 
-How long a visitor's picture is kept is not decided yet (question P3-Q20): until you say, it stays.
+How long the picture of a visit that ended as a lead is kept is not decided yet (question P3-Q20): until you
+say, it stays with the lead.
 
 ## When something is wrong
 

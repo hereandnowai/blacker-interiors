@@ -2,6 +2,7 @@ import { Queue, UnrecoverableError, Worker, type ConnectionOptions, type Job } f
 import { Redis } from "ioredis";
 import { isJobName, jobSchemas, QUEUES, RECURRING_JOBS } from "./jobs.js";
 import type { WorkerTelemetry } from "./telemetry.js";
+import { intakeSweep } from "./intake-sweep.js";
 import { planRedact } from "./plan-redact.js";
 import {
   auditExport,
@@ -63,6 +64,8 @@ export async function dispatch(
       return designRender(deps, parsed.data as never, meta);
     case "plan-redact":
       return planRedact(deps, parsed.data as never, meta);
+    case "intake-sweep":
+      return intakeSweep(deps);
   }
 }
 

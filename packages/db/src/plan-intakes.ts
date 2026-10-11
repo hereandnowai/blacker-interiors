@@ -172,3 +172,61 @@ export async function findPlanIntakeOfLead(tx: TenantTx, leadId: string): Promis
      ORDER BY finished_at DESC, id LIMIT 1`;
   return rows[0] ? toRow(rows[0]) : null;
 }
+
+/** A visit that was never finished and is past picking up, with every file of its plan. */
+export interface AbandonedIntake {
+  id: string;
+  readingId: string | null;
+  keys: string[];
+}
+
+/**
+ * Visits that were not finished and are older than `days`, oldest first: nobody can come back to them. With each,
+ * the files of the plan that was sent (as sent, as worked on, covered), so that they can be removed from the store.
+ */
+export async function findAbandonedIntakes(
+  tx: TenantTx,
+  o: { days: number; limit: number },
+): Promise<AbandonedIntake[]> {
+  const rows = await tx.$queryRaw<
+    {
+      id: string;
+      reading_id: string | null;
+      source_key: string | null;
+      prepared_key: string | null;
+      covered_key: string | null;
+    }[]
+  >`
+    SELECT i.id, i.reading_id, r.source_key, r.prepared_key, r.covered_key
+      FROM app.plan_intakes i
+      LEFT JOIN app.plan_readings r ON r.id = i.reading_id
+     WHERE i.finished_at IS NULL AND i.created_at < now() - make_interval(days => ${Math.trunc(o.days)}::int)
+     ORDER BY i.created_at, i.id
+     LIMIT ${Math.trunc(o.limit)}::int`;
+  return rows.map((r) => ({
+    id: r.id,
+    readingId: r.reading_id,
+    keys: [r.source_key, r.prepared_key, r.covered_key].filter((key): key is string => key !== null),
+  }));
+}
+
+/**
+ * Removes abandoned visits and the readings of their plans, after their files are gone from the store. Only what
+ * is still unfinished and still that old goes: a visit that was finished in the meantime stays. Returns how many.
+ */
+export async function deleteAbandonedIntakes(
+  tx: TenantTx,
+  o: { ids: readonly string[]; days: number },
+): Promise<number> {
+  for (const id of o.ids) assertUuid(id, "visit id");
+  if (o.ids.length === 0) return 0;
+  const gone = await tx.$queryRaw<{ reading_id: string | null }[]>`
+    DELETE FROM app.plan_intakes
+     WHERE id = ANY(${[...o.ids]}::uuid[]) AND finished_at IS NULL
+       AND created_at < now() - make_interval(days => ${Math.trunc(o.days)}::int)
+    RETURNING reading_id`;
+  const readings = gone.map((r) => r.reading_id).filter((id): id is string => id !== null);
+  if (readings.length > 0)
+    await tx.$executeRaw`DELETE FROM app.plan_readings WHERE id = ANY(${readings}::uuid[]) AND floor_plan_id IS NULL`;
+  return gone.length;
+}

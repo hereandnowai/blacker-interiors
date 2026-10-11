@@ -601,6 +601,16 @@ describe("a visitor types the rooms instead", () => {
     });
   });
 
+  it("cannot be picked up after a week: an unfinished visit that old is as if it had never been", async () => {
+    const { id, token } = await start("declined", "203.0.113.24");
+    await visitor("get", `/intakes/${id}`, { token }).expect(200);
+    await h.pool.query("UPDATE app.plan_intakes SET created_at = now() - interval '8 days' WHERE id = $1", [
+      id,
+    ]);
+    await visitor("get", `/intakes/${id}`, { token }).expect(404);
+    await visitor("put", `/intakes/${id}/rooms`, { token }).send({ rooms: ROOMS }).expect(404);
+  });
+
   it("when one address has sent its plans for the day", async () => {
     const ip = "203.0.113.23";
     const { id, token } = await start("granted", ip);

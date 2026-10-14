@@ -52,5 +52,5 @@ To run everything on GitHub's machines once (when minutes are left): Actions, `c
 - On Node A: `systemctl status actions.runner.hnai-research-designos.designos-ci-node-a.service`, logs with
   `journalctl -u` the same name.
 - Disk: jobs leave their checkout in `/srv/designos/ci` (a few GB); tools are cached in `/opt/gh-runner/.cache`.
-- Stop it: `cd /opt/gh-runner && sudo ./svc.sh stop`. Remove it: `sudo ./svc.sh uninstall`, then remove it on
+- Stop it: `sudo bash -c 'cd /opt/gh-runner && ./svc.sh stop'`. Remove it: the same with `./svc.sh uninstall`, then remove it on
   GitHub (Settings, Actions, Runners), and set `CI_RUNNER` back to `hosted`.

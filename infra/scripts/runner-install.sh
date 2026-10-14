@@ -42,7 +42,7 @@ curl -fsSL -o "$tmp/runner.tgz" "https://github.com/actions/runner/releases/down
 echo "$SHA256  $tmp/runner.tgz" | sha256sum -c --quiet -
 unit="actions.runner.${REPO//\//-}.${NAME}.service"
 if systemctl list-unit-files "$unit" --no-legend 2>/dev/null | grep -q .; then
-  ( cd "$RUNNER_HOME" && sudo ./svc.sh stop >/dev/null 2>&1 && sudo ./svc.sh uninstall >/dev/null 2>&1 ) || true
+  sudo bash -c "cd '$RUNNER_HOME' && ./svc.sh stop && ./svc.sh uninstall" >/dev/null 2>&1 || true
 fi
 sudo tar -xzf "$tmp/runner.tgz" -C "$RUNNER_HOME"
 sudo chown -R "$RUNNER_USER:$RUNNER_USER" "$RUNNER_HOME"
@@ -61,12 +61,13 @@ unset RUNNER_TOKEN
 } | sudo -u "$RUNNER_USER" tee "$RUNNER_HOME/.env" >/dev/null
 
 echo "== 4/5 the service, with its limits (only on this runner's own service)"
-( cd "$RUNNER_HOME" && sudo ./svc.sh install "$RUNNER_USER" >/dev/null )
+# The runner's folder belongs to its own user: only root and that user can enter it.
+sudo bash -c "cd '$RUNNER_HOME' && ./svc.sh install '$RUNNER_USER'" >/dev/null
 sudo mkdir -p "/etc/systemd/system/${unit}.d"
 printf '[Service]\nMemoryMax=%s\nMemoryHigh=%s\nCPUQuota=%s\nCPUWeight=20\nIOWeight=20\nNice=10\nTasksMax=4096\nNoNewPrivileges=yes\n' \
   "$MEMORY_MAX" "$MEMORY_MAX" "$CPU_QUOTA" | sudo tee "/etc/systemd/system/${unit}.d/limits.conf" >/dev/null
 sudo systemctl daemon-reload
-( cd "$RUNNER_HOME" && sudo ./svc.sh start >/dev/null )
+sudo bash -c "cd '$RUNNER_HOME' && ./svc.sh start" >/dev/null
 sleep 3
 systemctl is-active --quiet "$unit" || { echo "the service did not start: journalctl -u $unit"; exit 1; }
 echo "runner service $unit is running (memory at most $MEMORY_MAX, CPU at most $CPU_QUOTA)"

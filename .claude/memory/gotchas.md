@@ -176,3 +176,12 @@ After a migration, `prisma db pull` changes `packages/db/prisma/schema.prisma`; 
 
 ## 2026-10-11: Tailscale's check makes a background ssh hang silently
 A command that pipes `ssh hn@ai …` into `tail` shows nothing and runs into the tool's timeout. Probe first: start ssh in the background into a file, wait a few seconds, kill it, and read the file for "Tailscale SSH requires an additional check". Then ask the owner to run `ssh hn@ai true` and open the link. It came back after a few hours on 2026-10-11.
+
+## 2026-10-15: running CI on Node A, where the live stack also runs
+- The Keycloak test files look for Keycloak at 127.0.0.1:58080 when `KEYCLOAK_URL` is not set; on Node A that is the **live** Keycloak. A trial reached it (its sign-ins were refused, nothing changed). `tooling/ci-native-services.sh` now sets `KEYCLOAK_URL=http://127.0.0.1:1`; never run the API suite on Node A without it.
+- turbo drops environment variables a task does not list: `POSTGRES_PORT` and friends reached the tests only after `passThroughEnv` in `turbo.json`.
+- Node A's IPv6 route to some download hosts hangs; Playwright's downloader tries IPv6 first and fails even with `--dns-result-order=ipv4first`. `tooling/ci-chromium.sh` fetches the browser with `curl -4`.
+- SeaweedFS needs `-volume.max` raised for test buckets (each bucket is a collection with several volumes), and its ports take a moment to free after a kill.
+- gitleaks reads `VALKEY_<anything>=<hex>` as a key (the name contains KEY): mark such a line with `# gitleaks:allow` and say why.
+- A turbo test that reads files outside its package needs them in its `inputs` (`@designos/ui#test` reads `apps/web/src`), or a stale cached pass hides a failure.
+

@@ -53,3 +53,27 @@ The owner chose REMOVE: no Ollama, no Mac worker, no Stable Diffusion on Node A,
 
 ## 2026-10-10: Photo-like renders are in scope for v1, made with Blender as a separate program
 After the first demo the owner asked for renders made by the app and called them very important; asked to confirm the change of scope, he answered "what are you waiting for?". PRD 13 no longer lists in-house photoreal rendering. ADR-0013: Blender unmodified at a pinned version, started by the worker with a scene file and a script (own container on Node A, `BLENDER_BIN` on a development machine), one scene description (`sceneOf`) drawn by both Three.js and Blender, off by default (`RENDER_PROVIDER`), processor only. Rejected: AI pictures (Rule 2, Q32), paid render services, linking a renderer into our code.
+
+## 2026-10-11: AI calls are rows the API hands out; the Python worker never touches the database
+`app.ai_jobs` is the queue and the record (`AiJobs.ask` in `apps/api/src/ai/ai-jobs.service.ts` refuses at once, answers from cache, or writes a waiting row and wakes BullMQ queue `ai`); `apps/ai-worker` claims, finishes and releases jobs only through `/internal/ai` with `AI_WORKER_TOKEN`, and can fetch a plan picture only as its covered copy. Rejected: the Python worker writing to PostgreSQL (two writers of the same rows, RLS outside the API), BullMQ payloads as the record (lost on a queue wipe).
+
+## 2026-10-11: the public plan page is linked, never framed (P3-Q22)
+A visit lives in an httpOnly cookie scoped to `/start/<slug>`; browsers do not send it to a page framed by another site, so a framed visit would be lost at every step. Settings, Plan page gives the address for a button on the firm's site. Rejected: `SameSite=None; Partitioned` cookies (Safari, and the visit still could not be resumed outside the frame).
+
+## 2026-10-11: unfinished plan-page visits are deleted after 8 days; finished ones never by rule
+The cookie lives 7 days and the API refuses an older unfinished visit; worker job `intake-sweep` (every 6 h) deletes such visits a day later with their three pictures (files first, rows after, one audit event per workspace). Visits that became leads stay until the owner answers P3-Q20.
+
+## 2026-10-11: the client portal's session is a database row, its link secret travels after "#"
+ADR-0002 addendum. `app.portal_sessions` (30 days, hash only, bound to client and hostname) so staff can end it and RLS covers it; not Valkey. A staff-made link lasts 72 h (P3-Q23; an e-mailed one would be 15 min), is spent in its own transaction (`db.withTenant`, not `tdb.run`) so a later refusal cannot hand it back, and is only traded for a session when the client presses "Sign in" (chat previews and scanners do not spend it).
+
+## 2026-10-11: the portal shows only what went out, and never prints
+A quote is shown as its newest version in issued/accepted/declined/expired (`PORTAL_QUOTE_STATUSES`); invoices only when issued; a PDF only if staff printed it already (`findReadyDocuments`, `findReadyQuoteDocuments`). "Still to pay" is `standingOf` in `apps/api/src/billing/invoice-balance.ts`, shared with the firm's own list. No payment gateway: a UPI request and QR for exactly what is due now, and the bank details the invoice fixed when issued.
+
+## 2026-10-11: a client's answer to a design lives on the design row
+Columns on `app.designs` (`client_shared_at`, `client_decision`, `client_decision_version`, `client_note`; migration 0071) rather than a table: one round at a time, history in the audit log. Reopening un-shows the design but keeps the client's words for whoever revises it; showing again starts a new round. Only an approved design can be shown; a design carries no price.
+
+## 2026-10-11: "give a plan, get a design" starts with a furnishing by rule, not AI
+The owner, with his client: "i don't want to do any manual work. i need the design output when a floor plan is given". PRD 8 step 5 asks the app to place catalogue modules. `furnishRoom` / `ROOM_STARTERS` in `packages/floorplan/src/furnish.ts` place what a room of each kind usually gets where it fits (deterministic, judged by `placementProblems`/`floorProblems`); each piece takes the firm's catalogue item of the same `shapeKind`. Rejected: AI layouts (no approved model draws plans, AI output would still need checking, and pricing must not come from AI), AI pictures (Rule 2). A person still verifies the plan before a firm deck or quote (PRD D6).
+
+## 2026-10-11: the live workspace was given the starter data with `docker exec`, not `create-demo-login.sh`
+That script also resets the admin password, which the owner did not want. The seed alone: `ssh hn@ai 'docker exec -e ALLOW_SEED=true -w /repo/packages/db designos-app-api-1 node --import tsx src/seed.ts'` (owner ran it). It adds only what a workspace lacks (catalogue, rate card, quote template, letterhead, contract template, a sample client/project/quote) but also rewrites the tenant row's seeded fields (name, region, AI flags) to the seed's values.

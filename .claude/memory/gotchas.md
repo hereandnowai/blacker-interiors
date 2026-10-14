@@ -152,3 +152,27 @@ An address in a test whose host was named `api`, with a port and a long path aft
 
 ## 2026-10-10: the API's test database is kept between runs
 `designos_test_api` is not made again for each run, and files run in an order that changes. A test that leaves a row another file counts on not being there (a consent in the second workspace) passes once and breaks the next run. Leave the second workspace as the seed made it, or remove what you add.
+
+## 2026-10-11: a mutation's `tdb.run` shares the request's audit transaction
+Symptom: a magic link opened on the wrong host could be used again. Cause: on a POST/PUT/DELETE, `TenantDb.run` reuses `requestContext.tx`, so throwing a 401 afterwards rolled back the "spent" update too. Fix: anything that must stay done when the request is refused goes through `this.db.withTenant(tenantId, …)` (inject `DB`) in its own transaction (`apps/api/src/portal/portal.controller.ts`).
+
+## 2026-10-11: shared packages export by name
+`packages/config/src/index.ts` and `packages/db/src/index.ts` list every export explicitly; a new constant or function is invisible to other packages until it is added there (typecheck says "has no exported member"). The web app's server code imports `@designos/config` from the front door; only client components need a subpath.
+
+## 2026-10-11: `placementProblems` checks the new piece only
+It does not ask whether a new piece stands on the floor an earlier piece needs in front of it, nor does the design view know heights: a loft over its wardrobe was called `overlaps_module`. Fixes: `othersStillFit` in `furnish.ts` re-judges earlier pieces; the design view compares only pieces whose vertical spans (foot..foot+height, `SHAPE_USUAL`) meet.
+
+## 2026-10-11: rendering a server component on its own, without Next
+To see what an async server page really prints: bundle it with esbuild for node (entry `*.tmp.tsx` inside `apps/web`), alias `next-intl/server` to a stub built on `createTranslator` from `next-intl` (not `use-intl`, which is not a direct dependency), stub `@/lib/api` or `@/lib/portal`, `next/navigation`, `next/link`, then `renderToStaticMarkup(await Page({ params: Promise.resolve(...) }))`. Used for the lead card, the portal pages and the furnishing form. Delete the temp files afterwards.
+
+## 2026-10-11: message keys are not unique by luck
+`projects.add` already meant "Add to the team"; adding a key with the same name would have changed that button. Check a namespace before adding keys (the patch scripts assert the key is new).
+
+## 2026-10-11: `schema:check` compares with the committed schema
+After a migration, `prisma db pull` changes `packages/db/prisma/schema.prisma`; `pnpm --filter @designos/db run schema:check` fails until that file is committed. Run it after the commit.
+
+## 2026-10-11: an ESLint rule misreads a constant used once in a parameter decorator
+`no-useless-assignment` flagged `const localeQuery = new ZodValidationPipe(...)` used only in one `@Query(...)`. Inline the pipe in the decorator.
+
+## 2026-10-11: Tailscale's check makes a background ssh hang silently
+A command that pipes `ssh hn@ai …` into `tail` shows nothing and runs into the tool's timeout. Probe first: start ssh in the background into a file, wait a few seconds, kill it, and read the file for "Tailscale SSH requires an additional check". Then ask the owner to run `ssh hn@ai true` and open the link. It came back after a few hours on 2026-10-11.

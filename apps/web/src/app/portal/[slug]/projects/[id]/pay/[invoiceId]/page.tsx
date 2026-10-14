@@ -105,7 +105,9 @@ export default async function PortalPayPage({
                 alt={t("upi.alt", { amount })}
                 width={220}
                 height={220}
-                className="self-start rounded-lg border border-line bg-white p-2"
+                className="self-start rounded-lg border border-line p-2"
+                // A code is read dark on light whatever the page's theme: its quiet zone stays white.
+                style={{ backgroundColor: "#ffffff" }}
               />
               <p>
                 <a href={upi.uri} className={buttonClass("primary")}>

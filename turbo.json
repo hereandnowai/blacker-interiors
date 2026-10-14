@@ -6,6 +6,11 @@
       "dependsOn": ["^build", "^generate", "generate"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
     },
+    "@designos/ui#test": {
+      "dependsOn": ["^build", "^generate", "generate"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/src/**"],
+      "outputs": ["coverage/**"]
+    },
     "lint": {
       "dependsOn": ["^build", "^generate", "generate"]
     },
@@ -30,7 +35,23 @@
     },
     "test:integration": {
       "dependsOn": ["^generate", "generate"],
-      "cache": false
+      "cache": false,
+      "passThroughEnv": [
+        "PGHOST",
+        "POSTGRES_PORT",
+        "POSTGRES_OWNER_PASSWORD",
+        "POSTGRES_APP_PASSWORD",
+        "POSTGRES_PLATFORM_PASSWORD",
+        "VALKEY_PORT",
+        "S3_PORT",
+        "REQUIRE_KEYCLOAK",
+        "KEYCLOAK_URL",
+        "KEYCLOAK_PUBLIC_ISSUER",
+        "KEYCLOAK_ALLOWED_AZP",
+        "KC_BOOTSTRAP_ADMIN_USERNAME",
+        "KC_BOOTSTRAP_ADMIN_PASSWORD",
+        "BLENDER_BIN"
+      ]
     }
   }
 }

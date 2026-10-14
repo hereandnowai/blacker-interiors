@@ -7,6 +7,8 @@ on:
 jobs:
   report:
     runs-on: ubuntu-latest
+    # Watches GitHub's free minutes; not needed while the self-hosted runner does the everyday checks.
+    if: vars.CI_RUNNER != 'self' || github.event_name == 'workflow_dispatch'
     permissions: { actions: read, issues: write, contents: read }
     env: { GH_TOKEN: "${{ github.token }}", QUOTA_MIN: "2000" }
     steps:

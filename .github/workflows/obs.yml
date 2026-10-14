@@ -16,7 +16,9 @@ jobs:
   observability:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: github.repository == 'hnai-research/designos'
+    # Needs Docker for the whole stack: GitHub's machines only. While the self-hosted runner does the everyday
+    # checks (repository variable CI_RUNNER = self), it runs only when started by hand.
+    if: github.repository == 'hnai-research/designos' && (vars.CI_RUNNER != 'self' || github.event_name == 'workflow_dispatch')
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

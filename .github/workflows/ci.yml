@@ -2,12 +2,20 @@ name: ci
 on:
   push:
   pull_request:
+  # Runs the whole workflow by hand; `hosted` sends every job to GitHub's machines even when the repository
+  # variable CI_RUNNER is `self` (the jobs that need Docker run only there; docs/runbooks/ci-runner.md).
+  workflow_dispatch:
+    inputs:
+      hosted:
+        description: "Run every job on GitHub's machines (uses the free minutes)"
+        type: boolean
+        default: false
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   guards:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.CI_RUNNER == 'self' && !inputs.hosted) && fromJSON('["self-hosted","linux","x64","designos-ci"]') || 'ubuntu-latest' }}
     permissions: { contents: read, issues: write }
     outputs:
       infra: ${{ steps.scope.outputs.infra }}
@@ -35,14 +43,19 @@ jobs:
           fi
           echo "infra=$infra" >> "$GITHUB_OUTPUT"
           echo "infrastructure proofs: $infra"
+      - name: Say which jobs wait for GitHub's machines
+        if: vars.CI_RUNNER == 'self' && !inputs.hosted
+        run: |
+          echo "::notice::Runs on the self-hosted runner on Node A. The jobs that need Docker (compose, replication, failover drill, Postgres image, images) are skipped here; run the workflow by hand with 'hosted' ticked to run them on GitHub's machines."
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - name: Install gitleaks
+      - name: Install gitleaks into the job folder (the self-hosted runner has no sudo)
         run: |
-          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz gitleaks
-          sudo mv gitleaks /usr/local/bin/
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz -C "$RUNNER_TEMP/bin" gitleaks
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Rule guards
         run: bash tooling/run-guards.sh
       - name: Guard self-tests
@@ -56,7 +69,7 @@ jobs:
           existing=$(gh issue list --label ci-failure --state open --json number --jq '.[0].number' || true)
           if [ -n "$existing" ]; then gh issue comment "$existing" --body "$title. $body"; else gh issue create --title "$title" --body "$body" --label ci-failure --assignee ruthranraghavan || gh issue create --title "$title" --body "$body"; fi
   quality:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.CI_RUNNER == 'self' && !inputs.hosted) && fromJSON('["self-hosted","linux","x64","designos-ci"]') || 'ubuntu-latest' }}
     needs: guards
     steps:
       - uses: actions/checkout@v4
@@ -77,7 +90,7 @@ jobs:
   # The Python AI worker (ADR-0012): lint with the banned-import rule (Rule 4), format, and tests with stand-in
   # models at 90% coverage. No model is called here and no key exists in CI.
   ai-worker:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.CI_RUNNER == 'self' && !inputs.hosted) && fromJSON('["self-hosted","linux","x64","designos-ci"]') || 'ubuntu-latest' }}
     needs: guards
     steps:
       - uses: actions/checkout@v4
@@ -92,7 +105,7 @@ jobs:
           uv run ruff format --check .
           uv run pytest
   tofu:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.CI_RUNNER == 'self' && !inputs.hosted) && fromJSON('["self-hosted","linux","x64","designos-ci"]') || 'ubuntu-latest' }}
     needs: guards
     if: needs.guards.outputs.infra == 'true'
     steps:
@@ -110,17 +123,22 @@ jobs:
               tofu test )
           done
   workflows:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.CI_RUNNER == 'self' && !inputs.hosted) && fromJSON('["self-hosted","linux","x64","designos-ci"]') || 'ubuntu-latest' }}
     needs: guards
     if: needs.guards.outputs.infra == 'true'
     steps:
       - uses: actions/checkout@v4
       - name: Workflow files are valid (actionlint)
-        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color -shellcheck= -pyflakes=
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/actionlint.tgz" https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz
+          echo "023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  $RUNNER_TEMP/actionlint.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tgz" -C "$RUNNER_TEMP/bin" actionlint
+          "$RUNNER_TEMP/bin/actionlint" -color -shellcheck= -pyflakes=
   compose:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.CI_RUNNER == 'self' && !inputs.hosted) && fromJSON('["self-hosted","linux","x64","designos-ci"]') || 'ubuntu-latest' }}
     needs: guards
-    if: needs.guards.outputs.infra == 'true'
+    if: needs.guards.outputs.infra == 'true' && (vars.CI_RUNNER != 'self' || inputs.hosted)
     steps:
       - uses: actions/checkout@v4
       - name: Edge, app and staging compose files parse and meet the host policy
@@ -129,25 +147,25 @@ jobs:
           bash infra/scripts/test-wireguard-config.sh
           bash infra/scripts/test-systemd-units.sh
   replication:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.CI_RUNNER == 'self' && !inputs.hosted) && fromJSON('["self-hosted","linux","x64","designos-ci"]') || 'ubuntu-latest' }}
     needs: guards
-    if: needs.guards.outputs.infra == 'true'
+    if: needs.guards.outputs.infra == 'true' && (vars.CI_RUNNER != 'self' || inputs.hosted)
     steps:
       - uses: actions/checkout@v4
       - name: Primary and standby streaming replication, lag metric, filer.sync and promotion
         run: bash infra/scripts/replication-smoke.sh
   failover-drill:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.CI_RUNNER == 'self' && !inputs.hosted) && fromJSON('["self-hosted","linux","x64","designos-ci"]') || 'ubuntu-latest' }}
     needs: guards
-    if: needs.guards.outputs.infra == 'true'
+    if: needs.guards.outputs.infra == 'true' && (vars.CI_RUNNER != 'self' || inputs.hosted)
     steps:
       - uses: actions/checkout@v4
       - name: Failover and failback with the real scripts (mock Cloudflare, real databases)
         run: bash infra/scripts/failover-drill-smoke.sh
   postgres-image:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.CI_RUNNER == 'self' && !inputs.hosted) && fromJSON('["self-hosted","linux","x64","designos-ci"]') || 'ubuntu-latest' }}
     needs: guards
-    if: needs.guards.outputs.infra == 'true'
+    if: needs.guards.outputs.infra == 'true' && (vars.CI_RUNNER != 'self' || inputs.hosted)
     steps:
       - uses: actions/checkout@v4
       - name: Postgres with pgBackRest builds and reports its version
@@ -160,7 +178,7 @@ jobs:
       - name: TLS repository, archiving, full and differential backup, point-in-time restore test
         run: POSTGRES_IMAGE=designos-postgres:ci bash infra/scripts/backup-smoke.sh
   integration:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.CI_RUNNER == 'self' && !inputs.hosted) && fromJSON('["self-hosted","linux","x64","designos-ci"]') || 'ubuntu-latest' }}
     needs: guards
     steps:
       - uses: actions/checkout@v4
@@ -169,22 +187,42 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Start data stack and Keycloak (Postgres, Valkey, SeaweedFS, Keycloak with the dev realm)
+        if: ${{ !(vars.CI_RUNNER == 'self' && !inputs.hosted) }}
         run: WITH_AUTH=1 bash infra/scripts/dev-up.sh
+      # The self-hosted runner has no Docker: PostgreSQL, Valkey and SeaweedFS run as its own processes, on ports
+      # clear of the live stack, and their settings go to the later steps. Keycloak is not started there, so the
+      # few tests that need it are skipped (REQUIRE_KEYCLOAK is not set).
+      - name: Start PostgreSQL, Valkey and SeaweedFS without Docker (self-hosted runner)
+        if: vars.CI_RUNNER == 'self' && !inputs.hosted
+        run: bash tooling/ci-native-services.sh start >> "$GITHUB_ENV"
       - name: Prisma schema matches the migrations
         run: pnpm --filter @designos/db run schema:check
         env:
-          DATABASE_URL_OWNER: postgresql://designos_owner:dev-owner-pw@127.0.0.1:55432/designos
+          DATABASE_URL_OWNER: ${{ env.DATABASE_URL_OWNER || 'postgresql://designos_owner:dev-owner-pw@127.0.0.1:55432/designos' }}
       - name: The browser the worker prints PDFs with (ADR-0003)
+        if: ${{ !(vars.CI_RUNNER == 'self' && !inputs.hosted) }}
         run: pnpm --filter @designos/worker exec playwright-core install --with-deps --only-shell chromium
+      # Node A's IPv6 route to the download hosts hangs, and Playwright's downloader tries IPv6 first.
+      - name: The browser the worker prints PDFs with, fetched over IPv4 (self-hosted runner)
+        if: vars.CI_RUNNER == 'self' && !inputs.hosted
+        run: bash tooling/ci-chromium.sh
       - run: pnpm run test:integration
         env:
-          REQUIRE_KEYCLOAK: "1"
+          REQUIRE_KEYCLOAK: ${{ (vars.CI_RUNNER == 'self' && !inputs.hosted) && '' || '1' }}
       - name: Stack logs on failure
-        if: failure()
+        if: failure() && !(vars.CI_RUNNER == 'self' && !inputs.hosted)
         run: docker compose --env-file infra/compose/node-a/dev.env.example -f infra/compose/node-a/data.yml -f infra/compose/node-a/auth.yml logs --tail 80
+      - name: Service logs on failure (self-hosted runner)
+        if: failure() && vars.CI_RUNNER == 'self' && !inputs.hosted
+        run: tail -n 60 "$RUNNER_TEMP"/designos-ci-services/*.log || true
+      - name: Stop the services (self-hosted runner)
+        if: always() && vars.CI_RUNNER == 'self' && !inputs.hosted
+        run: bash tooling/ci-native-services.sh stop
   images:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.CI_RUNNER == 'self' && !inputs.hosted) && fromJSON('["self-hosted","linux","x64","designos-ci"]') || 'ubuntu-latest' }}
     needs: guards
+    # Builds and starts the images with Docker: GitHub's machines only.
+    if: (vars.CI_RUNNER != 'self' || inputs.hosted)
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

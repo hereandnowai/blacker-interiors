@@ -15,9 +15,12 @@ Pull request code never reaches a self-hosted runner. Nothing is deployed unless
 
 ## One-time setup (you)
 
-1. **Runners.** On Node A: `infra/scripts/runner-install.sh` (needs `gh` logged in with repo scope; the registration token is fetched at run time and never printed).
-   On Node B: `NODE=b infra/scripts/runner-install.sh`. Then start the Docker filter each runner uses:
-   `docker compose -f infra/compose/node-a/runner-proxy.yml up -d`.
+1. **Runners.** The CI runner on Node A (`docs/runbooks/ci-runner.md`) has no Docker and does not take deploy jobs.
+   A deploy runner is a second one with Docker through the filter: start the filter
+   (`docker compose -f infra/compose/node-a/runner-proxy.yml up -d`), then
+   `NAME=node-a LABELS=self-hosted,linux,x64,node-a DOCKER_PROXY=tcp://127.0.0.1:2375 SEND_CI=0 bash infra/scripts/runner-install.sh`
+   (needs `gh` logged in with repo scope; the registration token is fetched at run time and never printed).
+   Node B (arm64) needs the same with its own name and label once it exists.
 2. **Switches.** In the repository settings add variables `NODE_A_RUNNER=true` (and `NODE_B_RUNNER=true`, `NODE_A_REGISTRY_ADDR=10.88.0.1:5000`
    once Node B exists). Add secrets `ZOT_USER` and `ZOT_PASSWORD` (the registry login). Until the variable is set, the workflow does nothing.
 3. **Secrets for the runner.** `sops` and an age key for CI at `/etc/designos/age/ci.key`, readable only by the runner user. Add its public key to

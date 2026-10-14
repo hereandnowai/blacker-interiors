@@ -23,6 +23,9 @@ Latest stable at pin time; versions live here and in lockfiles, never in plans. 
 | tsx | 4.23.15 | |
 | @types/node | 26.6.4 | types track Node 26 headers; runtime stays 24 LTS |
 | gitleaks | 8.30.1 | CI download pinned; Homebrew locally |
+| GitHub Actions runner (actions/runner) | 2.338.0 | self-hosted CI runner on Node A (`infra/scripts/runner-install.sh`, checksum pinned; it updates itself afterwards) |
+| actionlint | 1.7.7 | CI download pinned by checksum (was the Docker image of the same version) |
+| Valkey / SeaweedFS (CI binaries) | 9.1.2 / 4.48 | downloads pinned by checksum, run without Docker on the self-hosted runner (`tooling/ci-native-services.sh`); the same versions as the compose images |
 | Next.js / React | 16.3.8 / 19.3.0 | pinned when `apps/web` is created (S6) |
 | NestJS core/common/cli | 12.1.2 / 12.1.2 / 12.0.8 | S4 |
 | Prisma CLI + client | 7.10.0 | npm `latest` tag for the CLI points at 8.0.0-rc; 7.10.0 is the newest stable |
@@ -141,6 +144,8 @@ Build scripts: `esbuild`, `lefthook`, `prisma`, `@prisma/engines`, `msgpackr-ext
 | ufw, unattended-upgrades, chrony, fail2ban, smartmontools | OS | GPL-2.0/3.0 (OS packages, unmodified) | Yes | host hardening on both nodes |
 | Brevo free tier (transactional SMTP) | T | Brevo ToS | Yes | 300 emails/day; behind the email adapter (`packages/integrations/email`, sent only by the worker); Gmail SMTP fallback; chosen over Resend (Q20). Metered in `QuotaCounter`: one shared counter per route per day (`EMAIL_DAILY_CAP` 300, `EMAIL_FALLBACK_DAILY_CAP` 100) and one per workspace per day (`EMAIL_TENANT_DAILY_CAP` 100) with the 80% notice to the workspace's admins. `EMAIL_PROVIDER=off` (the default) or a used-up allowance leaves the in-app notifications as the manual path; the mock provider serves development and tests |
 | gitleaks | L | MIT | Yes | secret scanning pre-commit and CI |
+| GitHub Actions runner (actions/runner) | S | MIT | Yes | runs the repository's CI on Node A under its own user, no Docker; GitHub does not count its minutes today (a per-minute fee announced for March 2026 was postponed; docs/runbooks/ci-runner.md) |
+| actionlint | L | MIT | Yes | checks the workflow files in CI |
 | Tailscale client (admin SSH only) | T + L | Client BSD-3-Clause; coordination service free Personal plan (proprietary) | Yes | owner's admin access to both nodes only; never application traffic; fallback SSH over WireGuard |
 
 ### Application libraries (TypeScript)

@@ -208,7 +208,8 @@ jobs:
         run: bash tooling/ci-chromium.sh
       - run: pnpm run test:integration
         env:
-          REQUIRE_KEYCLOAK: ${{ (vars.CI_RUNNER == 'self' && !inputs.hosted) && '' || '1' }}
+          # Not '' for "off": an empty string is false in an expression, so `&& '' || '1'` always gives '1'.
+          REQUIRE_KEYCLOAK: ${{ (vars.CI_RUNNER == 'self' && !inputs.hosted) && '0' || '1' }}
       - name: Stack logs on failure
         if: failure() && !(vars.CI_RUNNER == 'self' && !inputs.hosted)
         run: docker compose --env-file infra/compose/node-a/dev.env.example -f infra/compose/node-a/data.yml -f infra/compose/node-a/auth.yml logs --tail 80

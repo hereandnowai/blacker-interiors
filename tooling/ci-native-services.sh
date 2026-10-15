@@ -103,9 +103,12 @@ SQL
     fetch "https://github.com/seaweedfs/seaweedfs/releases/download/$SEAWEEDFS_VERSION/linux_amd64.tar.gz" "$SEAWEEDFS_SHA256" "$CACHE/weed.tgz"
     tar -xzf "$CACHE/weed.tgz" -C "$CACHE" weed && mv "$CACHE/weed" "$weed"
   fi
-  mkdir -p "$STATE/weed"
-  AWS_ACCESS_KEY_ID="${S3_ACCESS_KEY_ID:-dev}" AWS_SECRET_ACCESS_KEY="${S3_SECRET_ACCESS_KEY:-dev}" \
-    nohup "$weed" server -dir="$STATE/weed" -ip=127.0.0.1 -ip.bind=127.0.0.1 \
+  # Its sockets, logs and scratch files stay in the job's own folder: left in the shared /tmp by another user,
+  # they stop the next start (a file in /tmp can only be replaced by its owner).
+  mkdir -p "$STATE/weed" "$STATE/tmp" "$STATE/weed-logs"
+  TMPDIR="$STATE/tmp" AWS_ACCESS_KEY_ID="${S3_ACCESS_KEY_ID:-dev}" AWS_SECRET_ACCESS_KEY="${S3_SECRET_ACCESS_KEY:-dev}" \
+    nohup "$weed" -logdir="$STATE/weed-logs" server -dir="$STATE/weed" -ip=127.0.0.1 -ip.bind=127.0.0.1 \
+    -filer.localSocket="$STATE/filer.sock" -s3.localSocket="$STATE/s3.sock" \
     -master.port="$WEED_MASTER" -master.port.grpc=$((WEED_MASTER + 1)) -master.volumeSizeLimitMB=64 \
     -volume.port="$WEED_VOLUME" -volume.port.grpc=$((WEED_VOLUME + 1)) -volume.max=200 \
     -filer -filer.port="$WEED_FILER" -filer.port.grpc=$((WEED_FILER + 1)) \

@@ -184,4 +184,7 @@ A command that pipes `ssh hn@ai …` into `tail` shows nothing and runs into the
 - SeaweedFS needs `-volume.max` raised for test buckets (each bucket is a collection with several volumes), and its ports take a moment to free after a kill.
 - gitleaks reads `VALKEY_<anything>=<hex>` as a key (the name contains KEY): mark such a line with `# gitleaks:allow` and say why.
 - A turbo test that reads files outside its package needs them in its `inputs` (`@designos/ui#test` reads `apps/web/src`), or a stale cached pass hides a failure.
+- In a GitHub Actions expression an empty string is false: `cond && '' || '1'` always gives `'1'`. Use `'0'` (the tests check `=== "1"`).
+- Files a process leaves in the shared `/tmp` can only be replaced by their owner: SeaweedFS's unix sockets from a trial as `hn` stopped it under `gh-runner`. `ci-native-services.sh` now keeps its sockets, logs and `TMPDIR` in the job's own folder. When trying CI steps on Node A by hand, clean `/tmp` afterwards.
+- Under the runner's CPU cap the OCR picture tests of `packages/integrations/redact` took just over vitest's 5 s; that package's `testTimeout` is 30 s.
 

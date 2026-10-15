@@ -140,7 +140,7 @@ stop() {
   done
   # Only this job's own processes, by what they were started with.
   pkill -u "$(id -u)" -f "valkey-server 127.0.0.1:$VALKEY_PORT" 2>/dev/null || true
-  pkill -u "$(id -u)" -f "weed server -dir=$STATE/weed" 2>/dev/null || true
+  pkill -u "$(id -u)" -f "server -dir=$STATE/weed" 2>/dev/null || true
   # Gone means the ports are free again.
   for _ in $(seq 1 30); do
     if port_free "$POSTGRES_PORT" && port_free "$VALKEY_PORT" && port_free "$S3_PORT" && port_free "$WEED_MASTER" \
